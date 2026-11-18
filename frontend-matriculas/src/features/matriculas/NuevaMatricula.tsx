@@ -1,3 +1,4 @@
+import { etiquetaPlan } from '../../config/ensenanza';
 // NuevaMatricula.tsx
 import React from 'react';
 import { Search, UserCheck, AlertCircle, CheckCircle, Download, Mail, ArrowRight, ChevronRight, ChevronLeft, AlertTriangle, Calendar, Edit3, Loader2, Globe, Building2 } from 'lucide-react';
@@ -405,9 +406,9 @@ export default function NuevaMatricula() {
 
             <div className="grid grid-cols-2 gap-4">
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Código de Plan</label>
-                <select name="cod_tipo_ensenanza" value={formulario.cod_tipo_ensenanza} onChange={handleChange} required className="w-full border border-gray-300 rounded-lg p-2 outline-none bg-white font-mono">
-                  {codigosDisponibles.length === 0 ? <option value="">No hay planes</option> : codigosDisponibles.map(item => <option key={item.codigo} value={item.codigo}>Cod. {item.codigo} - {item.nombre}</option>)}
+                <label className="block text-sm font-medium text-gray-700 mb-1">Plan de estudio</label>
+                <select name="cod_tipo_ensenanza" value={formulario.cod_tipo_ensenanza} onChange={handleChange} required className="w-full border border-gray-300 rounded-lg p-2 outline-none bg-white">
+                  {codigosDisponibles.length === 0 ? <option value="">No hay planes</option> : codigosDisponibles.map(item => <option key={item.codigo} value={item.codigo}>{etiquetaPlan(item.codigo, item.nombre)}</option>)}
                 </select>
               </div>
               

@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { etiquetaPlan } from '../../../config/ensenanza';
 import { X, Download, FileSpreadsheet, Filter, Loader2 } from 'lucide-react';
 import { API_BASE_URL } from '../../../config/api';
 
@@ -217,7 +218,7 @@ export default function ModalDescargaExcel({ abierto, onCerrar, colegioSeleccion
                         <option value="">— Todos los planes —</option>
                         {opciones.planes.map(p => (
                           <option key={p.codigo} value={p.codigo}>
-                            [{p.codigo}] {p.descripcion}
+                            {etiquetaPlan(p.codigo, p.descripcion)}
                           </option>
                         ))}
                       </select>

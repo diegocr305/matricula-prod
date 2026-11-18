@@ -8,6 +8,7 @@ from datetime import datetime
 import openpyxl
 from fastapi import HTTPException
 from database import get_db_connection
+from catalogo_ensenanza import nombre_tipo_ensenanza, PLACEHOLDER_SIGE
 
 # Importamos las herramientas desacopladas
 from services.pdf_service import generar_certificado_pdf
@@ -634,19 +635,19 @@ def crear_nueva_matricula_db(matricula):
         query = """
             INSERT INTO matricula (
                 numero_correlativo, anio_escolar, id_estudiante, id_establecimiento, 
-                fecha_matricula, nivel_ensenanza, curso, estado, 
+                fecha_matricula, fecha_ingreso_curso, nivel_ensenanza, curso, estado, 
                 cod_tipo_ensenanza, cod_grado, letra_curso, id_usuario_ejecutor,
                 es_excedente, numero_resolucion_excedente, fecha_resolucion_excedente,
                 es_alumno_practica,
                 opcion_religion, acepta_compromiso, autoriza_entrevista, autoriza_imagen, metodo_firma, estado_firma,
                 observaciones, ruta_documento_traslado
             ) 
-            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, 'Pendiente', %s, %s) 
+            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, 'Pendiente', %s, %s) 
             RETURNING id_matricula;
         """
         valores = (
             nuevo_correlativo, matricula.anio_escolar, matricula.id_estudiante, 
-            matricula.id_establecimiento, matricula.fecha_matricula, matricula.nivel_ensenanza, 
+            matricula.id_establecimiento, matricula.fecha_matricula, matricula.fecha_matricula, matricula.nivel_ensenanza, 
             matricula.curso, getattr(matricula, 'estado', 'Activa') or 'Activa', 
             getattr(matricula, 'cod_tipo_ensenanza', None), getattr(matricula, 'cod_grado', None), 
             getattr(matricula, 'letra_curso', None), matricula.id_usuario_ejecutor,
@@ -924,7 +925,7 @@ def guardar_respuesta_cuestionario_curso_db(id_matricula: int, payload):
         # Aplicar el cambio de curso oficial
         cur.execute("""
             UPDATE matricula 
-            SET cod_tipo_ensenanza = %s, curso = %s, numero_correlativo = %s, motivo_cambio_curso = %s, observaciones = %s 
+            SET cod_tipo_ensenanza = %s, curso = %s, numero_correlativo = %s, motivo_cambio_curso = %s, observaciones = %s, fecha_ingreso_curso = CURRENT_DATE 
             WHERE id_matricula = %s
         """, (nuevo_cod, nuevo_curso, nuevo_correlativo, payload.motivo_real, obs_actualizada.strip(), id_matricula))
 
@@ -1061,7 +1062,7 @@ def registrar_cambio_curso_db(id_matricula: int, req, usuario_actual: dict = Non
         cur.execute("""
             UPDATE matricula
             SET cod_tipo_ensenanza = %s, curso = %s, numero_correlativo = %s,
-                motivo_cambio_curso = %s, observaciones = %s, estado = 'Activa'
+                motivo_cambio_curso = %s, observaciones = %s, estado = 'Activa', fecha_ingreso_curso = CURRENT_DATE
             WHERE id_matricula = %s
         """, (nuevo_cod, nuevo_curso, nuevo_correlativo, motivo, nueva_observacion, id_matricula))
 
@@ -1226,6 +1227,8 @@ async def procesar_carga_masiva_db(archivos, usuario_actual):
 
                 fecha_incorp = str(row.get('Fecha Incorporación Curso', '')).strip()
                 fecha_matricula_str = pd.Timestamp.now().strftime('%Y-%m-%d') if not fecha_incorp or fecha_incorp == 'None' else fecha_incorp.split(' ')[0]
+                # SIGE entrega la fecha de ingreso al CURSO; se guarda aparte de la fecha de matrícula en el colegio.
+                fecha_ingreso_curso_db = None if not fecha_incorp or fecha_incorp == 'None' else fecha_incorp.split(' ')[0]
 
                 fecha_retiro_excel = str(row.get('Fecha Retiro', row.get('Fec. Retiro', ''))).strip()
                 estado_matricula = 'Activa'
@@ -1247,7 +1250,13 @@ async def procesar_carga_masiva_db(archivos, usuario_actual):
                 if letra_curso == 'None': letra_curso = ''
 
                 if cod_ensenanza is not None:
-                    cur.execute("INSERT INTO catalogo_tipo_ensenanza (codigo, descripcion) VALUES (%s, 'Importado desde SIGE') ON CONFLICT (codigo) DO NOTHING;", (cod_ensenanza,))
+                    # Nombre real del código (catalogo_ensenanza.py). Si el código ya existía con el
+                    # texto antiguo 'Importado desde SIGE', se corrige; un nombre válido no se pisa.
+                    cur.execute(
+                        "INSERT INTO catalogo_tipo_ensenanza (codigo, descripcion) VALUES (%s, %s) "
+                        "ON CONFLICT (codigo) DO UPDATE SET descripcion = EXCLUDED.descripcion "
+                        "WHERE catalogo_tipo_ensenanza.descripcion = %s;",
+                        (cod_ensenanza, nombre_tipo_ensenanza(cod_ensenanza), PLACEHOLDER_SIGE))
                 if cod_grado is not None:
                     cur.execute("INSERT INTO catalogo_grado (codigo, descripcion) VALUES (%s, %s) ON CONFLICT (codigo) DO NOTHING;", (cod_grado, desc_grado))
 
@@ -1307,6 +1316,7 @@ async def procesar_carga_masiva_db(archivos, usuario_actual):
                                 curso = %s, 
                                 numero_correlativo = %s, 
                                 nivel_ensenanza = %s,
+                                fecha_ingreso_curso = COALESCE(%s, fecha_ingreso_curso),
                                 fecha_retiro = %s, 
                                 estado = %s,
                                 motivo_cambio_curso = COALESCE(motivo_cambio_curso, %s),
@@ -1318,7 +1328,7 @@ async def procesar_carga_masiva_db(archivos, usuario_actual):
                             WHERE id_matricula = %s
                         """, (
                             cod_ensenanza, cod_grado, letra_curso, curso_texto, 
-                            nuevo_correlativo, nivel_calculado, fecha_retiro_db, 
+                            nuevo_correlativo, nivel_calculado, fecha_ingreso_curso_db, fecha_retiro_db, 
                             estado_matricula, obs_traslado, obs_traslado, f"%{obs_traslado}%", obs_traslado, 
                             id_mat_antigua
                         ))
@@ -1354,12 +1364,12 @@ async def procesar_carga_masiva_db(archivos, usuario_actual):
                         INSERT INTO matricula (
                             id_estudiante, id_establecimiento, numero_correlativo, estado, 
                             cod_tipo_ensenanza, cod_grado, letra_curso, curso, nivel_ensenanza, 
-                            anio_escolar, fecha_matricula, id_usuario_ejecutor, fecha_retiro
-                        ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                            anio_escolar, fecha_matricula, fecha_ingreso_curso, id_usuario_ejecutor, fecha_retiro
+                        ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
                     """, (
                         id_estudiante, id_colegio, nuevo_correlativo, estado_matricula, 
                         cod_ensenanza, cod_grado, letra_curso, curso_texto, nivel_calculado, 
-                        anio_escolar, fecha_matricula_str, id_ejecutor, fecha_retiro_db
+                        anio_escolar, fecha_matricula_str, fecha_ingreso_curso_db, id_ejecutor, fecha_retiro_db
                     ))
                     total_alumnos_nuevos += 1
             

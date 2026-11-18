@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { etiquetaPlan } from '../../../config/ensenanza';
 import { BookOpen, Download, Loader2, X } from 'lucide-react';
 import { API_BASE_URL } from '../../../config/api';
 
@@ -136,7 +137,7 @@ export default function ModalLibroMatricula({ abierto, onCerrar, colegioSeleccio
                   <label htmlFor="libro-modalidad" className={labelCls}>Modalidad / plan</label>
                   <select id="libro-modalidad" value={modalidad} onChange={(e) => { setModalidad(e.target.value); setCurso(''); }} className={selectCls}>
                     <option value="">Todas</option>
-                    {opciones.planes.map((p) => <option key={p.codigo} value={p.codigo}>[{p.codigo}] {p.descripcion}</option>)}
+                    {opciones.planes.map((p) => <option key={p.codigo} value={p.codigo}>{etiquetaPlan(p.codigo, p.descripcion)}</option>)}
                   </select>
                 </div>
                 <div>

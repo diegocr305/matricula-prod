@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { etiquetaPlan } from '../../config/ensenanza';
 import { Link } from 'react-router-dom';
 import { AlertOctagon, CheckCircle2, Users, ChevronDown, ChevronUp, AlertCircle } from 'lucide-react';
 import ModalEmisionDocumento from '../../components/ModalEmisionDocumento';
@@ -379,8 +380,8 @@ export default function Matriculas() {
                           )}
                         </div>
                         <p className="text-xs text-gray-600 truncate max-w-[250px]" title={mat.tipo_ensenanza}>
-                          {mat.cod_tipo_ensenanza && <span className="font-semibold text-gray-700 mr-1">(Cod. {mat.cod_tipo_ensenanza})</span>}
                           {mat.tipo_ensenanza}
+                          {mat.cod_tipo_ensenanza && <span className="font-mono text-gray-400 ml-1">· {mat.cod_tipo_ensenanza}</span>}
                         </p>
                     </td>
                     <td className="p-4 text-center font-semibold text-gray-700">{mat.anio_escolar}</td>
@@ -616,7 +617,7 @@ export default function Matriculas() {
                 >
                   <option value="">Seleccione un plan...</option>
                   {Object.keys(estructuraColegio).map(cod => (
-                    <option key={cod} value={cod}>Cod. {cod} - {estructuraColegio[cod].nombrePlan}</option>
+                    <option key={cod} value={cod}>{etiquetaPlan(cod, estructuraColegio[cod].nombrePlan)}</option>
                   ))}
                 </select>
               </div>
