@@ -1,0 +1,236 @@
+"""Extracción + transformación de la PLANILLA (.xlsx) que los colegios llenan.
+
+Diseñado para NO romperse cuando un colegio modifica la plantilla:
+  * detecta la hoja y la fila de encabezados por contenido (no asume hoja ni fila fija);
+  * resuelve cada campo por nombre de encabezado (ver columnas.py / config.py);
+  * si falta el encabezado del RUT, lo busca por el contenido de las columnas;
+  * el dígito verificador no se necesita (se valida si viene, no se exige);
+  * ignora columnas extra, vacías o repetidas, filas vacías, filas de totales y celdas corruptas;
+  * nunca lanza excepción por datos: devuelve un informe de qué se pudo y qué no.
+"""
+import re
+import warnings
+from collections import Counter
+
+import openpyxl
+
+from .columnas import resolver_columnas
+from .config import CAMPOS_PLANILLA, MINIMO_PLANILLA_ALGUNO_DE
+from .rut import a_texto, separar_rut
+from .textos import curso_clave, es_vacio, normalizar_sexo, normtxt, parsear_fecha
+
+MAX_FILAS_ENCABEZADO = 15      # el encabezado debe estar dentro de las primeras filas
+MIN_CAMPOS_ENCABEZADO = 3      # mínimo de campos reconocidos para aceptar una fila como encabezado
+_RE_CURSO = re.compile(r"^\d\s*[°º]?\s*(basico|medio)\b|^(kinder|pre ?kinder|medio (mayor|menor)|sala cuna)")
+
+warnings.filterwarnings("ignore", category=UserWarning, module="openpyxl")
+
+
+# ---------------------------------------------------------------- detección de estructura
+def _detectar_encabezado(filas):
+    """-> (indice_fila, mapa_columnas, no_reconocidas) de la fila con más campos reconocidos."""
+    mejor = (-1, 0, {}, [])
+    for i, fila in enumerate(filas[:MAX_FILAS_ENCABEZADO]):
+        if not fila or sum(1 for c in fila if c not in (None, "")) < MIN_CAMPOS_ENCABEZADO:
+            continue
+        mapa, no_rec = resolver_columnas(fila, CAMPOS_PLANILLA)
+        if len(mapa) > mejor[1]:
+            mejor = (i, len(mapa), mapa, no_rec)
+    if mejor[1] < MIN_CAMPOS_ENCABEZADO:
+        return None
+    return mejor[0], mejor[2], mejor[3]
+
+
+def _parece_run(valor):
+    r = separar_rut(valor)
+    return bool(r["cuerpo"]) and r["tipo"] == "RUN" and r["plausible"]
+
+
+def _buscar_run_por_contenido(filas_datos, headers, usadas):
+    """Columna cuyo contenido parece RUT de estudiante: ≥85% RUN plausibles y casi sin repetidos
+    (los RUT de apoderado se repiten entre hermanos; los teléfonos no son RUN plausibles)."""
+    n_cols = max((len(f) for f in filas_datos[:200]), default=0)
+    mejor = None
+    for j in range(n_cols):
+        if j in usadas:
+            continue
+        h = normtxt(headers[j]) if j < len(headers) else ""
+        if any(p in h for p in ("apoderado", "titular", "suplente", "telefono", "fono", "celular", "fecha")):
+            continue
+        valores = [f[j] for f in filas_datos if j < len(f) and f[j] not in (None, "")]
+        if len(valores) < 5:
+            continue
+        ok = [v for v in valores if _parece_run(v)]
+        if len(ok) / len(valores) < 0.85:
+            continue
+        unicos = len(set(a_texto(v) for v in ok)) / len(ok)
+        if unicos < 0.95:
+            continue
+        if mejor is None or len(ok) > mejor[1]:
+            mejor = (j, len(ok))
+    return mejor[0] if mejor else None
+
+
+def _buscar_curso_por_contenido(filas_datos, headers, usadas):
+    n_cols = max((len(f) for f in filas_datos[:200]), default=0)
+    for j in range(n_cols):
+        if j in usadas:
+            continue
+        valores = [f[j] for f in filas_datos if j < len(f) and f[j] not in (None, "")]
+        if len(valores) < 5:
+            continue
+        ok = [v for v in valores if _RE_CURSO.match(curso_clave(v))]
+        if len(ok) / len(valores) >= 0.85:
+            return j
+    return None
+
+
+def _elegir_hoja(wb):
+    """Evalúa todas las hojas y escoge la que tiene mejor encabezado (prefiere 'nomina')."""
+    mejor = None
+    for ws in wb.worksheets:
+        filas = [tuple(f) for f in ws.iter_rows(values_only=True)]
+        det = _detectar_encabezado(filas)
+        puntaje = len(det[1]) if det else 0
+        bonus = 0.5 if "nomina" in normtxt(ws.title) else 0
+        if mejor is None or (puntaje + bonus) > mejor[0]:
+            mejor = (puntaje + bonus, ws.title, filas, det)
+    return mejor
+
+
+# ---------------------------------------------------------------- lectura
+def leer_planilla(ruta):
+    """-> (registros {clave: dict}, informe dict). No lanza excepciones por contenido del archivo."""
+    informe = {
+        "archivo": str(ruta), "hoja": None, "fila_encabezado": None, "columnas": {},
+        "faltantes_criticos": [], "faltantes_opcionales": [], "no_reconocidas": [],
+        "filas_total": 0, "filas_con_run": 0, "filas_sin_run_con_datos": 0,
+        "duplicados": [], "dv_invalidos": [], "run_implausibles": [], "fechas_invalidas": 0,
+        "utilizable": False, "motivo": "",
+    }
+    try:
+        wb = openpyxl.load_workbook(ruta, read_only=True, data_only=True)
+    except Exception as e:  # archivo corrupto, protegido, formato incorrecto
+        informe["motivo"] = f"no se pudo abrir el archivo: {e}"
+        return {}, informe
+    try:
+        elegida = _elegir_hoja(wb)
+    finally:
+        wb.close()
+    if not elegida or not elegida[3]:
+        informe["motivo"] = "no se reconoció ninguna fila de encabezados con campos esperados"
+        return {}, informe
+    _, titulo, filas, (i_enc, mapa, no_rec) = elegida
+    informe.update(hoja=titulo, fila_encabezado=i_enc + 1)
+    headers = filas[i_enc]
+    datos = [f for f in filas[i_enc + 1:]]
+    informe["filas_total"] = len(datos)
+
+    usadas = {v["indice"] for v in mapa.values()}
+    if "run" not in mapa:
+        j = _buscar_run_por_contenido(datos, headers, usadas)
+        if j is not None:
+            mapa["run"] = {"indice": j, "encabezado": str(headers[j] or "(sin encabezado)"), "metodo": "contenido"}
+            usadas.add(j)
+    if "curso" not in mapa:
+        j = _buscar_curso_por_contenido(datos, headers, usadas)
+        if j is not None:
+            mapa["curso"] = {"indice": j, "encabezado": str(headers[j] or "(sin encabezado)"), "metodo": "contenido"}
+    informe["columnas"] = mapa
+    informe["no_reconocidas"] = no_rec
+    criticos = [c.nombre for c in CAMPOS_PLANILLA if c.critico]
+    informe["faltantes_criticos"] = [c for c in criticos if c not in mapa]
+    esperados_opcionales = ("nombres", "apellido_paterno", "fecha_nacimiento", "sexo", "curso", "fecha_matricula",
+                            "fecha_retiro", "se_retira", "calle", "comuna", "apt_nombre", "apt_rut", "apt_telefono")
+    informe["faltantes_opcionales"] = [c for c in esperados_opcionales if c not in mapa]
+
+    if "run" not in mapa:
+        informe["motivo"] = "no se encontró la columna de RUT del estudiante (ni por encabezado ni por contenido)"
+        return {}, informe
+    if not any(c in mapa for c in MINIMO_PLANILLA_ALGUNO_DE):
+        informe["motivo"] = "falta nombres y curso: la planilla no aporta datos utilizables"
+        return {}, informe
+
+    def val(fila, campo):
+        info = mapa.get(campo)
+        if not info or info["indice"] >= len(fila):
+            return None
+        return fila[info["indice"]]
+
+    registros = {}
+    vistos = Counter()
+    for k, fila in enumerate(datos):
+        if not fila or all(c in (None, "") for c in fila):
+            continue
+        primero = next((str(c) for c in fila if c not in (None, "")), "")
+        if normtxt(primero).startswith("total"):
+            continue
+        rut = separar_rut(val(fila, "run"), val(fila, "dv"))
+        if not rut["cuerpo"]:
+            if any(val(fila, c) not in (None, "") for c in ("nombres", "apellido_paterno", "curso")):
+                informe["filas_sin_run_con_datos"] += 1
+            continue
+        informe["filas_con_run"] += 1
+        clave = rut["cuerpo"]
+        vistos[clave] += 1
+        if vistos[clave] > 1:
+            continue                       # se conserva la primera aparición
+        if rut["valido"] is False:
+            informe["dv_invalidos"].append(clave)
+        if rut["tipo"] == "RUN" and not rut["plausible"]:
+            informe["run_implausibles"].append(clave)
+        registros[clave] = _registro(fila, val, rut, k + i_enc + 2, informe)
+    informe["duplicados"] = [c for c, n in vistos.items() if n > 1]
+    informe["utilizable"] = bool(registros)
+    if not registros:
+        informe["motivo"] = "se reconocieron columnas pero no hay filas con RUT"
+    return registros, informe
+
+
+def _texto(v):
+    t = a_texto(v)
+    return "" if es_vacio(t) else t.strip()
+
+
+def _registro(fila, val, rut, nro_fila_excel, informe):
+    def fecha(campo):
+        v = val(fila, campo)
+        f = parsear_fecha(v)
+        if v not in (None, "") and f is None:
+            informe["fechas_invalidas"] += 1
+        return f
+
+    tipo_ens_txt = _texto(val(fila, "tipo_ensenanza"))
+    m = re.match(r"\s*(\d+)\b", tipo_ens_txt)
+    se_retira_txt = normtxt(val(fila, "se_retira"))
+    f_retiro = fecha("fecha_retiro")
+    retirado = se_retira_txt.startswith("si") or (f_retiro is not None)
+    calle, numero, sector, comuna = (_texto(val(fila, c)) for c in ("calle", "numero", "sector", "comuna"))
+    reg = {
+        "origen": "planilla", "fila_excel": nro_fila_excel,
+        "run_tipo": rut["tipo"], "dv": rut["dv"], "dv_valido": rut["valido"],
+        "nombres": _texto(val(fila, "nombres")),
+        "apellido_paterno": _texto(val(fila, "apellido_paterno")),
+        "apellido_materno": _texto(val(fila, "apellido_materno")),
+        "sexo": normalizar_sexo(val(fila, "sexo")),
+        "fecha_nacimiento": fecha("fecha_nacimiento"),
+        "nacionalidad": _texto(val(fila, "nacionalidad")),
+        "calle": calle, "numero": numero, "sector": sector, "comuna": comuna,
+        "domicilio": " ".join(x for x in (calle, numero, sector, comuna) if x),
+        "tipo_ensenanza_cod": int(m.group(1)) if m else None,
+        "curso": _texto(val(fila, "curso")),
+        "sede": _texto(val(fila, "sede")),
+        "n_matricula_planilla": _texto(val(fila, "n_matricula")),   # contador de filas; solo informativo
+        "fecha_matricula": fecha("fecha_matricula"),
+        "retirado": retirado, "fecha_retiro": f_retiro,
+        "motivo_retiro": _texto(val(fila, "motivo_retiro")),
+    }
+    for p in ("apt", "aps"):
+        r = separar_rut(val(fila, f"{p}_rut"), val(fila, f"{p}_dv"))
+        reg[f"{p}_nombre"] = _texto(val(fila, f"{p}_nombre"))
+        reg[f"{p}_rut"] = r["cuerpo"]
+        reg[f"{p}_telefono"] = _texto(val(fila, f"{p}_telefono"))
+        reg[f"{p}_correo"] = _texto(val(fila, f"{p}_correo")).lower()
+    for campo in [c.nombre for c in CAMPOS_PLANILLA if c.nombre.startswith("salud_")]:
+        reg[campo] = _texto(val(fila, campo))
+    return reg

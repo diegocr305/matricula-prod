@@ -52,3 +52,5 @@ backend/produccion/matriculas_backup_*
 # Archivos subidos / Uploads locales
 uploads/
 backend/uploads/
+
+backend/etl/salida/
