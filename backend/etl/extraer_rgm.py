@@ -10,6 +10,16 @@ def id_establecimiento_de_rbd(cur, rbd):
     return (fila[0], fila[1]) if fila else (None, None)
 
 
+def leer_estudiantes_conocidos(cur):
+    """-> {clave: id_estudiante} de TODOS los estudiantes del RGM (cualquier año o colegio). Sirve para saber
+    si un alumno 'nuevo' en un colegio ya existe en el sistema (llega de otro colegio o tiene historial)."""
+    cur.execute("SELECT run_ipe, id_estudiante FROM matriculas.estudiante")
+    conocidos = {}
+    for run_ipe, id_est in cur.fetchall():
+        conocidos.setdefault(clave_rgm(run_ipe), id_est)
+    return conocidos
+
+
 def leer_rgm(cur, id_establecimiento, anio):
     """-> {clave: registro}. Si un alumno tiene varias matrículas en el año se prefiere la vigente."""
     cur.execute(

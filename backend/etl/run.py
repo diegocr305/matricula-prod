@@ -28,17 +28,17 @@ from .informe import escribir_resultados, semaforo
 
 
 def descubrir_archivos(carpeta: Path):
-    """Elige la nómina SIGE (.xls) y la planilla (.xlsx) más recientes; avisa si hay más de una."""
+    """-> (archivos_sige [todos los .xls], planilla (.xlsx más reciente), avisos).
+
+    SIGE exporta un archivo por tipo de enseñanza, así que se usan TODOS los .xls de la carpeta
+    (leer_sige combina y avisa si dos cubren lo mismo). De la planilla se usa la más reciente."""
     avisos = []
-
-    def elegir(patron, que):
-        cands = sorted((f for f in carpeta.glob(patron) if not f.name.startswith("~$")),
+    xls = sorted(f for f in carpeta.glob("*.xls") if not f.name.startswith("~$"))
+    planillas = sorted((f for f in carpeta.glob("*.xlsx") if not f.name.startswith("~$")),
                        key=lambda f: f.stat().st_mtime, reverse=True)
-        if len(cands) > 1:
-            avisos.append(f"hay {len(cands)} archivos {que}; se usa el más reciente: {cands[0].name}")
-        return cands[0] if cands else None
-
-    return elegir("*.xls", "SIGE"), elegir("*.xlsx", "de planilla"), avisos
+    if len(planillas) > 1:
+        avisos.append(f"hay {len(planillas)} planillas; se usa la más reciente: {planillas[0].name}")
+    return xls, (planillas[0] if planillas else None), avisos
 
 
 def procesar_rbd(rbd, anio, base, salida, con_bd=True):
@@ -53,7 +53,10 @@ def procesar_rbd(rbd, anio, base, salida, con_bd=True):
 
     S, dup, inf_sige = (leer_sige(f_sige) if f_sige else ({}, {}, {"utilizable": False, "motivo": "no hay archivo SIGE"}))
     P, inf_plan = (leer_planilla(f_plan) if f_plan else ({}, {"utilizable": False, "motivo": "no hay planilla", "columnas": {}}))
-    print(f"  SIGE: {len(S)} alumnos ({'ok' if inf_sige.get('utilizable') else inf_sige.get('motivo')})")
+    n_usados = sum(1 for a in inf_sige.get("archivos", []) if a.get("usado"))
+    print(f"  SIGE: {len(S)} alumnos en {n_usados}/{len(f_sige)} archivos ({'ok' if inf_sige.get('utilizable') else inf_sige.get('motivo')})")
+    for a in inf_sige.get("avisos", []):
+        print(f"  AVISO SIGE: {a}")
     print(f"  Planilla: {len(P)} alumnos ({'ok' if inf_plan.get('utilizable') else inf_plan.get('motivo')})")
 
     destino = salida / str(anio) / str(rbd)
@@ -63,7 +66,7 @@ def procesar_rbd(rbd, anio, base, salida, con_bd=True):
         return resumen
 
     from database import close_db_pool, get_db_connection
-    from .extraer_rgm import id_establecimiento_de_rbd, leer_rgm
+    from .extraer_rgm import id_establecimiento_de_rbd, leer_estudiantes_conocidos, leer_rgm
     conn = get_db_connection()
     cur = conn.cursor()
     try:
@@ -71,6 +74,7 @@ def procesar_rbd(rbd, anio, base, salida, con_bd=True):
         if id_est is None:
             raise SystemExit(f"RBD {rbd} no existe en matriculas.establecimiento")
         R = leer_rgm(cur, id_est, anio)
+        conocidos = leer_estudiantes_conocidos(cur)
     finally:
         cur.close()
         conn.close()
@@ -79,7 +83,7 @@ def procesar_rbd(rbd, anio, base, salida, con_bd=True):
 
     cat = clasificar(S, P, R, dup)
     ipe_run = detectar_ipe_run(S, P, R, cat)
-    plan = construir_plan(S, P, R, cat, ipe_run)
+    plan = construir_plan(S, P, R, cat, ipe_run, conocidos)
     calidad_filas, calidad_resumen = medir_calidad(S, P, R)
     resumen = escribir_resultados(destino, {
         "rbd": rbd, "anio": anio, "establecimiento": nombre_est, "S": S, "P": P, "R": R,

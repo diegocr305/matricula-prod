@@ -86,3 +86,35 @@ def test_curso_adultos_no_se_interpreta():
     c = curso_canonico("1er nivel (1° y 2° medio) A", 363)
     assert c["nivel"] == "adultos"
     assert not cursos_equivalentes("1er nivel (1° y 2° medio) A", 363, "1° Medio A", 310)
+
+# ---- Formatos reales vistos en las planillas de los colegios (nov 2026)
+import pytest
+
+EQUIVALENTES = [
+    ("8° básico A", 110, "8A", 110), ("4° medio A", 310, "4M", 310),
+    ("1er nivel de Transición (Pre-kinder) A", 10, "PKA", 10), ("Nivel de Transición 1 A", 214, "NT1 A", 214),
+    ("Nivel Medio Mayor A", 214, "NMM A", 214), ("Nivel de Transición 2 B", 216, "NT2 B", 216),
+    ("2do nivel (3° y 4° medio) B", 363, "2NMB", 363), ("1er nivel (1° y 2° medio) A", 363, "1NMA", 363),
+    ("Nivel Básico 3(7° y 8° básico) A", 165, "3NBA", 165), ("Laboral 2 C", 212, "LABORAL 2C PELUQUERIA", 212),
+    ("Laboral 1 A", 215, "LABORAL INICIAL", 215), ("Laboral 2 A", 212, "LABORAL 2A ARTE Y RECICLAJE", 212),
+    ("Laboral 1 A", 212, "LABORAL 1A HUERTO", 212),
+    ("1° medio A", 310, "I° medio", 310), ("3° medio A", 310, "III° medio", 310), ("4° medio A", 310, "IV° medio", 310),
+    ("Nivel de Transición 1 A", 215, "N T 1", 215), ("Nivel Medio Mayor A", 215, "N.M.MAYOR", 215),
+]
+DISTINTOS = [
+    ("8° básico A", 110, "8B", 110), ("4° medio A", 310, "3M", 310), ("2do nivel (3° y 4° medio) B", 363, "1NMB", 363),
+    ("2do nivel (3° y 4° medio) B", 363, "2NMA", 363), ("Nivel de Transición 1 A", 214, "NT1 B", 214),
+    ("Nivel de Transición 1 A", 214, "NT2 A", 214), ("Laboral 2 C", 212, "LABORAL 1C", 212),
+    ("8° básico A", 110, "8° Medio A", 310), ("2° medio A", 310, "IV° medio", 310),
+    ("Nivel Medio Mayor A", 215, "N T 1", 215),
+]
+
+
+@pytest.mark.parametrize("a,ca,b,cb", EQUIVALENTES)
+def test_formatos_reales_equivalentes(a, ca, b, cb):
+    assert cursos_equivalentes(a, ca, b, cb) and cursos_equivalentes(b, cb, a, ca)
+
+
+@pytest.mark.parametrize("a,ca,b,cb", DISTINTOS)
+def test_formatos_reales_distintos(a, ca, b, cb):
+    assert not cursos_equivalentes(a, ca, b, cb)

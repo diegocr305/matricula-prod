@@ -126,7 +126,11 @@ def _markdown(ruta: Path, r: dict, ctx: dict):
         if ip.get("fechas_invalidas"):
             a(f"- Fechas inválidas o corruptas (ignoradas): {ip['fechas_invalidas']}")
     a(f"\n**SIGE**: {'utilizable' if isg.get('utilizable') else 'NO utilizable'}"
-      + (f" — {isg['motivo']}" if isg.get("motivo") else "") + f" · filas {isg.get('filas', 0)}\n")
+      + (f" — {isg['motivo']}" if isg.get("motivo") else "") + f" · filas {isg.get('filas', 0)}")
+    for arch in isg.get("archivos", []):
+        estado = "usado" if arch.get("usado") else f"NO usado ({arch.get('motivo') or 'sin datos'})"
+        a(f"- `{arch['archivo']}`: {arch.get('filas', 0)} filas, enseñanza {arch.get('codigos')} · {estado}")
+    a("")
     a("## Cruce de fuentes\n")
     a("| Categoría | Alumnos | Qué significa |\n|---|---:|---|")
     for k, n in sorted(r["categorias"].items(), key=lambda x: -x[1]):

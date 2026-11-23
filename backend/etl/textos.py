@@ -74,6 +74,7 @@ def curso_clave(valor) -> str:
     return normtxt(s)
 
 
+_ROMANOS = {"i": 1, "ii": 2, "iii": 3, "iv": 4, "v": 5, "vi": 6, "vii": 7, "viii": 8}
 _ORDINALES = {
     "primero": 1, "primer": 1, "1ero": 1, "1ro": 1, "1er": 1, "segundo": 2, "2do": 2, "tercero": 3, "tercer": 3,
     "3ro": 3, "3ero": 3, "3er": 3, "cuarto": 4, "4to": 4, "quinto": 5, "5to": 5, "sexto": 6, "6to": 6,
@@ -96,27 +97,89 @@ def _nivel_por_codigo(cod):
 
 
 def curso_canonico(texto, cod=None):
-    """Descompone un curso escrito de cualquier forma: '7° Básico A', 'SEPTIMO', '1ro medio C', 'KINDER'.
-    -> {'grado', 'nivel', 'letra', 'raw'} o None. 'nivel' se deduce del código de enseñanza si el texto no lo dice."""
+    """Descompone un curso escrito de cualquier forma. Reconoce:
+      regular:      '7° Básico A', 'SEPTIMO', '1ro medio C', '8A', '4M' (4° medio), 'KINDER', 'PKA'
+      transición:   'Nivel de Transición 1 A', '1er nivel de Transición (Pre-kinder) A', 'NT1 A', 'NMM A'
+      adultos:      '2do nivel (3° y 4° medio) B' == '2NMB' ; 'Nivel Básico 3(7° y 8° básico) A' == '3NBA'
+      especial:     'Laboral 2 C' == 'LABORAL 2C PELUQUERIA' ; 'Laboral 1 A' == 'LABORAL INICIAL'
+    -> {'grado', 'nivel', 'letra', 'raw'} o None. El 'nivel' se deduce del código de enseñanza si el texto no lo dice."""
     s = normtxt("" if texto is None else str(texto).replace("º", "°"))
     if not s:
         return None
     toks = s.split()
+    sc = re.sub(r"\s+", "", s)                      # sin espacios: 'N T 1' -> 'nt1', 'N.M.MAYOR' -> 'nmmayor'
     base = {"grado": None, "nivel": None, "letra": None, "raw": s}
-    if "nivel" in toks and "medio" in toks and "mayor" not in toks and "menor" not in toks:
-        return dict(base, nivel="adultos", grado=s)            # '1er nivel (1° y 2° medio) A': no se interpreta
+    solo_letra = lambda t: t if (t and len(t) == 1 and t.isalpha()) else None
+
+    # --- adultos (siglas de la planilla y texto de SIGE)
+    m = re.fullmatch(r"([12])\s*nm\s*([a-z])?", s)
+    if m:
+        return dict(base, nivel="adultos", grado=f"media-{m.group(1)}", letra=m.group(2))
+    m = re.fullmatch(r"([1-4])\s*nb\s*([a-z])?", s)
+    if m:
+        return dict(base, nivel="adultos", grado=f"basica-{m.group(1)}", letra=m.group(2))
+    if "nivel" in toks and "mayor" not in toks and "menor" not in toks and "transicion" not in toks:
+        if "medio" in toks:
+            n = next((_ORDINALES[t] if t in _ORDINALES else int(t) for t in toks if t in _ORDINALES or t.isdigit()), None)
+            return dict(base, nivel="adultos", grado=f"media-{n}" if n else s, letra=solo_letra(toks[-1]) if len(toks) > 1 else None)
+        if "basico" in toks:
+            i = toks.index("basico")
+            n = next((int(t) for t in toks[i + 1:] if t.isdigit()), None)
+            return dict(base, nivel="adultos", grado=f"basica-{n}" if n else s, letra=solo_letra(toks[-1]))
+
+    # --- educación especial: talleres laborales
+    m = re.search(r"laboral\s*(\d|inicial)?\s*([a-z])?(?![a-z])", s)
+    if m and "laboral" in toks[0:1] + [t for t in toks if t.startswith("laboral")]:
+        g = 1 if m.group(1) in (None, "inicial") else int(m.group(1))
+        return dict(base, nivel="especial", grado=f"laboral-{g}", letra=m.group(2))
+
+    # --- parvularia: transición y sala cuna
+    m = re.fullmatch(r"nt([12])([a-z])?", sc)
+    if m:
+        return dict(base, nivel="parvularia", grado=f"nt{m.group(1)}", letra=m.group(2))
+    m = re.fullmatch(r"nm(?:m|mayor)([a-z])?", sc)
+    if m:
+        return dict(base, nivel="parvularia", grado="medio mayor", letra=m.group(1))
+    m = re.fullmatch(r"pk([a-z])?", sc)
+    if m:
+        return dict(base, nivel="parvularia", grado="nt1", letra=m.group(1))
+    m = re.fullmatch(r"k([a-z])?", sc)
+    if m:
+        return dict(base, nivel="parvularia", grado="nt2", letra=m.group(1))
+    if "transicion" in toks:
+        d = next((t for t in toks if t in ("1", "2")), None)
+        if "pre" in toks and "kinder" in toks:
+            d = "1"
+        elif "kinder" in toks and d is None:
+            d = "2"
+        if d is None:
+            d = "1" if "1er" in toks else "2" if "2do" in toks else None
+        if d:
+            return dict(base, nivel="parvularia", grado=f"nt{d}", letra=solo_letra(toks[-1]))
     for clave, grado in (("pre kinder", "nt1"), ("prekinder", "nt1"), ("nt1", "nt1"), ("kinder", "nt2"), ("nt2", "nt2"),
                          ("medio mayor", "medio mayor"), ("medio menor", "medio menor"), ("sala cuna", "sala cuna")):
         if clave in s:
             letra = toks[-1] if len(toks[-1]) == 1 and toks[-1].isalpha() and len(toks) > 1 else None
             return dict(base, grado=grado, nivel="parvularia", letra=letra)
+
+    # --- regular: '8A', '4M', '3° básico B', 'SEPTIMO'
+    m = re.fullmatch(r"([1-8])\s*([a-z])", s)
+    if m:
+        nivel = _nivel_por_codigo(cod)
+        if m.group(2) == "m" and nivel == "media":                 # '4M' = 4° medio (la M no es una letra de sección)
+            return dict(base, grado=int(m.group(1)), nivel="media", letra=None)
+        return dict(base, grado=int(m.group(1)), nivel=nivel, letra=m.group(2))
     grado = None
+    hay_nivel = "medio" in toks or "basico" in toks
     for t in toks:
         if t.isdigit() and 1 <= int(t) <= 8:
             grado = int(t)
             break
         if t in _ORDINALES:
             grado = _ORDINALES[t]
+            break
+        if hay_nivel and t in _ROMANOS:                  # 'I° medio', 'IV° medio'
+            grado = _ROMANOS[t]
             break
     nivel = "media" if "medio" in toks else "basica" if "basico" in toks else _nivel_por_codigo(cod)
     letra = toks[-1] if len(toks) > 1 and len(toks[-1]) == 1 and toks[-1].isalpha() else None

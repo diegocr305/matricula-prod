@@ -161,3 +161,20 @@ def test_medir_calidad_cuenta_lo_completable():
     apod = next(f for f in filas if f["campo"] == "apoderado_titular")
     assert apod["universo"] == 2 and apod["ok_hoy"] == 1 and apod["completable"] == 1 and apod["pct_consolidado"] == 100.0
     assert resumen["pct_consolidado"] >= resumen["pct_hoy"]
+
+def test_alta_de_alumno_que_ya_existe_solo_crea_matricula():
+    S = {"1": sige(), "2": sige()}
+    P = {"1": planilla(), "2": planilla()}
+    cat = clasificar(S, P, {})
+    conocidos = {"1": 555}                                   # el alumno 1 ya existe en el RGM (historial / otro colegio)
+    plan = construir_plan(S, P, {}, cat, {}, conocidos)
+    por_clave = {a["clave"]: a for a in plan}
+    assert por_clave["1"]["accion"] == "CREAR_MATRICULA" and "555" in por_clave["1"]["nota"]
+    assert por_clave["2"]["accion"] == "CREAR_ALUMNO_Y_MATRICULA"
+
+
+def test_alumno_existente_sin_fecha_en_fuentes_no_queda_bloqueado():
+    S = {"1": sige(fecha_nacimiento=None)}
+    P = {"1": planilla(fecha_nacimiento=None)}
+    plan = construir_plan(S, P, {}, clasificar(S, P, {}), {}, {"1": 7})
+    assert [a["accion"] for a in plan] == ["CREAR_MATRICULA"]       # la fecha ya está en el RGM

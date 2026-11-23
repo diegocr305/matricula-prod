@@ -184,8 +184,12 @@ def _fmt(v):
     return "" if v is None else str(v)
 
 
-def construir_plan(S, P, R, categorias, ipe_run):
-    """Lista de acciones propuestas (no se aplica nada). Cada acción indica su fuente y confianza."""
+def construir_plan(S, P, R, categorias, ipe_run, conocidos=None):
+    """Lista de acciones propuestas (no se aplica nada). Cada acción indica su fuente y confianza.
+
+    `conocidos` ({clave: id_estudiante}) permite distinguir un alumno realmente nuevo de uno que ya existe en el
+    RGM (historial de años anteriores o llegada desde otro colegio): a ese solo se le crea la matrícula."""
+    conocidos = conocidos or {}
     plan = []
 
     def accion(k, tipo, campo="", actual="", propuesto="", fuente="", confianza="", nota=""):
@@ -251,6 +255,11 @@ def construir_plan(S, P, R, categorias, ipe_run):
                        "posible mismo alumno que un IPE ya existente en el RGM")
                 continue
             curso = _primero(s and s["curso"], p and p.get("curso"))
+            fuente_alta = "sige+planilla" if cat == "ALTA_CONFIRMADA" else ("sige" if s else "planilla")
+            if k in conocidos:
+                accion(k, "CREAR_MATRICULA", "curso", "", curso, fuente_alta, confianza,
+                       f"el alumno ya existe en el RGM (id {conocidos[k]}); solo falta su matrícula del año")
+                continue
             if not fnac:
                 accion(k, "CREAR_BLOQUEADA", "fecha_nacimiento", "", "", "sige/planilla", "bloqueada",
                        f"no se puede crear sin fecha de nacimiento (curso {curso})")

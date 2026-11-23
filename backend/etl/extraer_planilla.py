@@ -16,6 +16,7 @@ import openpyxl
 
 from .columnas import resolver_columnas
 from .config import CAMPOS_PLANILLA, MINIMO_PLANILLA_ALGUNO_DE
+from .crudo import a_json, claves_unicas
 from .rut import a_texto, separar_rut
 from .textos import curso_clave, es_vacio, normalizar_sexo, normtxt, parsear_fecha
 
@@ -85,24 +86,25 @@ def _buscar_curso_por_contenido(filas_datos, headers, usadas):
     return None
 
 
-def _elegir_hoja(wb):
-    """Evalúa todas las hojas y escoge la que tiene mejor encabezado (prefiere 'nomina')."""
-    mejor = None
+def _hojas_candidatas(wb):
+    """Todas las hojas con una fila de encabezados reconocible (los colegios pueden tener una hoja por nivel:
+    pre-básica, básica, media). -> [(titulo, filas, deteccion)] en el orden del libro."""
+    candidatas = []
     for ws in wb.worksheets:
         filas = [tuple(f) for f in ws.iter_rows(values_only=True)]
         det = _detectar_encabezado(filas)
-        puntaje = len(det[1]) if det else 0
-        bonus = 0.5 if "nomina" in normtxt(ws.title) else 0
-        if mejor is None or (puntaje + bonus) > mejor[0]:
-            mejor = (puntaje + bonus, ws.title, filas, det)
-    return mejor
+        if det:
+            candidatas.append((ws.title, filas, det))
+    return candidatas
 
 
 # ---------------------------------------------------------------- lectura
-def leer_planilla(ruta):
-    """-> (registros {clave: dict}, informe dict). No lanza excepciones por contenido del archivo."""
+def leer_planilla(ruta, con_crudo=False):
+    """-> (registros {clave: dict}, informe dict). No lanza excepciones por contenido del archivo.
+
+    Lee TODAS las hojas de nómina del libro y las combina (un RUT repetido entre hojas se cuenta una vez)."""
     informe = {
-        "archivo": str(ruta), "hoja": None, "fila_encabezado": None, "columnas": {},
+        "archivo": str(ruta), "hoja": None, "hojas": [], "fila_encabezado": None, "columnas": {},
         "faltantes_criticos": [], "faltantes_opcionales": [], "no_reconocidas": [],
         "filas_total": 0, "filas_con_run": 0, "filas_sin_run_con_datos": 0,
         "duplicados": [], "dv_invalidos": [], "run_implausibles": [], "fechas_invalidas": 0,
@@ -114,17 +116,39 @@ def leer_planilla(ruta):
         informe["motivo"] = f"no se pudo abrir el archivo: {e}"
         return {}, informe
     try:
-        elegida = _elegir_hoja(wb)
+        candidatas = _hojas_candidatas(wb)
     finally:
         wb.close()
-    if not elegida or not elegida[3]:
+    if not candidatas:
         informe["motivo"] = "no se reconoció ninguna fila de encabezados con campos esperados"
         return {}, informe
-    _, titulo, filas, (i_enc, mapa, no_rec) = elegida
-    informe.update(hoja=titulo, fila_encabezado=i_enc + 1)
+
+    registros, vistos, crudo = {}, Counter(), []
+    motivos = []
+    for titulo, filas, det in candidatas:
+        n_antes = len(registros)
+        motivo = _procesar_hoja(titulo, filas, det, registros, vistos, crudo, con_crudo, informe)
+        informe["hojas"].append({"hoja": titulo, "fila_encabezado": det[0] + 1, "alumnos_nuevos": len(registros) - n_antes,
+                                 "motivo": motivo})
+        if motivo:
+            motivos.append(f"{titulo.strip()}: {motivo}")
+    informe["hoja"] = ", ".join(h["hoja"].strip() for h in informe["hojas"] if h["alumnos_nuevos"] or not h["motivo"]) \
+        or informe["hojas"][0]["hoja"]
+    informe["duplicados"] = [c for c, n in vistos.items() if n > 1]
+    if con_crudo:
+        informe["filas_crudas"] = crudo
+    informe["utilizable"] = bool(registros)
+    if not registros:
+        informe["motivo"] = "; ".join(motivos) or "se reconocieron columnas pero no hay filas con RUT"
+    return registros, informe
+
+
+def _procesar_hoja(titulo, filas, det, registros, vistos, crudo, con_crudo, informe):
+    """Procesa una hoja y agrega sus alumnos a `registros`. -> motivo de descarte ('' si se pudo leer)."""
+    i_enc, mapa, no_rec = det
     headers = filas[i_enc]
     datos = [f for f in filas[i_enc + 1:]]
-    informe["filas_total"] = len(datos)
+    informe["filas_total"] += len(datos)
 
     usadas = {v["indice"] for v in mapa.values()}
     if "run" not in mapa:
@@ -136,20 +160,20 @@ def leer_planilla(ruta):
         j = _buscar_curso_por_contenido(datos, headers, usadas)
         if j is not None:
             mapa["curso"] = {"indice": j, "encabezado": str(headers[j] or "(sin encabezado)"), "metodo": "contenido"}
-    informe["columnas"] = mapa
-    informe["no_reconocidas"] = no_rec
-    criticos = [c.nombre for c in CAMPOS_PLANILLA if c.critico]
-    informe["faltantes_criticos"] = [c for c in criticos if c not in mapa]
-    esperados_opcionales = ("nombres", "apellido_paterno", "fecha_nacimiento", "sexo", "curso", "fecha_matricula",
-                            "fecha_retiro", "se_retira", "calle", "comuna", "apt_nombre", "apt_rut", "apt_telefono")
-    informe["faltantes_opcionales"] = [c for c in esperados_opcionales if c not in mapa]
+    if informe["fila_encabezado"] is None:                # la primera hoja leída describe la estructura en el informe
+        informe["fila_encabezado"] = i_enc + 1
+        informe["columnas"] = mapa
+        informe["no_reconocidas"] = no_rec
+        criticos = [c.nombre for c in CAMPOS_PLANILLA if c.critico]
+        informe["faltantes_criticos"] = [c for c in criticos if c not in mapa]
+        esperados_opcionales = ("nombres", "apellido_paterno", "fecha_nacimiento", "sexo", "curso", "fecha_matricula",
+                                "fecha_retiro", "se_retira", "calle", "comuna", "apt_nombre", "apt_rut", "apt_telefono")
+        informe["faltantes_opcionales"] = [c for c in esperados_opcionales if c not in mapa]
 
     if "run" not in mapa:
-        informe["motivo"] = "no se encontró la columna de RUT del estudiante (ni por encabezado ni por contenido)"
-        return {}, informe
+        return "no se encontró la columna de RUT del estudiante (ni por encabezado ni por contenido)"
     if not any(c in mapa for c in MINIMO_PLANILLA_ALGUNO_DE):
-        informe["motivo"] = "falta nombres y curso: la planilla no aporta datos utilizables"
-        return {}, informe
+        return "falta nombres y curso: la hoja no aporta datos utilizables"
 
     def val(fila, campo):
         info = mapa.get(campo)
@@ -157,11 +181,12 @@ def leer_planilla(ruta):
             return None
         return fila[info["indice"]]
 
-    registros = {}
-    vistos = Counter()
+    claves_json = claves_unicas(headers) if con_crudo else []
     for k, fila in enumerate(datos):
         if not fila or all(c in (None, "") for c in fila):
             continue
+        if con_crudo:
+            crudo.append(dict(_fila_cruda(fila, claves_json, val, k + i_enc + 2), hoja=titulo))
         primero = next((str(c) for c in fila if c not in (None, "")), "")
         if normtxt(primero).startswith("total"):
             continue
@@ -179,12 +204,10 @@ def leer_planilla(ruta):
             informe["dv_invalidos"].append(clave)
         if rut["tipo"] == "RUN" and not rut["plausible"]:
             informe["run_implausibles"].append(clave)
-        registros[clave] = _registro(fila, val, rut, k + i_enc + 2, informe)
-    informe["duplicados"] = [c for c, n in vistos.items() if n > 1]
-    informe["utilizable"] = bool(registros)
-    if not registros:
-        informe["motivo"] = "se reconocieron columnas pero no hay filas con RUT"
-    return registros, informe
+        reg = _registro(fila, val, rut, k + i_enc + 2, informe)
+        reg["hoja"] = titulo.strip()
+        registros[clave] = reg
+    return "" if any(r.get("hoja") == titulo.strip() for r in registros.values()) else "sin filas con RUT"
 
 
 def _texto(v):
@@ -234,3 +257,24 @@ def _registro(fila, val, rut, nro_fila_excel, informe):
     for campo in [c.nombre for c in CAMPOS_PLANILLA if c.nombre.startswith("salud_")]:
         reg[campo] = _texto(val(fila, campo))
     return reg
+
+def _fila_cruda(fila, claves, val, nro_fila):
+    """Fila original (todas las celdas no vacías, con su encabezado) + campos clave normalizados."""
+    datos = {claves[j]: a_json(c) for j, c in enumerate(fila) if j < len(claves) and c not in (None, "")}
+    rut = separar_rut(val(fila, "run"), val(fila, "dv"))
+    m = re.match(r"\s*(\d+)\b", a_texto(val(fila, "tipo_ensenanza")))
+    return {
+        "nro_fila": nro_fila, "datos": datos,
+        "norm": {
+            "run_raw": a_texto(val(fila, "run")), "run_norm": rut["cuerpo"],
+            "nombres": a_texto(val(fila, "nombres")), "apellido_paterno": a_texto(val(fila, "apellido_paterno")),
+            "apellido_materno": a_texto(val(fila, "apellido_materno")),
+            "sexo": normalizar_sexo(val(fila, "sexo")),
+            "fecha_nacimiento": parsear_fecha(val(fila, "fecha_nacimiento")),
+            "cod_ensenanza": int(m.group(1)) if m else None, "cod_grado": None,
+            "curso": a_texto(val(fila, "curso")), "letra_curso": None,
+            "fecha_incorporacion": parsear_fecha(val(fila, "fecha_matricula")),
+            "fecha_retiro": parsear_fecha(val(fila, "fecha_retiro")),
+            "estado": a_texto(val(fila, "se_retira")), "rbd": None, "anio": None,
+        },
+    }
