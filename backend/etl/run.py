@@ -24,7 +24,7 @@ from . import config
 from .consolidar import clasificar, construir_plan, detectar_ipe_run, medir_calidad
 from .extraer_planilla import leer_planilla
 from .extraer_sige import leer_sige
-from .informe import escribir_resultados, semaforo
+from .informe import abrir_escritura, escribir_resultados, semaforo
 
 
 def descubrir_archivos(carpeta: Path):
@@ -110,7 +110,8 @@ def _comparar_sin_bd(S, P, dup, inf_sige, inf_plan, rbd, anio, destino):
                "curso_distinto": len(curso_dist), "retiro_distinto": len(ret_dist),
                "duplicados_sige": len(dup), "planilla": inf_plan, "sige": inf_sige}
     import json
-    (destino / "resumen_sin_bd.json").write_text(json.dumps(resumen, ensure_ascii=False, indent=2, default=str), encoding="utf-8")
+    with abrir_escritura(destino / "resumen_sin_bd.json", encoding="utf-8") as fh:
+        fh.write(json.dumps(resumen, ensure_ascii=False, indent=2, default=str))
     print(f"  solo SIGE {len(solo_s)} · solo planilla {len(solo_p)} · en ambos {len(ambos)} · "
           f"curso distinto {len(curso_dist)} · retiro distinto {len(ret_dist)}")
     return resumen
@@ -148,7 +149,7 @@ def main(argv=None):
     if len(rbds) > 1 and not args.sin_bd:
         ruta = salida / str(args.anio) / "resumen_global.csv"
         ruta.parent.mkdir(parents=True, exist_ok=True)
-        with open(ruta, "w", encoding="utf-8-sig", newline="") as fh:
+        with abrir_escritura(ruta, encoding="utf-8-sig", newline="") as fh:
             w = csv.writer(fh)
             w.writerow(["rbd", "establecimiento", "semaforo", "pct_a_revisar", "sige", "planilla", "rgm",
                         "calidad_hoy", "calidad_consolidada", "planilla_utilizable", "error"])

@@ -4,6 +4,7 @@ Todo se escribe en etl/salida/<anio>/<rbd>/ (ignorado por git: contiene RUT y no
 """
 import csv
 import json
+import time
 from collections import Counter
 from pathlib import Path
 
@@ -44,8 +45,20 @@ def semaforo(categorias, n_rgm):
     return ("VERDE" if frac < 0.05 else "AMARILLO" if frac < 0.15 else "ROJO"), round(100 * frac, 1)
 
 
+def abrir_escritura(ruta, **kw):
+    """Abre un archivo para escribir. Si está bloqueado (p. ej. abierto en Excel) escribe una copia con la hora en
+    el nombre y avisa, en vez de fallar y perder el resto del proceso."""
+    ruta = Path(ruta)
+    try:
+        return open(ruta, "w", **kw)
+    except PermissionError:
+        alterna = ruta.with_name(f"{ruta.stem}_{time.strftime('%H%M%S')}{ruta.suffix}")
+        print(f"  AVISO: {ruta.name} está abierto en otro programa; se guarda como {alterna.name}")
+        return open(alterna, "w", **kw)
+
+
 def _csv(ruta: Path, columnas, filas):
-    with open(ruta, "w", encoding="utf-8-sig", newline="") as fh:
+    with abrir_escritura(ruta, encoding="utf-8-sig", newline="") as fh:
         w = csv.writer(fh)
         w.writerow(columnas)
         w.writerows(filas)
@@ -91,7 +104,7 @@ def escribir_resultados(destino: Path, ctx: dict):
         "calidad": ctx["calidad_resumen"], "semaforo": sem, "pct_a_revisar": frac,
         "planilla": ctx["informe_planilla"], "sige": ctx["informe_sige"],
     }
-    with open(destino / "resumen.json", "w", encoding="utf-8") as fh:
+    with abrir_escritura(destino / "resumen.json", encoding="utf-8") as fh:
         json.dump(resumen, fh, ensure_ascii=False, indent=2, default=str)
     _markdown(destino / "informe.md", resumen, ctx)
     return resumen
@@ -146,4 +159,5 @@ def _markdown(ruta: Path, r: dict, ctx: dict):
     for k, n in sorted(r["acciones"].items(), key=lambda x: -x[1]):
         a(f"| {k} | {n} |")
     a("\nDetalle por alumno en `plan_acciones.csv` y `categorias/*.csv` (contienen datos personales: no subir a git).\n")
-    ruta.write_text("\n".join(L), encoding="utf-8")
+    with abrir_escritura(ruta, encoding="utf-8") as fh:
+        fh.write("\n".join(L))
