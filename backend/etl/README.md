@@ -52,3 +52,9 @@ compara si ambas fuentes la traen.
 ## Pruebas
 `python -m pytest tests/test_etl_*.py` (datos ficticios, sin BD). Incluyen planillas con columnas borradas,
 reordenadas, renombradas, sin fila de bandas, con otra hoja, con filas de totales y archivos dañados.
+
+## Reglas de datos acordadas (nov 2026)
+- **Retiro en SIGE:** Fecha Retiro = 1900-01-01 significa NO retirado; cualquier fecha real (2026) = retirado. Se verificó contra la pantalla de SIGE del 1520 (605 vigentes / 77 retirados, igual por tipo de enseñanza).
+- **Fecha de nacimiento provisoria:** un alumno nuevo sin fecha en ninguna fuente se crea con `1900-01-01` (acción `CREAR_ALUMNO_FECHA_PENDIENTE`). La constante vive en `backend/reglas_estudiante.py` (`FECHA_NACIMIENTO_PENDIENTE`) y cuenta como dato faltante: si una fuente la trae después, el plan propone `COMPLETAR`.
+- **Varios archivos SIGE por colegio:** se combinan; de un archivo viejo solo se toman los tipos de enseñanza que ninguno más nuevo cubre.
+

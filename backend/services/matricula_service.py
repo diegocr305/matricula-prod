@@ -9,6 +9,7 @@ import openpyxl
 from fastapi import HTTPException
 from database import get_db_connection
 from catalogo_ensenanza import nombre_tipo_ensenanza, PLACEHOLDER_SIGE
+from reglas_estudiante import FECHA_NACIMIENTO_PENDIENTE
 
 # Importamos las herramientas desacopladas
 from services.pdf_service import generar_certificado_pdf
@@ -1214,7 +1215,8 @@ async def procesar_carga_masiva_db(archivos, usuario_actual):
                 else: sexo_db = "No Informado"
                 
                 fecha_nac = str(row.get('Fecha Nacimiento', '')).strip()
-                fecha_nac_str = "2000-01-01" if not fecha_nac or fecha_nac == 'None' else fecha_nac.split(' ')[0]
+                # Sin fecha en SIGE: fecha PROVISORIA 1900-01-01 (pendiente de completar), no una fecha que parezca real.
+                fecha_nac_str = str(FECHA_NACIMIENTO_PENDIENTE) if not fecha_nac or fecha_nac == 'None' else fecha_nac.split(' ')[0]
                     
                 direccion_excel = str(row.get('Dirección', '')).strip()
                 comuna_excel = str(row.get('Comuna Residencia', '')).strip()
@@ -1265,7 +1267,7 @@ async def procesar_carga_masiva_db(archivos, usuario_actual):
                     INSERT INTO estudiante (run_ipe, nombres, apellido_paterno, apellido_materno, sexo, fecha_nacimiento, domicilio)
                     VALUES (%s, %s, %s, %s, %s, %s, %s)
                     ON CONFLICT (run_ipe) 
-                    DO UPDATE SET nombres = EXCLUDED.nombres, apellido_paterno = EXCLUDED.apellido_paterno, apellido_materno = EXCLUDED.apellido_materno, sexo = EXCLUDED.sexo, fecha_nacimiento = COALESCE(EXCLUDED.fecha_nacimiento, estudiante.fecha_nacimiento), domicilio = COALESCE(EXCLUDED.domicilio, estudiante.domicilio)
+                    DO UPDATE SET nombres = EXCLUDED.nombres, apellido_paterno = EXCLUDED.apellido_paterno, apellido_materno = EXCLUDED.apellido_materno, sexo = EXCLUDED.sexo, fecha_nacimiento = CASE WHEN EXCLUDED.fecha_nacimiento <= DATE '1900-01-01' THEN estudiante.fecha_nacimiento ELSE EXCLUDED.fecha_nacimiento END, domicilio = COALESCE(EXCLUDED.domicilio, estudiante.domicilio)
                     RETURNING id_estudiante;
                 """, (run_completo, nombres, ap_paterno, ap_materno, sexo_db, fecha_nac_str, domicilio_final))
                 

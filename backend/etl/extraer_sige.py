@@ -137,6 +137,14 @@ def leer_sige(rutas, con_crudo=False):
             informe["avisos"].append(f"{inf['archivo']}: {inf['motivo']} {sorted(cods)}")
             continue
         hashes.add(inf["hash"])
+        solapados = cods & codigos_cubiertos
+        if solapados:                                    # parte del archivo ya está cubierta por uno más nuevo
+            pk = {k: [f for f in lista if f["cod_ensenanza"] not in solapados] for k, lista in pk.items()}
+            pk = {k: lista for k, lista in pk.items() if lista}
+            crudo = [f for f in crudo if f["norm"]["cod_ensenanza"] not in solapados]
+            inf["filas_con_run"] = sum(len(v) for v in pk.values())
+            informe["avisos"].append(f"{inf['archivo']}: se ignoran las filas de enseñanza {sorted(solapados)} "
+                                     "porque un archivo más reciente ya las trae")
         codigos_cubiertos |= cods
         inf["usado"] = True
         informe["filas"] += inf["filas"]

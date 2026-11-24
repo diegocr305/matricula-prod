@@ -12,6 +12,8 @@ Este módulo NO escribe en la base: solo produce categorías, métricas y un pla
 """
 from collections import defaultdict
 
+from reglas_estudiante import FECHA_NACIMIENTO_PENDIENTE
+
 from .config import ESTADOS_ACTIVOS, EXCLUIR_CUERPOS
 from .rut import es_ipe
 from .textos import cursos_equivalentes, es_vacio, normalizar_nombre
@@ -261,8 +263,9 @@ def construir_plan(S, P, R, categorias, ipe_run, conocidos=None):
                        f"el alumno ya existe en el RGM (id {conocidos[k]}); solo falta su matrícula del año")
                 continue
             if not fnac:
-                accion(k, "CREAR_BLOQUEADA", "fecha_nacimiento", "", "", "sige/planilla", "bloqueada",
-                       f"no se puede crear sin fecha de nacimiento (curso {curso})")
+                accion(k, "CREAR_ALUMNO_FECHA_PENDIENTE", "fecha_nacimiento", "", FECHA_NACIMIENTO_PENDIENTE, fuente_alta,
+                       "revisar", f"sin fecha de nacimiento en ninguna fuente: se crea con la fecha provisoria "
+                       f"{FECHA_NACIMIENTO_PENDIENTE} y queda pendiente de completar (curso {curso})")
             else:
                 accion(k, "CREAR_ALUMNO_Y_MATRICULA", "curso", "", curso,
                        "sige+planilla" if cat == "ALTA_CONFIRMADA" else ("sige" if s else "planilla"), confianza)

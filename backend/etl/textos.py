@@ -4,7 +4,8 @@ import re
 import unicodedata
 
 PLACEHOLDERS_TEXTO = {"sin registro", "sin nombre", "sin apellido", "no informado", "sin asignar", "none", "nan", "nat", "-", "n/a", "s/i"}
-FECHA_RELLENO = dt.date(2000, 1, 1)   # la usaba el importador cuando SIGE no traía fecha de nacimiento
+from reglas_estudiante import FECHA_NACIMIENTO_PENDIENTE   # 1900-01-01: fecha provisoria acordada con el dueño
+FECHA_RELLENO = dt.date(2000, 1, 1)   # la usaba el importador antiguo cuando SIGE no traía fecha de nacimiento
 
 
 def normtxt(valor) -> str:
@@ -32,7 +33,7 @@ def es_vacio(valor) -> bool:
     if isinstance(valor, dt.datetime):
         valor = valor.date()
     if isinstance(valor, dt.date):
-        return valor == FECHA_RELLENO or valor.year < 1900
+        return valor == FECHA_RELLENO or valor <= FECHA_NACIMIENTO_PENDIENTE
     if isinstance(valor, float) and valor != valor:
         return True
     s = str(valor).strip().lower()

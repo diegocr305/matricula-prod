@@ -11,9 +11,26 @@ Correo personal del estudiante (trazabilidad de egresados):
   - Resto de niveles: no se exige.
 El formato se valida SIEMPRE que se informe un correo, en cualquier nivel.
 """
+import datetime as _dt
 import re
 
 from fastapi import HTTPException
+
+# Fecha de nacimiento PROVISORIA. estudiante.fecha_nacimiento es NOT NULL; cuando una carga masiva trae un alumno
+# nuevo sin fecha de nacimiento se guarda 1900-01-01 y el dato queda PENDIENTE: nunca se muestra como fecha real
+# y debe completarse (la exigencia en pantallas y certificados se define aparte).
+FECHA_NACIMIENTO_PENDIENTE = _dt.date(1900, 1, 1)
+
+
+def fecha_nacimiento_pendiente(valor) -> bool:
+    """True si la fecha de nacimiento falta o es la provisoria (1900-01-01)."""
+    if valor is None or valor == "":
+        return True
+    if isinstance(valor, _dt.datetime):
+        valor = valor.date()
+    if isinstance(valor, _dt.date):
+        return valor <= FECHA_NACIMIENTO_PENDIENTE
+    return str(valor).strip().startswith("1900-01-01")
 
 OBLIGATORIO = "obligatorio"
 OPCIONAL = "opcional"

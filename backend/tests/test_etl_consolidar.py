@@ -131,14 +131,28 @@ def test_diferencia_real_de_identidad_se_revisa_no_se_aplica():
     assert len(acciones(construir_plan(S, {}, R, clasificar(S, {}, R), {}), "REVISAR_IDENTIDAD")) == 1
 
 
-def test_alta_sin_fecha_de_nacimiento_queda_bloqueada():
+def test_alta_sin_fecha_de_nacimiento_se_crea_con_fecha_provisoria():
     S = {"1": sige(fecha_nacimiento=None)}
     P = {"1": planilla(fecha_nacimiento=None)}
     plan = construir_plan(S, P, {}, clasificar(S, P, {}), {})
-    assert [a["accion"] for a in plan] == ["CREAR_BLOQUEADA"]
+    assert [a["accion"] for a in plan] == ["CREAR_ALUMNO_FECHA_PENDIENTE"]
+    assert plan[0]["valor_propuesto"] == "1900-01-01" and "pendiente" in plan[0]["nota"]
+    # si alguna fuente trae la fecha, se crea normal con esa fecha
     P = {"1": planilla()}
-    plan = construir_plan({"1": sige(fecha_nacimiento=None)}, P, {}, clasificar({"1": sige(fecha_nacimiento=None)}, P, {}), {})
+    S2 = {"1": sige(fecha_nacimiento=None)}
+    plan = construir_plan(S2, P, {}, clasificar(S2, P, {}), {})
     assert [a["accion"] for a in plan] == ["CREAR_ALUMNO_Y_MATRICULA"]
+
+
+def test_fecha_provisoria_cuenta_como_dato_faltante_y_se_completa():
+    from reglas_estudiante import FECHA_NACIMIENTO_PENDIENTE
+    R = {"1": rgm(fecha_nacimiento=FECHA_NACIMIENTO_PENDIENTE)}
+    S, P = {"1": sige()}, {"1": planilla()}
+    plan = construir_plan(S, P, R, clasificar(S, P, R), {})
+    fn = [a for a in plan if a["accion"] == "COMPLETAR" and a["campo"] == "fecha_nacimiento"]
+    assert fn and fn[0]["valor_propuesto"] == str(F)
+    filas, _ = medir_calidad(S, P, R)
+    assert next(f for f in filas if f["campo"] == "fecha_nacimiento")["ok_hoy"] == 0
 
 
 def test_ipe_en_rgm_y_run_en_sige_se_unifica_en_vez_de_duplicar():

@@ -82,3 +82,19 @@ def test_binario_xls_se_reporta_sin_romper(tmp_path):
     f = _escribir(tmp_path / "b.xls", bytes.fromhex("D0CF11E0A1B11AE1") + b"\x00" * 50)
     S, _dup, inf = leer_sige([f])
     assert S == {} and not inf["utilizable"]
+
+
+def test_archivo_viejo_parcialmente_cubierto_solo_aporta_lo_que_no_esta_en_el_nuevo(tmp_path):
+    # exportación vieja con 2 tipos de enseñanza en un archivo; la nueva solo trae la enseñanza 110
+    h110 = _html([("10000001", "5° básico"), ("10000002", "6° básico")], "110").decode("latin-1")
+    h310 = _html([("10000003", "1° medio")], "310").decode("latin-1")
+    cab = h110.split("</tr>", 1)[0]
+    filas_110 = h110.split("</tr>", 1)[1].rsplit("</table>", 1)[0]
+    filas_310 = h310.split("</tr>", 1)[1].rsplit("</table>", 1)[0]
+    mixto = (cab + "</tr>" + filas_110 + filas_310 + "</table></body></html>").encode("latin-1")
+    viejo = _escribir(tmp_path / "viejo.xls", mixto, antiguedad=3600)
+    nuevo = _escribir(tmp_path / "nuevo.xls", _html([("10000001", "5° básico"), ("10000009", "7° básico")], "110"))
+    S, dup, inf = leer_sige([viejo, nuevo])
+    assert sorted(S) == ["10000001", "10000003", "10000009"]     # 10000002 era de 110 en el archivo viejo: se descarta
+    assert not dup and inf["codigos_ensenanza"] == [110, 310]
+
