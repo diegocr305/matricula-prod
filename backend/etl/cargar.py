@@ -237,13 +237,14 @@ def ejecutar(cur, ops, ctx):
     # --- actualizaciones de matrícula (retiro / curso / completar)
     rgm_por_mat = {r["id_matricula"]: r for r in ctx["R"].values()}
     items = []
-    for o in por["MATRICULA_RETIRO"] + por["MATRICULA_COMPLETAR"] + por["MATRICULA_REACTIVAR"]:
+    for o in por["MATRICULA_RETIRO"] + por["MATRICULA_COMPLETAR"]:
         items.append((o["id_matricula"], dict(o["antes"]), dict(o["despues"]), o["op"]))
-    for o in por["MATRICULA_CURSO"]:
+    for o in por["MATRICULA_CURSO"] + por["MATRICULA_REACTIVAR"]:
         a, d = dict(o["antes"]), dict(o["despues"])
         actual = rgm_por_mat[o["id_matricula"]].get("numero_correlativo")
         nuevo = actual
-        if grupo_nivel(o["cod_antes"]) != grupo_nivel(o["cod_nuevo"]) or (o["cod_nuevo"], d["curso"], actual) in folios:
+        cambio = (o["cod_antes"], a["curso"]) != (o["cod_nuevo"], d["curso"])
+        if cambio and (grupo_nivel(o["cod_antes"]) != grupo_nivel(o["cod_nuevo"]) or (o["cod_nuevo"], d["curso"], actual) in folios):
             g = grupo_nivel(o["cod_nuevo"])
             maximos[g] += 1
             nuevo = maximos[g]

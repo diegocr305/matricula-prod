@@ -275,7 +275,8 @@ def planificar(S, P, R, conocidos, snap, apod_idx, cross, rbd, anio, protegido=N
                          "letra_curso": r.get("letra_curso"), "nivel_ensenanza": r.get("nivel_ensenanza"),
                          "fecha_ingreso_curso": r.get("fecha_ingreso_curso")}
                 despues = {"estado": "Activa", "fecha_retiro": None, "motivo_retiro": None, **{c: dm[c] for c in campos}}
-                ops.append({"op": "MATRICULA_REACTIVAR", "clave": k, "id_matricula": r["id_matricula"], "antes": antes, "despues": despues})
+                ops.append({"op": "MATRICULA_REACTIVAR", "clave": k, "id_matricula": r["id_matricula"], "antes": antes, "despues": despues,
+                            "cod_nuevo": dm["cod_tipo_ensenanza"], "cod_antes": r.get("cod_ensenanza")})
         if not ret_sige and not ret_rgm:
             dist = (not cursos_equivalentes(s.get("curso"), s.get("cod_ensenanza"), r["curso"], r.get("cod_ensenanza"))
                     or (s.get("cod_ensenanza") and r.get("cod_ensenanza") and s["cod_ensenanza"] != r["cod_ensenanza"]))
