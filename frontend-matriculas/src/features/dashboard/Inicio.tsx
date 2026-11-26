@@ -1,4 +1,4 @@
-﻿import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo } from 'react';
 import { Users, UserMinus, GraduationCap, ChevronDown, ChevronUp, BarChart3, ChevronRight, AlertTriangle, FileSignature, ClipboardCheck } from 'lucide-react';
 import { useOutletContext } from 'react-router-dom';
 import { useInicio2 } from './hooks/useInicio2';
@@ -13,7 +13,9 @@ export default function Inicio() {
     cargando,
     error,
     anioSeleccionado,
-    setAnioSeleccionado
+    setAnioSeleccionado,
+    nivelSeleccionado,
+    setNivelSeleccionado
   } = useInicio2();
 
   const [tipoExpandido, setTipoExpandido] = useState<string | null>(null);
@@ -231,6 +233,23 @@ export default function Inicio() {
             {estadisticas?.anios_disponibles?.map((anio: number) => (
               <option key={anio} value={anio}>{anio}</option>
             ))}
+          </select>
+        </div>
+        <div className="bg-white px-4 py-2 rounded-md border border-gray-300 shadow-sm flex items-center gap-3">
+          <label className="text-xs font-bold text-gray-500 uppercase tracking-wider">
+            Nivel:
+          </label>
+          <select
+            value={nivelSeleccionado}
+            onChange={(e) => setNivelSeleccionado(e.target.value)}
+            className="border-none bg-transparent font-extrabold text-blue-900 focus:ring-0 cursor-pointer outline-none text-sm"
+          >
+            <option value="">Todos los niveles</option>
+            <option value="parvularia">Educación Parvularia</option>
+            <option value="basica">Enseñanza Básica</option>
+            <option value="media">Enseñanza Media (jóvenes)</option>
+            <option value="adultos">Educación de Adultos</option>
+            <option value="especial">Educación Especial</option>
           </select>
         </div>
       </div>

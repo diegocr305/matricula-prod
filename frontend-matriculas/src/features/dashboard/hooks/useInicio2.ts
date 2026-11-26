@@ -33,6 +33,7 @@ export const useInicio2 = () => {
   const [cargando, setCargando] = useState(true);
   const [error, setError] = useState('');
   const [anioSeleccionado, setAnioSeleccionado] = useState('');
+  const [nivelSeleccionado, setNivelSeleccionado] = useState('');
   const { colegioSeleccionado } = useOutletContext<{ colegioSeleccionado: string }>();
 
   useEffect(() => {
@@ -43,6 +44,7 @@ export const useInicio2 = () => {
     const params = new URLSearchParams();
     if (colegioSeleccionado) params.append('establecimiento_id', colegioSeleccionado);
     if (anioSeleccionado) params.append('anio', anioSeleccionado);
+    if (nivelSeleccionado) params.append('nivel', nivelSeleccionado);
     
     url += params.toString();
 
@@ -68,13 +70,15 @@ export const useInicio2 = () => {
         setError(err.message);
         setCargando(false);
       });
-  }, [colegioSeleccionado, anioSeleccionado]); 
+  }, [colegioSeleccionado, anioSeleccionado, nivelSeleccionado]); 
 
   return {
     estadisticas,
     cargando,
     error,
     anioSeleccionado,
-    setAnioSeleccionado
+    setAnioSeleccionado,
+    nivelSeleccionado,
+    setNivelSeleccionado
   };
 };

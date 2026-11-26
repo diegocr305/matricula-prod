@@ -1,4 +1,4 @@
-﻿# services/dashboard_service.py
+# services/dashboard_service.py
 import re
 from fastapi import HTTPException
 from database import get_db_connection
@@ -68,7 +68,7 @@ def limpiar_direccion_geo(calle, numero, sector, comuna) -> str:
     return ", ".join(p for p in partes if p)
 
 
-def obtener_estadisticas_dashboard_db(establecimiento_id: int = None, anio: int = None):
+def obtener_estadisticas_dashboard_db(establecimiento_id: int = None, anio: int = None, nivel: str = None):
     conn = get_db_connection()
     cur = conn.cursor()
     try:
@@ -89,6 +89,14 @@ def obtener_estadisticas_dashboard_db(establecimiento_id: int = None, anio: int 
         if anio is not None:
             filtros_sql += " AND anio_escolar = %s"
             parametros.append(anio)
+        # Filtro opcional por nivel (parvularia, basica, media, adultos, especial)
+        from catalogo_ensenanza import codigos_grupo_nivel
+        codigos_nivel = codigos_grupo_nivel(nivel)
+        if codigos_nivel:
+            lista = ",".join(str(int(c)) for c in codigos_nivel)
+            filtros_sql += f" AND cod_tipo_ensenanza IN ({lista})"
+            filtro_global += f" AND cod_tipo_ensenanza IN ({lista})"
+        fc_m = f" AND m.cod_tipo_ensenanza IN ({lista})" if codigos_nivel else ""
 
         # Obtener todos los años disponibles SIN filtrar por el año actual
         cur.execute(f"SELECT DISTINCT anio_escolar FROM matricula WHERE anio_escolar IS NOT NULL {filtro_global} ORDER BY anio_escolar DESC", tuple(param_global))
@@ -109,10 +117,10 @@ def obtener_estadisticas_dashboard_db(establecimiento_id: int = None, anio: int 
         # ninguna matrícula Activa/Promovido/Repitente en el mismo establecimiento y año.
         # Se excluye 'Anulada' porque representa errores administrativos, no deserciones reales.
         if establecimiento_id is not None and anio is not None:
-            cur.execute("""
+            cur.execute(f"""
                 SELECT COUNT(DISTINCT m.id_estudiante)
                 FROM matricula m
-                WHERE m.estado IN ('Retirado', 'Retirada', 'Inactiva')
+                WHERE m.estado IN ('Retirado', 'Retirada', 'Inactiva') {fc_m}
                   AND m.id_establecimiento = %s
                   AND m.anio_escolar = %s
                   AND m.id_estudiante NOT IN (
@@ -127,10 +135,10 @@ def obtener_estadisticas_dashboard_db(establecimiento_id: int = None, anio: int 
             # Sin filtro de año (histórico): cuenta retiros netos POR AÑO
             # (DISTINCT id_estudiante, anio) para que la tarjeta cuadre con la suma
             # de retiros de las barras del gráfico anual.
-            cur.execute("""
+            cur.execute(f"""
                 SELECT COUNT(DISTINCT (m.id_estudiante, m.anio_escolar))
                 FROM matricula m
-                WHERE m.estado IN ('Retirado', 'Retirada', 'Inactiva')
+                WHERE m.estado IN ('Retirado', 'Retirada', 'Inactiva') {fc_m}
                   AND m.id_establecimiento = %s
                   AND m.id_estudiante NOT IN (
                       SELECT m2.id_estudiante
@@ -142,10 +150,10 @@ def obtener_estadisticas_dashboard_db(establecimiento_id: int = None, anio: int 
             """, (establecimiento_id,))
         elif anio is not None:
             # Sin filtro de establecimiento: compara globalmente en el mismo año
-            cur.execute("""
+            cur.execute(f"""
                 SELECT COUNT(DISTINCT m.id_estudiante)
                 FROM matricula m
-                WHERE m.estado IN ('Retirado', 'Retirada', 'Inactiva')
+                WHERE m.estado IN ('Retirado', 'Retirada', 'Inactiva') {fc_m}
                   AND m.anio_escolar = %s
                   AND m.id_estudiante NOT IN (
                       SELECT m2.id_estudiante
@@ -157,10 +165,10 @@ def obtener_estadisticas_dashboard_db(establecimiento_id: int = None, anio: int 
         else:
             # Sin filtros (histórico global): retiros netos POR AÑO
             # (DISTINCT id_estudiante, anio) para cuadrar con la suma del gráfico anual.
-            cur.execute("""
+            cur.execute(f"""
                 SELECT COUNT(DISTINCT (m.id_estudiante, m.anio_escolar))
                 FROM matricula m
-                WHERE m.estado IN ('Retirado', 'Retirada', 'Inactiva')
+                WHERE m.estado IN ('Retirado', 'Retirada', 'Inactiva') {fc_m}
                   AND m.id_estudiante NOT IN (
                       SELECT m2.id_estudiante
                       FROM matricula m2
@@ -293,7 +301,7 @@ def obtener_estadisticas_dashboard_db(establecimiento_id: int = None, anio: int 
                 COUNT(*) FILTER (WHERE e.id_apoderado_principal IS NOT NULL) AS con_apoderado
             FROM matricula m
             JOIN estudiante e ON e.id_estudiante = m.id_estudiante
-            WHERE m.estado IN ('Activa', 'Pendiente Retiro') {filtros_sql.replace('id_establecimiento', 'm.id_establecimiento').replace('anio_escolar', 'm.anio_escolar')}
+            WHERE m.estado IN ('Activa', 'Pendiente Retiro') {filtros_sql.replace('id_establecimiento', 'm.id_establecimiento').replace('anio_escolar', 'm.anio_escolar').replace('cod_tipo_ensenanza', 'm.cod_tipo_ensenanza')}
         """, tuple(parametros))
         cal = cur.fetchone()
         total_cal = cal[0] or 0

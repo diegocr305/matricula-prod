@@ -13,11 +13,12 @@ router = APIRouter(prefix="/dashboard", tags=["Dashboard y Reportes"])
 def obtener_estadisticas_dashboard(
     establecimiento_id: Optional[int] = None, 
     anio: Optional[int] = None, 
+    nivel: Optional[str] = None,
     usuario_actual: dict = Depends(requiere_pestana(roles.TAB_PANEL))
 ):
     establecimiento_id = validar_acceso_colegio(establecimiento_id, usuario_actual)
 
-    return dashboard_service.obtener_estadisticas_dashboard_db(establecimiento_id, anio)
+    return dashboard_service.obtener_estadisticas_dashboard_db(establecimiento_id, anio, nivel)
 
 
 @router.get("/calidad-dato")

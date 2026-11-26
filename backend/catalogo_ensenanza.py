@@ -39,3 +39,18 @@ def nombre_tipo_ensenanza(codigo):
         return TIPOS_ENSENANZA[int(codigo)][0]
     except (KeyError, TypeError, ValueError):
         return f"Código {codigo} (sin nombre registrado)"
+
+
+# Grupos de nivel para filtrar el Panel (por código de tipo de enseñanza)
+GRUPOS_NIVEL = {
+    "parvularia": [10],
+    "basica": [110],
+    "media": [310, 410, 510, 610, 810],
+    "adultos": [165, 167, 363, 463, 563, 663],
+    "especial": [212, 214, 215, 216, 218],
+}
+
+
+def codigos_grupo_nivel(grupo):
+    """Códigos del grupo ('parvularia'|'basica'|'media'|'adultos'|'especial'); None si no es válido."""
+    return GRUPOS_NIVEL.get((grupo or "").strip().lower())

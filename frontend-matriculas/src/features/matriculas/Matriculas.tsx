@@ -268,7 +268,7 @@ export default function Matriculas() {
             <label className="block text-xs font-bold text-gray-500 uppercase tracking-wider mb-1">📚 2. Plan de Estudio</label>
             <select value={filtroCodigo} onChange={(e) => { setFiltroCodigo(e.target.value); setPage(1); }} className="w-full border border-gray-300 rounded-lg p-2.5 text-sm outline-none bg-white cursor-pointer">
               <option value="">Todos los planes</option>
-              {codigosUnicos.map(cod => <option key={cod} value={cod}>Cod. {cod}</option>)}
+              {codigosUnicos.map(cod => <option key={cod} value={cod}>{etiquetaPlan(cod, estructuraColegio[String(cod)]?.nombrePlan)}</option>)}
             </select>
           </div>
           <div>
