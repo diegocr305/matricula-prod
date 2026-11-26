@@ -300,7 +300,15 @@ def planificar(S, P, R, conocidos, snap, apod_idx, cross, rbd, anio, protegido=N
             rev("SOLO_PLANILLA", k, "está en la planilla del colegio y no en SIGE: regularizar en SIGE" + (" (retirado)" if p.get("retirado") else ""), p)
     for k, r in R.items():
         if k not in S and k not in EXCLUIR_CUERPOS and not _retirada(r):
-            rev("SOLO_RGM", k, f"vigente en el RGM y ausente en SIGE ({r['estado']}); no se retira por ausencia", r)
+            pl = P.get(k)
+            if pl and pl.get("retirado") and pl.get("fecha_retiro") and not protegido:
+                # SIGE no lo tiene y la planilla del colegio lo declara retirado: se retira con esa fecha
+                ops.append({"op": "MATRICULA_RETIRO", "clave": k, "id_matricula": r["id_matricula"],
+                            "antes": {"estado": r["estado"], "fecha_retiro": r["fecha_retiro"], "motivo_retiro": r["motivo_retiro"] or None},
+                            "despues": {"estado": ESTADO_RETIRO, "fecha_retiro": pl["fecha_retiro"],
+                                        "motivo_retiro": (pl.get("motivo_retiro") or "").strip() or "No declarado por ahora, revisar SIGE"}})
+            else:
+                rev("SOLO_RGM", k, f"vigente en el RGM y ausente en SIGE ({r['estado']}); no se retira por ausencia", r)
 
     stats = {"ops": dict(Counter(o["op"] for o in ops)), "revisar": dict(Counter(x["tipo"] for x in revisar)), "protegido": protegido}
     return ops, revisar, stats
