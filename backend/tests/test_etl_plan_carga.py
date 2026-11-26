@@ -105,10 +105,11 @@ def test_alumno_nuevo_retirado_se_crea_como_retirado():
     assert d["estado"] == "Retirada" and d["motivo_retiro"] == MOTIVO_TRASLADO and d["fecha_retiro"] == dt.date(2026, 6, 1)
 
 
-def test_reactivacion_no_se_aplica_va_a_la_lista():
+def test_reactivacion_se_aplica_segun_sige():
     R = {RUT_ALU: rgm("Retirada", fecha_retiro=dt.date(2026, 5, 1), motivo_retiro="x")}
     ops, rev, _ = plan({RUT_ALU: sige()}, R=R, conocidos={RUT_ALU: 55})
-    assert not ops and tipos(rev) == ["REACTIVACION"]
+    r = de(ops, "MATRICULA_REACTIVAR")[0]
+    assert not rev and r["despues"]["estado"] == "Activa" and r["despues"]["fecha_retiro"] is None
 
 
 def test_cambio_de_curso_y_de_ensenanza_se_actualizan_al_de_sige():

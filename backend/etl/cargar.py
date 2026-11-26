@@ -237,7 +237,7 @@ def ejecutar(cur, ops, ctx):
     # --- actualizaciones de matrícula (retiro / curso / completar)
     rgm_por_mat = {r["id_matricula"]: r for r in ctx["R"].values()}
     items = []
-    for o in por["MATRICULA_RETIRO"] + por["MATRICULA_COMPLETAR"]:
+    for o in por["MATRICULA_RETIRO"] + por["MATRICULA_COMPLETAR"] + por["MATRICULA_REACTIVAR"]:
         items.append((o["id_matricula"], dict(o["antes"]), dict(o["despues"]), o["op"]))
     for o in por["MATRICULA_CURSO"]:
         a, d = dict(o["antes"]), dict(o["despues"])

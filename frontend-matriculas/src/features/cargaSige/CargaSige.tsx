@@ -5,7 +5,7 @@ import { useCargaSige } from './hooks/useCargaSige';
 import type { ColegioTrabajo, EstadoColegio, FilaRevisar } from './hooks/useCargaSige';
 
 const ACCIONES: Record<string, string> = {
-  MATRICULA_NUEVA: 'Matrículas nuevas', ESTUDIANTE_NUEVO: 'Alumnos nuevos', MATRICULA_RETIRO: 'Retiros', MATRICULA_CURSO: 'Cambios de curso',
+  MATRICULA_NUEVA: 'Matrículas nuevas', ESTUDIANTE_NUEVO: 'Alumnos nuevos', MATRICULA_RETIRO: 'Retiros', MATRICULA_REACTIVAR: 'Reactivaciones', MATRICULA_CURSO: 'Cambios de curso',
   MATRICULA_COMPLETAR: 'Matrículas completadas', ESTUDIANTE_COMPLETAR: 'Fichas de alumno completadas', APODERADO_NUEVO: 'Apoderados nuevos',
   APODERADO_VINCULAR: 'Apoderados vinculados', APODERADO_COMPLETAR: 'Apoderados completados', FICHA_NUEVA: 'Fichas de salud nuevas',
   FICHA_COMPLETAR: 'Fichas de salud completadas',

@@ -265,7 +265,17 @@ def planificar(S, P, R, conocidos, snap, apod_idx, cross, rbd, anio, protegido=N
             if despues and not protegido:
                 ops.append({"op": "MATRICULA_COMPLETAR", "clave": k, "id_matricula": r["id_matricula"], "antes": antes, "despues": despues})
         elif ret_rgm and not ret_sige:
-            rev("REACTIVACION", k, f"SIGE lo tiene vigente y el RGM lo tiene {r['estado']}; no se reactiva solo", s, r)
+            if protegido:
+                rev("REACTIVACION", k, f"SIGE lo tiene vigente y el RGM lo tiene {r['estado']}; el colegio está protegido, no se aplica", s, r)
+            else:
+                dm = _datos_matricula(s, p, anio)
+                campos = ("curso", "cod_tipo_ensenanza", "cod_grado", "letra_curso", "nivel_ensenanza", "fecha_ingreso_curso")
+                antes = {"estado": r["estado"], "fecha_retiro": r["fecha_retiro"], "motivo_retiro": r["motivo_retiro"] or None,
+                         "curso": r["curso"], "cod_tipo_ensenanza": r.get("cod_ensenanza"), "cod_grado": r.get("cod_grado"),
+                         "letra_curso": r.get("letra_curso"), "nivel_ensenanza": r.get("nivel_ensenanza"),
+                         "fecha_ingreso_curso": r.get("fecha_ingreso_curso")}
+                despues = {"estado": "Activa", "fecha_retiro": None, "motivo_retiro": None, **{c: dm[c] for c in campos}}
+                ops.append({"op": "MATRICULA_REACTIVAR", "clave": k, "id_matricula": r["id_matricula"], "antes": antes, "despues": despues})
         if not ret_sige and not ret_rgm:
             dist = (not cursos_equivalentes(s.get("curso"), s.get("cod_ensenanza"), r["curso"], r.get("cod_ensenanza"))
                     or (s.get("cod_ensenanza") and r.get("cod_ensenanza") and s["cod_ensenanza"] != r["cod_ensenanza"]))
