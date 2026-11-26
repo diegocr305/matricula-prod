@@ -89,6 +89,7 @@ CAMPOS_PLANILLA += [
     Campo("salud_medicamento", ("medicamento", "medicamentos")),
     Campo("salud_nee", ("tiene necesidades educativas especiales",),
           excluir=("documentacion", "transitoria", "permanente", "caracter")),
+    Campo("salud_nee_tipo", ("transitoria o permanente", "transitoria permanente")),
 ]
 
 # Campos que, si faltan, hacen que la planilla no sea utilizable

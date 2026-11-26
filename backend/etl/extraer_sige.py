@@ -98,7 +98,7 @@ def _leer_archivo(ruta, con_crudo=False):
             "celular": a_texto(val(fila, "celular")).strip(),
             "cod_ensenanza": int(cod_ens) if cod_ens.isdigit() else None,
             "cod_grado": a_texto(val(fila, "cod_grado")).strip(),
-            "curso": f"{desc} {letra}".strip(),
+            "curso": f"{desc} {letra}".strip(), "desc_grado": desc, "letra_curso": letra or None,
             "fecha_ingreso_curso": parsear_fecha(val(fila, "fecha_ingreso_curso")),
             "fecha_retiro": f_retiro, "retirado": f_retiro is not None,
             "rbd": a_texto(val(fila, "rbd")).strip(), "anio": a_texto(val(fila, "anio")).strip(),

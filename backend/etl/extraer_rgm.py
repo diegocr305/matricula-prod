@@ -28,7 +28,8 @@ def leer_rgm(cur, id_establecimiento, anio):
                e.fecha_nacimiento, e.domicilio, e.calle, e.numero, e.sector, e.comuna,
                m.id_matricula, m.curso, m.estado, m.cod_tipo_ensenanza, m.fecha_matricula,
                m.fecha_ingreso_curso, m.fecha_retiro, m.motivo_retiro, m.numero_correlativo,
-               a.rut_pasaporte, a.nombres, a.apellido_paterno, a.telefono, a.correo_electronico
+               a.rut_pasaporte, a.nombres, a.apellido_paterno, a.telefono, a.correo_electronico,
+               m.cod_grado, m.letra_curso, m.nivel_ensenanza
         FROM matriculas.matricula m
         JOIN matriculas.estudiante e ON e.id_estudiante = m.id_estudiante
         LEFT JOIN matriculas.apoderado a ON a.id_apoderado = e.id_apoderado_principal
@@ -52,5 +53,6 @@ def leer_rgm(cur, id_establecimiento, anio):
             "motivo_retiro": f[19] or "", "numero_correlativo": f[20],
             "apt_rut": f[21] or "", "apt_nombre": f"{f[22] or ''} {f[23] or ''}".strip(),
             "apt_telefono": f[24] or "", "apt_correo": (f[25] or "").lower(),
+            "cod_grado": f[26], "letra_curso": f[27], "nivel_ensenanza": f[28],
         }
     return salida

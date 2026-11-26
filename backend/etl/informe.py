@@ -124,6 +124,9 @@ def _markdown(ruta: Path, r: dict, ctx: dict):
         a(f"- Hoja `{ip['hoja']}`, encabezados en la fila {ip['fila_encabezado']}, filas con RUT: {ip['filas_con_run']}")
         por_metodo = Counter(v["metodo"] for v in ip["columnas"].values())
         a(f"- Columnas reconocidas: {len(ip['columnas'])} ({dict(por_metodo)})")
+        for d in ip.get("desalineados", []):
+            a(f"- **Datos corridos** en la hoja `{d['hoja']}`, bloque {'apoderado titular' if d['bloque'] == 'apt' else 'apoderado suplente'}: "
+              f"los datos están {d['desplazamiento']:+d} columna(s) respecto del encabezado (se corrigió al leer)")
         if ip["faltantes_criticos"]:
             a(f"- **Faltan columnas críticas**: {', '.join(ip['faltantes_criticos'])}")
         if ip["faltantes_opcionales"]:

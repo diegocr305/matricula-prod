@@ -58,3 +58,22 @@ reordenadas, renombradas, sin fila de bandas, con otra hoja, con filas de totale
 - **Fecha de nacimiento provisoria:** un alumno nuevo sin fecha en ninguna fuente se crea con `1900-01-01` (acción `CREAR_ALUMNO_FECHA_PENDIENTE`). La constante vive en `backend/reglas_estudiante.py` (`FECHA_NACIMIENTO_PENDIENTE`) y cuenta como dato faltante: si una fuente la trae después, el plan propone `COMPLETAR`.
 - **Varios archivos SIGE por colegio:** se combinan; de un archivo viejo solo se toman los tipos de enseñanza que ninguno más nuevo cubre.
 
+
+## Carga a la base (módulo TI) — `python -m etl.cargar`
+Diseño y decisiones: `.kiro/steering/19-modulo-carga-sige.md`. SIGE manda (alumno, curso, retiro); la planilla solo llena
+campos vacíos de la ficha (domicilio, correo, apoderados, salud). El 1520 está protegido (`plan_carga.PROTEGIDOS`).
+```
+python -m etl.cargar --rbd 14678            # SIMULACIÓN: ejecuta todo en una transacción y la deshace
+python -m etl.cargar --rbd 14678 --apply    # aplica
+python -m etl.cargar --todos --apply        # cada colegio en su propia transacción
+python -m etl.cargar --revertir 12 --apply  # deshace la carga 12
+python -m etl.purgar_crudo --apply          # borra el dato crudo vencido (año + 1)
+```
+Auditoría: `sige_carga` (una fila por carga) y `sige_carga_cambio` (antes/después de cada cambio; un trigger impide
+modificarla o borrarla). Cada UPDATE solo se aplica si la fila sigue con los valores `antes` (si alguien la editó en la
+app mientras tanto, se omite y se informa). La reversa restaura lo que nadie cambió después; los alumnos y apoderados
+creados se conservan y las matrículas creadas pasan a `Anulada`.
+Resultados: `etl/salida/<anio>/<rbd>/lista_revisar.csv` (solo planilla, solo RGM, apoderado distinto, domicilio distinto,
+retiros protegidos, reactivaciones, identidad distinta...).
+Estructura: `plan_carga.py` (lógica pura), `cargar.py` (SQL, registro, reversa), `ficha.py` (limpieza), `crudo.py`.
+Planillas con datos corridos respecto del encabezado (bloque apoderado) se realinean por el contenido.

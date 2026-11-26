@@ -86,6 +86,60 @@ def _buscar_curso_por_contenido(filas_datos, headers, usadas):
     return None
 
 
+# ---- corrimiento de columnas: algunos colegios insertan o borran celdas y los datos quedan bajo otro encabezado
+def _es_nombre(v):
+    s = a_texto(v).strip()
+    return len(s) >= 5 and " " in s and "@" not in s and not any(c.isdigit() for c in s)
+
+
+def _es_rut(v):
+    d = re.sub(r"\D", "", a_texto(v))
+    return 7 <= len(d) <= 10 and not re.search(r"[A-Za-z@]", a_texto(v).replace("K", "").replace("k", ""))
+
+
+def _es_mail(v):
+    return "@" in a_texto(v)
+
+
+def _es_tel(v):
+    return 8 <= len(re.sub(r"\D", "", a_texto(v))) <= 12 and "@" not in a_texto(v)
+
+
+BLOQUES = {
+    "apt": ("apt_nombre", "apt_rut", "apt_dv", "apt_telefono", "apt_nivel_educ", "apt_correo"),
+    "aps": ("aps_nombre", "aps_rut", "aps_dv", "aps_telefono", "aps_nivel_educ", "aps_correo"),
+}
+_CHEQUEOS = {"nombre": _es_nombre, "rut": _es_rut, "telefono": _es_tel, "correo": _es_mail}
+
+
+def _realinear_bloques(mapa, datos, informe, hoja):
+    """Si los datos de un bloque (apoderado titular / suplente) están corridos 1-2 columnas respecto de sus encabezados,
+    desplaza el bloque completo. Se decide por el CONTENIDO (nombre con espacios, RUT numérico, teléfono, correo)."""
+    muestra = [f for f in datos if f and any(c not in (None, "") for c in f)][:300]
+    if len(muestra) < 5:
+        return
+    n_cols = max(len(f) for f in muestra)
+    for bloque, campos in BLOQUES.items():
+        presentes = [c for c in campos if c in mapa]
+        chequeados = [(c, _CHEQUEOS[c.split("_", 1)[1]]) for c in presentes if c.split("_", 1)[1] in _CHEQUEOS]
+        if not chequeados:
+            continue
+
+        def puntaje(s):
+            total = 0
+            for c, fn in chequeados:
+                j = mapa[c]["indice"] + s
+                if 0 <= j < n_cols:
+                    total += sum(1 for f in muestra if j < len(f) and f[j] not in (None, "") and fn(f[j]))
+            return total / (len(muestra) * len(chequeados))
+        puntajes = {s: puntaje(s) for s in (-2, -1, 0, 1, 2)}
+        mejor = max(puntajes, key=puntajes.get)
+        if mejor != 0 and puntajes[mejor] >= 0.25 and puntajes[mejor] > puntajes[0] + 0.15:
+            for c in presentes:
+                mapa[c] = dict(mapa[c], indice=mapa[c]["indice"] + mejor, metodo=f"corrido {mejor:+d}")
+            informe.setdefault("desalineados", []).append({"hoja": hoja.strip(), "bloque": bloque, "desplazamiento": mejor})
+
+
 def _hojas_candidatas(wb):
     """Todas las hojas con una fila de encabezados reconocible (los colegios pueden tener una hoja por nivel:
     pre-básica, básica, media). -> [(titulo, filas, deteccion)] en el orden del libro."""
@@ -160,6 +214,7 @@ def _procesar_hoja(titulo, filas, det, registros, vistos, crudo, con_crudo, info
         j = _buscar_curso_por_contenido(datos, headers, usadas)
         if j is not None:
             mapa["curso"] = {"indice": j, "encabezado": str(headers[j] or "(sin encabezado)"), "metodo": "contenido"}
+    _realinear_bloques(mapa, datos, informe, titulo)
     if informe["fila_encabezado"] is None:                # la primera hoja leída describe la estructura en el informe
         informe["fila_encabezado"] = i_enc + 1
         informe["columnas"] = mapa
@@ -242,7 +297,7 @@ def _registro(fila, val, rut, nro_fila_excel, informe):
         "domicilio": " ".join(x for x in (calle, numero, sector, comuna) if x),
         "tipo_ensenanza_cod": int(m.group(1)) if m else None,
         "curso": _texto(val(fila, "curso")),
-        "sede": _texto(val(fila, "sede")),
+        "sede": _texto(val(fila, "sede")), "correo_estudiante": _texto(val(fila, "correo_estudiante")).lower(),
         "n_matricula_planilla": _texto(val(fila, "n_matricula")),   # contador de filas; solo informativo
         "fecha_matricula": fecha("fecha_matricula"),
         "retirado": retirado, "fecha_retiro": f_retiro,
