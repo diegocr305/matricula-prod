@@ -35,7 +35,8 @@ def leer_snapshot(cur, conocidos, claves):
     if ap_ids:
         cur.execute("SELECT id_apoderado, rut_pasaporte, telefono, correo_electronico FROM matriculas.apoderado WHERE id_apoderado = ANY(%s)",
                     (list(ap_ids),))
-        aps = {i: {"id": i, "clave": clave_apoderado_guardado(r), "telefono": t, "correo_electronico": m} for i, r, t, m in cur.fetchall()}
+        aps = {i: {"id": i, "rut": r, "clave": clave_apoderado_guardado(r), "pendiente": str(r).startswith("PEND-"),
+                   "telefono": t, "correo_electronico": m} for i, r, t, m in cur.fetchall()}
     snap = {}
     for f in filas:
         f["principal"], f["suplente"] = aps.get(f["id_ap"]), aps.get(f["id_as"])

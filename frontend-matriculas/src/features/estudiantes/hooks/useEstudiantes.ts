@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import { useOutletContext, useNavigate } from 'react-router-dom';
 import { API_BASE_URL } from '../../../config/api';
+import { rutParaEditar } from '../../../utils/rutPendiente';
 import { coincideBusqueda } from '../../../utils/search';
 import { useToast } from '../../../components/Toast';
 import { PARENTESCO_REQUIERE_DOCUMENTO, validarParentesco } from '../../../config/parentescos';
@@ -443,7 +444,7 @@ export const useEstudiantes = () => {
         correo_institucional: datos.personal?.correo_institucional || '',
         
         // Titular
-        rut_apoderado: datos.apoderado?.rut && datos.apoderado.rut !== 'Sin registrar' ? datos.apoderado.rut : '',
+        rut_apoderado: datos.apoderado?.rut && datos.apoderado.rut !== 'Sin registrar' ? rutParaEditar(datos.apoderado.rut) : '',
         nombres_apoderado: nomAp,
         apellido_paterno_apoderado: patAp,
         apellido_materno_apoderado: matAp,

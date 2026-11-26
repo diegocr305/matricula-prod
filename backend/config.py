@@ -87,3 +87,10 @@ STORAGE_LOCAL_DIR = os.getenv("STORAGE_LOCAL_DIR", str(BASE_DIR / "uploads"))
 MAX_FILE_SIZE_BYTES = int(os.getenv("MAX_FILE_SIZE_BYTES", str(5 * 1024 * 1024)))
 MAX_FILE_SIZE_MB = int(MAX_FILE_SIZE_BYTES / (1024 * 1024))
 
+
+
+# --- Módulo de carga SIGE (solo TI) ---
+# Correos autorizados (separados por coma). Por defecto solo el encargado de la base de datos.
+CARGA_SIGE_USUARIOS = {e.strip().lower() for e in os.getenv("CARGA_SIGE_USUARIOS", "diego.cabrera@slepvalparaiso.cl").split(",") if e.strip()}
+# Carpeta temporal de los archivos subidos (se borran a las 48 h). Vacío = carpeta temporal del sistema.
+CARGA_SIGE_DIR = os.getenv("CARGA_SIGE_DIR", "")

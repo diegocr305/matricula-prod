@@ -7,7 +7,7 @@ from database import get_db_pool, close_db_pool
 
 # Importamos los enrutadores que acabamos de crear
 from routers import auth, dashboard, estudiantes, matriculas, reportes, documentos
-from routers import establecimientos, asistencia
+from routers import establecimientos, asistencia, carga_sige
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
@@ -36,6 +36,7 @@ app.include_router(establecimientos.router)
 app.include_router(reportes.router)
 app.include_router(documentos.router)
 app.include_router(asistencia.router)
+app.include_router(carga_sige.router)
 
 @app.get("/")
 def estado_servidor():

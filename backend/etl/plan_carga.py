@@ -70,32 +70,21 @@ def _datos_matricula(s, p, anio, motivo=None):
     }
 
 
-def _apoderado_planilla(p, pref):
-    if not p:
+def _apoderado_planilla(p, pref, k=None):
+    """Apoderado de la planilla. Sin RUT usable: identificador provisorio PEND-<alumno>-T/S (el colegio lo confirma después)."""
+    if not p or not fch.nombre_valido(p.get(f"{pref}_nombre")):
         return None
     nombre = p.get(f"{pref}_nombre")
     r = fch.rut_apoderado(p.get(f"{pref}_rut"))
-    if not r or not fch.nombre_valido(nombre):
-        return None
+    pendiente = r is None
+    if pendiente:
+        if not k:
+            return None
+        rut = fch.rut_pendiente(k, "principal" if pref == "apt" else "suplente")
+        r = {"rut": rut, "clave": rut, "provisorio": False}
     nom, pat, mat = fch.separar_nombre(nombre)
-    return {"rut": r["rut"], "clave": r["clave"], "nombres": nom, "apellido_paterno": pat, "apellido_materno": mat,
+    return {"rut": r["rut"], "clave": r["clave"], "pendiente": pendiente, "provisorio": r.get("provisorio", False), "nombres": nom, "apellido_paterno": pat, "apellido_materno": mat,
             "telefono": fch.telefono(p.get(f"{pref}_telefono")), "correo_electronico": fch.correo(p.get(f"{pref}_correo"))}
-
-
-_STOP_CALLE = {"calle", "pasaje", "psje", "avenida", "av", "de", "la", "el", "los", "las", "del", "y", "camino", "cerro", "pje"}
-
-
-def _domicilio_compatible(dom_actual, p) -> bool:
-    """¿El domicilio ya guardado habla de la misma dirección que la planilla? (mismo número y calle parecida).
-    Evita dejar la ficha inconsistente: domicilio de SIGE en una calle y columnas estructuradas en otra."""
-    if fch.texto_vacio(dom_actual):
-        return True
-    actual = normalizar_nombre(dom_actual).split()
-    num = "".join(c for c in str(p.get("numero") or "") if c.isdigit())
-    if num and num not in actual:
-        return False
-    calle = [t for t in normalizar_nombre(p.get("calle")).split() if t not in _STOP_CALLE and len(t) > 1]
-    return not calle or sum(1 for t in calle if t in actual) * 2 >= len(calle)
 
 
 def _completar_apoderado(ops, ex, ap, hechos):
@@ -121,7 +110,7 @@ def planificar(S, P, R, conocidos, snap, apod_idx, cross, rbd, anio, protegido=N
     """
     protegido = (str(rbd) in PROTEGIDOS) if protegido is None else protegido
     ops, revisar = [], []
-    apod_nuevos, hechos = {}, set()
+    apod_nuevos, hechos, confirmados = {}, set(), set()
     dup = dup or {}
 
     def rev(tipo, k, detalle, *regs):
@@ -130,18 +119,16 @@ def planificar(S, P, R, conocidos, snap, apod_idx, cross, rbd, anio, protegido=N
 
     def apoderados_y_ficha(k, s, p, sn, id_est, dom_actual):
         for rol, pref in (("principal", "apt"), ("suplente", "aps")):
-            ap = _apoderado_planilla(p, pref)
+            ap = _apoderado_planilla(p, pref, k)
             if not ap:
-                if p and fch.nombre_valido(p.get(f"{pref}_nombre")) and not fch.rut_apoderado(p.get(f"{pref}_rut")):
-                    rev("APODERADO_SIN_RUT", k, f"{pref}: '{p.get(f'{pref}_nombre')}' sin RUT válido; no se puede crear", s, p)
                 continue
             if rol == "suplente":
-                tit = _apoderado_planilla(p, "apt")
+                tit = _apoderado_planilla(p, "apt", k)
                 if tit and tit["clave"] == ap["clave"]:
                     continue
             actual = (sn or {}).get(rol)
             if actual is None:
-                ex = apod_idx.get(ap["clave"])
+                ex = None if ap["pendiente"] else apod_idx.get(ap["clave"])
                 if ex:
                     ops.append({"op": "APODERADO_VINCULAR", "clave": k, "id_estudiante": id_est, "rol": rol, "id_apoderado": ex["id"]})
                     _completar_apoderado(ops, ex, ap, hechos)
@@ -149,7 +136,22 @@ def planificar(S, P, R, conocidos, snap, apod_idx, cross, rbd, anio, protegido=N
                     if ap["clave"] not in apod_nuevos:
                         apod_nuevos[ap["clave"]] = dict(ap, domicilio=dom_actual or "Sin registro")
                         ops.append({"op": "APODERADO_NUEVO", "clave_apod": ap["clave"], "datos": apod_nuevos[ap["clave"]]})
+                        if ap["pendiente"]:
+                            rev("APODERADO_RUT_PENDIENTE", k, f"{rol}: {ap['nombres']} {ap['apellido_paterno']} sin RUT en la planilla; "
+                                f"se creó con el identificador provisorio {ap['rut']}: el colegio debe confirmarlo", s, p)
+                        elif ap["provisorio"]:
+                            rev("RUT_PROVISORIO", k, f"{rol}: {ap['nombres']} {ap['apellido_paterno']} con número {ap['rut']} que no es RUN: "
+                                "se guardó como provisorio (IPA); confirmar", s, p)
                     ops.append({"op": "APODERADO_VINCULAR", "clave": k, "id_estudiante": id_est, "rol": rol, "clave_apod": ap["clave"]})
+            elif ap["pendiente"]:
+                continue                     # la planilla no trae RUT: no hay nada que comparar con el apoderado guardado
+            elif actual.get("pendiente"):    # el RGM tiene un identificador provisorio y ahora la planilla trae el RUT real
+                if ap["clave"] in apod_idx or ap["rut"] in confirmados:
+                    rev("APODERADO_DISTINTO", k, f"{rol}: el RUT {ap['rut']} ya pertenece a otro apoderado; se deja el provisorio", s, p)
+                else:
+                    confirmados.add(ap["rut"])
+                    ops.append({"op": "APODERADO_COMPLETAR", "id_apoderado": actual["id"],
+                                "antes": {"rut_pasaporte": actual["rut"]}, "despues": {"rut_pasaporte": ap["rut"]}})
             elif actual["clave"] == ap["clave"]:
                 _completar_apoderado(ops, actual, ap, hechos)
             else:
@@ -171,12 +173,10 @@ def planificar(S, P, R, conocidos, snap, apod_idx, cross, rbd, anio, protegido=N
         def llenar(col, valor, vacio):
             if valor and vacio(sn.get(col)):
                 antes[col], despues[col] = sn.get(col), valor
-        if p and not _domicilio_compatible(sn.get("domicilio"), p) and any(fch.texto_vacio(sn.get(c)) for c in ("calle", "numero", "sector", "comuna")):
-            rev("DOMICILIO_DISTINTO", k, f"RGM '{sn.get('domicilio')}' / planilla '{fch.domicilio(*[p.get(c) for c in ('calle', 'numero', 'sector', 'comuna')])}': "
-                "no se completa la dirección estructurada hasta decidir cuál es la correcta", s, p)
-        else:
-            for col in ("calle", "numero", "sector", "comuna"):
-                llenar(col, (p or {}).get(col), fch.texto_vacio)
+        # El domicilio se guarda TAL CUAL viene (no está estructurado; se depura después en la matrícula): no se compara
+        # ni se pisa uno existente; las columnas calle/número/sector/comuna se llenan desde la planilla si están vacías.
+        for col in ("calle", "numero", "sector", "comuna"):
+            llenar(col, (p or {}).get(col), fch.texto_vacio)
         dom = fch.domicilio(*[(p or {}).get(c) for c in ("calle", "numero", "sector", "comuna")]) if p else ""
         if not dom and s.get("direccion"):
             dom = f"{s['direccion']} {s.get('comuna') or ''}".strip()

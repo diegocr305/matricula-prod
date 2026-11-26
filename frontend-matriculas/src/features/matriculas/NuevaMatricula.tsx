@@ -1,6 +1,7 @@
 import { etiquetaPlan } from '../../config/ensenanza';
 // NuevaMatricula.tsx
 import React from 'react';
+import { mostrarRutApoderado } from '../../utils/rutPendiente';
 import { Search, UserCheck, AlertCircle, CheckCircle, Download, Mail, ArrowRight, ChevronRight, ChevronLeft, AlertTriangle, Calendar, Edit3, Loader2, Globe, Building2 } from 'lucide-react';
 import { useNuevaMatricula } from './hooks/useNuevaMatricula';
 import Stepper from '../../components/Stepper';
@@ -49,7 +50,7 @@ export default function NuevaMatricula() {
       rutEstudiante: estudiante?.run || estudiante?.run_ipe || 'SIN REGISTRO',
       curso: formulario.cursoSeleccionado || 'Sin Asignar',
       apoderado: (apoderadoInfo.nombre || apoderadoInfo.nombres || 'APODERADO NO REGISTRADO').toUpperCase(),
-      rutApoderado: apoderadoInfo.rut || apoderadoInfo.rut_pasaporte || 'SIN RUT',
+      rutApoderado: mostrarRutApoderado(apoderadoInfo.rut || apoderadoInfo.rut_pasaporte) || 'SIN RUT',
       relacion: (apoderadoInfo.relacion || apoderadoInfo.relacion_estudiante || 'APODERADO/A').toUpperCase(),
       domicilio: estudiante?.domicilio || 'Sin registro',
       colegio: colegioObj ? colegioObj.nombre.toUpperCase() : 'ESTABLECIMIENTO EDUCACIONAL',

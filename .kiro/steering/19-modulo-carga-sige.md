@@ -43,3 +43,10 @@ Paso 2 = endpoints; paso 3 = pantalla. Hasta la interoperabilidad con SIGE, los 
 - Fecha de nacimiento pendiente en la app: mostrar "Pendiente", bloquear certificados y permitir editarla.
 - Nacionalidad de la planilla (gentilicio) -> `pais_origen`: requiere mapa gentilicio -> país.
 - Reclasificar motivo de los 1.525 retiros 2026 históricos que quedaron `Inactiva` sin motivo.
+
+## Decisiones etapa UI (nov 2026)
+- Domicilio de planilla tal cual; estructurados solo si vacios.
+- Apoderado sin RUT: rut_pasaporte = PEND-<RUT alumno>-T|S; numero no-RUN se guarda como provisorio; RUT real posterior = APODERADO_COMPLETAR.
+- Pantalla /carga-sige: solo CARGA_SIGE_USUARIOS con rol SLEP; un trabajo a la vez; 15 MB/archivo; trabajos se borran a las 48 h.
+- Aplicar varios colegios solo tras 3 aplicados. RBD 1520 protegido.
+- Despliegue: DESPLIEGUE_CARGA_SIGE.md.

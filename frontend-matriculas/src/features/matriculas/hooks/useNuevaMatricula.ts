@@ -1,5 +1,6 @@
 // hooks/useNuevaMatricula.ts
 import React, { useState, useEffect, useMemo } from 'react';
+import { rutParaEditar } from '../../../utils/rutPendiente';
 import { useNavigate, useLocation, useOutletContext } from 'react-router-dom';
 import { API_BASE_URL } from '../../../config/api';
 import { coincideBusqueda } from '../../../utils/search';
@@ -649,7 +650,7 @@ export const useNuevaMatricula = () => {
     }
 
     const domEst = personal.domicilio && personal.domicilio !== 'Sin registrar' && personal.domicilio !== 'Sin registro' ? personal.domicilio : '';
-    const rutAp = apoderado.rut || apoderado.rut_pasaporte || '';
+    const rutAp = rutParaEditar(apoderado.rut || apoderado.rut_pasaporte || '');
     const telAp = apoderado.telefono && apoderado.telefono !== '-' ? apoderado.telefono : '';
     const corAp = apoderado.correo || apoderado.correo_electronico || '';
     const domAp = apoderado.domicilio && apoderado.domicilio !== 'Sin registrar' && apoderado.domicilio !== 'Sin registro' ? apoderado.domicilio : '';
@@ -674,7 +675,7 @@ export const useNuevaMatricula = () => {
     }
 
     const tieneSup = Boolean(datos.apoderado_suplente && (datos.apoderado_suplente.rut || datos.apoderado_suplente.rut_pasaporte));
-    const rutSup = datos.apoderado_suplente?.rut || datos.apoderado_suplente?.rut_pasaporte || '';
+    const rutSup = rutParaEditar(datos.apoderado_suplente?.rut || datos.apoderado_suplente?.rut_pasaporte || '');
     const telSup = datos.apoderado_suplente?.telefono && datos.apoderado_suplente.telefono !== '-' ? datos.apoderado_suplente.telefono : '';
     const corSup = datos.apoderado_suplente?.correo && datos.apoderado_suplente.correo !== '-' ? datos.apoderado_suplente.correo : '';
     const domSup = datos.apoderado_suplente?.domicilio || '';

@@ -41,7 +41,7 @@ COL_TIPOS = {
     "cod_grado": "int", "letra_curso": "varchar", "nivel_ensenanza": "varchar", "fecha_ingreso_curso": "date",
     "numero_correlativo": "int", "domicilio": "varchar", "calle": "varchar", "numero": "varchar", "sector": "varchar",
     "comuna": "varchar", "correo_personal": "varchar", "fecha_nacimiento": "date", "sexo": "varchar",
-    "id_apoderado_principal": "int", "id_apoderado_suplente": "int", "correo_institucional": "varchar", "telefono": "varchar", "correo_electronico": "varchar",
+    "id_apoderado_principal": "int", "id_apoderado_suplente": "int", "correo_institucional": "varchar", "rut_pasaporte": "varchar", "telefono": "varchar", "correo_electronico": "varchar",
     "sistema_salud": "varchar", "letra_fonasa": "varchar", "cesfam": "varchar", "centro_emergencia": "varchar", "alergias": "text",
     "diagnostico_medico": "varchar", "medico_tratante": "varchar", "medicamento": "text", "nee": "varchar", "nee_tipo": "varchar",
 }
@@ -412,8 +412,12 @@ def procesar_colegio(rbd, anio, base, correo, aplicar, cross_sige=None, salida=N
             conn.close()
     if salida:
         escribir_lista_revisar(salida / str(anio) / str(rbd), revisar)
+    info = {"alumnos_sige": len(S), "alumnos_planilla": len(P), "en_rgm": len(R), "retirados_sige": sum(1 for s in S.values() if s["retirado"]),
+            "planilla_utilizable": bool(inf_p.get("utilizable")), "desalineados": inf_p.get("desalineados", []),
+            "hojas_planilla": [h["hoja"] for h in inf_p.get("hojas", []) if h.get("alumnos_nuevos")],
+            "archivos_sige": [{"archivo": a["archivo"], "filas": a["filas"], "codigos": a["codigos"], "usado": a["usado"]} for a in inf_s.get("archivos", [])]}
     return {"rbd": rbd, "nombre": nombre_est, "id_carga": id_carga if (aplicar or conn_externa is not None) else None, "aplicado": aplicar, "stats": stats,
-            "res": dict(res), "cambios": len(reg.cambios), "crudo": crudo, "avisos": avisos + inf_s.get("avisos", []),
+            "res": dict(res), "cambios": len(reg.cambios), "crudo": crudo, "avisos": avisos + inf_s.get("avisos", []), "info": info,
             "seg": round(time.time() - inicio, 1)}
 
 

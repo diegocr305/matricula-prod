@@ -145,11 +145,46 @@ def test_la_ficha_solo_llena_vacios_y_nunca_pisa():
     assert d == {"numero": "123", "sector": "Cerro Alegre", "comuna": "Valparaíso"}     # no toca calle, correo, sexo ni domicilio
 
 
-def test_direccion_estructurada_no_se_llena_si_contradice_el_domicilio_guardado():
-    sn = snap(domicilio="Av Siempre Viva 742 Valparaíso")
+def test_domicilio_se_guarda_tal_cual_sin_comparar_ni_pisar():
+    sn = snap(domicilio="Av Siempre Viva 742 Valparaíso")           # no coincide con la planilla: da igual
     ops, rev, _ = plan({RUT_ALU: sige()}, {RUT_ALU: planilla()}, R={RUT_ALU: rgm()}, conocidos={RUT_ALU: 55}, sn={RUT_ALU: sn})
-    assert "DOMICILIO_DISTINTO" in tipos(rev)
-    assert not any(c in (de(ops, "ESTUDIANTE_COMPLETAR") or [{"despues": {}}])[0]["despues"] for c in ("calle", "numero", "comuna"))
+    d = de(ops, "ESTUDIANTE_COMPLETAR")[0]["despues"]
+    assert d["calle"] == "Calle Falsa" and d["numero"] == "123" and "domicilio" not in d      # estructuradas sí; el domicilio existente no se pisa
+    assert "DOMICILIO_DISTINTO" not in tipos(rev)
+
+
+def test_alumno_sin_domicilio_toma_el_de_la_planilla_y_si_no_el_de_sige():
+    ops, _, _ = plan({RUT_ALU: sige()}, {RUT_ALU: planilla(calle="", numero="", sector="", comuna="")})
+    assert de(ops, "ESTUDIANTE_NUEVO")[0]["datos"]["domicilio"] == "Calle Falsa 123 Valparaíso"          # el de SIGE tal cual
+    ops, _, _ = plan({RUT_ALU: sige()}, {RUT_ALU: planilla()})
+    assert de(ops, "ESTUDIANTE_NUEVO")[0]["datos"]["domicilio"] == "Calle Falsa 123, Cerro Alegre, Valparaíso"
+
+
+def test_apoderado_sin_rut_se_crea_con_identificador_pendiente():
+    ops, rev, _ = plan({RUT_ALU: sige()}, {RUT_ALU: planilla(apt_rut="")})
+    apo = de(ops, "APODERADO_NUEVO")[0]["datos"]
+    assert apo["rut"] == f"PEND-{RUT_ALU}-T" and apo["nombres"] == "Mama" and apo["apellido_paterno"] == "Prueba" and apo["telefono"] == "911111111"
+    assert de(ops, "APODERADO_VINCULAR")[0]["rol"] == "principal" and tipos(rev) == ["APODERADO_RUT_PENDIENTE"]
+    assert len(apo["rut"]) <= 20
+
+
+def test_numero_que_no_es_run_se_guarda_como_provisorio_tal_cual():
+    ops, rev, _ = plan({RUT_ALU: sige()}, {RUT_ALU: planilla(apt_rut="555123456")})
+    assert de(ops, "APODERADO_NUEVO")[0]["datos"]["rut"] == "555123456" and tipos(rev) == ["RUT_PROVISORIO"]
+    ops, rev, _ = plan({RUT_ALU: sige()}, {RUT_ALU: planilla(apt_rut="1008135254")})      # IPE/IPA oficial: no es provisorio
+    assert de(ops, "APODERADO_NUEVO")[0]["datos"]["rut"] == "1008135254" and tipos(rev) == []
+
+
+def test_rut_pendiente_se_confirma_cuando_la_planilla_trae_el_rut_real():
+    pend = {"id": 40, "rut": f"PEND-{RUT_ALU}-T", "clave": "x", "pendiente": True, "telefono": None, "correo_electronico": None}
+    ops, _, _ = plan({RUT_ALU: sige()}, {RUT_ALU: planilla()}, R={RUT_ALU: rgm()}, conocidos={RUT_ALU: 55},
+                     sn={RUT_ALU: snap(principal=pend, calle="x", numero="1", sector="y", comuna="z", correo_personal="a@b.cl")})
+    c = de(ops, "APODERADO_COMPLETAR")[0]
+    assert c["id_apoderado"] == 40 and c["despues"] == {"rut_pasaporte": f"{RUT_APO}-{dv_rut(RUT_APO)}"} and c["antes"] == {"rut_pasaporte": pend["rut"]}
+    # si la planilla sigue sin RUT, no hay nada que comparar ni que avisar
+    ops, rev, _ = plan({RUT_ALU: sige()}, {RUT_ALU: planilla(apt_rut="")}, R={RUT_ALU: rgm()}, conocidos={RUT_ALU: 55},
+                       sn={RUT_ALU: snap(principal=pend, calle="x", numero="1", sector="y", comuna="z", correo_personal="a@b.cl")})
+    assert not de(ops, "APODERADO_COMPLETAR") and tipos(rev) == []
 
 
 def test_correo_institucional_va_a_su_columna_y_el_sexo_f_m_no_se_cambia():
@@ -178,11 +213,6 @@ def test_apoderado_distinto_al_del_rgm_va_a_la_lista_y_suplente_igual_al_titular
     P = planilla(aps_nombre="Mama Prueba Uno", aps_rut=RUT_APO)
     ops, _, _ = plan({RUT_ALU: sige()}, {RUT_ALU: P})
     assert [o["rol"] for o in de(ops, "APODERADO_VINCULAR")] == ["principal"]
-
-
-def test_apoderado_sin_rut_no_se_crea_y_queda_en_la_lista():
-    ops, rev, _ = plan({RUT_ALU: sige()}, {RUT_ALU: planilla(apt_rut="")})
-    assert not de(ops, "APODERADO_NUEVO") and tipos(rev) == ["APODERADO_SIN_RUT"]
 
 
 def test_ficha_existente_solo_completa_campos_vacios():

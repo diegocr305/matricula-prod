@@ -11,6 +11,7 @@ import CuestionarioRetiro from '../features/matriculas/CuestionarioRetiro';
 import Verificador from '../features/documentos/Verificador';
 import Auditoria from '../features/auditoria/Auditoria';
 import PanelAsistencia from '../features/asistencia/PanelAsistencia';
+import CargaSige from '../features/cargaSige/CargaSige';
 import Layout from '../components/Layout';
 import EncuestaCambioCurso from '../features/matriculas/CuestionarioCambio';
 import PortalFirmaApoderado from '../features/matriculas/PortalFirmaAPoderado';
@@ -99,6 +100,8 @@ export default function App() {
           <Route path="estudiantes" element={<Estudiantes />} />
           <Route path="asistencia" element={<RutaPorRol pestana="asistencia"><PanelAsistencia /></RutaPorRol>} />
           <Route path="auditoria" element={<RutaPorRol pestana="auditoria"><Auditoria /></RutaPorRol>} />
+          {/* Módulo exclusivo de TI: el servidor valida el permiso (lista de correos autorizados) */}
+          <Route path="carga-sige" element={<CargaSige />} />
           
         </Route>
 

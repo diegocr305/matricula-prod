@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { mostrarRutApoderado } from '../../../utils/rutPendiente';
 import { 
   X, AlertCircle, Calendar, User, Mail, Phone, ArrowRight, 
   ClipboardList, Building2, CheckCircle2, ShieldAlert, FileText, Loader2
@@ -317,7 +318,7 @@ export default function ModalDetalleMotivo({
                       <div className="flex items-center gap-1.5">
                         <User size={13} className="text-gray-400 shrink-0" />
                         <span className="font-bold text-gray-900">{datos.apoderado.nombre_completo}</span>
-                        <span className="text-gray-500 font-mono">({datos.apoderado.rut})</span>
+                        <span className="text-gray-500 font-mono">({mostrarRutApoderado(datos.apoderado.rut)})</span>
                       </div>
                       <div className="flex items-center gap-1.5">
                         <Mail size={13} className="text-gray-400 shrink-0" />
@@ -412,7 +413,7 @@ export default function ModalDetalleMotivo({
                       <div className="flex items-center gap-1.5">
                         <User size={13} className="text-gray-400 shrink-0" />
                         <span className="font-bold text-gray-900">{datos.apoderado.nombre_completo}</span>
-                        <span className="text-gray-500 font-mono">({datos.apoderado.rut})</span>
+                        <span className="text-gray-500 font-mono">({mostrarRutApoderado(datos.apoderado.rut)})</span>
                       </div>
                       <div className="flex items-center gap-1.5">
                         <Mail size={13} className="text-gray-400 shrink-0" />

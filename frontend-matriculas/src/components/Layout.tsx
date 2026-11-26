@@ -1,8 +1,9 @@
 import React from 'react';
 import { Outlet, Link } from 'react-router-dom';
-import { Home, FolderOpen, Users, LogOut, Activity, PieChart, CalendarCheck} from 'lucide-react';
+import { Home, FolderOpen, Users, LogOut, Activity, PieChart, CalendarCheck, UploadCloud } from 'lucide-react';
 import { useLayout } from './hooks/useLayout';
 import Footer from './Footer';
+import { usePermisoCargaSige } from '../features/cargaSige/hooks/usePermisoCargaSige';
 
 export default function Layout() {
   const {
@@ -19,6 +20,7 @@ export default function Layout() {
     isActive,
     colegioActual
   } = useLayout();
+  const puedeVerCargaSige = usePermisoCargaSige();
 
   return (
     <div className="flex flex-col h-screen bg-[#EDF0F5] font-['Museo_Sans',_sans-serif]">
@@ -70,6 +72,11 @@ export default function Layout() {
             {puedeVerAuditoria && (
               <Link to="/auditoria" className={`flex items-center gap-2 px-4 py-2 rounded-md transition-all text-sm font-medium ${isActive('/auditoria') ? 'bg-[#006BB9] text-white shadow-inner border-b-2 border-[#FF1D3D]' : 'text-blue-200 hover:bg-[#006BB9] hover:text-white border-b-2 border-transparent'}`}>
                <Activity size={18} /> Trazabilidad & Auditoría
+              </Link>
+            )}
+            {puedeVerCargaSige && (
+              <Link to="/carga-sige" className={`flex items-center gap-2 px-4 py-2 rounded-md transition-all text-sm font-medium ${isActive('/carga-sige') ? 'bg-[#006BB9] text-white shadow-inner border-b-2 border-[#FF1D3D]' : 'text-blue-200 hover:bg-[#006BB9] hover:text-white border-b-2 border-transparent'}`}>
+                <UploadCloud size={18} /> Carga SIGE
               </Link>
             )}
           </nav>

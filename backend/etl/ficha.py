@@ -55,15 +55,26 @@ def separar_nombre(nombre_completo):
 
 def rut_apoderado(cuerpo):
     """cuerpo -> {'rut': como se guarda, 'clave': para comparar} o None si no es un RUN/IPA plausible.
-    La clave es el cuerpo SIN dígito verificador: un DV mal digitado no convierte al mismo apoderado en otro."""
+    La clave es el cuerpo SIN dígito verificador: un DV mal digitado no convierte al mismo apoderado en otro.
+    Un número que no es RUN ni IPE (p. ej. numeración temporal de 9 dígitos) se guarda tal cual como PROVISORIO."""
     c = re.sub(r"\D", "", a_texto(cuerpo))
     if not c:
         return None
     if es_ipe(c):
-        return {"rut": c, "clave": c[:-1]}
-    if not (1_000_000 <= int(c) <= 99_999_999):
-        return None
-    return {"rut": f"{c}-{dv_rut(c)}", "clave": c}
+        return {"rut": c, "clave": c[:-1], "provisorio": False}
+    if 1_000_000 <= int(c) <= 99_999_999:
+        return {"rut": f"{c}-{dv_rut(c)}", "clave": c, "provisorio": False}
+    if 5 <= len(c) <= 15:
+        return {"rut": c, "clave": c[:-1], "provisorio": True}
+    return None
+
+
+PREFIJO_PENDIENTE = "PEND-"
+
+
+def rut_pendiente(cuerpo_alumno, rol) -> str:
+    """Identificador provisorio de un apoderado cuya planilla no trae RUT: PEND-<RUT alumno>-T (titular) o -S (suplente)."""
+    return f"{PREFIJO_PENDIENTE}{cuerpo_alumno}-{'T' if rol == 'principal' else 'S'}"
 
 
 def clave_apoderado_guardado(rut_pasaporte) -> str:
