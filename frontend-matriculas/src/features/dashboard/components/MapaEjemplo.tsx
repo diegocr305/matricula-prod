@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+﻿import { useEffect, useState } from 'react';
 import { MapContainer, TileLayer, CircleMarker, Popup } from 'react-leaflet';
 import { MapPin, Loader2, Info } from 'lucide-react';
 import 'leaflet/dist/leaflet.css';
@@ -15,7 +15,7 @@ interface PuntoGeo {
 // Centro aproximado de Valparaíso
 const CENTRO_VALPO: [number, number] = [-33.045, -71.62];
 
-export default function MapaEjemplo({ anio }: { anio?: string }) {
+export default function MapaEjemplo({ anio, establecimientoId }: { anio?: string; establecimientoId?: string }) {
   const [puntos, setPuntos] = useState<PuntoGeo[]>([]);
   const [colegio, setColegio] = useState('');
   const [conCoords, setConCoords] = useState(0);
@@ -33,6 +33,7 @@ export default function MapaEjemplo({ anio }: { anio?: string }) {
       try {
         const params = new URLSearchParams();
         if (anio) params.append('anio', anio);
+        if (establecimientoId) params.append('establecimiento_id', establecimientoId);
         // Lee las coordenadas YA guardadas en la base (las calcula por detrás el
         // worker geocodificar_pendientes.py). No se geocodifica en el navegador:
         // es instantáneo y no depende del límite de OpenStreetMap.
@@ -53,7 +54,7 @@ export default function MapaEjemplo({ anio }: { anio?: string }) {
     })();
 
     return () => { cancelado = true; };
-  }, [anio]);
+  }, [anio, establecimientoId]);
 
   return (
     <div className="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">

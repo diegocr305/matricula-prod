@@ -1,11 +1,14 @@
-import React, { useState, useMemo } from 'react';
+﻿import React, { useState, useMemo } from 'react';
 import { Users, UserMinus, GraduationCap, ChevronDown, ChevronUp, BarChart3, ChevronRight, AlertTriangle, FileSignature, ClipboardCheck } from 'lucide-react';
+import { useOutletContext } from 'react-router-dom';
+import { useOutletContext } from 'react-router-dom';
 import { useInicio2 } from './hooks/useInicio2';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Cell } from 'recharts';
 import SemaforoCalidad from './components/SemaforoCalidad';
 import MapaEjemplo from './components/MapaEjemplo';
 
 export default function Inicio() {
+  const { colegioSeleccionado } = useOutletContext<{ colegioSeleccionado: string }>();
   const {
     estadisticas,
     cargando,
@@ -500,7 +503,7 @@ export default function Inicio() {
 
           {/* Semáforo de calidad del dato + Mapa de georreferenciación */}
           <SemaforoCalidad anio={anioSeleccionado} />
-          <MapaEjemplo anio={anioSeleccionado} />
+          <MapaEjemplo anio={anioSeleccionado} establecimientoId={colegioSeleccionado} />
         </>
       )}
     </div>
