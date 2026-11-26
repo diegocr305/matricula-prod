@@ -4,6 +4,7 @@ import { API_BASE_URL } from '../../../config/api';
 
 export const useInicio2 = () => {
   const [estadisticas, setEstadisticas] = useState({
+    ultima_actualizacion: null as string | null,
     anios_disponibles: [] as number[],
     total_activos: 0,
     total_inactivos: 0,    // 🌟 El total general de retiros

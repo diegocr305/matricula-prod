@@ -219,7 +219,9 @@ export default function Inicio() {
             <span>
               Datos oficiales de matrícula (SIGE).
               {estadisticas?.ultima_actualizacion
-                ? ` Última actualización: ${new Date(estadisticas.ultima_actualizacion).toLocaleString(
+                ? ` Última actualización: ${new Date(estadisticas.ultima_actualizacion).toLocaleString('es-CL', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' })}`
+                : ''}
+            </span>
           </div>
         </div>
 
