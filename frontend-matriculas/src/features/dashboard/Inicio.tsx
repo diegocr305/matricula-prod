@@ -1,10 +1,11 @@
 import React, { useState, useMemo } from 'react';
-import { Users, UserMinus, GraduationCap, ChevronDown, ChevronUp, BarChart3, ChevronRight, AlertTriangle, FileSignature, ClipboardCheck } from 'lucide-react';
+import { Users, UserMinus, GraduationCap, ChevronDown, ChevronUp, BarChart3, ChevronRight, AlertTriangle, RefreshCw, FileSignature, ClipboardCheck } from 'lucide-react';
 import { useOutletContext } from 'react-router-dom';
 import { useInicio2 } from './hooks/useInicio2';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Cell } from 'recharts';
 import SemaforoCalidad from './components/SemaforoCalidad';
 import MapaEjemplo from './components/MapaEjemplo';
+import NivelFiltro from './components/NivelFiltro';
 
 export default function Inicio() {
   const { colegioSeleccionado } = useOutletContext<{ colegioSeleccionado: string }>();
@@ -14,8 +15,8 @@ export default function Inicio() {
     error,
     anioSeleccionado,
     setAnioSeleccionado,
-    nivelSeleccionado,
-    setNivelSeleccionado
+    nivelesSeleccionados,
+    setNivelesSeleccionados
   } = useInicio2();
 
   const [tipoExpandido, setTipoExpandido] = useState<string | null>(null);
@@ -213,9 +214,12 @@ export default function Inicio() {
         <div>
           <h2 className="text-2xl font-extrabold text-blue-950">Panel de Control General</h2>
           <p className="text-sm text-gray-500 font-medium">Indicadores y estadísticas de matrícula oficial</p>
-          <div className="mt-2 inline-flex items-center gap-2 px-3 py-1.5 bg-amber-50 border border-amber-200 rounded-lg text-xs font-medium text-amber-900 shadow-sm">
-            <AlertTriangle size={15} className="text-amber-600 shrink-0" />
-            <span>Los datos de momento son referenciales y aún no son oficiales al 100% para hacer uso de ellos.</span>
+          <div className="mt-2 inline-flex items-center gap-2 px-3 py-1.5 bg-blue-50 border border-blue-200 rounded-lg text-xs font-medium text-blue-900 shadow-sm">
+            <RefreshCw size={15} className="text-blue-600 shrink-0" />
+            <span>
+              Datos oficiales de matrícula (SIGE).
+              {estadisticas?.ultima_actualizacion
+                ? ` Última actualización: ${new Date(estadisticas.ultima_actualizacion).toLocaleString(
           </div>
         </div>
 
@@ -235,23 +239,7 @@ export default function Inicio() {
             ))}
           </select>
         </div>
-        <div className="bg-white px-4 py-2 rounded-md border border-gray-300 shadow-sm flex items-center gap-3">
-          <label className="text-xs font-bold text-gray-500 uppercase tracking-wider">
-            Nivel:
-          </label>
-          <select
-            value={nivelSeleccionado}
-            onChange={(e) => setNivelSeleccionado(e.target.value)}
-            className="border-none bg-transparent font-extrabold text-blue-900 focus:ring-0 cursor-pointer outline-none text-sm"
-          >
-            <option value="">Todos los niveles</option>
-            <option value="parvularia">Educación Parvularia</option>
-            <option value="basica">Enseñanza Básica</option>
-            <option value="media">Enseñanza Media (jóvenes)</option>
-            <option value="adultos">Educación de Adultos</option>
-            <option value="especial">Educación Especial</option>
-          </select>
-        </div>
+        <NivelFiltro seleccionados={nivelesSeleccionados} onChange={setNivelesSeleccionados} />
       </div>
 
       {cargando ? (

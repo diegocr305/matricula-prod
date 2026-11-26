@@ -313,7 +313,16 @@ def obtener_estadisticas_dashboard_db(establecimiento_id: int = None, anio: int 
             "pct_con_apoderado": round((con_apod / total_cal) * 100, 1) if total_cal > 0 else 0.0,
         }
 
+        # Última carga SIGE completada (fecha de actualización de los datos)
+        ultima_actualizacion = None
+        try:
+            cur.execute("SELECT MAX(fecha_fin) FROM sige_carga WHERE estado = 'COMPLETADA' AND revierte_a IS NULL")
+            fila_fecha = cur.fetchone()
+            ultima_actualizacion = fila_fecha[0].isoformat() if fila_fecha and fila_fecha[0] else None
+        except Exception:
+            conn.rollback()
         return {
+            "ultima_actualizacion": ultima_actualizacion,
             "anios_disponibles": anios_disponibles,
             "total_activos": total_activos,
             "total_inactivos": total_inactivos,

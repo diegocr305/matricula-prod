@@ -33,7 +33,7 @@ export const useInicio2 = () => {
   const [cargando, setCargando] = useState(true);
   const [error, setError] = useState('');
   const [anioSeleccionado, setAnioSeleccionado] = useState('');
-  const [nivelSeleccionado, setNivelSeleccionado] = useState('');
+  const [nivelesSeleccionados, setNivelesSeleccionados] = useState<string[]>(['parvularia', 'basica', 'media', 'adultos', 'especial']);
   const { colegioSeleccionado } = useOutletContext<{ colegioSeleccionado: string }>();
 
   useEffect(() => {
@@ -44,7 +44,7 @@ export const useInicio2 = () => {
     const params = new URLSearchParams();
     if (colegioSeleccionado) params.append('establecimiento_id', colegioSeleccionado);
     if (anioSeleccionado) params.append('anio', anioSeleccionado);
-    if (nivelSeleccionado) params.append('nivel', nivelSeleccionado);
+    if (nivelesSeleccionados.length < 5) params.append('nivel', nivelesSeleccionados.join(','));
     
     url += params.toString();
 
@@ -70,7 +70,7 @@ export const useInicio2 = () => {
         setError(err.message);
         setCargando(false);
       });
-  }, [colegioSeleccionado, anioSeleccionado, nivelSeleccionado]); 
+  }, [colegioSeleccionado, anioSeleccionado, nivelesSeleccionados]); 
 
   return {
     estadisticas,
@@ -78,7 +78,7 @@ export const useInicio2 = () => {
     error,
     anioSeleccionado,
     setAnioSeleccionado,
-    nivelSeleccionado,
-    setNivelSeleccionado
+    nivelesSeleccionados,
+    setNivelesSeleccionados
   };
 };

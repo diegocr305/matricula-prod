@@ -52,5 +52,9 @@ GRUPOS_NIVEL = {
 
 
 def codigos_grupo_nivel(grupo):
-    """Códigos del grupo ('parvularia'|'basica'|'media'|'adultos'|'especial'); None si no es válido."""
-    return GRUPOS_NIVEL.get((grupo or "").strip().lower())
+    """Códigos de uno o varios grupos separados por coma (ej. 'parvularia,basica,media').
+    Grupos: parvularia | basica | media | adultos | especial. None si no hay ninguno válido."""
+    codigos = []
+    for g in (grupo or "").split(","):
+        codigos += GRUPOS_NIVEL.get(g.strip().lower(), [])
+    return sorted(set(codigos)) or None
