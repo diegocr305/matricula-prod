@@ -1,4 +1,4 @@
-# services/dashboard_service.py
+﻿# services/dashboard_service.py
 import re
 from fastapi import HTTPException
 from database import get_db_connection
@@ -112,7 +112,7 @@ def obtener_estadisticas_dashboard_db(establecimiento_id: int = None, anio: int 
             cur.execute("""
                 SELECT COUNT(DISTINCT m.id_estudiante)
                 FROM matricula m
-                WHERE m.estado IN ('Retirado', 'Inactiva')
+                WHERE m.estado IN ('Retirado', 'Retirada', 'Inactiva')
                   AND m.id_establecimiento = %s
                   AND m.anio_escolar = %s
                   AND m.id_estudiante NOT IN (
@@ -130,7 +130,7 @@ def obtener_estadisticas_dashboard_db(establecimiento_id: int = None, anio: int 
             cur.execute("""
                 SELECT COUNT(DISTINCT (m.id_estudiante, m.anio_escolar))
                 FROM matricula m
-                WHERE m.estado IN ('Retirado', 'Inactiva')
+                WHERE m.estado IN ('Retirado', 'Retirada', 'Inactiva')
                   AND m.id_establecimiento = %s
                   AND m.id_estudiante NOT IN (
                       SELECT m2.id_estudiante
@@ -145,7 +145,7 @@ def obtener_estadisticas_dashboard_db(establecimiento_id: int = None, anio: int 
             cur.execute("""
                 SELECT COUNT(DISTINCT m.id_estudiante)
                 FROM matricula m
-                WHERE m.estado IN ('Retirado', 'Inactiva')
+                WHERE m.estado IN ('Retirado', 'Retirada', 'Inactiva')
                   AND m.anio_escolar = %s
                   AND m.id_estudiante NOT IN (
                       SELECT m2.id_estudiante
@@ -160,7 +160,7 @@ def obtener_estadisticas_dashboard_db(establecimiento_id: int = None, anio: int 
             cur.execute("""
                 SELECT COUNT(DISTINCT (m.id_estudiante, m.anio_escolar))
                 FROM matricula m
-                WHERE m.estado IN ('Retirado', 'Inactiva')
+                WHERE m.estado IN ('Retirado', 'Retirada', 'Inactiva')
                   AND m.id_estudiante NOT IN (
                       SELECT m2.id_estudiante
                       FROM matricula m2
@@ -186,7 +186,7 @@ def obtener_estadisticas_dashboard_db(establecimiento_id: int = None, anio: int 
         cur.execute(f"""
             SELECT m.curso, COUNT(DISTINCT m.id_estudiante)
             FROM matricula m
-            WHERE m.estado IN ('Retirado', 'Inactiva')
+            WHERE m.estado IN ('Retirado', 'Retirada', 'Inactiva')
               {filtros_sql}
               AND m.id_estudiante NOT IN (
                   SELECT m2.id_estudiante
@@ -240,7 +240,7 @@ def obtener_estadisticas_dashboard_db(establecimiento_id: int = None, anio: int 
                 historico_dict[anio_h]["activos"] += 1
                 if curso_str:
                     historico_dict[anio_h]["cursos"][nombre_base] = historico_dict[anio_h]["cursos"].get(nombre_base, 0) + 1
-            elif estado_h in ('Retirado', 'Inactiva'):
+            elif estado_h in ('Retirado', 'Retirada', 'Inactiva'):
                 # Solo cuenta como retiro neto si el alumno NO esta activo en este colegio/anio
                 key_activos = (id_est_2, anio_h)
                 alumno_activo_en_este_anio = id_est_h in activos_por_colegio_anio.get(key_activos, set())
