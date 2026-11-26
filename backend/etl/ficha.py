@@ -54,21 +54,21 @@ def separar_nombre(nombre_completo):
 
 
 def rut_apoderado(cuerpo):
-    """cuerpo -> {'rut': como se guarda, 'clave': cuerpo+DV para comparar} o None si no es un RUN/IPA plausible."""
+    """cuerpo -> {'rut': como se guarda, 'clave': para comparar} o None si no es un RUN/IPA plausible.
+    La clave es el cuerpo SIN dígito verificador: un DV mal digitado no convierte al mismo apoderado en otro."""
     c = re.sub(r"\D", "", a_texto(cuerpo))
     if not c:
         return None
     if es_ipe(c):
-        return {"rut": c, "clave": c}
+        return {"rut": c, "clave": c[:-1]}
     if not (1_000_000 <= int(c) <= 99_999_999):
         return None
-    dv = dv_rut(c)
-    return {"rut": f"{c}-{dv}", "clave": f"{c}{dv}"}
+    return {"rut": f"{c}-{dv_rut(c)}", "clave": c}
 
 
 def clave_apoderado_guardado(rut_pasaporte) -> str:
-    """Clave de comparación de un rut_pasaporte ya guardado ('12.345.678-5' -> '123456785')."""
-    return re.sub(r"[^0-9K]", "", a_texto(rut_pasaporte).upper())
+    """Clave de comparación de un rut_pasaporte ya guardado: sin puntos ni DV ('12.345.678-5' -> '12345678')."""
+    return re.sub(r"[^0-9K]", "", a_texto(rut_pasaporte).upper())[:-1]
 
 
 def domicilio(calle, numero, sector, comuna):

@@ -160,7 +160,7 @@ def test_correo_institucional_va_a_su_columna_y_el_sexo_f_m_no_se_cambia():
 
 
 def test_apoderado_existente_se_reutiliza_y_hermanos_comparten_uno_nuevo():
-    clave = f"{RUT_APO}{dv_rut(RUT_APO)}"
+    clave = RUT_APO
     ops, _, _ = plan({RUT_ALU: sige()}, {RUT_ALU: planilla()}, R={RUT_ALU: rgm()}, conocidos={RUT_ALU: 55}, sn={RUT_ALU: snap()},
                      apod={clave: {"id": 900, "telefono": None, "correo_electronico": "ya@x.cl"}})
     assert de(ops, "APODERADO_VINCULAR")[0]["id_apoderado"] == 900 and not de(ops, "APODERADO_NUEVO")
@@ -172,7 +172,7 @@ def test_apoderado_existente_se_reutiliza_y_hermanos_comparten_uno_nuevo():
 
 
 def test_apoderado_distinto_al_del_rgm_va_a_la_lista_y_suplente_igual_al_titular_no_se_duplica():
-    sn = snap(principal={"id": 1, "clave": "999999999", "telefono": "1", "correo_electronico": "a@b.cl"})
+    sn = snap(principal={"id": 1, "clave": "99999999", "telefono": "1", "correo_electronico": "a@b.cl"})
     ops, rev, _ = plan({RUT_ALU: sige()}, {RUT_ALU: planilla()}, R={RUT_ALU: rgm()}, conocidos={RUT_ALU: 55}, sn={RUT_ALU: sn})
     assert "APODERADO_DISTINTO" in tipos(rev) and not de(ops, "APODERADO_VINCULAR")
     P = planilla(aps_nombre="Mama Prueba Uno", aps_rut=RUT_APO)
