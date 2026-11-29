@@ -15,14 +15,15 @@ from .config import EXCLUIR_CUERPOS
 from .rut import dv_rut, es_ipe
 from .textos import cursos_equivalentes, es_vacio, normalizar_nombre
 from catalogos_ede import (normalizar_identidad_genero, normalizar_nacionalidad, normalizar_nivel_educacional,
-                           normalizar_nombre_social, normalizar_pueblo)
+                           normalizar_pueblo)
 
 
 def datos_identidad(p, s=None) -> dict:
-    """Campos de la Circular que trae la planilla (texto libre normalizado a catálogo). Solo los reconocidos."""
+    """Campos de la Circular que trae la planilla (texto libre normalizado a catálogo). Solo los reconocidos.
+    El nombre social NO se carga automático: en las planillas suele venir un apodo o el nombre de uso, y es un
+    dato sensible (Ley 21.120); se registra solo a mano en la ficha."""
     p = p or {}
     d = {
-        "nombre_social": normalizar_nombre_social(p.get("nombre_social"), p.get("nombres") or (s or {}).get("nombres")),
         "identidad_genero": normalizar_identidad_genero(p.get("identidad_genero")),
         "nacionalidad": normalizar_nacionalidad(p.get("nacionalidad")),
         "pueblo_originario": normalizar_pueblo(p.get("pueblo_originario")),
