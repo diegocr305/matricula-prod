@@ -4,6 +4,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from contextlib import asynccontextmanager
 from config import CORS_ORIGINS
 from database import get_db_pool, close_db_pool
+from contexto_auditoria import MiddlewareContextoAuditoria
 
 # Importamos los enrutadores que acabamos de crear
 from routers import auth, dashboard, estudiantes, matriculas, reportes, documentos
@@ -18,6 +19,8 @@ async def lifespan(app: FastAPI):
     close_db_pool()
 
 app = FastAPI(title="API Sistema RGM - SLEP Valparaíso", lifespan=lifespan)
+# Contexto de auditoría (usuario/IP) para el trigger de la BD
+app.add_middleware(MiddlewareContextoAuditoria)
 
 app.add_middleware(
     CORSMiddleware,

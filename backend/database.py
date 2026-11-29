@@ -20,6 +20,7 @@ class DatabaseConnectionPool:
         self._total_conns = 0
         self._lock = threading.Lock()
         self._is_closed = False
+        self._ctx_auditoria = {}  # id(conexión) -> contexto de auditoría fijado en su sesión
 
         # Inicialización de conexiones mínimas
         for _ in range(self.min_conn):
@@ -48,6 +49,7 @@ class DatabaseConnectionPool:
                 # Si el esquema aún no existe localmente, revertir limpiamente
                 conn.rollback()
 
+        self._ctx_auditoria[id(conn)] = None
         with self._lock:
             self._total_conns += 1
         return conn
@@ -189,7 +191,32 @@ def get_db_connection() -> PooledConnection:
     Obtiene una conexión activa desde el pool.
     """
     pool = get_db_pool()
-    return pool.get_connection()
+    conn = pool.get_connection()
+    _fijar_contexto_auditoria(conn)
+    return conn
+
+
+def _fijar_contexto_auditoria(conn):
+    """Copia usuario/IP/origen de la petición a la sesión de BD (lo lee el trigger de auditoría).
+    Solo hace el viaje a la BD cuando el contexto cambió respecto del último uso de esa conexión."""
+    try:
+        from contexto_auditoria import valores_actuales
+        valores = valores_actuales()
+        raw = conn._raw_conn
+        estado = conn._pool._ctx_auditoria
+        if estado.get(id(raw)) == valores:
+            return
+        with raw.cursor() as cur:
+            cur.execute("SELECT set_config('app.id_usuario', %s, false), set_config('app.correo', %s, false), "
+                        "set_config('app.ip', %s, false), set_config('app.origen', %s, false)", valores)
+        raw.commit()
+        estado[id(raw)] = valores
+    except Exception:
+        # Nunca bloquear una petición por el contexto de auditoría.
+        try:
+            conn._raw_conn.rollback()
+        except Exception:
+            pass
 
 def close_db_pool():
     global _global_pool
