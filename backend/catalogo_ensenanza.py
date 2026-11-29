@@ -58,3 +58,11 @@ def codigos_grupo_nivel(grupo):
     for g in (grupo or "").split(","):
         codigos += GRUPOS_NIVEL.get(g.strip().lower(), [])
     return sorted(set(codigos)) or None
+
+
+def nivel_ede(codigo):
+    """Nivel EDE ('01'..'08') del código de tipo de enseñanza; None si no está catalogado."""
+    try:
+        return TIPOS_ENSENANZA[int(codigo)][1]
+    except (KeyError, TypeError, ValueError):
+        return None

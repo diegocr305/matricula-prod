@@ -24,6 +24,9 @@ if __package__ in (None, ""):
     __package__ = "etl"
 
 from catalogo_ensenanza import TIPOS_ENSENANZA  # noqa: E402
+from services.correlativo_service import (  # noqa: E402
+    correlativo_tras_cambio_curso, siguiente_correlativo_ede, usa_correlativo_ede,
+)
 
 from . import config  # noqa: E402
 from .crudo import conservar_hasta, sha256_archivo  # noqa: E402
@@ -214,10 +217,14 @@ def ejecutar(cur, ops, ctx):
         if ide is None:
             res["MATRICULA_SIN_ESTUDIANTE"] += 1
             continue
-        g = grupo_nivel(d["cod_tipo_ensenanza"])
-        maximos[g] += 1
-        folios.add((d["cod_tipo_ensenanza"], d["curso"], maximos[g]))
-        fila = (maximos[g], ctx["anio"], ide, ctx["id_est"], d["fecha_matricula"], d["fecha_ingreso_curso"], d["nivel_ensenanza"],
+        if usa_correlativo_ede(ctx["anio"]):
+            numero = siguiente_correlativo_ede(cur, ctx["id_est"], ctx["anio"], d["cod_tipo_ensenanza"])
+        else:
+            g = grupo_nivel(d["cod_tipo_ensenanza"])
+            maximos[g] += 1
+            numero = maximos[g]
+        folios.add((d["cod_tipo_ensenanza"], d["curso"], numero))
+        fila = (numero, ctx["anio"], ide, ctx["id_est"], d["fecha_matricula"], d["fecha_ingreso_curso"], d["nivel_ensenanza"],
                 d["curso"], d["estado"], d["fecha_retiro"], d["motivo_retiro"], d["cod_tipo_ensenanza"], d["cod_grado"],
                 d["letra_curso"], ctx["id_usuario"])
         filas.append(fila)
@@ -244,7 +251,9 @@ def ejecutar(cur, ops, ctx):
         actual = rgm_por_mat[o["id_matricula"]].get("numero_correlativo")
         nuevo = actual
         cambio = (o["cod_antes"], a["curso"]) != (o["cod_nuevo"], d["curso"])
-        if cambio and (grupo_nivel(o["cod_antes"]) != grupo_nivel(o["cod_nuevo"]) or (o["cod_nuevo"], d["curso"], actual) in folios):
+        if cambio and usa_correlativo_ede(ctx["anio"]):
+            nuevo = correlativo_tras_cambio_curso(cur, ctx["id_est"], ctx["anio"], o["cod_antes"], o["cod_nuevo"], actual)
+        elif cambio and (grupo_nivel(o["cod_antes"]) != grupo_nivel(o["cod_nuevo"]) or (o["cod_nuevo"], d["curso"], actual) in folios):
             g = grupo_nivel(o["cod_nuevo"])
             maximos[g] += 1
             nuevo = maximos[g]

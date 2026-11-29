@@ -116,7 +116,8 @@ def procesar(aplicar: bool = False):
             correlativo_por_curso[curso_2027] = correlativo_por_curso.get(curso_2027, 0) + 1
             a_crear.append({
                 "id_estudiante": id_est,
-                "numero_correlativo": correlativo_por_curso[curso_2027],
+                # Correlativo EDE: la pre-matrícula queda SIN número; se asigna al confirmar la renovación.
+                "numero_correlativo": None,
                 "curso": curso_2027,
                 "cod_grado": destino["cod_grado"],
                 "cod_tipo_ensenanza": destino["cod_tipo_ensenanza"],

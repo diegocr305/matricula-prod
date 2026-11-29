@@ -110,7 +110,15 @@ Resumen: 65 campos → **OK 30 · PARCIAL 16 · FALTA 19**. De los que faltan, 1
 (solo si algún liceo TP la tiene: confirmar); jornada/rama/sector/especialidad (cargar desde SIGE
 cuando se tenga la fuente).
 
-## 7. Preguntas para el dueño
+## 7. Decisiones del dueño (nov 2026)
+1. **Formación dual**: PENDIENTE de validar (puede que algún liceo la tenga). Se diseña después.
+2. **Padre y madre**: se agregan. Son obligatorios salvo que el funcionario marque una casilla
+   "No se cuenta con datos del padre / de la madre" (caso borde: no existe, se desconoce). Si no marca
+   la casilla, debe llenarlos.
+3. **Etnia, nivel educacional de padres y nacionalidad**: se cargan desde las planillas ya subidas.
+4. **Jornada / especialidad TP**: el dueño las pedirá o las obtendrá de reportes SIGE u otra fuente.
+
+## 8. Preguntas originales
 1. ¿Algún liceo del SLEP tiene formación **dual**? Si no, esos 13 campos quedan "no aplica".
 2. ¿Se registran **padre y madre** aunque no sean apoderados (la Circular los pide), o basta titular y suplente?
 3. ¿Cargamos **etnia, nivel educacional de padres y nacionalidad** desde las planillas ya subidas?

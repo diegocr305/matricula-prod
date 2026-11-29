@@ -10,6 +10,16 @@ from fastapi import HTTPException
 from database import get_db_connection
 from catalogo_ensenanza import nombre_tipo_ensenanza, PLACEHOLDER_SIGE
 from reglas_estudiante import FECHA_NACIMIENTO_PENDIENTE
+from services.correlativo_service import (
+    usa_correlativo_ede, siguiente_correlativo_ede, correlativo_tras_cambio_curso,
+)
+
+
+def _cod_actual_matricula(cur, id_matricula):
+    """Código de enseñanza vigente de la matrícula (antes de un cambio de curso)."""
+    cur.execute("SELECT cod_tipo_ensenanza FROM matricula WHERE id_matricula = %s", (id_matricula,))
+    fila = cur.fetchone()
+    return fila[0] if fila else None
 
 # Importamos las herramientas desacopladas
 from services.pdf_service import generar_certificado_pdf
@@ -344,6 +354,16 @@ def confirmar_renovacion_db(id_matricula: int, usuario_actual: dict):
             "UPDATE matricula SET estado_renovacion = 'Pendiente firma' WHERE id_matricula = %s",
             (id_matricula,),
         )
+        # Correlativo EDE: la pre-matrícula no tiene número; se asigna al formalizarse la
+        # matrícula (orden cronológico, Res. Ex. 0030/2021 punto 5.1), con la fecha de hoy.
+        if usa_correlativo_ede(anio):
+            cur.execute("SELECT numero_correlativo, cod_tipo_ensenanza FROM matricula WHERE id_matricula = %s",
+                        (id_matricula,))
+            correl_actual, cod_actual = cur.fetchone()
+            if correl_actual is None:
+                nuevo = siguiente_correlativo_ede(cur, id_est, anio, cod_actual)
+                cur.execute("UPDATE matricula SET numero_correlativo = %s, fecha_matricula = CURRENT_DATE "
+                            "WHERE id_matricula = %s", (nuevo, id_matricula))
         conn.commit()
         return {
             "ok": True, "id_matricula": id_matricula,
@@ -532,14 +552,17 @@ def crear_nueva_matricula_db(matricula):
                            f"El estudiante ya tiene registro en '{mp[1]}' (Año {mp[4]}), por lo que no puede descender a '{matricula.curso}'."
                 )
 
-        cursor.execute("""
-            SELECT COALESCE(MAX(numero_correlativo), 0) 
-            FROM matricula 
-            WHERE id_establecimiento = %s AND anio_escolar = %s AND curso = %s
-        """, (matricula.id_establecimiento, matricula.anio_escolar, matricula.curso))
-        
-        max_correlativo = cursor.fetchone()[0]
-        nuevo_correlativo = max_correlativo + 1
+        if usa_correlativo_ede(matricula.anio_escolar):
+            nuevo_correlativo = siguiente_correlativo_ede(
+                cursor, matricula.id_establecimiento, matricula.anio_escolar, matricula.cod_tipo_ensenanza)
+        else:
+            cursor.execute("""
+                SELECT COALESCE(MAX(numero_correlativo), 0) 
+                FROM matricula 
+                WHERE id_establecimiento = %s AND anio_escolar = %s AND curso = %s
+            """, (matricula.id_establecimiento, matricula.anio_escolar, matricula.curso))
+            max_correlativo = cursor.fetchone()[0]
+            nuevo_correlativo = max_correlativo + 1
 
         # Acumulador de observaciones para la nueva matrícula
         obs_acumuladas_nueva = []
@@ -914,12 +937,16 @@ def guardar_respuesta_cuestionario_curso_db(id_matricula: int, payload):
                 detail=f"El curso '{nuevo_curso}' ha alcanzado su capacidad máxima permitida ({matriculados_activos}/{capacidad_maxima} cupos). No es posible concretar el traslado."
             )
 
-        cur.execute("""
-            SELECT COALESCE(MAX(numero_correlativo), 0) 
-            FROM matricula 
-            WHERE id_establecimiento = %s AND anio_escolar = %s AND curso = %s
-        """, (id_establecimiento, anio_escolar, nuevo_curso))
-        nuevo_correlativo = cur.fetchone()[0] + 1
+        if usa_correlativo_ede(anio_escolar):
+            nuevo_correlativo = correlativo_tras_cambio_curso(
+                cur, id_establecimiento, anio_escolar, _cod_actual_matricula(cur, id_matricula), nuevo_cod, folio_antiguo)
+        else:
+            cur.execute("""
+                SELECT COALESCE(MAX(numero_correlativo), 0) 
+                FROM matricula 
+                WHERE id_establecimiento = %s AND anio_escolar = %s AND curso = %s
+            """, (id_establecimiento, anio_escolar, nuevo_curso))
+            nuevo_correlativo = cur.fetchone()[0] + 1
 
         obs_actualizada = f"{obs_actual}\n[{datetime.now().strftime('%Y-%m-%d')}] Traslado formalizado tras justificación del apoderado. De '{curso_anterior}' (Folio #{folio_antiguo}) a '{nuevo_curso}' (Folio #{nuevo_correlativo})."
 
@@ -1047,12 +1074,16 @@ def registrar_cambio_curso_db(id_matricula: int, req, usuario_actual: dict = Non
         clave_bloqueo = f"{id_establecimiento}-{anio_escolar}-{nuevo_curso}"
         cur.execute("SELECT pg_advisory_xact_lock(hashtext(%s))", (clave_bloqueo,))
 
-        cur.execute("""
-            SELECT COALESCE(MAX(numero_correlativo), 0)
-            FROM matricula
-            WHERE id_establecimiento = %s AND anio_escolar = %s AND curso = %s
-        """, (id_establecimiento, anio_escolar, nuevo_curso))
-        nuevo_correlativo = cur.fetchone()[0] + 1
+        if usa_correlativo_ede(anio_escolar):
+            nuevo_correlativo = correlativo_tras_cambio_curso(
+                cur, id_establecimiento, anio_escolar, _cod_actual_matricula(cur, id_matricula), nuevo_cod, folio_antiguo)
+        else:
+            cur.execute("""
+                SELECT COALESCE(MAX(numero_correlativo), 0)
+                FROM matricula
+                WHERE id_establecimiento = %s AND anio_escolar = %s AND curso = %s
+            """, (id_establecimiento, anio_escolar, nuevo_curso))
+            nuevo_correlativo = cur.fetchone()[0] + 1
 
         traza = (f"[{datetime.now().strftime('%Y-%m-%d')}] Cambio de curso aplicado por el "
                  f"establecimiento: de '{curso_actual}' (Folio #{folio_antiguo}) a "
@@ -1308,6 +1339,9 @@ async def procesar_carga_masiva_db(archivos, usuario_actual):
 
                         correlativos_actuales[llave_correlativo] += 1
                         nuevo_correlativo = correlativos_actuales[llave_correlativo]
+                        if usa_correlativo_ede(anio_escolar):
+                            nuevo_correlativo = correlativo_tras_cambio_curso(
+                                cur, id_colegio, anio_escolar, cod_ens_antiguo, cod_ensenanza, folio_antiguo)
 
                         obs_traslado = f"Trasladado desde '{curso_antiguo}' (Folio anterior: #{folio_antiguo})"
                         cur.execute("""
@@ -1361,6 +1395,8 @@ async def procesar_carga_masiva_db(archivos, usuario_actual):
 
                     correlativos_actuales[llave_correlativo] += 1
                     nuevo_correlativo = correlativos_actuales[llave_correlativo]
+                    if usa_correlativo_ede(anio_escolar):
+                        nuevo_correlativo = siguiente_correlativo_ede(cur, id_colegio, anio_escolar, cod_ensenanza)
                     
                     cur.execute("""
                         INSERT INTO matricula (
