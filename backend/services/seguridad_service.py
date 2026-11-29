@@ -16,12 +16,26 @@ from fastapi import HTTPException
 import roles
 from contexto_auditoria import contexto
 from database import get_db_connection
-from security import crear_token_acceso, obtener_password_hash, verificar_password
+import bcrypt
+
+from security import crear_token_acceso
 
 AVISO_VERSION = "2026-11-v1"
 PIN_MAX_INTENTOS = 5
 PIN_BLOQUEO_MINUTOS = 15
 _TRIVIALES = {"123456", "654321", "012345", "543210", "123123", "112233", "121212"}
+
+
+def _hash_pin(pin: str) -> str:
+    # bcrypt directo: passlib 1.7 es incompatible con bcrypt >= 4.1 (falla al detectar backend).
+    return bcrypt.hashpw(pin.encode(), bcrypt.gensalt()).decode()
+
+
+def _pin_ok(pin: str, pin_hash: str) -> bool:
+    try:
+        return bcrypt.checkpw((pin or "").encode(), pin_hash.encode())
+    except ValueError:
+        return False
 
 
 def validar_formato_pin(pin: str) -> str | None:
@@ -102,7 +116,7 @@ def crear_pin(usuario: dict, pin: str, confirmacion: str) -> dict:
                        ON CONFLICT (correo) DO UPDATE SET pin_hash = EXCLUDED.pin_hash, pin_creado_en = now(),
                            intentos_fallidos = 0, bloqueado_hasta = NULL, actualizado_en = now()
                        WHERE matriculas.usuario_seguridad.pin_hash IS NULL
-                       RETURNING correo""", (correo, obtener_password_hash(pin)))
+                       RETURNING correo""", (correo, _hash_pin(pin)))
         if cur.fetchone() is None:
             raise HTTPException(status_code=409, detail="Ya tiene un PIN. Ingréselo o pida a TI reiniciarlo.")
         conn.commit()
@@ -131,7 +145,7 @@ def verificar_pin(usuario: dict, pin: str) -> dict:
         if bloqueado and bloqueado > ahora:
             raise HTTPException(status_code=423, detail=f"PIN bloqueado por intentos fallidos hasta las "
                                                         f"{bloqueado.astimezone().strftime('%H:%M')}. Si lo olvidó, pida a TI reiniciarlo.")
-        if verificar_password(pin or "", pin_hash):
+        if _pin_ok(pin, pin_hash):
             cur.execute("UPDATE matriculas.usuario_seguridad SET intentos_fallidos = 0, bloqueado_hasta = NULL, "
                         "ultimo_ingreso = now() WHERE correo = %s", (correo,))
             conn.commit()
