@@ -45,7 +45,7 @@ def api(tmp_path, monkeypatch):
 
 
 def cab(correo, rol="SLEP"):
-    return {"Authorization": "Bearer " + crear_token_acceso({"sub": correo, "rol": rol, "id_usuario": 1})}
+    return {"Authorization": "Bearer " + crear_token_acceso({"sub": correo, "rol": rol, "id_usuario": 1, "mfa": True})}
 
 
 def test_sin_sesion_es_401_y_otro_usuario_es_403(api):

@@ -12,11 +12,12 @@ import Verificador from '../features/documentos/Verificador';
 import Auditoria from '../features/auditoria/Auditoria';
 import PanelAsistencia from '../features/asistencia/PanelAsistencia';
 import CargaSige from '../features/cargaSige/CargaSige';
+import VerificacionSeguridad from '../features/auth/VerificacionSeguridad';
 import Layout from '../components/Layout';
 import EncuestaCambioCurso from '../features/matriculas/CuestionarioCambio';
 import PortalFirmaApoderado from '../features/matriculas/PortalFirmaAPoderado';
 import { ToastProvider } from '../components/Toast';
-import { esTokenExpirado, obtenerTiempoRestanteMs, cerrarSesionPorExpiracion } from '../utils/auth';
+import { esTokenExpirado, obtenerTiempoRestanteMs, cerrarSesionPorExpiracion, descodificarToken } from '../utils/auth';
 import { puedeVerPestana, rolActual, type Pestana } from '../config/roles';
 
 // ============================================================================
@@ -47,6 +48,10 @@ const RutaProtegida = ({ children }: { children: React.ReactNode }) => {
     localStorage.removeItem('usuario');
     return <Navigate to="/login?motivo=expirado" replace />;
   }
+  // Segundo factor: sin aviso aceptado y PIN verificado no se entra a la plataforma
+  if (descodificarToken(token)?.mfa !== true) {
+    return <Navigate to="/seguridad" replace />;
+  }
 
   // Temporizador proactivo: Si el usuario permanece inactivo en la vista,
   // se cierra la sesión en el instante exacto en que expira el token
@@ -75,6 +80,7 @@ export default function App() {
         
         {/* 1. RUTA PÚBLICA (La única que se puede ver sin iniciar sesión) */}
         <Route path="/login" element={<Login />} />
+        <Route path="/seguridad" element={<VerificacionSeguridad />} />
         <Route path="/encuesta-retiro/:id" element={<CuestionarioRetiro />} />
         <Route path="/encuesta-cambio-curso/:id" element={<EncuestaCambioCurso />} />
         <Route path="/firma-prueba" element={<PortalFirmaApoderado />} /> 

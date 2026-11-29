@@ -8,7 +8,7 @@ from contexto_auditoria import MiddlewareContextoAuditoria
 
 # Importamos los enrutadores que acabamos de crear
 from routers import auth, dashboard, estudiantes, matriculas, reportes, documentos
-from routers import establecimientos, asistencia, carga_sige
+from routers import establecimientos, asistencia, carga_sige, seguridad
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
@@ -32,6 +32,7 @@ app.add_middleware(
 
 # Conectamos las rutas
 app.include_router(auth.router)
+app.include_router(seguridad.router)
 app.include_router(estudiantes.router)
 app.include_router(matriculas.router)
 app.include_router(dashboard.router)

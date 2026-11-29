@@ -40,7 +40,7 @@ export const useLogin = () => {
 
       localStorage.setItem('token', datos.access_token);
       localStorage.setItem('usuario', JSON.stringify(datos.usuario));
-      navigate('/');
+      navigate('/seguridad');
       
     } catch (err: any) {
       setError(err.message);
@@ -68,7 +68,7 @@ export const useLogin = () => {
 
       localStorage.setItem('token', datos.access_token);
       localStorage.setItem('usuario', JSON.stringify(datos.usuario));
-      navigate('/');
+      navigate('/seguridad');
       
     } catch (err: any) {
       setError(err.message);

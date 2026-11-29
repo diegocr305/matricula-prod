@@ -18,6 +18,9 @@ def obtener_password_hash(password):
 
 def crear_token_acceso(data: dict, expires_delta: timedelta | None = None):
     to_encode = data.copy()
+    # Segundo factor: el token del login (Google/contraseña) nace SIN PIN verificado ("mfa": False).
+    # Solo /seguridad/* lo acepta; tras aceptar el aviso y verificar el PIN se emite uno con mfa=True.
+    to_encode.setdefault("mfa", False)
     expire = datetime.now(timezone.utc) + (expires_delta if expires_delta else timedelta(minutes=ACCESS_TOKEN_EXPIRE_MINUTES))
     to_encode.update({"exp": expire})
     return jwt.encode(to_encode, SECRET_KEY, algorithm=ALGORITHM)
@@ -32,15 +35,36 @@ def obtener_usuario_actual(
         detail="Token inválido o expirado.",
         headers={"WWW-Authenticate": "Bearer"},
     )
+    payload = _decodificar_token(token, credenciales_excepcion)
+    if payload.get("mfa") is not True:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="PIN_REQUERIDO: acepte el aviso de privacidad y verifique su PIN.",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+    return payload
+
+
+def _decodificar_token(token, excepcion):
     if not token:
-        raise credenciales_excepcion
+        raise excepcion
     try:
         payload = jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM])
-        if payload.get("sub") is None:
-            raise credenciales_excepcion
-        return payload
     except JWTError:
-        raise credenciales_excepcion
+        raise excepcion
+    if payload.get("sub") is None:
+        raise excepcion
+    return payload
+
+
+def obtener_usuario_pre_pin(
+    token_header: Optional[str] = Depends(oauth2_scheme),
+    token_query: Optional[str] = Query(None, alias="token")
+):
+    """Acepta el token del login aunque aún no tenga el PIN verificado (solo para /seguridad/*)."""
+    return _decodificar_token(token_header or token_query, HTTPException(
+        status_code=status.HTTP_401_UNAUTHORIZED, detail="Token inválido o expirado.",
+        headers={"WWW-Authenticate": "Bearer"}))
 
 
 def verificar_escritura(usuario_actual: dict = Depends(obtener_usuario_actual)):
