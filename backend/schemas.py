@@ -1,5 +1,5 @@
 from pydantic import BaseModel
-from typing import Optional
+from typing import Literal, Optional
 from datetime import date
 
 class MatriculaCreate(BaseModel):
@@ -23,7 +23,9 @@ class MatriculaCreate(BaseModel):
     autoriza_entrevista: bool
     autoriza_imagen: bool
     metodo_firma: str
-    
+    # Circular 0030: matrícula Definitiva o Provisoria (ej. migrante con documentos pendientes)
+    tipo_matricula: Literal["Definitiva", "Provisoria"] = "Definitiva"
+
 class MatriculaUpdate(BaseModel):
     estado: str
     fecha_retiro: Optional[date] = None

@@ -511,6 +511,20 @@ export default function NuevaMatricula() {
               </div>
             </div>
 
+            {/* TIPO DE MATRÍCULA (Circular 0030) */}
+            <div className="border-t border-gray-200 pt-5 mt-5">
+              <h4 className="text-sm font-bold text-gray-700 mb-2 uppercase tracking-wider">Tipo de Matrícula</h4>
+              <div className="flex flex-wrap gap-3">
+                {['Definitiva', 'Provisoria'].map(t => (
+                  <label key={t} className={`flex items-center gap-2 px-4 py-2 rounded-lg border cursor-pointer text-sm ${formulario.tipo_matricula === t ? 'bg-blue-50 border-blue-500 font-bold text-blue-900' : 'bg-white border-gray-300 text-gray-700'}`}>
+                    <input type="radio" name="tipo_matricula" value={t} checked={formulario.tipo_matricula === t} onChange={handleChange} />
+                    {t}
+                  </label>
+                ))}
+              </div>
+              <p className="text-xs text-gray-500 mt-1">Provisoria: el/la estudiante tiene documentos pendientes (ej. certificado de estudios o convalidación).</p>
+            </div>
+
             {/* SECCIÓN EXCEDENTES */}
             <div className="border-t border-gray-200 pt-5 mt-5">
               <h4 className="text-sm font-bold text-gray-700 mb-3 uppercase tracking-wider">Condición de Matrícula (Cupos)</h4>

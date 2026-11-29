@@ -6,6 +6,7 @@ import { coincideBusqueda } from '../../../utils/search';
 import { useToast } from '../../../components/Toast';
 import { PARENTESCO_REQUIERE_DOCUMENTO, validarParentesco } from '../../../config/parentescos';
 import { validarCorreoInstitucional, validarCorreoPersonal } from '../../../config/reglasEstudiante';
+import { type FichaEde, fichaEdeDesdeApi, fichaEdeParaEnviar, validarFichaEde } from '../../../config/catalogosEde';
 
 export interface NuevoEstudianteForm {
   run: string;
@@ -183,6 +184,7 @@ export const useEstudiantes = () => {
   // Edición Completa
   const [modoEdicion, setModoEdicion] = useState(false);
   const [datosEdicion, setDatosEdicion] = useState<any>({});
+  const [fichaEde, setFichaEde] = useState<FichaEde>(fichaEdeDesdeApi(null));
   const [guardandoEdicion, setGuardandoEdicion] = useState(false);
   
   const [buscandoMapa, setBuscandoMapa] = useState(false);
@@ -393,6 +395,7 @@ export const useEstudiantes = () => {
         salud: datos.salud || null, 
         historial: datos.historial || []
       });
+      setFichaEde(fichaEdeDesdeApi(datos.ficha_ede));
 
       // Desglosar nombres de titular si venían concatenados
       let nomAp = datos.apoderado?.nombres || '';
@@ -522,11 +525,17 @@ export const useEstudiantes = () => {
       toast.warning(errCorreo);
       return;
     }
+    const errEde = validarFichaEde(fichaEde);
+    if (errEde) {
+      toast.warning(errEde);
+      return;
+    }
 
     setGuardandoEdicion(true);
     const token = localStorage.getItem('token');
     try {
       const payloadEnvio = {
+        ficha_ede: fichaEdeParaEnviar(fichaEde),
         // Dirección estructurada del estudiante: se envían los 4 campos para que el
         // backend los persista y los audite (antes solo se mandaba el texto compuesto,
         // por eso el domicilio del alumno no se actualizaba ni quedaba en auditoría).
@@ -761,6 +770,7 @@ export const useEstudiantes = () => {
   };
 
   return {
+    fichaEde, setFichaEde,
     puedeEditar,
     datosEstudiante, setDatosEstudiante,
     modoEdicion, setModoEdicion,

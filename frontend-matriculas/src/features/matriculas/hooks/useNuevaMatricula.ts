@@ -193,7 +193,8 @@ export const useNuevaMatricula = () => {
     res_anio: new Date().getFullYear().toString(),
     res_tribunal: '',
     fecha_resolucion_excedente: '',
-    metodo_firma: 'Digital'
+    metodo_firma: 'Digital',
+    tipo_matricula: 'Definitiva'
   });
 
   const [checkCertNotas, setCheckCertNotas] = useState(false);
@@ -977,6 +978,7 @@ export const useNuevaMatricula = () => {
       fecha_resolucion_excedente: formulario.fecha_resolucion_excedente || null,
       es_alumno_practica: formulario.es_alumno_practica,
       metodo_firma: formulario.metodo_firma,
+      tipo_matricula: formulario.tipo_matricula || 'Definitiva',
       opcion_religion: 'Pendiente',
       acepta_compromiso: false,
       autoriza_entrevista: false,

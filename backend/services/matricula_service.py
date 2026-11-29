@@ -683,6 +683,8 @@ def crear_nueva_matricula_db(matricula):
         )
         cursor.execute(query, valores)
         nuevo_id = cursor.fetchone()[0]
+        cursor.execute("UPDATE matricula SET tipo_matricula = %s WHERE id_matricula = %s",
+                       (getattr(matricula, 'tipo_matricula', None) or 'Definitiva', nuevo_id))
         
         conn.commit()
         return {"mensaje": f"Matrícula creada. Se asignó automáticamente el folio #{nuevo_correlativo}.", "id_matricula": nuevo_id, "correlativo_asignado": nuevo_correlativo}

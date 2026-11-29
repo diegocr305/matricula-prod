@@ -1,4 +1,5 @@
 // Estudiantes.tsx
+import SeccionFichaEde from '../../components/SeccionFichaEde';
 import React from 'react';
 import { 
   Search, User, UserCheck, Clock, ArrowLeft, ChevronRight, ChevronLeft, 
@@ -16,6 +17,7 @@ export default function Estudiantes() {
     puedeEditar,
     datosEstudiante, setDatosEstudiante,
     modoEdicion, setModoEdicion,
+    fichaEde, setFichaEde,
     guardandoEdicion, handleGuardarEdicion,
     textoBusqueda, setTextoBusqueda,
     cargandoLista, estudiantesFiltrados,
@@ -1285,6 +1287,9 @@ export default function Estudiantes() {
 
             {/* Columna Derecha: Directorio de Apoderados y Ficha de Salud */}
             <div className="space-y-6 lg:col-span-2">
+              {/* Antecedentes Circular 0030 / EDE (padre, madre, identidad, origen) */}
+              <SeccionFichaEde valor={fichaEde} onChange={setFichaEde} editable={modoEdicion}
+                tieneSuplente={!!datosEstudiante?.apoderado_suplente} />
               
               {/* Directorio de Apoderados */}
               <div className="bg-white p-6 rounded-xl shadow-sm border border-gray-200 space-y-6">

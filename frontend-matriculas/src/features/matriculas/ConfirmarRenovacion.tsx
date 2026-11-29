@@ -6,6 +6,8 @@ import { ModalExito } from './components/ModalExito';
 import Stepper from '../../components/Stepper';
 import SelectParentesco from '../../components/SelectParentesco';
 import { correoPersonalEsObligatorio, validarCorreoPersonal } from '../../config/reglasEstudiante';
+import SeccionFichaEde from '../../components/SeccionFichaEde';
+import { type FichaEde, fichaEdeDesdeApi, fichaEdeParaEnviar, validarFichaEde } from '../../config/catalogosEde';
 
 // Pantalla de "Confirmar Renovación" (Opcion A del piloto):
 // El apoderado viene presencialmente, el funcionario ACTUALIZA sus datos y los del
@@ -75,6 +77,7 @@ export default function ConfirmarRenovacion() {
   const [suplente, setSuplente] = useState<ApoderadoForm>({ ...apoderadoVacio, relacion: '' });
   const [tieneSuplente, setTieneSuplente] = useState(false);
   const [salud, setSalud] = useState<SaludForm>(saludVacia);
+  const [fichaEde, setFichaEde] = useState<FichaEde>(fichaEdeDesdeApi(null));
   const [actualizarSalud, setActualizarSalud] = useState(false);
 
   const [modalQR, setModalQR] = useState(false);
@@ -99,6 +102,7 @@ export default function ConfirmarRenovacion() {
         const p = data.personal || {};
         const a = data.apoderado || {};
         const s = data.salud;
+        setFichaEde(fichaEdeDesdeApi(data.ficha_ede));
 
         setNombreEstudiante(`${p.nombres || ''} ${p.apellidos || ''}`.trim());
         setRutEstudiante(p.run || rut);
@@ -169,6 +173,8 @@ export default function ConfirmarRenovacion() {
     if (!apoderado.calle.trim() || !apoderado.numero.trim() || !apoderado.comuna.trim()) {
       return 'Complete el domicilio del apoderado: calle, número y comuna son obligatorios.';
     }
+    const errEde = validarFichaEde(fichaEde);
+    if (errEde) return errEde;
     if (tieneSuplente) {
       if (!suplente.rut.trim()) return 'Ingrese el RUT del apoderado suplente (o desmarque "Registrar suplente").';
       if (!suplente.nombres.trim() || !suplente.apellido_paterno.trim()) {
@@ -201,6 +207,8 @@ export default function ConfirmarRenovacion() {
         relacion_apoderado: apoderado.relacion,
         calle_apoderado: apoderado.calle, numero_apoderado: apoderado.numero,
         sector_apoderado: apoderado.sector, comuna_apoderado: apoderado.comuna,
+        // Antecedentes Circular 0030 / EDE
+        ficha_ede: fichaEdeParaEnviar(fichaEde),
       };
       if (tieneSuplente) {
         body.tiene_suplente = true;
@@ -504,6 +512,9 @@ export default function ConfirmarRenovacion() {
           </>
         )}
       </div>
+
+      {/* Antecedentes Circular 0030 / EDE: padre, madre, identidad, origen */}
+      <SeccionFichaEde valor={fichaEde} onChange={setFichaEde} editable tieneSuplente={tieneSuplente} />
 
       {/* Ficha médica (opcional) */}
       <div className="bg-white rounded-2xl shadow-sm border border-gray-200 p-6 space-y-4">
