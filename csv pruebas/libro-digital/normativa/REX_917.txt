@@ -1,0 +1,361 @@
+﻿
+{ . •	�	1-_¡..
+32306181014878206192112671 1
+MODI A LA RESOLUCIÓN EXENTA Nº 3.335, DE 2020, DE LA SUBSECRETARÍA DE EDUCACIÓN, QUE ESTABLECE EL ESTÁNDAR DE DATOS PARA LA EDUCACIÓN E INSTRUYE LABORES AL COMITÉ DE MANTENCIÓN Y DESARROLLO DE DICHO ESTÁNDAR Y A SU MESA TÉCNICA DE TRABAJO, EN EL SENTIDO QUE INDICA Y FIJA SU TEXTO REFUNDIDO.
+
+239169593414542390-181041086024104460l�ll�IJI t:K1v l.J1.. LiJiJvi\vlVI� J
+X
+09 MAR 2021
+X
+Df"��Me:N,,.'1 TOTALMEMTE
+·, "1-, 41TADv
+l�ll�IJI t:K1v l.J1.. LiJiJvi\vlVI� J
+X
+09 MAR 2021
+X
+Df"��Me:N,,.'1 TOTALMEMTE
+·, "1-, 41TADv
+3319085-194972Solicitud Nº
+
+SANTIAGO,
+
+
+RESOLUCIÓN EXENTANº	-
+91 7  29.01.2021
+CONSIDERAN DO
+
+
+Que, el Ministerio de Educación es la Secretaría de Estado responsable de fomentar el desarrollo de la educación en todos los niveles y modalidades, propendiendo a asegurar la calidad y la equidad del sistema educativo; promover la educación parvulario y garantizar el acceso gratuito y el financiamiento fiscal al primer y segundo nivel de transición de la educación parvulario; financiar un sistema gratuito destinado a garantizar el acceso de toda la población a la educación básica y media, generando las condiciones para la permanencia en las mismas de conformidad a la ley; promover el estudio y conocimiento de los derechos esenciales que emanan de la naturaleza humana; fomentar una cultura de la paz, y de estimular la investigación científica y tecnológica, la creación artística, la práctica del deporte y la protección y conservación del patrimonio cultural.
+
+Que, la Subsecretaría de Educación es el órgano de colaboración directa del Ministerio, correspondiéndole, en general, la administración interna del Ministerio y la coordinación de los órganos y servicios públicos del sector, y su Subsecretario. en su calidad de Jefe Administrativo del Ministerio de Educación, es quien tiene a su cargo la coordinación de las Subsecretarías que componen el Ministerio.
+
+Que, en virtud de lo anterior y por su Resolución Exenta Nº 2511, de 2019, esta Subsecretaría ha establecido tanto una Política de Seguridad de la Información, como el Órgano encargado de velar por su cumplimiento, el Comité de Seguridad de la Información y Continuidad del Servicio, instrucción que rige para todo el Ministerio de Educación.
+
+Que, así como el Ministerio de Educación ha regulado la plataforma tecnológica a través de la cual se registra, procesa, transmite y almacena información mediante diferentes activos de información, que permiten interactuar con la comunidad escolar, la ciudadanía en general y, los integrantes del Ministerio de todo el país, es necesario, también, regular la instancia que estandarizará el tratamiento de la misma.
+
+Que, del mismo modo, y para apoyar tanto el cumplimiento de los fines institucionales del Ministerio de Educación, como la gestión ministerial, al tiempo que se facilita la coordinación entre los órganos y servicios públicos del sector, esta
+
+Subsecretaría de Educación dictó la Resolución Exenta Nº 3.355, de 2020, que establece el Estándar de Datos para la Educación e instruye labores al Comité de Mantención y Desarrollo de dicho estándar y a su Mesa Técnica de Trabajo, cuyo artículo primero, Literal 1 "De la Estandarización del Manejo de Datos Educativos", Nº 3 "Organización", se establece que el Ministerio de Educación contará con un "Encargado del Estándar de Datos para la Educación". Del mismo modo, se hace referencia a esta figura en otros puntos del acto.
+
+Que, por Memorándum Nº 448, de 2020, del Coordinador (R) del Centro de Innovación Mineduc, se solicitó modificar el acto administrativo citado en el considerando anterior, debido a que, según indica, en varias dependencias del Ministerio de Educación existen cargos denominados "Encargados de Datos", por lo que puede prestarse para confusión el alcance y atribuciones de este funcionario en específico, para lo que requiere cambiar su denominación por "Secretario Técnico del Estándar de Datos para la Educación".
+
+Que, en virtud de lo expresado anteriormente, corresponde modificar la Resolución Exenta Nº 3.355, de 2020, de esta Subsecretaría de Educación, en el sentido que se indica; y,
+
+
+VISTO:
+
+
+Lo dispuesto en la Ley Nº 18.575, Orgánica Constitucional de Bases Generales de la Administración, cuyo texto Refundido, Coordinado y Sistematizado fue fijado por el
+D.F.L. Nº 1 /19.653, de 2001, del Ministerio Secretaría General de la Presidencia; en la Ley Nº 18.956, que Reestructura el Ministerio de Educación Pública; en Resoluciones Exentas Nº 2511, de 2019 y Nº 3555, de 2020, ambas de la Subsecretaría de Educación; en Memorándum Nº 448, de 2020, del Coordinador (R) del Centro de Innovación Mineduc; y, en la Resolución Nº 7, de 2019, de la Contraloría General de la República.
+
+
+RESUELVO:
+
+
+ARTÍCULO PRIMERO: Modifícase la Resolución Exenta Nº 3.355, de 2020, de la Subsecretaría de Educación en el sentido de reemplazar, donde corresponda, la expresión "Encargado del Estándar de Datos para la Educación", por "Secretario Técnico del Estándar de Datos para la Educación" y la referencia al "Encargado" por "Secretario Técnico".
+
+ARTÍCULO SEGUNDO: Fijase, para efectos de lo dispuesto en el artículo primero, el texto refundido del acto que establece el Estándar de Datos para la Educación e Instruye Labores al Comité de Mantención y Desarrollo de Dicho Estándar y a su Mesa Técnica de Trabajo, cuyo tenor es el siguiente:
+
+
+l.  DE LA ESTANDARIZACIÓN DEL MANEJO DE DATOS EDUCATIVOS
+
+
+En el cumplimiento de los fines institucionales del Ministerio de Educación (en adelante e indistintamente "el Ministerio" o "la Institución"), así como facilitar la coordinación entre los órganos y servicios públicos del sector, la Subsecretaría de Educación ha establecido el Estándar de Datos para la Educación, como el estándar a través del cual se define la forma en la que se deben tratar electrónicamente los datos educacionales, con el fin de agilizar el intercambio y
+
+uso de información tanto con los funcionarios en todo el país, con otros servicios públicos, entidades privadas, la comunidad escolar y con la ciudadanía en general, siempre en conformidad al marco legal actualmente vigente o el que en el fututo se establezca.
+
+La implementación del Estándar de Datos para la Educación (en adelante e indistintamente, "el estándar") se aplicará de acuerdo con las definiciones, propósitos y órganos que define la presente resolución.
+
+
+Objetivos
+
+Los objetivos del estándar son:
+
+Definir y mantener actualizado el diccionario de datos y las herramientas que contribuyan a validar si un set de datos cumple el estándar que el Ministerio y las organizaciones han establecido.
+Asegurar la trazabilidad, coherencia y consistencia de la información en el tiempo.
+Establecer los lineamientos que regulen el intercambio de datos y los criterios mínimos que deben cumplirse para transferir información bajo el estándar.
+Difundir el nivel de cumplimiento de las organizaciones adheridas al Estándar de Datos para la Educación.
+Difundir y fomentar la masificación del estándar de datos.
+Recoger desde la comunidad educativa las solicitudes de mejoramiento para la mantención y desarrollo del estándar.
+
+
+Alcance
+
+El Subsecretario de Educación aprobará planes de acción los que determinarán los sets de datos que comprenderá el estándar. A modo ejemplar, dirán relación con el set de datos relacionados con el libro de clases electrónico, set de datos relacionados con recursos humanos y finanzas, entre otros.
+
+
+Organización
+
+El Ministerio de Educación contará con un "Secretario Técnico del Estándar de Datos para la Educación" y con un "Comité de mantención y desarrollo del Estándar de Datos para la Educación".
+
+El Secretario Técnico del Estándar de Datos para la Educación, en adelante e indistintamente, "el Secretario Técnico" tendrá por misión recoger, desde la comunidad educativa, las solicitudes de mejoramiento, evaluar dichas solicitudes técnicamente e imparcialmente y fomentar el uso del estándar, junto a esto, por intermedio del Comité determinará, autorizará y vigilará los controles y prácticas necesarias para implementar el estándar en el Ministerio de Educación.
+
+Por su parte, el Comité de mantención y desarrollo del Estándar de Datos para la Educación, en adelante e indistintamente "el Comité" será un órgano colegiado, cuya labor principal será asesorar al Subsecretario de Educación en la adopción de decisiones en materias relacionadas con el desarrollo del Estándar de Datos para la Educación.
+
+Este órgano deberá determinar el marco de trabajo sobre el uso y resguardo de los datos bajo el estándar, lo cual incluye la relación con entidades
+
+externas a la institución y/o terceros que presten servicios de cualquier índole al Ministerio de Educación.
+
+Asimismo, estará constituido por autoridades y funcionarios claramente definidos, que tendrán como misión velar por la confidencialidad, integridad e implementación del Estándar de Datos para la Educación.
+
+
+Roles y Responsabilidades
+
+Subsecretario de Educación: En su calidad de Jefe Administrativo del Ministerio de Educación le corresponderá la aprobación del Estándar de Datos para la Educación y de sus futuras modificaciones. Asimismo, velará por su cumplimiento y será asesorado en la toma de decisiones por el Comité de mantención y desarrollo del Estándar de Datos para la Educación.
+
+El Secretario Técnico del estándar de datos para educación de la Subsecretaría de Educación será un funcionario designado por el Subsecretario de Educación, quien deberá realizar las siguientes tareas:
+Velar, según lo determine el Comité, por la correcta aplicación del estándar y por su oportuna actualización, incluyendo las herramientas que contribuyan a validar si un set de datos lo cumple.
+Proponer al Comité planes de comunicación anuales para difundir y fomentar el uso del Estándar de Datos para la Educación al interior del Ministerio y en otras entidades públicas o privadas.
+Llevar un registro y coordinar la recepción, evaluación y respuesta a las solicitudes de mejoramiento presentadas por la comunidad educativa.
+Establecer puntos de enlace con los encargados de datos de otros organismos públicos y especialistas externos que le permitan estar al tanto de las tendencias, normas y métodos pertinentes.
+Participar como secretario ejecutivo del Comité de mantención y desarrollo del Estándar de Datos para la Educación y coordinar sus actividades.
+Participar como Presidente, cada vez que el Comité convoque la Mesa Técnica de Trabajo que apoya al Comité de mantención y desarrollo del Estándar de Datos para la Educación y coordinar sus actividades.
+Coordinar con las organizaciones que ofrezcan software de gestión pedagógica y/o administrativa a los establecimientos educacionales, la implementación de las mejoras que se hagan al Estándar de Datos para la Educación a lo largo del tiempo.
+Dar continuidad operativa al estándar, a través del desarrollo de las tareas que este requiere.
+Las labores que en el futuro y específicamente se le encomienden.
+
+Coordinador Nacional de Tecnología de la Subsecretaría de Educación: le corresponderá, en el ámbito del estándar de datos, cumplir al menos las siguientes funciones:
+
+Implementar los conectores, integraciones, desarrollos y proyectos que sean necesarias para llevar a cabo la implementación del plan de acción del Comité;
+Evaluar técnicamente las solicitudes de mejoramiento presentadas de acuerdo con los plazos establecidos en el protocolo;
+Realizar capacitaciones al personal referidas al uso de datos del estándar y de los procedimientos implementados por la Coordinación Nacional de Tecnología de la Subsecretaría de Educación (CNT), en las competencias requeridas conforme al perfil de cada cargo.
+
+Sin perjuicio de lo anterior, y puestos en conocimiento de las personas que se desempeñan en las Subsecretarías que integran el Ministerio de Educación, será su obligación el respeto de los lineamientos que emanen del presente estándar.
+
+
+Definiciones iniciales del Estándar de Datos para la Educación
+
+El estándar de datos a adoptarse por el Ministerio de Educación mediante la presente resolución, así como las acciones que en el futuro se establezcan,
+.	permanecerá publicado en el sitio web https://ede.mineduc.cl.
+
+El estándar de datos se basa en el estándar común de datos educativos de Estados Unidos (Common Education Data Standards) publicado en https://ceds.ed.qov/ en su versión 7.1.
+
+La adopción de estándar de datos impondrá a la institución que lo haga suyo, la obligación de adecuar los procesos relativos al tratamiento de sus datos de índole educacional y, en general, respecto de aquellas materias respecto de las cuales tenga competencia el Ministerio de Educación.
+
+
+Protocolo de presentación de solicitudes de mejoramiento.
+
+El Ministerio de Educación, a través del Secretario Técnico del Estándar de Datos para la Educación, coordinará la recepción, evaluación y respuestas de las solicitudes de mejoramiento que se presenten, las cuales se regirán de acuerdo con el siguiente protocolo:
+
+Cualquier persona, natural o jurídica, vinculada a la educación, parte de una comunidad educativa o que le preste servicios a esta última, podrá presentar solicitudes de mejoramiento.
+Toda solicitud deberá ser presentada al Secretario Técnico de datos para la educación a través del medio digital que el Mineduc determine para este efecto. Una vez hecho esto, la solicitud quedará en estado "iniciada".
+Cada solicitud será revisada preliminarmente por el Secretario Técnico de datos para la educación, pasando la solicitud al estado "En revisión". Luego, en caso de considerarlo pertinente podrá requerir nuevos antecedentes al solicitante, pasando la solicitud al estado "En espera de antecedentes". Este ciclo podrá repetirse las veces que se considere necesario.
+Cumplido el ciclo anterior, la solicitud será enviada por correo electrónico a el o los funcionarios que el Secretario Técnico de datos para la educación estime conveniente para que estudien la solicitud, los cuales tendrán 15 días hábiles para emitir su evaluación. Durante este período la solicitud tendrá este estado "En evaluación".
+Recibidas las evaluaciones, el Secretario Técnico de datos para la educación tendrá 5 días hábiles para solicitar aclaraciones, en caso de ser requeridas, luego, quien evaluó tendrá 5 días hábiles para responder. Este ciclo podrá repetirse solo una vez. La ausencia de respuesta será considera como una aceptación sin reparos de la solicitud.
+Concluida la etapa anterior, la solicitud podrá seguir algunos de los siguientes caminos:
+l.  En el caso de solicitudes que no afecten a otras divisiones, y para dar continuidad operacional al estándar el Secretario Técnico de Datos para la Educación podrá abordarlas para su resolución expedita, informando vía email a los miembros del Comité.
+11. En el caso de solicitudes que no afecten a otras reparticiones, el Secretario Técnico de Datos podrá solicitar por email al Presidente su
+
+aprobación, las cuales en caso de aceptarse deberán ser informada a los miembros del Comité.
+111.  En cualquier otro caso, el Presidente deberá convocar a una sesión del Comité para evaluar la o las solicitudes presentadas.
+Finalmente, cada solicitud podrá ser aprobada, aprobada con observaciones o rechazada, siendo este último su estado final. En caso de ser aprobada o aprobada con observaciones, la solicitud deberá ser incluida como parte del plan de acción del estándar. En caso de ser rechaza se debe indicar los motivos que fundamentan el rechazo y comunicar este hecho al solicitante.
+
+
+Acciones Disciplinarias
+
+La infracción a las obligaciones establecidas en el documento, en la medida que constituyan una violación al principio de probidad administrativa, será sancionada en conformidad a lo dispuesto en la Ley Nº 18.834, sobre Estatuto Administrativo, cuyo texto refundido, coordinado y sistematizado fue fijado por el D.F.L. Nº 29, de 2004, del Ministerio de Hacienda, respecto de los dependientes que detentan la calidad de funcionarios públicos o sean administrativamente responsables por disposición de la ley. Todo lo anterior, sin perjuicio de la responsabilidad civil o penal que pudieran concurrir.
+
+Por su parte y, respecto del personal a Honorarios o de carácter Externo al Ministerio de Educación, la infracción a las obligaciones que son materia del presente documento podrá constituir causal suficiente para producir el término inmediato y anticipado del respectivo contrato que los vincule con la Institución, sin perjuicio de otras responsabilidades civiles o penales, que la infracción pudiere irrogarles.
+
+En esta materia, el presidente del Comité aplicará las medidas necesarias para monitorear el cumplimiento de este estándar, mantendrá a los usuarios informados de los avances y mejoras que se vayan implementando en el Estándar de Datos para la Educación y facilitará en todo momento la implementación del plan presentado.
+
+Lo anterior, sin perjuicio de otras normas que, por su naturaleza, le sean aplicables o las que en el futuro se dicten, las que incluyen los instructivos presidenciales que rijan la materia.
+
+
+
+11.	COMITÉ DE MANTENCIÓN Y DESARROLLO DEL ESTÁNDAR DE DATOS PARA LA EDUCACIÓN
+
+
+Alcance
+
+Los actos administrativos, las instrucciones y las comunicaciones que emita el Subsecretario de Educación como resultado de las propuestas del Comité de mantención y desarrollo del Estándar de Datos para la Educación, obligarán a todas las Subsecretarías que componen el Ministerio de Educación, en virtud de lo dispuesto por los artículos 5° y 6° de la Ley Nº 18.956.
+
+
+Funciones
+
+El Comité de mantención y desarrollo del Estándar de Datos para la Educación, en adelante e indistintamente, "el Comité", es un órgano colegiado, cuya labor
+
+principal, además de las señaladas en este estándar, será prestar apoyo al Subsecretario de Educación en la adopción de decisiones en materias relacionadas con la estandarización de los datos con los que funciona esta Secretaría de Estado.
+
+Por su intermedio, el Subsecretario de Educación determinará, autorizará y vigilará los controles y prácticas que ayuden a la mantención, desarrollo y mejoramiento del Estándar de Datos para la Educación. El Comité propondrá al Subsecretario un plan de implementación del estándar, así como posteriores modificaciones. Adicionalmente apoyará, facilitará y resguardará que dicho plan de implementación se lleve a cabo.
+
+Para ello, el Presidente del Comité, en adelante e indistintamente "el Presidente", podrá requerir la asistencia del personal de cualquiera de las instituciones representadas en el Comité o de consultores externos ad honorem, conforme a su experiencia, experticia o área de desempeño, en calidad de asesores, en tanto se estime que su participación es necesaria para la correcta adopción de decisiones técnicas específicas. Podrá además solicitar que se conforme una mesa técnica de trabajo, según los lineamientos establecidos más adelante en este documento, para asesorar al Comité en las materias que sean requeridas.
+
+
+Integrantes del Comité
+
+El Comité, estará conformado por las personas que ejerzan los cargos que a continuación se señala, o por quienes se designen especialmente para tal efecto. Todos actuarán con voz y voto:
+
+El Jefe de la División de Planificación y Presupuesto de la Subsecretaría de Educación, quién, además, presidirá el Comité;
+El Secretario Técnico del Estándar de Datos para la Educación de la Subsecretaría de Educación, quien actuará como Secretario Ejecutivo;
+La Subsecretaria de la Subsecretaría de Educación Parvulario;
+El Subsecretario de la Subsecretaría de Educación Superior;
+El Jefe de la División Jurídica de la Subsecretaría de Educación;
+El Superintendente de la Superintendencia de Educación Superior;
+El Superintendente de la Superintendencia de Educación;
+El Secretario Ejecutivo de la Agencia de Calidad de la Educación;
+La Directora de Educación Pública
+El Director Ejecutivo del Centro de Innovación MINEDUC.
+
+
+Obligaciones y responsabilidades del Comité
+
+Proponer al Subsecretario de Educación el o los planes de implementación del Estándar de Datos para la Educación.
+Revisar el estado de avance de dichos planes y, asimismo, adoptar todas las medidas que resulten necesarias, en caso de que existan modificaciones en la planificación antes mencionada.
+Aceptar o rechazar las solicitudes de mejoramiento presentadas al Comité.
+Convocar una mesa técnica de trabajo cada vez que se requiera asesoría en temas específicos.
+Apoyar, facilitar y resguardar que dicho plan de implementación se lleve
+a cabo.
+Fomentar y difundir el Estándar de Datos para la Educación.
+
+Prestar asesoría al Subsecretario de Educación en el establecimiento de los lineamientos necesarios para la implementación, desarrollo y mantención de programas que den continuidad al Estándar de Datos para la Educación.
+
+Y, en general, cualquier otra función que sea necesaria de acuerdo con los objetivos planteados.
+
+
+Sesiones del Comité
+
+Las sesiones del Comité serán coordinadas por el Secretario Técnico del Estándar de Datos para la Educación de la Subsecretaría de Educación, en su carácter de Secretario Ejecutivo del Comité, para lo que se aplicará la siguiente pauta de convocatoria:
+
+Sesiones.
+
+Se llevarán a efecto como mínimo una vez al semestre, previa convocatoria que al efecto realice el Presidente del Comité con al menos, 5 días hábiles de anticipación, salvo en aquellas situaciones justificadas por el Presidente en las que estime pertinente anticipar la reunión, en cuyo caso no regirá esta limitación.
+
+Los miembros del Comité pueden solicitar, por correo electrónico u oficio, al Presidente la convocatoria de una sesión, la cual, en caso de no ser acogida, deberá ser fundamentado su rechazo a través del mismo medio por el cual se solicitó.
+
+Citación, asistencia y desarrollo de las sesiones.
+
+•las citaciones a las sesiones deberán ser realizadas por oficio o correo electrónico, indicando el lugar, día y hora fijados por el Secretario Ejecutivo del Comité, de conformidad con lo que, al efecto, indique el Presidente del Comité.
+La asistencia a las sesiones es obligatoria para todas las personas que lo integren o para quienes éstas hayan designado.
+El Secretario Técnico de datos para la educación, en su calidad de Secretario Ejecutivo del Comité, levantará un Acta o Minuta de lo obrado y los acuerdos a los que se arribó en cada Comité, la que debe ser suscrita por todos los miembros presentes.
+
+Decisiones del Comité
+
+Las decisiones del Comité se adoptarán por mayoría simple de los miembros presentes y sus acuerdos, quedarán registrados en las respectivas actas o minutas, las que serán mantenidas en un registro por el Secretario Ejecutivo del Comité.
+
+Los empates serán resueltos por el voto dirimente del Presidente del Comité.
+
+Tareas del presidente del Comité
+
+Corresponderá el Presidente, las siguientes labores:
+
+Representar al Comité dentro y fuera del Ministerio de Educación.
+Dirigir los debates en las sesiones.
+Dirimir con	su voto los empates que se produzcan en la toma de decisiones.
+
+Someter a la aprobación del Comité los acuerdos que se deriven de las sesiones respectivas y vigilar su cumplimiento.
+Suscribir los documentos que emita el Comité.
+Informar al Jefe de Servicio sobre las decisiones adoptadas en el Comité.
+Convocar la mesa técnica de trabajo, cada vez que se estime necesario.
+
+
+
+111. MESA TÉCNICA DE TRABAJO EN APOYO A LA COMISIÓN DE MANTENCIÓN Y DESARROLLO DEL ESTÁNDAR DE DATOS PARA LA EDUCACIÓN.
+
+
+l.	Objetivo
+
+Su objetivo será asesorar técnicamente y apoyar las funciones del Comité con el fin de proponer mejoras y planes de acción que permitan la mantención y desarrollo del Estándar de Datos para la Educación.
+
+
+Conformación de la mesa
+
+La mesa será convocada a petición del Comité, momento en el cual se deberá definir a lo menos los siguientes puntos:
+
+El apoyo que se requiere de la mesa y la respuesta esperada
+Los expertos y asesores que determine, del sector público o privado, según se indica en el punto "Integrantes de la mesa".
+
+
+Funciones
+
+La mesa técnica de trabajo en apoyo al Comité, en adelante e indistintamente, "la mesa", es un órgano colegiado, cuya labor principal será prestar apoyo al Comité en el mejoramiento de dicho estándar.
+
+Por su intermedio, el Comité busca asesorarse técnicamente y analizar con mayor profundidad temas de su interés. Como resultado de su análisis, la mesa podrá proponer los planes de acción que estime convenientes para el mejoramiento y desarrollo del estándar, evaluar con imparcialidad las solicitudes presentadas a la mesa y recoger el consenso de los actores del sistema educacional.
+
+Para ello, el Presidente de Mesa, en adelante e indistintamente "el Presidente de la mesa", podrá requerir la asistencia de personal de la Subsecretaría de Educación o de consultores externos, conforme a su experiencia, experticia o área de desempeño, en calidad de asesores, en tanto se estime que su participación es necesaria para la correcta adopción de decisiones técnicas específicas y quienes sólo tendrán derecho a ser oídos.
+
+
+Integrantes de la mesa
+
+La mesa estará presidida por el Secretario Técnico del Estándar de Datos para la Educación y será conformada por las personas que determine el Comité, entre las cuales podrá considerar expertos o asesores del sector privado y público, incluyendo:
+
+El encargado de gestión de datos de la Coordinadora Nacional de Tecnología (CNT) de la Subsecretaría de Educación
+
+El encargado de desarrollo de la Coordinadora Nacional de Tecnología (CNT) de la Subsecretaría de Educación;
+El encargado de la unidad de estadística del Centro de Estudios de la Subsecretaría de Educación;
+El Encargado de Seguridad de la Información de la Subsecretaría de Educación;
+Un abogado designado por el Jefe de la división jurídica que asesore en los temas y funciones de mesa;
+El Jefe del departamento de tecnologías y procesos de la división de administración general de la Superintendencia de Educación;
+El Jefe del departamento de fiscalización de procesos educativos de la división de fiscalización de la Superintendencia de Educación;
+El Jefe de la división de información a la comunidad de la Agencia de Calidad de la Educación.
+El Jefe de la unidad de tecnologías de la división de administración general de la Agencia de Calidad de la Educación.
+Un representante técnico encargado de datos, de la Dirección de Educación Pública
+El encargado de datos que defina la División de Administración y Finanzas de la Subsecretaría de Educación Parvulario;
+El encargado de datos de la División de Administración y Finanzas de la Subsecretaría de Educación Superior;
+Un representante técnico, encargado de datos, de la Unidad de Currículum y Evaluación de la Subsecretaría de Educación;
+Un representante técnico, encargado de datos, del Centro de Perfeccionamiento, Experimentación e Investigación Pedagógica de la Subsecretaría de Educación;
+Un representante técnico, encargado de datos, de la División de Educación General de la Subsecretaría de Educación;
+
+
+Obligaciones y responsabilidades de la mesa
+
+Las obligaciones y responsabilidades de la mesa serán definidas por el Comité al momento de su convocatoria. Su respuesta al Comité deberá quedar expresada en un informe técnico que al menos de cuenta del análisis realizado, así como diferencias de opinión entre sus miembros.
+
+
+Sesiones de la mesa
+
+Las sesiones de la mesa serán coordinadas por el Secretario Técnico del Estándar de Datos para la Educación de la Subsecretaría de Educación, en su carácter de Presidente de la mesa, ya sean de carácter ordinario o extraordinario, para lo que se aplicará la siguiente pauta de convocatoria:
+
+Sesión inicial
+
+El presidente de la mesa, en la sesión inicial deberá acordar con los participantes, la cantidad y periodicidad de las sesiones que se llevarán a cabo para cumplir con el encargo del Comité. El acuerdo regirá como obligación para todos los participantes de la mesa, incluso si no asistieron a la sesión inicial.
+
+Sesiones.
+
+Se llevarán a efecto de acuerdo con el calendario de la sesión inicial, previa convocatoria que al efecto realice el Presidente del Comité con al menos, 5 días hábiles de anticipación, salvo en aquellas situaciones justificadas por el
+
+
+
+Presidente de la mesa en las que estime pertinente anticipar la reunión, en cuyo caso no regirá esta limitación.
+
+Los miembros de la mesa pueden solicitar al Presidente la convocatoria de sus sesiones.
+
+Reglas
+
+Las citaciones a las sesiones deberán ser realizadas por oficio o correo electrónico, indicando el lugar, día y hora fijados por el Presidente de la mesa.
+La asistencia a las sesiones es obligatoria para todas las personas que lo integren o para quienes éstas hayan designado.
+El Secretario Técnico de datos para la educación, en su calidad de Presidente de la mesa, levantará un Acta o Minuta de lo obrado y los acuerdos a los que se arribó en cada mesa, la que debe ser suscrita por todos los miembros presentes.
+
+
+Tareas del presidente de la mesa
+
+Corresponderá el Presidente, las siguientes labores:
+
+Convocar a los miembros e invitados de la mesa;
+Representar la mesa dentro y fuera del Ministerio de Educación.
+Dirigir los debates en las sesiones.
+suscribir los documentos que emita la mesa.
+Presentar al Comité las decisiones y propuestas adoptadas por la mesa.
+Elaborar y llevar un registro las actas y minutas de cada sesión;
+
+
+
+ANÓTESE Y NOTIFÍQUESE
+1342901165379
+
+Distribución:
+Gabinete Ministerial de educación
+Gabinete Subsecretaría de Educación
+Gabinete Subsecretaría de Educación Parvulario
+Gabinete Subsecretaría de Educación Superior
+Superintendencia de Educación Superior
+Superintendencia de Educación
+Agencia de Calidad de la Educación
+Dirección de Educación Pública
+División Jurídica
+División de Administración General
+División de Planificación y Presupuestos
+Centro de Innovación Mineduc
+Oficina de Partes y Archivos.
+Archivo.
+Expediente Nº 42630-2020

@@ -54,3 +54,6 @@ uploads/
 backend/uploads/
 
 backend/etl/salida/
+
+# OCR libro digital (datos de Tesseract, pesados)
+csv pruebas/libro-digital/tessdata/
