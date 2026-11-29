@@ -6,6 +6,7 @@ from database import get_db_connection
 import json
 from services import storage_service
 from services.utils import normalizar_rut
+from services import ficha_ede_service
 from parentescos import validar_parentesco
 from reglas_estudiante import correo_personal_es_obligatorio, validar_formato_correo
 import re
@@ -522,6 +523,10 @@ def obtener_ficha_estudiante_db(rut: str, usuario_actual: dict = None):
                 for f in historial_db
             ]
         }
+        # Campos Circular 0030 / EDE (lectura por nombre de columna, módulo aparte)
+        cur.execute("SELECT id_estudiante FROM estudiante WHERE run_ipe = %s", (rut,))
+        fila_id = cur.fetchone()
+        respuesta["ficha_ede"] = ficha_ede_service.leer(cur, fila_id[0]) if fila_id else {}
         return respuesta
     finally:
         cur.close()
@@ -1212,6 +1217,10 @@ def actualizar_datos_estudiante_db(rut: str, req, id_usuario: int, usuario_actua
                     nee_tipo = EXCLUDED.nee_tipo,
                     fecha_actualizacion = CURRENT_TIMESTAMP;
             """, (id_estudiante, sis_salud, let_fon, cesfam, emergencia, alergias, diag_med, med_trat, meds, nee, nee_tipo))
+
+        # 5b. Campos Circular 0030 / EDE (padre, madre, identidad, origen). Opcional en el request.
+        if getattr(req, "ficha_ede", None) is not None:
+            ficha_ede_service.guardar(cur, id_estudiante, rut, req.ficha_ede.model_dump(exclude_unset=True))
 
         # 6. Trazabilidad: snapshot DESPUÉS y registro de auditoría SOLO si hubo cambio real.
         # Reobtenemos los ids de apoderado por si se vincularon/crearon en este guardado.

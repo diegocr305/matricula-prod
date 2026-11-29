@@ -1,0 +1,153 @@
+"""Campos de la ficha exigidos por la Circular 0030 / mapeo EDE (lectura y escritura por NOMBRE de columna).
+
+Separado de estudiante_service.py a propósito: allí las consultas se leen por posición y agregar
+columnas es frágil. Aquí se usan columnas nombradas y validación contra catalogos_ede.
+
+Padre y madre: se guardan como personas en la tabla apoderado (estudiante.id_padre / id_madre).
+Son obligatorios salvo que se marque "No se cuenta con datos" (sin_datos_padre / sin_datos_madre).
+La auditoría la hace el trigger de la BD (auditoria_registro).
+"""
+import re
+
+from fastapi import HTTPException
+
+from catalogos_ede import (IDENTIDADES_GENERO, NIVELES_EDUCACIONALES, PUEBLOS_ORIGINARIOS, SIN_PUEBLO,
+                           VIVE_CON)
+from services.utils import normalizar_rut
+
+CAMPOS_ESTUDIANTE = ("nombre_social", "identidad_genero", "nacionalidad", "pueblo_originario",
+                     "region_nacimiento", "ciudad_nacimiento", "vive_con")
+CAMPOS_PERSONA = ("rut", "nombres", "apellido_paterno", "apellido_materno", "domicilio", "telefono",
+                  "correo", "nivel_educacional")
+_CORREO = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+
+
+def _txt(v, largo=None):
+    v = (str(v).strip() if v is not None else "") or None
+    return v[:largo] if v and largo else v
+
+
+def validar(f: dict) -> list:
+    """Errores de validación (lista vacía = OK). Lógica pura, sin BD."""
+    errores = []
+    if f.get("identidad_genero") and f["identidad_genero"] not in IDENTIDADES_GENERO:
+        errores.append("Identidad de género no válida.")
+    if f.get("pueblo_originario") and f["pueblo_originario"] not in PUEBLOS_ORIGINARIOS + [SIN_PUEBLO]:
+        errores.append("Pueblo originario no válido.")
+    if f.get("vive_con") and f["vive_con"] not in VIVE_CON:
+        errores.append("'Con quién vive' no válido.")
+    for clave in ("nivel_educacional_apoderado", "nivel_educacional_suplente"):
+        if f.get(clave) and f[clave] not in NIVELES_EDUCACIONALES:
+            errores.append("Nivel educacional del apoderado no válido.")
+    for rol, etiqueta in (("padre", "del padre"), ("madre", "de la madre")):
+        # Solo se exige si el cliente gestiona esa sección (envía la persona o la casilla).
+        if f.get(f"sin_datos_{rol}") or (rol not in f and f"sin_datos_{rol}" not in f):
+            continue
+        p = f.get(rol) or {}
+        if not (_txt(p.get("nombres")) and _txt(p.get("apellido_paterno"))):
+            errores.append(f"Ingrese nombre y apellido {etiqueta}, o marque 'No se cuenta con datos {etiqueta}'.")
+            continue
+        if not (_txt(p.get("telefono")) or _txt(p.get("correo")) or _txt(p.get("domicilio"))):
+            errores.append(f"Ingrese al menos un dato de contacto {etiqueta} (teléfono, correo o domicilio).")
+        if _txt(p.get("correo")) and not _CORREO.match(p["correo"].strip()):
+            errores.append(f"El correo {etiqueta} no tiene un formato válido.")
+        if p.get("nivel_educacional") and p["nivel_educacional"] not in NIVELES_EDUCACIONALES:
+            errores.append(f"Nivel educacional {etiqueta} no válido.")
+    return errores
+
+
+def _persona(cur, id_apoderado):
+    if not id_apoderado:
+        return None
+    cur.execute("""SELECT rut_pasaporte, nombres, apellido_paterno, apellido_materno, domicilio, telefono,
+                          correo_electronico, nivel_educacional FROM matriculas.apoderado WHERE id_apoderado = %s""",
+                (id_apoderado,))
+    r = cur.fetchone()
+    if not r:
+        return None
+    rut = r[0] if not str(r[0]).startswith("PEND-") else None
+    return dict(zip(CAMPOS_PERSONA, (rut,) + tuple(r[1:])))
+
+
+def leer(cur, id_estudiante) -> dict:
+    cur.execute(f"""SELECT {', '.join(CAMPOS_ESTUDIANTE)}, id_padre, id_madre, sin_datos_padre, sin_datos_madre,
+                           id_apoderado_principal, id_apoderado_suplente
+                    FROM matriculas.estudiante WHERE id_estudiante = %s""", (id_estudiante,))
+    r = cur.fetchone()
+    if not r:
+        return {}
+    n = len(CAMPOS_ESTUDIANTE)
+    datos = dict(zip(CAMPOS_ESTUDIANTE, r[:n]))
+    id_padre, id_madre, sin_p, sin_m, id_ap, id_as = r[n:]
+    niveles = {}
+    for clave, i in (("nivel_educacional_apoderado", id_ap), ("nivel_educacional_suplente", id_as)):
+        p = _persona(cur, i)
+        niveles[clave] = p["nivel_educacional"] if p else None
+    return {**datos, **niveles, "sin_datos_padre": sin_p, "sin_datos_madre": sin_m,
+            "padre": _persona(cur, id_padre), "madre": _persona(cur, id_madre)}
+
+
+def _guardar_persona(cur, id_actual, p: dict, run_alumno: str, sufijo: str):
+    """Crea o actualiza la persona (padre/madre). Solo escribe los campos que vienen con valor."""
+    rut = normalizar_rut(p.get("rut")) if _txt(p.get("rut")) else None
+    id_persona = id_actual
+    if rut:
+        cur.execute("SELECT id_apoderado FROM matriculas.apoderado WHERE rut_pasaporte = %s", (rut,))
+        fila = cur.fetchone()
+        if fila:
+            id_persona = fila[0]
+    valores = {
+        "nombres": _txt(p.get("nombres"), 100), "apellido_paterno": _txt(p.get("apellido_paterno"), 100),
+        "apellido_materno": _txt(p.get("apellido_materno"), 100), "domicilio": _txt(p.get("domicilio"), 255),
+        "telefono": _txt(p.get("telefono"), 20), "correo_electronico": _txt(p.get("correo"), 100),
+        "nivel_educacional": _txt(p.get("nivel_educacional"), 40),
+    }
+    if id_persona:
+        cambios = {k: v for k, v in valores.items() if v}
+        if rut:
+            cambios["rut_pasaporte"] = rut
+        if cambios:
+            sets = ", ".join(f"{k} = %s" for k in cambios)
+            cur.execute(f"UPDATE matriculas.apoderado SET {sets} WHERE id_apoderado = %s",
+                        (*cambios.values(), id_persona))
+        return id_persona
+    cuerpo = re.sub(r"[^0-9K]", "", (run_alumno or "").upper())[:-1] or "0"
+    rut_guardar = rut or f"PEND-{cuerpo}-{sufijo}"[:20]
+    cur.execute("""INSERT INTO matriculas.apoderado (rut_pasaporte, nombres, apellido_paterno, apellido_materno,
+                       domicilio, telefono, correo_electronico, nivel_educacional, relacion_estudiante)
+                   VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)
+                   ON CONFLICT (rut_pasaporte) DO UPDATE SET nombres = EXCLUDED.nombres
+                   RETURNING id_apoderado""",
+                (rut_guardar, valores["nombres"], valores["apellido_paterno"], valores["apellido_materno"],
+                 valores["domicilio"] or "Sin registro", valores["telefono"], valores["correo_electronico"],
+                 valores["nivel_educacional"], "Padre" if sufijo == "P" else "Madre"))
+    return cur.fetchone()[0]
+
+
+def guardar(cur, id_estudiante, run_alumno, f: dict):
+    """Valida y guarda la ficha EDE dentro de la transacción del llamador (no hace commit)."""
+    errores = validar(f)
+    if errores:
+        raise HTTPException(status_code=422, detail=" ".join(errores))
+    cur.execute("SELECT id_padre, id_madre, id_apoderado_principal, id_apoderado_suplente "
+                "FROM matriculas.estudiante WHERE id_estudiante = %s", (id_estudiante,))
+    id_padre, id_madre, id_ap, id_as = cur.fetchone()
+    nuevos = {}
+    for rol, id_actual, sufijo in (("padre", id_padre, "P"), ("madre", id_madre, "M")):
+        if f.get(f"sin_datos_{rol}"):
+            nuevos[f"id_{rol}"] = None
+        elif f.get(rol):
+            nuevos[f"id_{rol}"] = _guardar_persona(cur, id_actual, f[rol], run_alumno, sufijo)
+        if f"sin_datos_{rol}" in f:
+            nuevos[f"sin_datos_{rol}"] = bool(f[f"sin_datos_{rol}"])
+    for c in CAMPOS_ESTUDIANTE:   # solo los campos que vienen en la petición
+        if c in f:
+            nuevos[c] = _txt(f.get(c), 150)
+    if not nuevos:
+        return
+    sets = ", ".join(f"{k} = %s" for k in nuevos)
+    cur.execute(f"UPDATE matriculas.estudiante SET {sets}, fecha_actualizacion = now() WHERE id_estudiante = %s",
+                (*nuevos.values(), id_estudiante))
+    for clave, i in (("nivel_educacional_apoderado", id_ap), ("nivel_educacional_suplente", id_as)):
+        if i and f.get(clave):
+            cur.execute("UPDATE matriculas.apoderado SET nivel_educacional = %s WHERE id_apoderado = %s", (f[clave], i))

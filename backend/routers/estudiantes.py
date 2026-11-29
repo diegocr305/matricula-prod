@@ -61,7 +61,38 @@ class CrearEstudianteRequest(BaseModel):
     nee_tipo: Optional[str] = "No aplica"
 
 
+class PersonaFamiliar(BaseModel):
+    rut: Optional[str] = None
+    nombres: Optional[str] = None
+    apellido_paterno: Optional[str] = None
+    apellido_materno: Optional[str] = None
+    domicilio: Optional[str] = None
+    telefono: Optional[str] = None
+    correo: Optional[str] = None
+    nivel_educacional: Optional[str] = None
+
+
+class FichaEde(BaseModel):
+    """Campos de la Circular 0030 / EDE. Padre y madre obligatorios salvo 'sin_datos_*'."""
+    nombre_social: Optional[str] = None
+    identidad_genero: Optional[str] = None
+    nacionalidad: Optional[str] = None
+    pueblo_originario: Optional[str] = None
+    region_nacimiento: Optional[str] = None
+    ciudad_nacimiento: Optional[str] = None
+    vive_con: Optional[str] = None
+    sin_datos_padre: bool = False
+    padre: Optional[PersonaFamiliar] = None
+    sin_datos_madre: bool = False
+    madre: Optional[PersonaFamiliar] = None
+    nivel_educacional_apoderado: Optional[str] = None
+    nivel_educacional_suplente: Optional[str] = None
+
+
 class ActualizarEstudianteRequest(BaseModel):
+    # 0. Campos Circular 0030 / EDE (None = no se modifican)
+    ficha_ede: Optional[FichaEde] = None
+
     # 1. Domicilio Estudiante
     calle: Optional[str] = None
     numero: Optional[str] = None
