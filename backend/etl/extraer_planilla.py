@@ -293,6 +293,9 @@ def _registro(fila, val, rut, nro_fila_excel, informe):
         "sexo": normalizar_sexo(val(fila, "sexo")),
         "fecha_nacimiento": fecha("fecha_nacimiento"),
         "nacionalidad": _texto(val(fila, "nacionalidad")),
+        "nombre_social": _texto(val(fila, "nombre_social")),
+        "identidad_genero": _texto(val(fila, "identidad_genero")),
+        "pueblo_originario": _texto(val(fila, "pueblo_originario")),
         "calle": calle, "numero": numero, "sector": sector, "comuna": comuna,
         "domicilio": " ".join(x for x in (calle, numero, sector, comuna) if x),
         "tipo_ensenanza_cod": int(m.group(1)) if m else None,
@@ -309,6 +312,7 @@ def _registro(fila, val, rut, nro_fila_excel, informe):
         reg[f"{p}_rut"] = r["cuerpo"]
         reg[f"{p}_telefono"] = _texto(val(fila, f"{p}_telefono"))
         reg[f"{p}_correo"] = _texto(val(fila, f"{p}_correo")).lower()
+        reg[f"{p}_nivel_educ"] = _texto(val(fila, f"{p}_nivel_educ"))
     for campo in [c.nombre for c in CAMPOS_PLANILLA if c.nombre.startswith("salud_")]:
         reg[campo] = _texto(val(fila, campo))
     return reg

@@ -43,7 +43,8 @@ COL_TIPOS = {
     "estado": "varchar", "fecha_retiro": "date", "motivo_retiro": "varchar", "curso": "varchar", "cod_tipo_ensenanza": "int",
     "cod_grado": "int", "letra_curso": "varchar", "nivel_ensenanza": "varchar", "fecha_ingreso_curso": "date",
     "numero_correlativo": "int", "domicilio": "varchar", "calle": "varchar", "numero": "varchar", "sector": "varchar",
-    "comuna": "varchar", "correo_personal": "varchar", "fecha_nacimiento": "date", "sexo": "varchar",
+    "comuna": "varchar", "correo_personal": "varchar", "nombre_social": "varchar", "identidad_genero": "varchar",
+    "nacionalidad": "varchar", "pueblo_originario": "varchar", "nivel_educacional": "varchar", "fecha_nacimiento": "date", "sexo": "varchar",
     "id_apoderado_principal": "int", "id_apoderado_suplente": "int", "correo_institucional": "varchar", "rut_pasaporte": "varchar", "telefono": "varchar", "correo_electronico": "varchar",
     "sistema_salud": "varchar", "letra_fonasa": "varchar", "cesfam": "varchar", "centro_emergencia": "varchar", "alergias": "text",
     "diagnostico_medico": "varchar", "medico_tratante": "varchar", "medicamento": "text", "nee": "varchar", "nee_tipo": "varchar",
@@ -166,9 +167,9 @@ def ejecutar(cur, ops, ctx):
     nuevos = por["APODERADO_NUEVO"]
     if nuevos:
         filas = [(d["rut"], d["nombres"], d["apellido_paterno"], d["apellido_materno"], d["domicilio"], d["telefono"] or None,
-                  d["correo_electronico"] or None) for d in (o["datos"] for o in nuevos)]
+                  d["correo_electronico"] or None, d.get("nivel_educacional")) for d in (o["datos"] for o in nuevos)]
         r = execute_values(cur, "INSERT INTO matriculas.apoderado (rut_pasaporte, nombres, apellido_paterno, apellido_materno, domicilio, "
-                           "telefono, correo_electronico) VALUES %s ON CONFLICT (rut_pasaporte) DO NOTHING RETURNING id_apoderado, rut_pasaporte",
+                           "telefono, correo_electronico, nivel_educacional) VALUES %s ON CONFLICT (rut_pasaporte) DO NOTHING RETURNING id_apoderado, rut_pasaporte",
                            filas, fetch=True, page_size=500)
         creados = {rut: i for i, rut in r}
         for o in nuevos:
@@ -189,11 +190,12 @@ def ejecutar(cur, ops, ctx):
     nuevos = por["ESTUDIANTE_NUEVO"]
     if nuevos:
         cols = ("run_ipe", "nombres", "apellido_paterno", "apellido_materno", "sexo", "fecha_nacimiento", "domicilio", "calle",
-                "numero", "sector", "comuna", "correo_personal", "correo_institucional")
-        filas = [tuple(o["datos"][c] for c in cols) for o in nuevos]
+                "numero", "sector", "comuna", "correo_personal", "correo_institucional", "nombre_social", "identidad_genero",
+                "nacionalidad", "pueblo_originario")
+        filas = [tuple(o["datos"].get(c) for c in cols) for o in nuevos]
         r = execute_values(cur, f"INSERT INTO matriculas.estudiante ({', '.join(cols)}, fecha_actualizacion) VALUES %s "
                            "ON CONFLICT (run_ipe) DO NOTHING RETURNING id_estudiante, run_ipe",
-                           filas, template="(%s,%s,%s,%s,%s,%s::date,%s,%s,%s,%s,%s,%s,%s,now())", fetch=True, page_size=500)
+                           filas, template="(%s,%s,%s,%s,%s,%s::date,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,now())", fetch=True, page_size=500)
         por_run = {run: i for i, run in r}
         for o in nuevos:
             run = o["datos"]["run_ipe"]

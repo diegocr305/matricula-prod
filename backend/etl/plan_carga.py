@@ -14,6 +14,20 @@ from . import ficha as fch
 from .config import EXCLUIR_CUERPOS
 from .rut import dv_rut, es_ipe
 from .textos import cursos_equivalentes, es_vacio, normalizar_nombre
+from catalogos_ede import (normalizar_identidad_genero, normalizar_nacionalidad, normalizar_nivel_educacional,
+                           normalizar_nombre_social, normalizar_pueblo)
+
+
+def datos_identidad(p, s=None) -> dict:
+    """Campos de la Circular que trae la planilla (texto libre normalizado a catálogo). Solo los reconocidos."""
+    p = p or {}
+    d = {
+        "nombre_social": normalizar_nombre_social(p.get("nombre_social"), p.get("nombres") or (s or {}).get("nombres")),
+        "identidad_genero": normalizar_identidad_genero(p.get("identidad_genero")),
+        "nacionalidad": normalizar_nacionalidad(p.get("nacionalidad")),
+        "pueblo_originario": normalizar_pueblo(p.get("pueblo_originario")),
+    }
+    return {k: v for k, v in d.items() if v}
 
 MOTIVO_TRASLADO = "Traslado a otro establecimiento"
 MOTIVO_DESVINCULADO = "Desvinculado del SLEP"
@@ -84,7 +98,8 @@ def _apoderado_planilla(p, pref, k=None):
         r = {"rut": rut, "clave": rut, "provisorio": False}
     nom, pat, mat = fch.separar_nombre(nombre)
     return {"rut": r["rut"], "clave": r["clave"], "pendiente": pendiente, "provisorio": r.get("provisorio", False), "nombres": nom, "apellido_paterno": pat, "apellido_materno": mat,
-            "telefono": fch.telefono(p.get(f"{pref}_telefono")), "correo_electronico": fch.correo(p.get(f"{pref}_correo"))}
+            "telefono": fch.telefono(p.get(f"{pref}_telefono")), "correo_electronico": fch.correo(p.get(f"{pref}_correo")),
+            "nivel_educacional": normalizar_nivel_educacional(p.get(f"{pref}_nivel_educ"))}
 
 
 def _completar_apoderado(ops, ex, ap, hechos):
@@ -96,6 +111,8 @@ def _completar_apoderado(ops, ex, ap, hechos):
         antes["telefono"], despues["telefono"] = ex.get("telefono"), ap["telefono"]
     if ap["correo_electronico"] and fch.texto_vacio(ex.get("correo_electronico")):
         antes["correo_electronico"], despues["correo_electronico"] = ex.get("correo_electronico"), ap["correo_electronico"]
+    if ap.get("nivel_educacional") and fch.texto_vacio(ex.get("nivel_educacional")):
+        antes["nivel_educacional"], despues["nivel_educacional"] = ex.get("nivel_educacional"), ap["nivel_educacional"]
     if despues:
         hechos.add(ex["id"])
         ops.append({"op": "APODERADO_COMPLETAR", "id_apoderado": ex["id"], "antes": antes, "despues": despues})
@@ -188,6 +205,8 @@ def planificar(S, P, R, conocidos, snap, apod_idx, cross, rbd, anio, protegido=N
         llenar("fecha_nacimiento", fnac, es_vacio)
         sexo = s.get("sexo") or (p or {}).get("sexo")
         llenar("sexo", sexo, lambda v: v not in SEXOS_VALIDOS)
+        for col, valor in datos_identidad(p, s).items():
+            llenar(col, valor, fch.texto_vacio)
         if despues:
             ops.append({"op": "ESTUDIANTE_COMPLETAR", "clave": k, "id_estudiante": id_est, "antes": antes, "despues": despues})
         for campo in ("nombres", "apellido_paterno", "apellido_materno"):
@@ -228,6 +247,7 @@ def planificar(S, P, R, conocidos, snap, apod_idx, cross, rbd, anio, protegido=N
                     "calle": (p or {}).get("calle") or None, "numero": (p or {}).get("numero") or None,
                     "sector": (p or {}).get("sector") or None, "comuna": (p or {}).get("comuna") or s.get("comuna") or None,
                     "correo_personal": None, "correo_institucional": None,
+                    **datos_identidad(p, s),
                 }
                 mail = fch.correo((p or {}).get("correo_estudiante"))
                 if mail:
