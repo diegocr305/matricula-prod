@@ -58,3 +58,6 @@ backend/etl/salida/
 # OCR libro digital (datos de Tesseract, pesados)
 csv pruebas/libro-digital/tessdata/
 csv pruebas/libro-digital/DockerEdeCode/
+
+# Respaldos con datos personales (no versionar)
+backend/produccion/respaldo_*.json
