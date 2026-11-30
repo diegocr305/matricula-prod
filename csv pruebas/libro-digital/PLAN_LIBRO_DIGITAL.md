@@ -95,6 +95,16 @@ Total hasta libro oficial completo: del orden de **6 a 9 meses**, más capacitac
    (código 10), con su variante de la Res. 0700 cuando corresponda.
 6. Validación jurídica antes de declarar oficial cualquier registro digital: entendida, se avanza.
 
+7. **Firma docente (V2) — decidido nov 2026**: el PIN de 6 dígitos queda SOLO como segundo factor del
+   login. La firma por bloque usa TOTP (6 dígitos / 30 s) con DOS vías válidas, para no depender solo de la API:
+   - **Firma Mineduc**: el docente obtiene su QR en tramites.mineduc.cl y el código se verifica con
+     `apiede.mineduc.cl/otp/verify-otp` (rut, otp, DateWithTimeZone).
+   - **TOTP propio del RGM** (respaldo): el docente registra un secreto generado por el sistema en Google
+     Authenticator con su cuenta institucional, o en una extensión de navegador (recomendada:
+     Authenticator-Extension, MIT) en un computador institucional NO compartido. Se valida localmente.
+   Si la API del Mineduc falla, se acepta el TOTP propio y se registra qué vía validó cada firma.
+   Capacitación: cifrado y respaldo de la extensión, perfil de navegador personal, reloj en hora automática.
+
 ## 6. Pendientes abiertos
 - Asistencia en marcha blanca: ¿por bloque completo o solo la 2ª hora (subvención)? (V2)
 - Formato de los PDFs de notas SIGE (traer muestras para diseñar el extractor). (V3)
