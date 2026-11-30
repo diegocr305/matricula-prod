@@ -211,7 +211,7 @@ export default function NuevaMatricula() {
 
             {sinResultados && !estudiante && (
               <div className="flex flex-col gap-3 border border-blue-200 bg-blue-50 p-4 sm:flex-row sm:items-center sm:justify-between">
-                <p className="text-sm text-blue-900">¿El estudiante viene de fuera del SLEP Valparaíso? Puede registrarlo junto con su matrícula.</p>
+                <p className="text-sm text-blue-900">No encontramos a este estudiante en el SLEP Valparaíso. Si viene de otro sostenedor, de un colegio particular o del extranjero, regístrelo aquí y quedará matriculado al terminar.</p>
                 <button type="button" onClick={registrarComoNuevo} className={CLASE_PRIMARIO}><UserPlus size={18} aria-hidden="true" /> Registrar como estudiante nuevo</button>
               </div>
             )}

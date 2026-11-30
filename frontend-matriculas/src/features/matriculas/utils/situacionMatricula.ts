@@ -48,7 +48,7 @@ export function clasificarSituacion(e: EntradaSituacion): ResultadoSituacion {
   if (!e.existe) {
     return {
       situacion: 'nuevo',
-      banner: { tono: 'info', texto: 'El estudiante no está en el RGM (viene de fuera del SLEP Valparaíso). Se registrará junto con su matrícula.' },
+      banner: { tono: 'info', texto: 'No encontramos a este estudiante en el SLEP Valparaíso. Si viene de otro sostenedor, de un colegio particular o del extranjero, regístrelo aquí y quedará matriculado al terminar.' },
       requiereCertificado: e.esMigrante ? 'convalidacion' : 'promocion',
     };
   }

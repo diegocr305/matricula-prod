@@ -12,6 +12,8 @@ interface Props {
   editable: boolean;
   titular?: ApoderadoRef | null;   // apoderado titular actual (para "es el mismo")
   suplente?: ApoderadoRef | null;
+  /** Solo padre y madre (sin identidad, origen ni otros datos). Se usa al registrar un estudiante nuevo. */
+  soloFamilia?: boolean;
 }
 
 const inp = 'w-full border border-gray-300 rounded-lg p-2 text-sm outline-none focus:ring-2 focus:ring-blue-500 bg-white';
@@ -39,7 +41,7 @@ function Dato({ etiqueta, valor }: { etiqueta: string; valor?: string | null }) 
 // Antecedentes de la Circular 0030 / EDE. Padre y madre: en la mayoría de los casos son el mismo
 // apoderado titular o suplente, así que se eligen con un clic; solo "Otra persona" abre el formulario
 // (con búsqueda por RUT para reutilizar a alguien ya registrado).
-export default function SeccionFichaEde({ valor, onChange, editable, titular, suplente }: Props) {
+export default function SeccionFichaEde({ valor, onChange, editable, titular, suplente, soloFamilia = false }: Props) {
   const [verMas, setVerMas] = useState(true);  // desplegado por defecto
   const set = (campo: keyof FichaEde, v: any) => onChange({ ...valor, [campo]: v });
 
@@ -56,7 +58,7 @@ export default function SeccionFichaEde({ valor, onChange, editable, titular, su
       <div className="flex items-center gap-3 pb-3 border-b border-gray-100">
         <div className="p-2 bg-indigo-50 rounded-lg text-indigo-600"><IdCard size={24} /></div>
         <div>
-          <h2 className="text-lg font-bold text-gray-800">Padre, madre y antecedentes</h2>
+          <h2 className="text-lg font-bold text-gray-800">{soloFamilia ? 'Padre y madre' : 'Padre, madre y antecedentes'}</h2>
           <p className="text-xs text-gray-500">Registro de Matrícula — Circular N° 30 (Superintendencia de Educación) y estándar EDE</p>
         </div>
       </div>
@@ -67,7 +69,7 @@ export default function SeccionFichaEde({ valor, onChange, editable, titular, su
         <Familiar rol="padre" valor={valor} onChange={onChange} editable={editable} titular={titular} suplente={suplente} />
       </div>
 
-      <div className="border-t border-gray-100 pt-4">
+      {!soloFamilia && <div className="border-t border-gray-100 pt-4">
         <button type="button" onClick={() => setVerMas(!verMas)}
           className="w-full flex items-center justify-between text-sm font-bold text-gray-700">
           <span>Identidad, origen y otros datos</span>
@@ -101,7 +103,7 @@ export default function SeccionFichaEde({ valor, onChange, editable, titular, su
             </div>
           )
         )}
-      </div>
+      </div>}
     </div>
   );
 }

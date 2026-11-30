@@ -5,6 +5,10 @@ import React, { useRef, useState } from 'react';
 import { API_BASE_URL } from '../../../config/api';
 import { useToast } from '../../../components/Toast';
 import { PARENTESCO_REQUIERE_DOCUMENTO } from '../../../config/parentescos';
+import { type ApoderadoRef, type FichaEde, fichaEdeParaEnviar, validarFichaEde } from '../../../config/catalogosEde';
+import { esIpe, mensajeRun, validarRun } from '../../../utils/rut';
+import { validarTelefono } from '../../../utils/telefono';
+import { type Domicilio, componerDomicilio, domicilioValido } from '../../../utils/domicilio';
 export interface NuevoEstudianteForm {
   run: string;
   nombres: string;
@@ -12,7 +16,12 @@ export interface NuevoEstudianteForm {
   apellido_materno: string;
   fecha_nacimiento: string;
   sexo: string;
+  /** Texto compuesto a partir de calle/numero/sector/comuna (lo recalcula el hook). */
   domicilio: string;
+  calle: string;
+  numero: string;
+  sector: string;
+  comuna: string;
   latitud: string;
   longitud: string;
   pais_origen_estudiante?: string;
@@ -23,6 +32,11 @@ export interface NuevoEstudianteForm {
   apellido_paterno_apoderado: string;
   apellido_materno_apoderado: string;
   domicilio_apoderado: string;
+  calle_apoderado: string;
+  numero_apoderado: string;
+  sector_apoderado: string;
+  comuna_apoderado: string;
+  /** 9 dígitos nacionales, sin prefijo. */
   telefono_apoderado: string;
   correo_apoderado: string;
   relacion_estudiante: string;
@@ -35,6 +49,7 @@ export interface NuevoEstudianteForm {
   apellido_paterno_suplente: string;
   apellido_materno_suplente: string;
   domicilio_suplente: string;
+  /** 9 dígitos nacionales, sin prefijo. Opcional. */
   telefono_suplente: string;
   correo_suplente: string;
   relacion_suplente: string;
@@ -59,29 +74,16 @@ export const formatearRUT = (rut: string) => {
   return `${cuerpo}-${dv}`;
 };
 
-export const validarRUT = (rutCompleto: string) => {
-  if (!/^[0-9]+[-|‐]{1}[0-9kK]{1}$/.test(rutCompleto)) return false;
-  const tmp = rutCompleto.split('-');
-  const rut = tmp[0];
-  let digv = tmp[1]; 
-  if (digv === 'K') digv = 'k';
-  
-  let M = 0, S = 1;
-  let rutNum = parseInt(rut, 10);
-  for (; rutNum; rutNum = Math.floor(rutNum / 10)) {
-    S = (S + rutNum % 10 * (9 - M++ % 6)) % 11;
-  }
-  const dvEsperado = S ? (S - 1).toString() : 'k';
-  return digv === dvEsperado;
-};
+const FICHA_EDE_INICIAL: FichaEde = { sin_datos_padre: false, padre: {}, sin_datos_madre: false, madre: {} };
 
 const ESTUDIANTE_INICIAL: NuevoEstudianteForm = {
   run: '', nombres: '', apellido_paterno: '', apellido_materno: '', fecha_nacimiento: '', sexo: 'Masculino',
-  domicilio: '', latitud: '', longitud: '',
+  domicilio: '', calle: '', numero: '', sector: '', comuna: '', latitud: '', longitud: '',
   pais_origen_estudiante: '', doc_extranjero_estudiante: '',
   
   run_apoderado: '', nombres_apoderado: '', apellido_paterno_apoderado: '', apellido_materno_apoderado: '',
-  domicilio_apoderado: '', telefono_apoderado: '', correo_apoderado: '', relacion_estudiante: 'Madre',
+  domicilio_apoderado: '', calle_apoderado: '', numero_apoderado: '', sector_apoderado: '', comuna_apoderado: '',
+  telefono_apoderado: '', correo_apoderado: '', relacion_estudiante: 'Madre',
   pais_origen_apoderado: '', doc_extranjero_apoderado: '',
 
   tiene_suplente: false,
@@ -92,31 +94,63 @@ const ESTUDIANTE_INICIAL: NuevoEstudianteForm = {
   diagnostico_medico: 'No', medico_tratante: '', medicamento: '', alergias: '', nee: 'No', nee_tipo: 'No aplica'
 };
 
+const nombreCompleto = (nombres: string, apPaterno: string) => `${nombres} ${apPaterno}`.trim();
+
 export const useCrearEstudiante = () => {
   const { toast } = useToast();
   const [pasoCrear, setPasoCrear] = useState(1);
   const [creando, setCreando] = useState(false);
   const [archivoTutor, setArchivoTutor] = useState<File | null>(null);
   const [nuevoEstudiante, setNuevoEstudiante] = useState<NuevoEstudianteForm>(ESTUDIANTE_INICIAL);
+  const [fichaEde, setFichaEde] = useState<FichaEde>(FICHA_EDE_INICIAL);
   const [buscandoMapa, setBuscandoMapa] = useState(false);
   const [sugerenciasMapa, setSugerenciasMapa] = useState<any[]>([]);
   // Si el estudiante ya se creó y falla algo posterior, un reintento no lo vuelve a crear.
   const creadoRef = useRef<{ id_estudiante: number | null; run: string } | null>(null);
+
+  // Domicilios desglosados: cada cambio recompone el texto 'domicilio' que espera el backend.
+  const domEstudiante: Domicilio = {
+    calle: nuevoEstudiante.calle, numero: nuevoEstudiante.numero, sector: nuevoEstudiante.sector, comuna: nuevoEstudiante.comuna,
+  };
+  const domApoderado: Domicilio = {
+    calle: nuevoEstudiante.calle_apoderado, numero: nuevoEstudiante.numero_apoderado,
+    sector: nuevoEstudiante.sector_apoderado, comuna: nuevoEstudiante.comuna_apoderado,
+  };
+  const setDomEstudiante = (d: Domicilio) => setNuevoEstudiante(prev => ({
+    ...prev, ...d, domicilio: componerDomicilio(d), latitud: '', longitud: '',
+  }));
+  const setDomApoderado = (d: Domicilio) => setNuevoEstudiante(prev => ({
+    ...prev,
+    calle_apoderado: d.calle, numero_apoderado: d.numero, sector_apoderado: d.sector, comuna_apoderado: d.comuna,
+    domicilio_apoderado: componerDomicilio(d),
+  }));
+  const copiarDomicilioAlumno = () => setDomApoderado(domEstudiante);
+
+  // Referencias del titular y suplente para que SeccionFichaEde sugiera "es el apoderado titular/suplente".
+  const titularRef: ApoderadoRef = {
+    nombre: nombreCompleto(nuevoEstudiante.nombres_apoderado, nuevoEstudiante.apellido_paterno_apoderado),
+    relacion: nuevoEstudiante.relacion_estudiante,
+  };
+  const suplenteRef: ApoderadoRef | null = nuevoEstudiante.tiene_suplente
+    ? { nombre: nombreCompleto(nuevoEstudiante.nombres_suplente, nuevoEstudiante.apellido_paterno_suplente), relacion: nuevoEstudiante.relacion_suplente }
+    : null;
+
   const buscarSugerencias = async () => {
-    if (!nuevoEstudiante.domicilio) {
-      toast.warning("Primero escribe una calle o sector para buscar.");
+    const texto = nuevoEstudiante.domicilio;
+    if (!texto) {
+      toast.warning("Primero complete la calle y la comuna para buscar en el mapa.");
       return;
     }
     setBuscandoMapa(true);
     setSugerenciasMapa([]); 
     try {
-      const query = encodeURIComponent(nuevoEstudiante.domicilio);
+      const query = encodeURIComponent(texto);
       const respuesta = await fetch(`https://nominatim.openstreetmap.org/search?format=json&q=${query}&countrycodes=cl&limit=5`);
       const datos = await respuesta.json();
       if (datos && datos.length > 0) {
         setSugerenciasMapa(datos);
       } else {
-        toast.info("No se encontraron resultados en Chile. Intenta agregar la comuna, ej: 'Avenida Brasil, Valparaíso'.");
+        toast.info("No se encontraron resultados en Chile. Revise la calle, el número y la comuna.");
       }
     } catch (error) {
       toast.error("Hubo un error al conectar con el servicio de mapas.");
@@ -125,22 +159,17 @@ export const useCrearEstudiante = () => {
     }
   };
 
+  // Solo se toman las coordenadas: el domicilio sigue siendo el que el funcionario desglosó.
   const seleccionarDireccion = (lugar: any) => {
-    setNuevoEstudiante({
-      ...nuevoEstudiante,
-      domicilio: lugar.display_name, 
-      latitud: lugar.lat,
-      longitud: lugar.lon
-    });
+    setNuevoEstudiante(prev => ({ ...prev, latitud: lugar.lat, longitud: lugar.lon }));
     setSugerenciasMapa([]);
   };
 
   const irSiguientePasoCrear = () => {
     if (pasoCrear === 1) {
-      const esIpe = nuevoEstudiante.run.replace(/[^0-9kK]/g, '').length >= 10;
       if (!nuevoEstudiante.run.trim()) { toast.warning("Debe ingresar el RUN o IPE del estudiante."); return; }
-      if (!esIpe && !validarRUT(nuevoEstudiante.run)) { toast.warning("El RUT del estudiante no es válido."); return; }
-      if (esIpe && (!nuevoEstudiante.pais_origen_estudiante || !nuevoEstudiante.doc_extranjero_estudiante)) {
+      if (!validarRun(nuevoEstudiante.run)) { toast.warning(mensajeRun(nuevoEstudiante.run, 'RUN del estudiante')); return; }
+      if (esIpe(nuevoEstudiante.run) && (!nuevoEstudiante.pais_origen_estudiante || !nuevoEstudiante.doc_extranjero_estudiante)) {
         toast.warning("Para estudiantes con IPE es obligatorio ingresar País de Origen y Documento Extranjero.");
         return;
       }
@@ -148,33 +177,56 @@ export const useCrearEstudiante = () => {
         toast.warning("Por favor complete los nombres, apellidos y fecha de nacimiento del estudiante.");
         return;
       }
-      if (!nuevoEstudiante.domicilio.trim()) {
-        toast.warning("Debe ingresar el domicilio del estudiante.");
+      if (!domicilioValido(domEstudiante)) {
+        toast.warning("Complete el domicilio del estudiante: calle, número y comuna son obligatorios.");
         return;
       }
       setPasoCrear(2);
     } else if (pasoCrear === 2) {
-      const esIpa = nuevoEstudiante.run_apoderado.replace(/[^0-9kK]/g, '').length >= 10;
       if (!nuevoEstudiante.relacion_estudiante) { toast.warning("Seleccione el parentesco del Apoderado Titular."); return; }
       if (nuevoEstudiante.relacion_estudiante === PARENTESCO_REQUIERE_DOCUMENTO && !archivoTutor) {
         toast.warning("Debe adjuntar el documento que acredite la tutoría legal.");
         return;
       }
       if (!nuevoEstudiante.run_apoderado.trim()) { toast.warning("Debe ingresar el RUT del Apoderado Titular."); return; }
-      if (!esIpa && !validarRUT(nuevoEstudiante.run_apoderado)) { toast.warning("El RUT del Apoderado Titular no es válido."); return; }
+      if (!validarRun(nuevoEstudiante.run_apoderado)) { toast.warning(mensajeRun(nuevoEstudiante.run_apoderado, 'RUN del apoderado titular')); return; }
+      if (esIpe(nuevoEstudiante.run_apoderado) && (!nuevoEstudiante.pais_origen_apoderado || !nuevoEstudiante.doc_extranjero_apoderado)) {
+        toast.warning("Para apoderados con IPE es obligatorio ingresar País de Origen y Documento Extranjero.");
+        return;
+      }
       if (!nuevoEstudiante.nombres_apoderado.trim() || !nuevoEstudiante.apellido_paterno_apoderado.trim()) {
         toast.warning("Complete el nombre y apellido del apoderado titular.");
         return;
       }
-      if (!nuevoEstudiante.telefono_apoderado.trim() || !nuevoEstudiante.correo_apoderado.trim()) {
-        toast.warning("El teléfono y correo del apoderado titular son obligatorios.");
+      const errTel = validarTelefono(nuevoEstudiante.telefono_apoderado, 'movil');
+      if (errTel) { toast.warning(`Teléfono del apoderado titular: ${errTel}`); return; }
+      if (!nuevoEstudiante.correo_apoderado.trim()) {
+        toast.warning("El correo del apoderado titular es obligatorio.");
+        return;
+      }
+      if (!domicilioValido(domApoderado)) {
+        toast.warning("Complete el domicilio del apoderado: calle, número y comuna son obligatorios.");
         return;
       }
       if (nuevoEstudiante.tiene_suplente) {
         if (!nuevoEstudiante.run_suplente.trim()) { toast.warning("Debe ingresar el RUT del Apoderado Suplente."); return; }
-        if (!validarRUT(nuevoEstudiante.run_suplente)) { toast.warning("El RUT del Apoderado Suplente no es válido."); return; }
+        if (!validarRun(nuevoEstudiante.run_suplente)) { toast.warning(mensajeRun(nuevoEstudiante.run_suplente, 'RUN del apoderado suplente')); return; }
         if (!nuevoEstudiante.nombres_suplente.trim() || !nuevoEstudiante.apellido_paterno_suplente.trim()) {
           toast.warning("Complete el nombre y apellido del apoderado suplente.");
+          return;
+        }
+        if (nuevoEstudiante.telefono_suplente) {
+          const errTelSup = validarTelefono(nuevoEstudiante.telefono_suplente, 'cualquiera');
+          if (errTelSup) { toast.warning(`Teléfono del apoderado suplente: ${errTelSup}`); return; }
+        }
+      }
+      // Padre y madre (ficha EDE): se elige quién es cada uno; "otra persona" exige nombre y un dato de contacto.
+      const errEde = validarFichaEde(fichaEde);
+      if (errEde) { toast.warning(errEde); return; }
+      for (const [rol, etiqueta] of [['padre', 'del padre'], ['madre', 'de la madre']] as const) {
+        const p = fichaEde[rol] || {};
+        if (fichaEde[`${rol}_es`] === 'otra' && !fichaEde[`sin_datos_${rol}`] && p.rut && p.rut.trim() && !validarRun(p.rut)) {
+          toast.warning(mensajeRun(p.rut, `RUN ${etiqueta}`));
           return;
         }
       }
@@ -205,10 +257,16 @@ export const useCrearEstudiante = () => {
         throw new Error('Este estudiante ya existe en el RGM. Búsquelo por su RUN y use «Matricular».');
       }
 
+      // El domicilio compuesto y los campos desglosados viajan juntos (el backend exige calle, número y comuna).
+      const payload = {
+        ...nuevoEstudiante,
+        domicilio: componerDomicilio(domEstudiante),
+        domicilio_apoderado: componerDomicilio(domApoderado),
+      };
       const respuesta = await fetch(`${API_BASE_URL}/estudiante`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', ...cabeceras },
-        body: JSON.stringify(nuevoEstudiante),
+        body: JSON.stringify(payload),
       });
 
       if (!respuesta.ok) {
@@ -234,6 +292,18 @@ export const useCrearEstudiante = () => {
         }
       }
 
+      // Padre y madre (ficha EDE). Si falla no se deshace el estudiante: se avisa y se completa desde su ficha.
+      try {
+        const resEde = await fetch(`${API_BASE_URL}/estudiante/${encodeURIComponent(nuevoEstudiante.run)}`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json', ...cabeceras },
+          body: JSON.stringify({ ficha_ede: fichaEdeParaEnviar(fichaEde) }),
+        });
+        if (!resEde.ok) throw new Error('respuesta no exitosa');
+      } catch {
+        toast.warning("El estudiante quedó registrado, pero no se pudieron guardar los datos del padre y la madre. Complételos después desde su ficha.");
+      }
+
       toast.success("Estudiante ingresado exitosamente al registro.");
       return resultado;
     } catch (err: any) {
@@ -249,5 +319,7 @@ export const useCrearEstudiante = () => {
     nuevoEstudiante, setNuevoEstudiante, handleCrearEstudiante, creando,
     buscarSugerencias, buscandoMapa, sugerenciasMapa, seleccionarDireccion,
     archivoTutor, setArchivoTutor,
+    domEstudiante, setDomEstudiante, domApoderado, setDomApoderado, copiarDomicilioAlumno,
+    fichaEde, setFichaEde, titularRef, suplenteRef,
   };
 };

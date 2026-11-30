@@ -4,10 +4,15 @@
 import { useEffect } from 'react';
 import { ChevronLeft, ChevronRight, Check, Activity, Stethoscope, ShieldAlert } from 'lucide-react';
 import SelectParentesco from '../../../components/SelectParentesco';
+import InputRun from '../../../components/InputRun';
+import InputTelefono from '../../../components/InputTelefono';
+import CampoDomicilio from '../../../components/CampoDomicilio';
+import SeccionFichaEde from '../../../components/SeccionFichaEde';
 import SubirArchivo from '../../../components/SubirArchivo';
 import { MAX_FILE_SIZE_BYTES } from '../../../utils/fileValidation';
 import { PARENTESCO_REQUIERE_DOCUMENTO } from '../../../config/parentescos';
-import { useCrearEstudiante, formatearRUT } from '../hooks/useCrearEstudiante';
+import { esIpe, formatearRun } from '../../../utils/rut';
+import { useCrearEstudiante } from '../hooks/useCrearEstudiante';
 
 interface Props {
   rutInicial?: string;
@@ -22,14 +27,16 @@ export default function FormEstudianteNuevo({ rutInicial, onCreado, onCancelar, 
     nuevoEstudiante, setNuevoEstudiante, handleCrearEstudiante, creando,
     buscarSugerencias, buscandoMapa, sugerenciasMapa, seleccionarDireccion,
     archivoTutor, setArchivoTutor,
+    domEstudiante, setDomEstudiante, domApoderado, setDomApoderado, copiarDomicilioAlumno,
+    fichaEde, setFichaEde, titularRef, suplenteRef,
   } = useCrearEstudiante();
 
   useEffect(() => {
-    if (rutInicial) setNuevoEstudiante(prev => (prev.run ? prev : { ...prev, run: formatearRUT(rutInicial) }));
+    if (rutInicial) setNuevoEstudiante(prev => (prev.run ? prev : { ...prev, run: formatearRun(rutInicial) }));
   }, [rutInicial]);
 
-  const esIpeEstudiante = nuevoEstudiante.run.replace(/[^0-9kK]/g, '').length >= 10;
-  const esIpaApoderado = nuevoEstudiante.run_apoderado.replace(/[^0-9kK]/g, '').length >= 10;
+  const esIpeEstudiante = esIpe(nuevoEstudiante.run);
+  const esIpaApoderado = esIpe(nuevoEstudiante.run_apoderado);
 
   const enviar = async (e: React.FormEvent) => {
     const res = await handleCrearEstudiante(e);
@@ -60,12 +67,11 @@ export default function FormEstudianteNuevo({ rutInicial, onCreado, onCancelar, 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div>
                     <label className="block text-xs font-bold text-gray-700 mb-1">RUN o IPE <span className="text-red-500">*</span></label>
-                    <input 
-                      required type="text" placeholder="Ej: 21123456-7" 
-                      value={nuevoEstudiante.run} 
-                      onChange={(e) => setNuevoEstudiante({...nuevoEstudiante, run: formatearRUT(e.target.value)})} 
-                      className="w-full border border-gray-300 rounded-lg p-2.5 focus:ring-2 focus:ring-blue-500 outline-none text-sm font-mono" 
-                      maxLength={12} 
+                    <InputRun
+                      id="run-estudiante" required placeholder="Ej: 21123456-7" etiqueta="RUN del estudiante"
+                      value={nuevoEstudiante.run}
+                      onChange={(run) => setNuevoEstudiante({...nuevoEstudiante, run})}
+                      maxLength={12}
                     />
                   </div>
 
@@ -122,19 +128,13 @@ export default function FormEstudianteNuevo({ rutInicial, onCreado, onCancelar, 
 
                 {/* Geolocalización */}
                 <div className="relative pt-2 border-t">
-                  <label className="block text-xs font-bold text-gray-700 mb-1">Domicilio Actual del Estudiante <span className="text-red-500">*</span></label>
-                  <div className="flex gap-2">
-                    <input 
-                      required type="text" placeholder="Ej: Calle Prat 450, Valparaíso" 
-                      value={nuevoEstudiante.domicilio} 
-                      onChange={(e) => setNuevoEstudiante({...nuevoEstudiante, domicilio: e.target.value, latitud: '', longitud: ''})} 
-                      className="flex-1 border border-gray-300 rounded-lg p-2.5 text-sm" 
-                    />
+                  <CampoDomicilio idBase="dom-estudiante" titulo="Domicilio actual del estudiante" value={domEstudiante} onChange={setDomEstudiante} />
+                  <div className="flex justify-end mt-2">
                     <button 
                       type="button" onClick={buscarSugerencias} disabled={buscandoMapa} 
-                      className={`px-4 text-xs font-bold rounded-lg border transition-colors ${nuevoEstudiante.latitud ? 'bg-green-100 text-green-700 border-green-300' : 'bg-blue-600 text-white hover:bg-blue-700'}`}
+                      className={`px-4 py-2 text-xs font-bold rounded-lg border transition-colors ${nuevoEstudiante.latitud ? 'bg-green-100 text-green-700 border-green-300' : 'bg-blue-600 text-white hover:bg-blue-700'}`}
                     >
-                      {buscandoMapa ? 'Buscando...' : (nuevoEstudiante.latitud ? '✓ Validado' : '🔍 Validar Mapa')}
+                      {buscandoMapa ? 'Buscando...' : (nuevoEstudiante.latitud ? '✓ Validado' : '🔍 Validar en el mapa (opcional)')}
                     </button>
                   </div>
                   {sugerenciasMapa.length > 0 && (
@@ -201,7 +201,7 @@ export default function FormEstudianteNuevo({ rutInicial, onCreado, onCancelar, 
 
                     <div>
                       <label className="block text-xs font-bold text-gray-700 mb-1">RUT o Pasaporte <span className="text-red-500">*</span></label>
-                      <input required type="text" placeholder="Ej: 12345678-9" value={nuevoEstudiante.run_apoderado} onChange={(e) => setNuevoEstudiante({...nuevoEstudiante, run_apoderado: formatearRUT(e.target.value)})} className="w-full border border-gray-300 rounded-lg p-2.5 text-sm font-mono" maxLength={15} />
+                      <InputRun id="run-apoderado" required placeholder="Ej: 12345678-5" etiqueta="RUN del apoderado titular" value={nuevoEstudiante.run_apoderado} onChange={(run_apoderado) => setNuevoEstudiante({...nuevoEstudiante, run_apoderado})} />
                     </div>
 
                     {esIpaApoderado && (
@@ -242,18 +242,14 @@ export default function FormEstudianteNuevo({ rutInicial, onCreado, onCancelar, 
                     </div>
                     <div>
                       <label className="block text-xs font-bold text-gray-700 mb-1">Teléfono Móvil <span className="text-red-500">*</span></label>
-                      <input required type="text" placeholder="+569..." value={nuevoEstudiante.telefono_apoderado} onChange={(e) => setNuevoEstudiante({...nuevoEstudiante, telefono_apoderado: e.target.value})} className="w-full border border-gray-300 rounded-lg p-2.5 text-sm" />
+                      <InputTelefono id="tel-apoderado" required tipo="movil" value={nuevoEstudiante.telefono_apoderado} onChange={(telefono_apoderado) => setNuevoEstudiante({...nuevoEstudiante, telefono_apoderado})} />
                     </div>
                     <div>
                       <label className="block text-xs font-bold text-gray-700 mb-1">Correo Electrónico <span className="text-red-500">*</span></label>
                       <input required type="email" value={nuevoEstudiante.correo_apoderado} onChange={(e) => setNuevoEstudiante({...nuevoEstudiante, correo_apoderado: e.target.value})} className="w-full border border-gray-300 rounded-lg p-2.5 text-sm" />
                     </div>
                     <div className="md:col-span-2">
-                      <label className="block text-xs font-bold text-gray-700 mb-1">Domicilio del Apoderado <span className="text-red-500">*</span></label>
-                      <div className="flex gap-2">
-                        <input required type="text" value={nuevoEstudiante.domicilio_apoderado} onChange={(e) => setNuevoEstudiante({...nuevoEstudiante, domicilio_apoderado: e.target.value})} className="flex-1 border border-gray-300 rounded-lg p-2.5 text-sm" />
-                        <button type="button" onClick={() => setNuevoEstudiante({...nuevoEstudiante, domicilio_apoderado: nuevoEstudiante.domicilio})} className="px-3 bg-emerald-100 text-emerald-800 text-xs font-bold rounded-lg hover:bg-emerald-200 transition-colors">Copiar Estudiante</button>
-                      </div>
+                      <CampoDomicilio idBase="dom-apoderado" titulo="Domicilio del apoderado" value={domApoderado} onChange={setDomApoderado} onCopiar={copiarDomicilioAlumno} textoCopiar="Copiar domicilio del alumno" />
                     </div>
                   </div>
                 </div>
@@ -278,7 +274,7 @@ export default function FormEstudianteNuevo({ rutInicial, onCreado, onCancelar, 
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4 bg-gray-50 p-5 rounded-xl border border-gray-200 animate-in fade-in duration-200">
                       <div>
                         <label className="block text-xs font-bold text-gray-700 mb-1">RUT Suplente <span className="text-red-500">*</span></label>
-                        <input required={nuevoEstudiante.tiene_suplente} type="text" placeholder="Ej: 15987654-3" value={nuevoEstudiante.run_suplente} onChange={(e) => setNuevoEstudiante({...nuevoEstudiante, run_suplente: formatearRUT(e.target.value)})} className="w-full border border-gray-300 rounded-lg p-2.5 text-sm font-mono" maxLength={12} />
+                        <InputRun id="run-suplente" required={nuevoEstudiante.tiene_suplente} placeholder="Ej: 15987654-3" etiqueta="RUN del apoderado suplente" value={nuevoEstudiante.run_suplente} onChange={(run_suplente) => setNuevoEstudiante({...nuevoEstudiante, run_suplente})} maxLength={12} />
                       </div>
                       <div>
                         <label className="block text-xs font-bold text-gray-700 mb-1">Parentesco / Relación</label>
@@ -297,8 +293,8 @@ export default function FormEstudianteNuevo({ rutInicial, onCreado, onCancelar, 
                         <input type="text" placeholder="Segundo apellido (opcional)" value={nuevoEstudiante.apellido_materno_suplente} onChange={(e) => setNuevoEstudiante({...nuevoEstudiante, apellido_materno_suplente: e.target.value})} className="w-full border border-gray-300 rounded-lg p-2.5 text-sm" />
                       </div>
                       <div>
-                        <label className="block text-xs font-bold text-gray-700 mb-1">Teléfono Móvil <span className="text-red-500">*</span></label>
-                        <input required={nuevoEstudiante.tiene_suplente} type="text" placeholder="+569..." value={nuevoEstudiante.telefono_suplente} onChange={(e) => setNuevoEstudiante({...nuevoEstudiante, telefono_suplente: e.target.value})} className="w-full border border-gray-300 rounded-lg p-2.5 text-sm" />
+                        <label className="block text-xs font-bold text-gray-700 mb-1">Teléfono (opcional)</label>
+                        <InputTelefono id="tel-suplente" tipo="cualquiera" value={nuevoEstudiante.telefono_suplente} onChange={(telefono_suplente) => setNuevoEstudiante({...nuevoEstudiante, telefono_suplente})} />
                       </div>
                       <div>
                         <label className="block text-xs font-bold text-gray-700 mb-1">Correo Electrónico</label>
@@ -308,6 +304,11 @@ export default function FormEstudianteNuevo({ rutInicial, onCreado, onCancelar, 
                   ) : (
                     <p className="text-xs text-gray-400 italic">No se registrará un apoderado suplente para este alumno.</p>
                   )}
+                </div>
+
+                {/* Padre y madre (ficha EDE): se guardan al crear el estudiante */}
+                <div className="pt-4 border-t">
+                  <SeccionFichaEde soloFamilia editable valor={fichaEde} onChange={setFichaEde} titular={titularRef} suplente={suplenteRef} />
                 </div>
 
                 <div className="flex justify-between pt-4 border-t">
