@@ -259,7 +259,7 @@ export default function NuevaMatricula() {
                             )}
                             {busquedaGlobal && est.colegio && (
                               <span className="text-[11px] px-2 py-0.5 bg-slate-100 text-slate-600 rounded-full font-medium">
-                                {est.colegio}
+                                {etiquetaColegio({ nombre: est.colegio })}
                               </span>
                             )}
                           </div>

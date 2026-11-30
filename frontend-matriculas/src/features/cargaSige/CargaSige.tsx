@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { AlertTriangle, CheckCircle2, ClipboardList, Download, Loader2, RotateCcw, ShieldAlert, X } from 'lucide-react';
 import Stepper from '../../components/Stepper';
+import { etiquetaColegio } from '../../utils/colegio';
 import SubirArchivo from '../../components/SubirArchivo';
 import { claveArchivo, useCargaSige } from './hooks/useCargaSige';
 import type { ColegioTrabajo, EstadoColegio, FilaRevisar } from './hooks/useCargaSige';
@@ -177,7 +178,7 @@ export default function CargaSige() {
               {c.historial.map((h) => (
                 <tr key={h.id_carga}>
                   <td className="px-4 py-2 font-mono">#{h.id_carga}</td>
-                  <td className="px-4 py-2">{h.colegio || h.rbd}{h.protegido && <span className="ml-2 text-xs text-amber-700">protegido</span>}</td>
+                  <td className="px-4 py-2">{etiquetaColegio({ rbd: h.rbd, nombre: h.colegio }) || h.rbd}{h.protegido && <span className="ml-2 text-xs text-amber-700">protegido</span>}</td>
                   <td className="px-4 py-2 text-gray-500">{h.fecha}</td><td className="px-4 py-2 text-gray-500">{h.usuario}</td>
                   <td className="px-4 py-2 text-right">{h.cambios.toLocaleString('es-CL')}</td>
                   <td className="px-4 py-2 text-center text-xs">{h.revierte_a ? `Reversa de #${h.revierte_a}` : h.estado === 'REVERTIDA' ? 'Revertida' : h.estado === 'COMPLETADA' ? 'Aplicada' : h.estado}</td>
@@ -230,8 +231,7 @@ function FilaColegio({ rbd, col, puede, onAplicar, onLista, onDescargar }: { rbd
   return (
     <div className="px-5 py-4 space-y-2">
       <div className="flex flex-wrap items-center gap-3">
-        <span className="font-mono text-sm text-gray-500">{rbd}</span>
-        <span className="font-semibold text-[#25306B] flex-1 min-w-[200px]">{col.nombre || 'Colegio no encontrado'}{r?.protegido && <span className="ml-2 text-xs font-normal text-amber-700">protegido: no se aplican retiros ni cambios de curso</span>}</span>
+        <span className="font-semibold text-[#25306B] flex-1 min-w-[200px]">{etiquetaColegio({ rbd, nombre: col.nombre }) || `${rbd} · Colegio no encontrado`}{r?.protegido && <span className="ml-2 text-xs font-normal text-amber-700">protegido: no se aplican retiros ni cambios de curso</span>}</span>
         <span className={`px-2.5 py-1 rounded-full text-xs font-bold ${est.clase}`}>{est.texto}</span>
         {col.estado === 'ANALIZADO' && <button disabled={!puede} onClick={onAplicar} className="px-4 py-1.5 text-sm rounded-lg bg-[#006BB9] text-white font-semibold hover:bg-[#25306B] disabled:opacity-40">Aplicar</button>}
         {col.estado === 'APLICADO' && <span className="inline-flex items-center gap-1 text-sm text-green-700"><CheckCircle2 size={16} />Carga #{col.id_carga}</span>}
