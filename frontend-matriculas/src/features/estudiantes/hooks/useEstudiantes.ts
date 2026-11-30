@@ -362,6 +362,7 @@ export const useEstudiantes = () => {
         apellido_materno_apoderado: matAp,
         domicilio_apoderado: datos.apoderado?.domicilio || datos.personal?.domicilio || '',
         telefono_apoderado: datos.apoderado?.telefono && datos.apoderado.telefono !== '-' ? datos.apoderado.telefono : '',
+        telefono_fijo_apoderado: datos.apoderado?.telefono_fijo || '',
         correo_apoderado: datos.apoderado?.correo && datos.apoderado.correo !== '-' ? datos.apoderado.correo : '',
         relacion_apoderado: datos.apoderado?.relacion || 'Madre',
 
@@ -464,6 +465,7 @@ export const useEstudiantes = () => {
         apellido_materno_apoderado: datosEdicion.apellido_materno_apoderado,
         domicilio_apoderado: datosEdicion.domicilio_apoderado || datosEdicion.domicilio || "Sin registrar",
         telefono_apoderado: datosEdicion.telefono_apoderado,
+        telefono_fijo_apoderado: datosEdicion.telefono_fijo_apoderado ?? '',
         correo_apoderado: datosEdicion.correo_apoderado,
         relacion_apoderado: datosEdicion.relacion_apoderado,
 

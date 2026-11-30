@@ -1,3 +1,4 @@
+import InputTelefono from '../../components/InputTelefono';
 import { useEffect, useState } from 'react';
 import { useParams, useLocation, useNavigate } from 'react-router-dom';
 import { UserCheck, Home, HeartPulse, Loader2, AlertTriangle, ChevronLeft, Copy, Users } from 'lucide-react';
@@ -28,6 +29,7 @@ interface ApoderadoForm extends DomicilioForm {
   apellido_paterno: string;
   apellido_materno: string;
   telefono: string;
+  telefono_fijo?: string;
   correo: string;
   relacion: string;
 }
@@ -116,6 +118,7 @@ export default function ConfirmarRenovacion() {
           apellido_paterno: a.apellido_paterno || '',
           apellido_materno: a.apellido_materno || '',
           telefono: a.telefono_raw || (a.telefono !== '-' ? a.telefono : '') || '',
+          telefono_fijo: a.telefono_fijo || '',
           correo: a.correo_raw || (a.correo !== '-' ? a.correo : '') || '',
           relacion: a.relacion || 'Madre',
           calle: a.calle || '', numero: a.numero || '', sector: a.sector || '', comuna: a.comuna || '',
@@ -203,6 +206,7 @@ export default function ConfirmarRenovacion() {
         apellido_paterno_apoderado: apoderado.apellido_paterno,
         apellido_materno_apoderado: apoderado.apellido_materno,
         telefono_apoderado: apoderado.telefono,
+        telefono_fijo_apoderado: apoderado.telefono_fijo ?? '',
         correo_apoderado: apoderado.correo,
         relacion_apoderado: apoderado.relacion,
         calle_apoderado: apoderado.calle, numero_apoderado: apoderado.numero,
@@ -389,6 +393,10 @@ export default function ConfirmarRenovacion() {
           <div>
             <label className={labelCls}>Teléfono <span className="text-red-500">*</span></label>
             <input className={inputCls} value={apoderado.telefono} onChange={(e) => setApoderado({ ...apoderado, telefono: e.target.value })} placeholder="+56 9 ..." />
+          </div>
+          <div>
+            <label className={labelCls}>Teléfono fijo <span className="text-gray-400 font-normal">(opcional)</span></label>
+            <InputTelefono id="tel-fijo-renovacion" tipo="fijo" value={apoderado.telefono_fijo || ''} onChange={(v) => setApoderado({ ...apoderado, telefono_fijo: v })} />
           </div>
           <div className="md:col-span-2">
             <label className={labelCls}>Correo Electrónico <span className="text-red-500">*</span></label>

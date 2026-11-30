@@ -38,6 +38,7 @@ export interface NuevoEstudianteForm {
   comuna_apoderado: string;
   /** 9 dígitos nacionales, sin prefijo. */
   telefono_apoderado: string;
+  telefono_fijo_apoderado: string;
   correo_apoderado: string;
   relacion_estudiante: string;
   pais_origen_apoderado?: string;
@@ -83,7 +84,7 @@ const ESTUDIANTE_INICIAL: NuevoEstudianteForm = {
   
   run_apoderado: '', nombres_apoderado: '', apellido_paterno_apoderado: '', apellido_materno_apoderado: '',
   domicilio_apoderado: '', calle_apoderado: '', numero_apoderado: '', sector_apoderado: '', comuna_apoderado: '',
-  telefono_apoderado: '', correo_apoderado: '', relacion_estudiante: 'Madre',
+  telefono_apoderado: '', telefono_fijo_apoderado: '', correo_apoderado: '', relacion_estudiante: 'Madre',
   pais_origen_apoderado: '', doc_extranjero_apoderado: '',
 
   tiene_suplente: false,
@@ -200,6 +201,10 @@ export const useCrearEstudiante = () => {
       }
       const errTel = validarTelefono(nuevoEstudiante.telefono_apoderado, 'movil');
       if (errTel) { toast.warning(`Teléfono del apoderado titular: ${errTel}`); return; }
+      if (nuevoEstudiante.telefono_fijo_apoderado) {
+        const errFijo = validarTelefono(nuevoEstudiante.telefono_fijo_apoderado, 'fijo');
+        if (errFijo) { toast.warning(`Teléfono fijo del apoderado titular: ${errFijo}`); return; }
+      }
       if (!nuevoEstudiante.correo_apoderado.trim()) {
         toast.warning("El correo del apoderado titular es obligatorio.");
         return;

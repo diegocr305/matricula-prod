@@ -590,6 +590,12 @@ def obtener_ficha_estudiante_db(rut: str, usuario_actual: dict = None):
         cur.execute("SELECT id_estudiante FROM estudiante WHERE run_ipe = %s", (rut,))
         fila_id = cur.fetchone()
         respuesta["ficha_ede"] = ficha_ede_service.leer(cur, fila_id[0]) if fila_id else {}
+        # Teléfono fijo del titular (columna aparte; lectura por nombre para no mover índices)
+        if fila_id and isinstance(respuesta.get("apoderado"), dict):
+            cur.execute("SELECT a.telefono_fijo FROM estudiante e JOIN apoderado a ON a.id_apoderado = e.id_apoderado_principal "
+                        "WHERE e.id_estudiante = %s", (fila_id[0],))
+            f = cur.fetchone()
+            respuesta["apoderado"]["telefono_fijo"] = f[0] if f else None
         return respuesta
     finally:
         cur.close()
@@ -663,6 +669,11 @@ def crear_estudiante_db(payload: dict):
         if tiene_sup:
             exigir_run_valido(payload.get("run_suplente"), "del apoderado suplente")
         tel_titular = validar_telefono_cl(payload.get("telefono_apoderado"), "el teléfono del apoderado titular", "movil")
+        # Teléfono fijo del titular: opcional (casa u oficina, con código de área)
+        tel_fijo_titular = None
+        if (payload.get("telefono_fijo_apoderado") or "").strip():
+            tel_fijo_titular = validar_telefono_cl(payload.get("telefono_fijo_apoderado"),
+                                                   "el teléfono fijo del apoderado titular", "fijo")
         tel_suplente = None
         if tiene_sup and (payload.get("telefono_suplente") or "").strip():
             tipo_sup = "movil" if normalizar_telefono_cl(payload.get("telefono_suplente")).startswith("9") else "fijo"
@@ -738,6 +749,8 @@ def crear_estudiante_db(payload: dict):
                   payload.get("relacion_estudiante", "No Informado"), payload.get("ruta_documento_tutor", None),
                   dir_ap["calle"], dir_ap["numero"], dir_ap["sector"], dir_ap["comuna"]))
             id_apoderado = cur.fetchone()[0]
+        if tel_fijo_titular:
+            cur.execute("UPDATE apoderado SET telefono_fijo = %s WHERE id_apoderado = %s", (tel_fijo_titular, id_apoderado))
 
         # 2. Procesar Apoderado Suplente (si aplica)
         id_suplente = None
@@ -1324,6 +1337,15 @@ def actualizar_datos_estudiante_db(rut: str, req, id_usuario: int, usuario_actua
                     nee_tipo = EXCLUDED.nee_tipo,
                     fecha_actualizacion = CURRENT_TIMESTAMP;
             """, (id_estudiante, sis_salud, let_fon, cesfam, emergencia, alergias, diag_med, med_trat, meds, nee, nee_tipo))
+
+        # 5a. Teléfono fijo del apoderado titular (opcional). None = no se modifica; "" = se borra.
+        fijo = getattr(req, "telefono_fijo_apoderado", None)
+        if fijo is not None:
+            cur.execute("SELECT id_apoderado_principal FROM estudiante WHERE id_estudiante = %s", (id_estudiante,))
+            id_tit = cur.fetchone()[0]
+            if id_tit:
+                valor = validar_telefono_cl(fijo, "el teléfono fijo del apoderado titular", "fijo") if fijo.strip() else None
+                cur.execute("UPDATE apoderado SET telefono_fijo = %s WHERE id_apoderado = %s", (valor, id_tit))
 
         # 5b. Campos Circular 0030 / EDE (padre, madre, identidad, origen). Opcional en el request.
         if getattr(req, "ficha_ede", None) is not None:

@@ -191,6 +191,12 @@ def construir_tablas(lectura, datos_local, *, incluir_salud=False, relleno=False
             cont["adulto_telefono_descartado"] += 1
         else:
             cont["adulto_sin_telefono"] += 1
+        # Teléfono fijo (casa/oficina) como segundo número, no principal.
+        fijo = normalizar_telefono_e164(a.get("telefono_fijo"))
+        if fijo and fijo != tel:
+            _anexar(tablas, "PersonTelephone", {
+                "PersonTelephoneId": ids.sig("PersonTelephone"), "PersonId": pid, "TelephoneNumber": fijo,
+                "PrimaryTelephoneNumberIndicator": 0 if tel else 1, "RefPersonTelephoneNumberTypeId": K.TEL_PERSONA_CASA})
         mail = _txt(a.get("correo_electronico"))
         if mail and validar_email(mail):
             _anexar(tablas, "PersonEmailAddress", {"PersonEmailAddressId": ids.sig("PersonEmailAddress"),

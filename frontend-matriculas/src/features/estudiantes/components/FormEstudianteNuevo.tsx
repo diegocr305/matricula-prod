@@ -245,6 +245,10 @@ export default function FormEstudianteNuevo({ rutInicial, onCreado, onCancelar, 
                       <InputTelefono id="tel-apoderado" required tipo="movil" value={nuevoEstudiante.telefono_apoderado} onChange={(telefono_apoderado) => setNuevoEstudiante({...nuevoEstudiante, telefono_apoderado})} />
                     </div>
                     <div>
+                      <label className="block text-xs font-bold text-gray-700 mb-1">Teléfono fijo <span className="text-gray-400 font-normal">(opcional: casa u oficina)</span></label>
+                      <InputTelefono id="tel-fijo-apoderado" tipo="fijo" value={nuevoEstudiante.telefono_fijo_apoderado} onChange={(telefono_fijo_apoderado) => setNuevoEstudiante({...nuevoEstudiante, telefono_fijo_apoderado})} />
+                    </div>
+                    <div>
                       <label className="block text-xs font-bold text-gray-700 mb-1">Correo Electrónico <span className="text-red-500">*</span></label>
                       <input required type="email" value={nuevoEstudiante.correo_apoderado} onChange={(e) => setNuevoEstudiante({...nuevoEstudiante, correo_apoderado: e.target.value})} className="w-full border border-gray-300 rounded-lg p-2.5 text-sm" />
                     </div>

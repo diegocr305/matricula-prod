@@ -40,6 +40,7 @@ class CrearEstudianteRequest(BaseModel):
     sector_apoderado: Optional[str] = None
     comuna_apoderado: Optional[str] = None
     telefono_apoderado: str
+    telefono_fijo_apoderado: Optional[str] = None
     correo_apoderado: str
     relacion_estudiante: str
     ruta_documento_tutor: Optional[str] = None
@@ -129,6 +130,7 @@ class ActualizarEstudianteRequest(BaseModel):
     sector_apoderado: Optional[str] = None
     comuna_apoderado: Optional[str] = None
     telefono_apoderado: Optional[str] = None
+    telefono_fijo_apoderado: Optional[str] = None  # None = no se modifica
     correo_apoderado: Optional[str] = None
     relacion_apoderado: Optional[str] = None
 

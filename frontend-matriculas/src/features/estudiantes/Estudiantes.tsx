@@ -1,4 +1,5 @@
 // Estudiantes.tsx
+import InputTelefono from '../../components/InputTelefono';
 import { etiquetaColegio } from '../../utils/colegio';
 import SeccionFichaEde from '../../components/SeccionFichaEde';
 import SubirArchivo from '../../components/SubirArchivo';
@@ -1007,6 +1008,10 @@ export default function Estudiantes() {
                       <div>
                         <label className="block text-xs font-bold text-gray-700 mb-1">Teléfono Móvil <span className="text-red-500">*</span></label>
                         <input type="text" value={datosEdicion.telefono_apoderado || ''} onChange={(e) => setDatosEdicion({...datosEdicion, telefono_apoderado: e.target.value})} placeholder="+569..." className="w-full border border-gray-300 rounded-lg p-2 text-sm bg-white outline-none focus:ring-2 focus:ring-blue-500" />
+                      </div>
+                      <div>
+                        <label className="block text-xs font-bold text-gray-700 mb-1">Teléfono fijo <span className="text-gray-400 font-normal">(opcional)</span></label>
+                        <InputTelefono id="tel-fijo-edicion" tipo="fijo" value={datosEdicion.telefono_fijo_apoderado || ''} onChange={(v) => setDatosEdicion({...datosEdicion, telefono_fijo_apoderado: v})} />
                       </div>
                       <div className="sm:col-span-2">
                         <label className="block text-xs font-bold text-gray-700 mb-1">Correo Electrónico <span className="text-red-500">*</span></label>

@@ -98,6 +98,16 @@ def test_correlativo_ipe_y_telefonos():
     assert informe["omitidos_por_motivo"]["adulto_telefono_descartado"] == 1
 
 
+def test_telefono_fijo_va_como_segundo_numero_casa():
+    mats = [_mat(1)]
+    apos = [_apo(101, telefono="982810561", telefono_fijo="322345678")]
+    tablas, _ = _construir(mats, apos)
+    tels = {t["TelephoneNumber"]: t for t in tablas["PersonTelephone"]}
+    assert set(tels) == {"+56982810561", "+56322345678"}
+    assert tels["+56322345678"]["RefPersonTelephoneNumberTypeId"] == K.TEL_PERSONA_CASA
+    assert tels["+56322345678"]["PrimaryTelephoneNumberIndicator"] == 0
+
+
 def test_fechas_largas_y_centinela():
     mats = [_mat(1, fecha_nacimiento=datetime.date(1900, 1, 1), fecha_matricula=datetime.date(2026, 7, 1))]
     tablas, informe = _construir(mats, [_apo(101)])
