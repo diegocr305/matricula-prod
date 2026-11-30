@@ -1,3 +1,4 @@
+import { etiquetaColegio } from '../utils/colegio';
 import React from 'react';
 import { Outlet, Link } from 'react-router-dom';
 import { Home, FolderOpen, Users, LogOut, Activity, PieChart, CalendarCheck, UploadCloud } from 'lucide-react';
@@ -129,7 +130,7 @@ export default function Layout() {
                       setBusquedaFiltro('🌍 Ver todos los Establecimientos (Nivel Central)');
                     } else {
                       const col = establecimientos.find(e => String(e.id_establecimiento) === String(colegioSeleccionado));
-                      if (col) setBusquedaFiltro(`${col.nombre}`);
+                      if (col) setBusquedaFiltro(etiquetaColegio(col));
                     }
                   }, 200);
                 }}
@@ -163,7 +164,7 @@ export default function Layout() {
                           setMostrarDropdownFiltro(false);
                         }}
                       >
-                         {est.nombre}
+                         {etiquetaColegio(est)}
                       </li>
                     ))}
                 </ul>
@@ -175,7 +176,7 @@ export default function Layout() {
             {/* 🌟 TIPOGRAFÍA PRIMARIA Y COLOR INSTITUCIONAL */}
             <span className="text-[10px] bg-[#25306B] text-white font-['gobCL',_sans-serif] px-2 py-1 rounded shadow-sm uppercase tracking-wider">Mi Establecimiento</span>
             <h2 className="text-sm font-bold text-[#25306B] font-['gobCL',_sans-serif]">
-              {colegioActual ? `${colegioActual.nombre} ` : 'Cargando información...'}
+              {colegioActual ? `${etiquetaColegio(colegioActual)} ` : 'Cargando información...'}
             </h2>
           </div>
         )}

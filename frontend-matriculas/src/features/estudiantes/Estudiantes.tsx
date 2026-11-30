@@ -1,4 +1,5 @@
 // Estudiantes.tsx
+import { etiquetaColegio } from '../../utils/colegio';
 import SeccionFichaEde from '../../components/SeccionFichaEde';
 import React from 'react';
 import { 
@@ -677,7 +678,7 @@ export default function Estudiantes() {
                       <Building2 size={18} className="text-blue-600 shrink-0" />
                       <span className="font-bold">Establecimiento seleccionado:</span>
                       <span className="text-xs text-blue-800 font-medium">
-                        {establecimientos.find((e: any) => String(e.id_establecimiento) === String(colegioSeleccionado))?.nombre || `ID: ${colegioSeleccionado}`}
+                        {etiquetaColegio(establecimientos.find((e: any) => String(e.id_establecimiento) === String(colegioSeleccionado))) || `ID: ${colegioSeleccionado}`}
                       </span>
                     </>
                   )}

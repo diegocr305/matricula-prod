@@ -40,7 +40,7 @@ function Dato({ etiqueta, valor }: { etiqueta: string; valor?: string | null }) 
 // apoderado titular o suplente, así que se eligen con un clic; solo "Otra persona" abre el formulario
 // (con búsqueda por RUT para reutilizar a alguien ya registrado).
 export default function SeccionFichaEde({ valor, onChange, editable, titular, suplente }: Props) {
-  const [verMas, setVerMas] = useState(false);
+  const [verMas, setVerMas] = useState(true);  // desplegado por defecto
   const set = (campo: keyof FichaEde, v: any) => onChange({ ...valor, [campo]: v });
 
   // Sugerencia automática: si el titular/suplente es "Madre"/"Padre", se propone el vínculo.
