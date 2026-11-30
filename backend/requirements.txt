@@ -13,4 +13,5 @@ requests>=2.31.0
 google-auth>=2.20.0
 lxml>=5.0.0
 boto3>=1.34.0
-pytestbcrypt>=4.0
+pytest
+bcrypt>=4.0
