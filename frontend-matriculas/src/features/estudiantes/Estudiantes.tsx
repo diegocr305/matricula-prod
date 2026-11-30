@@ -4,7 +4,9 @@ import SeccionFichaEde from '../../components/SeccionFichaEde';
 import SubirArchivo from '../../components/SubirArchivo';
 import Badge from '../../components/Badge';
 import MenuAcciones from '../../components/MenuAcciones';
-import { badgeEstadoSimple } from '../matriculas/utils/estadoBadge';
+import { badgeEstadoSimple, badgeFirmaPendiente, firmaDigitalPendiente } from '../matriculas/utils/estadoBadge';
+import { ModalQrFirma } from '../matriculas/components/ModalQrFirma';
+import { etiquetaPlan } from '../../config/ensenanza';
 import { MAX_FILE_SIZE_BYTES } from '../../utils/fileValidation';
 import React from 'react';
 import { Link, useNavigate } from 'react-router-dom';
@@ -40,7 +42,7 @@ export default function Estudiantes() {
     filtroAnio, setFiltroAnio,
     filtroCodigo, setFiltroCodigo,
     filtroCurso, setFiltroCurso,
-    aniosUnicos, codigosUnicos, cursosUnicos,
+    aniosUnicos, codigosUnicos, cursosUnicos, nombresPlan,
     buscarApoderadoPorRut, buscandoApoderado, avisoApoderado
   } = useEstudiantes();
 
@@ -51,6 +53,8 @@ export default function Estudiantes() {
 
   // Estado para el historial RGM colapsable y detalles individuales por matrícula
   const [historialExpandido, setHistorialExpandido] = React.useState(false);
+  // Matrícula con firma digital pendiente cuyo QR se está mostrando.
+  const [qrFirma, setQrFirma] = React.useState<{ nombre: string; rut: string; anio: number | string } | null>(null);
   const [detallesAbiertos, setDetallesAbiertos] = React.useState<Record<number, boolean>>({});
   const [modalDetalleMotivoAbierto, setModalDetalleMotivoAbierto] = React.useState(false);
   const [idMatriculaDetalleMotivo, setIdMatriculaDetalleMotivo] = React.useState<number | null>(null);
@@ -295,7 +299,7 @@ export default function Estudiantes() {
                     <label htmlFor="filtro-plan-est" className="sr-only">Plan de estudio</label>
                     <select id="filtro-plan-est" value={filtroCodigo} onChange={(e) => setFiltroCodigo(e.target.value)} className="h-9 border border-gray-300 rounded-md px-2 text-sm outline-none bg-white cursor-pointer focus:ring-2 focus:ring-[#006BB9]">
                       <option value="">Todos los planes</option>
-                      {codigosUnicos.map((cod: any) => <option key={cod} value={cod}>Cod. {cod}</option>)}
+                      {codigosUnicos.map((cod: any) => <option key={cod} value={cod}>{etiquetaPlan(cod, nombresPlan[String(cod)])}</option>)}
                     </select>
                   </div>
                   <div>
@@ -742,6 +746,22 @@ export default function Estudiantes() {
                                 <span className={`px-2.5 py-1 rounded-full text-[11px] font-bold uppercase tracking-wider ${badgeCls}`}>
                                   {badgeLabel}
                                 </span>
+
+                                {badgeFirmaPendiente(reg) && (
+                                  <>
+                                    <Badge tono="aviso" titulo={badgeFirmaPendiente(reg)?.titulo}>Firma pendiente</Badge>
+                                    {firmaDigitalPendiente(reg) && (
+                                      <button
+                                        type="button"
+                                        onClick={() => setQrFirma({ nombre: `${datosEstudiante.personal.nombres} ${datosEstudiante.personal.apellidos} · ${reg.curso || ''}`, rut: datosEstudiante.personal.run, anio: reg.anio })}
+                                        className="px-2.5 py-1 text-[11px] font-bold rounded-lg border border-gray-300 bg-white text-[#006BB9] hover:bg-blue-50 cursor-pointer"
+                                        title="Mostrar el código QR y el enlace de firma del apoderado"
+                                      >
+                                        Ver QR
+                                      </button>
+                                    )}
+                                  </>
+                                )}
 
                                 <button
                                   type="button"
@@ -1282,6 +1302,8 @@ export default function Estudiantes() {
           </div>
         );
       })()}
+
+      <ModalQrFirma isOpen={!!qrFirma} onClose={() => setQrFirma(null)} estudiante={qrFirma?.nombre} rutAlumno={qrFirma?.rut} anioEscolar={qrFirma?.anio} />
 
       <ModalDetalleMotivo
         isOpen={modalDetalleMotivoAbierto}

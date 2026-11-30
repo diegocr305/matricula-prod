@@ -188,6 +188,12 @@ export const useEstudiantes = () => {
     }
     return [];
   }, [opcionesFiltro.planes]);
+  // Nombre del plan por código, para mostrar «Nombre · código» en el filtro.
+  const nombresPlan = useMemo(() => {
+    const mapa: Record<string, string> = {};
+    (opcionesFiltro.planes || []).forEach(p => { mapa[String(p.codigo)] = p.descripcion; });
+    return mapa;
+  }, [opcionesFiltro.planes]);
   const cursosUnicos = useMemo(() => {
     if (filtroCodigo && opcionesFiltro.cursos_por_plan && opcionesFiltro.cursos_por_plan[filtroCodigo]) {
       return opcionesFiltro.cursos_por_plan[filtroCodigo];
@@ -519,7 +525,7 @@ export const useEstudiantes = () => {
     filtroEstado, setFiltroEstado,
     filtroCodigo, setFiltroCodigo,
     filtroCurso, setFiltroCurso,
-    aniosUnicos, estadosUnicos, codigosUnicos, cursosUnicos,
+    aniosUnicos, estadosUnicos, codigosUnicos, nombresPlan, cursosUnicos,
     cargandoLista, estudiantesFiltrados,
     verFichaEstudiante,
     datosEdicion, setDatosEdicion,

@@ -4,7 +4,8 @@
 import React from 'react';
 import { Search, UserCheck, AlertCircle, CheckCircle, Mail, ChevronRight, ChevronLeft, AlertTriangle, Calendar, Edit3, Loader2, Globe, UserPlus, Info } from 'lucide-react';
 import { etiquetaPlan } from '../../config/ensenanza';
-import { useNuevaMatricula } from './hooks/useNuevaMatricula';
+import { useNuevaMatricula, ETIQUETAS_RESPALDO, MOTIVO_PENDIENTE_MIN } from './hooks/useNuevaMatricula';
+import type { TipoRespaldo } from './hooks/useNuevaMatricula';
 import Stepper from '../../components/Stepper';
 import { ModalFaltantes } from './components/ModalFaltantes';
 import { ModalExito } from './components/ModalExito';
@@ -51,6 +52,9 @@ export default function NuevaMatricula() {
     situacion, sinResultados, modoEstudianteNuevo, registrarComoNuevo, alCrearseEstudiante, reiniciarBusqueda,
     esMigrante, setEsMigrante, idEstudianteCreado, archivoPromocion, setArchivoPromocion,
     subidas, reintentarSubida, idMatriculaCreada,
+    aniosDisponibles,
+    tipoRespaldo, cambiarTipoRespaldo, archivoRespaldo, setArchivoRespaldo,
+    noPresento, setNoPresento, motivoPendiente, setMotivoPendiente, respaldoCompleto,
   } = useNuevaMatricula();
 
   const formatearFechaDisplay = (fechaStr: string | null) => {
@@ -65,6 +69,7 @@ export default function NuevaMatricula() {
   const etiquetaPromocion = modoEstudianteNuevo && esMigrante ? 'Convalidación de estudios' : 'Certificado de promoción';
   const pendientes = subidas.filter(s => s.estado === 'error');
   const mostrarFormNuevo = pasoActual === 3 && modoEstudianteNuevo && !idEstudianteCreado;
+  const sinCoincidencias = mostrarSugerencias && !estudiante && !buscandoSugerencias && !buscandoDirecto && sugerencias.length === 0 && rutBusqueda.trim() !== '';
 
   const irAConfirmarRenovacion = () => {
     const fila = situacion.filaRelacionada;
@@ -169,17 +174,10 @@ export default function NuevaMatricula() {
                 )}
               </div>
 
-              {mostrarSugerencias && !estudiante && (
+              {mostrarSugerencias && !estudiante && (buscandoSugerencias || sugerencias.length > 0) && (
                 <ul className="absolute z-50 mt-1 max-h-64 w-full overflow-y-auto border border-gray-200 bg-white shadow-xl md:w-[calc(100%-120px)]">
                   {buscandoSugerencias ? (
                     <li className="flex items-center justify-center gap-2 bg-blue-50 p-4 text-sm text-blue-700"><Loader2 className="animate-spin" size={18} aria-hidden="true" /> Buscando...</li>
-                  ) : sugerencias.length === 0 ? (
-                    <li className="flex flex-col items-center gap-2 p-4 text-center text-sm text-gray-600">
-                      <span>No hay coincidencias para "{rutBusqueda}".</span>
-                      {!busquedaGlobal && (
-                        <button type="button" onClick={() => toggleBusquedaGlobal(true)} className={CLASE_SECUNDARIO}><Globe size={16} aria-hidden="true" /> Buscar en todo el RGM</button>
-                      )}
-                    </li>
                   ) : (
                     sugerencias.map((est, idx) => (
                       <li key={est.id || est.run || idx}>
@@ -199,6 +197,16 @@ export default function NuevaMatricula() {
                 </ul>
               )}
             </div>
+
+            {/* Sin coincidencias: bloque en el flujo de la página (no flota sobre el contenido). */}
+            {sinCoincidencias && (
+              <div role="status" className="flex flex-col gap-3 border border-gray-200 bg-gray-50 p-4 sm:flex-row sm:items-center sm:justify-between">
+                <p className="text-sm text-gray-700">No hay coincidencias para «{rutBusqueda.trim()}».</p>
+                {!busquedaGlobal && (
+                  <button type="button" onClick={() => toggleBusquedaGlobal(true)} className={CLASE_SECUNDARIO}><Globe size={16} aria-hidden="true" /> Buscar en todo el RGM</button>
+                )}
+              </div>
+            )}
 
             {cargando && !estudiante && (
               <div role="status" className="flex items-center gap-3 border border-blue-200 bg-blue-50 p-4 text-blue-900">
@@ -334,7 +342,9 @@ export default function NuevaMatricula() {
               </div>
               <div>
                 <label htmlFor="nm-anio" className="mb-1 block text-sm font-medium text-gray-700">Año escolar</label>
-                <input id="nm-anio" required type="number" name="anio_escolar" value={formulario.anio_escolar} onChange={handleChange} className={CLASE_CAMPO} />
+                <select id="nm-anio" required name="anio_escolar" value={formulario.anio_escolar} onChange={handleChange} className={CLASE_CAMPO}>
+                  {aniosDisponibles.map(a => <option key={a} value={String(a)}>{a}</option>)}
+                </select>
               </div>
             </div>
 
@@ -451,40 +461,48 @@ export default function NuevaMatricula() {
         {pasoActual === 4 && (
           <div className={CLASE_TARJETA}>
             <h3 className="font-semibold text-gray-700 border-b pb-2">Paso 4: Respaldos</h3>
-            <p className="text-sm text-gray-600">Adjunte los documentos que tenga a la mano. Si falta alguno, la matrícula se registra igual y queda pendiente en «Respaldos».</p>
+            <p className="text-sm text-gray-600">Adjunte el documento de respaldo. Si el apoderado no lo presentó, márquelo e indique el motivo: la matrícula se registra igual y queda pendiente en «Respaldos».</p>
 
-            {necesitaTraslado && (
-              <div className="space-y-2 border border-gray-200 p-4">
-                <h4 className="text-sm font-bold text-gray-800">Certificado de traslado {situacion.situacion === 'traslado' ? '(recomendado)' : '(opcional)'}</h4>
-                <p className="text-xs text-gray-500">Acredita la salida del establecimiento de origen.</p>
-                <label className="flex cursor-pointer items-center gap-2 text-xs text-gray-700">
-                  <input type="checkbox" checked={checkCertRetiro} onChange={(e) => setCheckCertRetiro(e.target.checked)} className="h-4 w-4" />
-                  Se presentó el certificado de retiro o traslado
-                </label>
-                <SubirArchivo
-                  etiqueta="Certificado de traslado" accept={TIPOS_ARCHIVO} maxBytes={MAX_FILE_SIZE_BYTES} ayuda="PDF, JPG o PNG. Máximo 5 MB."
-                  archivos={archivoTraslado ? [{ archivo: archivoTraslado }] : []}
-                  onAgregar={(a) => setArchivoTraslado(a[0])} onQuitar={() => setArchivoTraslado(null)}
-                />
-              </div>
-            )}
-
-            <div className="space-y-2 border border-gray-200 p-4">
-              <h4 className="text-sm font-bold text-gray-800">{etiquetaPromocion} {situacion.situacion === 'nuevo' ? '(recomendado)' : '(opcional)'}</h4>
+            <div className="space-y-3 border border-gray-200 p-4">
+              <h4 className="text-sm font-bold text-gray-800">Documento de respaldo <span className="text-red-600">*</span></h4>
               <p className="text-xs text-gray-500">
-                {modoEstudianteNuevo && esMigrante
-                  ? 'Reconocimiento de estudios cursados en el extranjero.'
-                  : 'Acredita la aprobación o repitencia del último curso.'} Si falta, quedará pendiente en Respaldos.
+                {situacion.situacion === 'traslado'
+                  ? 'El estudiante viene de otro colegio durante el año: se pide el certificado de traslado o de alumno regular del colegio de origen.'
+                  : modoEstudianteNuevo && esMigrante
+                    ? 'Reconocimiento de estudios cursados en el extranjero.'
+                    : 'Acredita la aprobación o repitencia del último curso (por ejemplo, si viene de otro sostenedor al inicio del año).'}
               </p>
-              <label className="flex cursor-pointer items-center gap-2 text-xs text-gray-700">
-                <input type="checkbox" checked={checkCertNotas} onChange={(e) => setCheckCertNotas(e.target.checked)} className="h-4 w-4" />
-                Se presentó el documento
+
+              <div>
+                <label htmlFor="nm-tipo-respaldo" className="mb-1 block text-sm font-medium text-gray-700">Tipo de documento</label>
+                <select id="nm-tipo-respaldo" value={tipoRespaldo} onChange={(e) => cambiarTipoRespaldo(e.target.value as TipoRespaldo)} className={CLASE_CAMPO}>
+                  {(Object.keys(ETIQUETAS_RESPALDO) as TipoRespaldo[]).map(t => <option key={t} value={t}>{ETIQUETAS_RESPALDO[t]}</option>)}
+                </select>
+              </div>
+
+              <label className="flex cursor-pointer items-center gap-2 text-sm text-gray-700">
+                <input type="checkbox" checked={noPresento} onChange={(e) => setNoPresento(e.target.checked)} className="h-4 w-4" />
+                No presentó documento
               </label>
-              <SubirArchivo
-                etiqueta={etiquetaPromocion} accept={TIPOS_ARCHIVO} maxBytes={MAX_FILE_SIZE_BYTES} ayuda="PDF, JPG o PNG. Máximo 5 MB."
-                archivos={archivoPromocion ? [{ archivo: archivoPromocion }] : []}
-                onAgregar={(a) => setArchivoPromocion(a[0])} onQuitar={() => setArchivoPromocion(null)}
-              />
+
+              {noPresento ? (
+                <div>
+                  <label htmlFor="nm-motivo-pendiente" className="mb-1 block text-sm font-medium text-gray-700">Motivo <span className="text-red-600">*</span></label>
+                  <textarea
+                    id="nm-motivo-pendiente" rows={2} value={motivoPendiente} onChange={(e) => setMotivoPendiente(e.target.value)}
+                    placeholder="Ej: El apoderado lo entregará la próxima semana."
+                    aria-invalid={motivoPendiente.trim().length < MOTIVO_PENDIENTE_MIN}
+                    className={CLASE_CAMPO}
+                  />
+                  <p className="mt-1 text-xs text-gray-500">La matrícula se registra igual y queda «Documento pendiente» en Respaldos (mínimo {MOTIVO_PENDIENTE_MIN} caracteres).</p>
+                </div>
+              ) : (
+                <SubirArchivo
+                  etiqueta={ETIQUETAS_RESPALDO[tipoRespaldo]} accept={TIPOS_ARCHIVO} maxBytes={MAX_FILE_SIZE_BYTES} ayuda="PDF, JPG o PNG. Máximo 5 MB."
+                  archivos={archivoRespaldo ? [{ archivo: archivoRespaldo }] : []}
+                  onAgregar={(a) => setArchivoRespaldo(a[0])} onQuitar={() => setArchivoRespaldo(null)}
+                />
+              )}
             </div>
 
             {formulario.es_excedente && (
@@ -500,7 +518,7 @@ export default function NuevaMatricula() {
 
             <div className="flex justify-between border-t border-gray-100 pt-4">
               <button type="button" onClick={irPasoAnterior} className={CLASE_SECUNDARIO}><ChevronLeft size={18} aria-hidden="true" /> Volver</button>
-              <button type="button" onClick={irSiguientePaso} disabled={formulario.es_excedente && !archivoResolucion} className={CLASE_PRIMARIO}>Continuar <ChevronRight size={18} aria-hidden="true" /></button>
+              <button type="button" onClick={irSiguientePaso} disabled={(formulario.es_excedente && !archivoResolucion) || !respaldoCompleto} className={CLASE_PRIMARIO}>Continuar <ChevronRight size={18} aria-hidden="true" /></button>
             </div>
           </div>
         )}
@@ -518,7 +536,7 @@ export default function NuevaMatricula() {
               <div className="sm:col-span-2"><dt className="text-xs text-gray-500">Situación</dt><dd>{situacion.banner.texto}</dd></div>
               <div className="sm:col-span-2">
                 <dt className="text-xs text-gray-500">Documentos adjuntos</dt>
-                <dd>{[archivoTraslado && 'Certificado de traslado', archivoPromocion && etiquetaPromocion, formulario.es_excedente && archivoResolucion && 'Resolución de sobrecupo'].filter(Boolean).join(', ') || 'Ninguno (quedarán pendientes en Respaldos)'}</dd>
+                <dd>{[noPresento ? ('Pendiente: ' + ETIQUETAS_RESPALDO[tipoRespaldo] + ' (no presentó)') : (archivoRespaldo && ETIQUETAS_RESPALDO[tipoRespaldo]), formulario.es_excedente && archivoResolucion && 'Resolución de sobrecupo'].filter(Boolean).join(', ') || 'Ninguno'}</dd>
               </div>
             </dl>
 

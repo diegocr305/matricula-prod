@@ -6,7 +6,8 @@ import { AlertOctagon, CheckCircle2, Users, ChevronDown, ChevronUp, AlertCircle,
 import Badge from '../../components/Badge';
 import MenuAcciones from '../../components/MenuAcciones';
 import type { ItemMenuAcciones } from '../../components/MenuAcciones';
-import { badgeEstadoMatricula, badgeRenovacion } from './utils/estadoBadge';
+import { badgeEstadoMatricula, badgeRenovacion, badgeFirmaPendiente, firmaDigitalPendiente } from './utils/estadoBadge';
+import { ModalQrFirma } from './components/ModalQrFirma';
 import ModalEmisionDocumento from '../../components/ModalEmisionDocumento';
 import ModalDescargaExcel from './components/ModalDescargaExcel';
 import ModalLibroMatricula from './components/ModalLibroMatricula';
@@ -52,7 +53,7 @@ export default function Matriculas() {
   const [idMatriculaDetalleMotivo, setIdMatriculaDetalleMotivo] = useState<number | null>(null);
   const [modoDetalleMotivo, setModoDetalleMotivo] = useState<'retiro' | 'cambio_curso'>('retiro');
 
-  const [respaldos, setRespaldos] = useState<{ id: number; nombre: string } | null>(null);
+  const [respaldos, setRespaldos] = useState<{ id: number; nombre: string; observaciones?: string } | null>(null);
 
   const abrirModalDetalleMotivo = (id: number, modo: 'retiro' | 'cambio_curso') => {
     setIdMatriculaDetalleMotivo(id);
@@ -69,7 +70,9 @@ export default function Matriculas() {
     return `${palabras[0]} ${palabras[1]}`;
   };
 
-  const [masFiltros, setMasFiltros] = useState(false);
+  // "Más filtros" parte desplegado para que plan, curso y estado se vean sin un clic extra.
+  const [masFiltros, setMasFiltros] = useState(true);
+  const [qrFirma, setQrFirma] = useState<{ nombre: string; rut: string; anio: number | string } | null>(null);
 
   const abrirAdjunto = (tipo: 'resolucion' | 'traslado', id: number) => {
     const token = localStorage.getItem('token');
@@ -198,9 +201,15 @@ export default function Matriculas() {
         oculto: !mat.ruta_documento_traslado,
       },
       {
+        clave: 'qr-firma',
+        texto: 'Ver QR / enlace de firma',
+        onClick: () => setQrFirma({ nombre: `${mat.estudiante_nombre} · ${mat.curso}`, rut: mat.estudiante_rut, anio: mat.anio_escolar }),
+        oculto: !firmaDigitalPendiente(mat),
+      },
+      {
         clave: 'respaldos',
         texto: 'Respaldos',
-        onClick: () => setRespaldos({ id: mat.id_matricula, nombre: `${mat.estudiante_nombre} · ${mat.curso}` }),
+        onClick: () => setRespaldos({ id: mat.id_matricula, nombre: `${mat.estudiante_nombre} · ${mat.curso}`, observaciones: mat.observaciones }),
       },
       {
         clave: 'retirar',
@@ -458,6 +467,7 @@ export default function Matriculas() {
                 matriculasProcesadas.map((mat) => {
                   const be = badgeEstadoMatricula(mat);
                   const br = badgeRenovacion(mat);
+                  const bf = badgeFirmaPendiente(mat);
                   const pendienteTraslado = mat.motivo_cambio_curso?.startsWith('PENDIENTE_TRASLADO');
                   return (
                     <tr key={mat.id_matricula} className="hover:bg-gray-50 transition-colors h-14">
@@ -503,6 +513,7 @@ export default function Matriculas() {
                         <div className="flex flex-col gap-1 items-start">
                           <Badge tono={be.tono} titulo={be.titulo}>{be.texto}</Badge>
                           {br && <Badge tono={br.tono} titulo={br.titulo}>{br.texto}</Badge>}
+                          {bf && <Badge tono={bf.tono} titulo={bf.titulo}>{bf.texto}</Badge>}
                         </div>
                       </td>
                       <td className="px-3 py-1.5 text-right">{renderAcciones(mat)}</td>
@@ -858,7 +869,9 @@ export default function Matriculas() {
       />
 
       <ModalRespaldos isOpen={!!respaldos} onClose={() => setRespaldos(null)} idMatricula={respaldos?.id ?? null}
-        estudiante={respaldos?.nombre} puedeEditar={puedeEditar} onCambio={cargarMatriculas} />
+        estudiante={respaldos?.nombre} puedeEditar={puedeEditar} onCambio={cargarMatriculas} observaciones={respaldos?.observaciones} />
+
+      <ModalQrFirma isOpen={!!qrFirma} onClose={() => setQrFirma(null)} estudiante={qrFirma?.nombre} rutAlumno={qrFirma?.rut} anioEscolar={qrFirma?.anio} />
 
       <ModalDetalleMotivo
         isOpen={modalDetalleMotivoAbierto}

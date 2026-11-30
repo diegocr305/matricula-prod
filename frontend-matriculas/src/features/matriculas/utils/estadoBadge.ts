@@ -47,6 +47,17 @@ export function badgeRenovacion(mat: any): InfoBadge | null {
   return { tono: 'neutro', texto: r, titulo };
 }
 
+/** Matrícula con firma digital (Clave Única) aún sin firmar por el apoderado. */
+export function firmaDigitalPendiente(mat: any): boolean {
+  const estado = (mat?.estado || '').trim().toLowerCase();
+  if (['anulada', 'anulado', 'retirado', 'retirada', 'inactiva', 'inactivo'].includes(estado)) return false;
+  return (mat?.estado_firma || '').toLowerCase() === 'pendiente' && (mat?.metodo_firma || '').toLowerCase() === 'digital';
+}
+/** Badge "Firma pendiente" (null si no corresponde). */
+export function badgeFirmaPendiente(mat: any): InfoBadge | null {
+  if (!firmaDigitalPendiente(mat)) return null;
+  return { tono: 'aviso', texto: 'Firma pendiente', titulo: 'El apoderado aún no firma con Clave Única' };
+}
 /** Badge para el estado que entrega el listado de estudiantes. */
 export function badgeEstadoSimple(estado?: string | null): InfoBadge | null {
   if (!estado) return null;

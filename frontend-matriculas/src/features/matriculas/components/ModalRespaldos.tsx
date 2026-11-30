@@ -14,7 +14,13 @@ interface Props {
   puedeEditar: boolean;
   onCambio?: () => void;
   pestanaInicial?: 'documentos' | 'ausencia';
+  // Observaciones de la matrícula: de ahí se leen los documentos declarados como «No presentó».
+  observaciones?: string | null;
 }
+
+// Marcador que escribe el backend: "[Documento pendiente] <Tipo>: <motivo>".
+const extraerPendientes = (obs?: string | null): { tipo: string; motivo: string }[] =>
+  Array.from((obs || '').matchAll(/\[Documento pendiente\]\s*([^:\n]+):\s*([^\n\[]*)/g)).map(m => ({ tipo: m[1].trim(), motivo: m[2].trim() }));
 
 const TIPOS_GESTION: Record<string, { texto: string; icono: any }> = {
   llamada: { texto: 'i) Llamada telefónica', icono: Phone },
@@ -30,7 +36,7 @@ const MAX_BYTES = 5 * 1024 * 1024;
 const inp = 'w-full border border-gray-300 rounded-lg p-2 text-sm outline-none focus:ring-2 focus:ring-blue-500 bg-white';
 
 // Respaldos de la matrícula (Circular 30 / EDE) y procedimiento de ausencia prolongada (Res. Ex. 0432/2023).
-export default function ModalRespaldos({ isOpen, onClose, idMatricula, estudiante, puedeEditar, onCambio, pestanaInicial = 'documentos' }: Props) {
+export default function ModalRespaldos({ isOpen, onClose, idMatricula, estudiante, puedeEditar, onCambio, pestanaInicial = 'documentos', observaciones }: Props) {
   const { toast } = useToast();
   const [pestana, setPestana] = useState(pestanaInicial);
   const [docs, setDocs] = useState<any[]>([]);
@@ -152,6 +158,12 @@ export default function ModalRespaldos({ isOpen, onClose, idMatricula, estudiant
         <div className="p-5 overflow-y-auto space-y-5">
           {cargando ? <div className="flex justify-center py-10"><Loader2 className="animate-spin text-blue-600" /></div> : pestana === 'documentos' ? (
             <>
+              {extraerPendientes(observaciones).map((p, i) => (
+                <div key={i} role="status" className="flex items-start gap-2 border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
+                  <AlertTriangle size={16} className="mt-0.5 shrink-0" aria-hidden="true" />
+                  <p><span className="font-bold">Documento pendiente: {p.tipo}.</span> {p.motivo && `Motivo: ${p.motivo}`} Adjúntelo aquí cuando el apoderado lo entregue.</p>
+                </div>
+              ))}
               {docs.length === 0 ? <p className="text-sm text-gray-500 italic">Sin documentos adjuntos.</p> : (
                 <ul className="divide-y border rounded-lg">
                   {docs.map(d => (

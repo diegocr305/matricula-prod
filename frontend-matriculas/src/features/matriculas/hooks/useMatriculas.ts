@@ -26,6 +26,8 @@ export interface Matricula {
   ruta_documento_resolucion?: string | null;
   motivo_cambio_curso?: string | null;
   estado_renovacion?: string | null;
+  estado_firma?: string | null;
+  metodo_firma?: string | null;
   suplente_rut?: string | null;
   suplente_nombre?: string | null;
   ruta_documento_traslado?: string | null;

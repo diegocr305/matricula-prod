@@ -9,6 +9,15 @@ import { obtenerRangoCurso } from '../../../utils/gradeHierarchy';
 import { esCorreoValido } from '../../../config/reglasEstudiante';
 import { enviarConProgreso } from '../../../utils/subirArchivo';
 import { clasificarSituacion, type ProcedenciaMatricula } from '../utils/situacionMatricula';
+import { aniosPermitidos } from '../../../utils/anioMatricula';
+
+export type TipoRespaldo = 'certificado_promocion' | 'certificado_traslado' | 'convalidacion_estudios';
+export const ETIQUETAS_RESPALDO: Record<TipoRespaldo, string> = {
+  certificado_promocion: 'Certificado de promoción',
+  certificado_traslado: 'Certificado de traslado / alumno regular',
+  convalidacion_estudios: 'Convalidación de estudios',
+};
+export const MOTIVO_PENDIENTE_MIN = 5;
 
 export interface MatriculaBase {
   id_establecimiento: number;
@@ -89,9 +98,17 @@ export const useNuevaMatricula = () => {
         return;
       }
     }
-    if (pasoActual === 4 && formulario.es_excedente && !archivoResolucion) {
-      toast.warning("Adjunte la resolución de sobrecupo (PDF) para matricular como estudiante excedente.");
-      return;
+    if (pasoActual === 4) {
+      if (formulario.es_excedente && !archivoResolucion) {
+        toast.warning("Adjunte la resolución de sobrecupo (PDF) para matricular como estudiante excedente.");
+        return;
+      }
+      if (!respaldoCompleto) {
+        toast.warning(noPresento
+          ? `Indique el motivo por el que no presentó el documento (mínimo ${MOTIVO_PENDIENTE_MIN} caracteres).`
+          : "Adjunte el documento de respaldo o marque «No presentó documento» e indique el motivo.");
+        return;
+      }
     }
     setPasoActual(prev => Math.min(5, prev + 1));
   };
@@ -223,7 +240,7 @@ export const useNuevaMatricula = () => {
   const [formulario, setFormulario] = useState({
     id_establecimiento: '',
     numero_correlativo: '',
-    anio_escolar: '2026',
+    anio_escolar: String(new Date().getFullYear()),
     fecha_matricula: new Date().toISOString().split('T')[0],
     nivel_ensenanza: 'Educación Básica',
     cod_tipo_ensenanza: '',
@@ -254,6 +271,46 @@ export const useNuevaMatricula = () => {
   const [checkCertNotas, setCheckCertNotas] = useState(false);
   const [checkCertRetiro, setCheckCertRetiro] = useState(false);
   const [idEstablecimientoPrevio, setIdEstablecimientoPrevio] = useState<string | null>(null);
+
+  // Años en que se puede matricular (lo define el servidor; hasta que responda se usa el año actual).
+  const [aniosDisponibles, setAniosDisponibles] = useState<number[]>(() => aniosPermitidos(false));
+  useEffect(() => {
+    let activo = true;
+    (async () => {
+      try {
+        const res = await fetch(`${API_BASE_URL}/matriculas/anios-permitidos`, {
+          headers: { 'Authorization': `Bearer ${localStorage.getItem('token')}` },
+        });
+        if (!res.ok) return;
+        const d = await res.json();
+        const lista: number[] = (d.anios_permitidos || []).map((a: any) => Number(a)).filter((a: number) => !isNaN(a));
+        if (!activo || lista.length === 0) return;
+        setAniosDisponibles(lista);
+        setFormulario(prev => (lista.includes(Number(prev.anio_escolar)) ? prev : { ...prev, anio_escolar: String(d.anio_actual ?? lista[0]) }));
+      } catch { /* se mantiene el año actual */ }
+    })();
+    return () => { activo = false; };
+  }, []);
+
+  // Paso 4: tipo de respaldo según el caso, y archivo o «No presentó documento» con motivo.
+  const tipoRespaldoDefecto: TipoRespaldo =
+    situacion.situacion === 'traslado' || (!!estudiante && !modoEstudianteNuevo && idEstablecimientoPrevio !== null && idEstablecimientoPrevio !== String(formulario.id_establecimiento))
+      ? 'certificado_traslado'
+      : (modoEstudianteNuevo && esMigrante ? 'convalidacion_estudios' : 'certificado_promocion');
+  const [tipoRespaldoElegido, setTipoRespaldoElegido] = useState<TipoRespaldo | ''>('');
+  const tipoRespaldo: TipoRespaldo = tipoRespaldoElegido || tipoRespaldoDefecto;
+  const [noPresento, setNoPresento] = useState(false);
+  const [motivoPendiente, setMotivoPendiente] = useState('');
+  const archivoRespaldo = tipoRespaldo === 'certificado_traslado' ? archivoTraslado : archivoPromocion;
+  const setArchivoRespaldo = (f: File | null) => {
+    if (tipoRespaldo === 'certificado_traslado') setArchivoTraslado(f); else setArchivoPromocion(f);
+  };
+  const cambiarTipoRespaldo = (t: TipoRespaldo) => {
+    setTipoRespaldoElegido(t);
+    setArchivoTraslado(null);
+    setArchivoPromocion(null);
+  };
+  const respaldoCompleto = noPresento ? motivoPendiente.trim().length >= MOTIVO_PENDIENTE_MIN : !!archivoRespaldo;
 
   const [limiteCupos, setLimiteCupos] = useState<number>(45);
 
@@ -1074,6 +1131,7 @@ export const useNuevaMatricula = () => {
     setFichaConfirmada(false);
     setModoEstudianteNuevo(false); setEsMigrante(false); setIdEstudianteCreado(null);
     setArchivoPromocion(null); setArchivoTraslado(null);
+    setTipoRespaldoElegido(''); setNoPresento(false); setMotivoPendiente('');
     setError(''); setPasoActual(1);
   };
 
@@ -1129,7 +1187,9 @@ export const useNuevaMatricula = () => {
       opcion_religion: 'Pendiente',
       acepta_compromiso: false,
       autoriza_entrevista: false,
-      autoriza_imagen: false
+      autoriza_imagen: false,
+      // «No presentó documento»: queda registrado como pendiente en la matrícula (sin archivo).
+      ...(noPresento ? { documento_pendiente_tipo: tipoRespaldo, documento_pendiente_motivo: motivoPendiente.trim() } : {}),
     };
 
     const token = localStorage.getItem('token');
@@ -1155,14 +1215,13 @@ export const useNuevaMatricula = () => {
         lista.push({ clave: 'resolucion', etiqueta: 'Resolución de sobrecupo', archivo: archivoResolucion,
           url: `${API_BASE_URL}/matriculas/${datos.id_matricula}/documento-resolucion`, campos: {}, estado: 'listo', progreso: 0 });
       }
-      if (archivoTraslado) {
-        lista.push({ clave: 'traslado', etiqueta: 'Certificado de traslado', archivo: archivoTraslado,
+      if (!noPresento && tipoRespaldo === 'certificado_traslado' && archivoTraslado) {
+        lista.push({ clave: 'traslado', etiqueta: ETIQUETAS_RESPALDO.certificado_traslado, archivo: archivoTraslado,
           url: `${API_BASE_URL}/matriculas/${datos.id_matricula}/documento-traslado`, campos: {}, estado: 'listo', progreso: 0 });
       }
-      if (archivoPromocion) {
-        const tipo = modoEstudianteNuevo && esMigrante ? 'convalidacion_estudios' : 'certificado_promocion';
-        lista.push({ clave: 'promocion', etiqueta: tipo === 'convalidacion_estudios' ? 'Convalidación de estudios' : 'Certificado de promoción', archivo: archivoPromocion,
-          url: `${API_BASE_URL}/respaldos/matriculas/${datos.id_matricula}/documentos`, campos: { tipo }, estado: 'listo', progreso: 0 });
+      if (!noPresento && tipoRespaldo !== 'certificado_traslado' && archivoPromocion) {
+        lista.push({ clave: 'promocion', etiqueta: ETIQUETAS_RESPALDO[tipoRespaldo], archivo: archivoPromocion,
+          url: `${API_BASE_URL}/respaldos/matriculas/${datos.id_matricula}/documentos`, campos: { tipo: tipoRespaldo }, estado: 'listo', progreso: 0 });
       }
       setSubidas(lista);
       for (const item of lista) {
@@ -1262,6 +1321,9 @@ export const useNuevaMatricula = () => {
     // Asistente unificado: situación, estudiante nuevo y respaldos
     situacion, sinResultados, modoEstudianteNuevo, registrarComoNuevo, alCrearseEstudiante, reiniciarBusqueda,
     esMigrante, setEsMigrante, idEstudianteCreado, archivoPromocion, setArchivoPromocion,
-    subidas, reintentarSubida, idMatriculaCreada, setPasoActual
+    subidas, reintentarSubida, idMatriculaCreada, setPasoActual,
+    aniosDisponibles,
+    tipoRespaldo, cambiarTipoRespaldo, archivoRespaldo, setArchivoRespaldo,
+    noPresento, setNoPresento, motivoPendiente, setMotivoPendiente, respaldoCompleto,
   };
 };
