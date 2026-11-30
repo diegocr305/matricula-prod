@@ -106,5 +106,11 @@ Total hasta libro oficial completo: del orden de **6 a 9 meses**, más capacitac
    Capacitación: cifrado y respaldo de la extensión, perfil de navegador personal, reloj en hora automática.
 
 ## 6. Pendientes abiertos
+- **Firma en SIMPLE (trámite 27), validaciones defensivas**: si la Edge Function rechaza (RUT de alumno
+  inexistente, sin matrícula del año, firmante ≠ apoderado), el trámite debe mostrarlo al apoderado y no
+  terminar como firmado. Revisar también por qué el JS del trámite no llamó a `sync-matricula` en la prueba
+  de nov 2026 (la función responde bien con el token: probado con evento `ingreso`).
+- **Apoderado sobrescrito**: al crear matrícula con un RUT de apoderado existente, el nombre quedó mezclado
+  ("Diego Amones" en 24096448-1). Revisar el ON CONFLICT de crear estudiante/apoderado.
 - Asistencia en marcha blanca: ¿por bloque completo o solo la 2ª hora (subvención)? (V2)
 - Formato de los PDFs de notas SIGE (traer muestras para diseñar el extractor). (V3)
