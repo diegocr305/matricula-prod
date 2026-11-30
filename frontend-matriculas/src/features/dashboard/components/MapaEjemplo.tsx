@@ -1,4 +1,5 @@
-﻿import { useEffect, useState } from 'react';
+import { etiquetaColegio } from '../../../utils/colegio';
+import { useEffect, useState } from 'react';
 import { MapContainer, TileLayer, CircleMarker, Popup } from 'react-leaflet';
 import { MapPin, Loader2, Info } from 'lucide-react';
 import 'leaflet/dist/leaflet.css';
@@ -43,7 +44,7 @@ export default function MapaEjemplo({ anio, establecimientoId }: { anio?: string
         if (!res.ok) throw new Error('No se pudieron cargar los puntos del mapa');
         const data = await res.json();
         if (cancelado) return;
-        setColegio(data.nombre_colegio || '');
+        setColegio(etiquetaColegio({ rbd: data.rbd, nombre: data.nombre_colegio }));
         setConCoords(data.con_coordenadas || 0);
         setTotalGeo(data.total_geocodificable || 0);
         setPuntos((data.puntos || []).filter((p: PuntoGeo) => p.lat && p.lon));

@@ -27,9 +27,12 @@ export default function PanelAsistencia() {
   );
 
   const fmtItem = (r: { nombre: string; pct: number; delta_pp: number | null }) => {
+    // "NOMBRE (1520)" -> "1520 · NOMBRE" (mismo formato que etiquetaColegio)
+    const rbd = r.nombre.match(/\((\d+)\)\s*$/)?.[1];
     const limpio = r.nombre.replace(/\s*\(\d+\)\s*$/, '').trim();
+    const corto = limpio.length > 40 ? `${limpio.slice(0, 39)}…` : limpio;
     return {
-      nombre: limpio.length > 40 ? `${limpio.slice(0, 39)}…` : limpio,
+      nombre: rbd ? `${rbd} · ${corto}` : corto,
       pct: +(r.pct * 100).toFixed(1),
       delta: r.delta_pp,
     };
