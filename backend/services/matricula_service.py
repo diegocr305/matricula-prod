@@ -792,6 +792,9 @@ def guardar_respuesta_cuestionario_db(id_matricula: int, payload):
         datos = cur.fetchone()
         if not datos:
             raise HTTPException(status_code=404, detail="Matrícula no encontrada.")
+        # El enlace es publico por id: solo formaliza una solicitud de retiro VIGENTE.
+        if datos[23] != "Pendiente Retiro":
+            raise HTTPException(status_code=409, detail="Esta solicitud de retiro ya no esta vigente.")
 
         run_bd = str(datos[0]).strip().replace(".", "").upper()
         run_ingresado = str(payload.rut_estudiante).strip().replace(".", "").upper()
