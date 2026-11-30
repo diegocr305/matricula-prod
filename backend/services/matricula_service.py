@@ -782,7 +782,7 @@ def guardar_respuesta_cuestionario_db(id_matricula: int, payload):
                    e.nombres, e.apellido_paterno, e.apellido_materno, e.sexo,
                    m.fecha_retiro, m.motivo_cambio_curso, est.nombre, est.rbd,
                    a.rut_pasaporte, a.nombres, a.apellido_paterno, a.apellido_materno, e.domicilio,
-                   a.correo_electronico, m.observaciones, m.id_estudiante, m.id_establecimiento
+                   a.correo_electronico, m.observaciones, m.id_estudiante, m.id_establecimiento, m.estado
             FROM matricula m 
             INNER JOIN estudiante e ON m.id_estudiante = e.id_estudiante 
             INNER JOIN establecimiento est ON m.id_establecimiento = est.id_establecimiento
