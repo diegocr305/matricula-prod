@@ -1,4 +1,6 @@
 import logging
+import mimetypes
+import os
 from typing import Tuple, Optional
 from pathlib import Path
 from fastapi import HTTPException
@@ -34,7 +36,8 @@ def _get_s3_client():
                 "aws_access_key_id": config.S3_ACCESS_KEY_ID,
                 "aws_secret_access_key": config.S3_SECRET_ACCESS_KEY,
                 "region_name": config.S3_REGION_NAME or "us-east-1",
-                "config": Config(signature_version="s3v4")
+                # Supabase Storage (S3) exige direcciones estilo "path" (endpoint/bucket/clave)
+                "config": Config(signature_version="s3v4", s3={"addressing_style": "path"})
             }
             if config.S3_ENDPOINT_URL:
                 client_kwargs["endpoint_url"] = config.S3_ENDPOINT_URL
@@ -140,7 +143,8 @@ def obtener_archivo_bytes(clave_objeto: str) -> Tuple[bytes, str, str]:
     with open(ruta_archivo, "rb") as f:
         contenido = f.read()
 
-    return contenido, "application/pdf", nombre_archivo
+    tipo = mimetypes.guess_type(nombre_archivo)[0] or "application/pdf"
+    return contenido, tipo, nombre_archivo
 
 def eliminar_archivo(clave_objeto: str) -> bool:
     """Elimina el archivo del almacenamiento."""
