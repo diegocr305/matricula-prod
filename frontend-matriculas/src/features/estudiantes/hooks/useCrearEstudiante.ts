@@ -200,12 +200,12 @@ export const useCrearEstudiante = () => {
 
     try {
       // Revalida que el RUN no exista: evita duplicados si alguien lo creó mientras se llenaba el formulario.
-      const existe = await fetch(`/estudiante/${encodeURIComponent(nuevoEstudiante.run)}`, { headers: cabeceras });
+      const existe = await fetch(`${API_BASE_URL}/estudiante/${encodeURIComponent(nuevoEstudiante.run)}`, { headers: cabeceras });
       if (existe.ok) {
         throw new Error('Este estudiante ya existe en el RGM. Búsquelo por su RUN y use «Matricular».');
       }
 
-      const respuesta = await fetch(`/estudiante`, {
+      const respuesta = await fetch(`${API_BASE_URL}/estudiante`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', ...cabeceras },
         body: JSON.stringify(nuevoEstudiante),
@@ -224,7 +224,7 @@ export const useCrearEstudiante = () => {
         try {
           const formArchivo = new FormData();
           formArchivo.append('archivo', archivoTutor);
-          await fetch(`/estudiante/${nuevoEstudiante.run}/documento-tutor`, {
+          await fetch(`${API_BASE_URL}/estudiante/${nuevoEstudiante.run}/documento-tutor`, {
             method: 'POST',
             headers: cabeceras,
             body: formArchivo
