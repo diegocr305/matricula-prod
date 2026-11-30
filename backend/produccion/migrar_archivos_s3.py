@@ -22,8 +22,9 @@ def main():
     s3 = storage_service._get_s3_client()
     bucket = config.S3_BUCKET_NAME
     if "--probar" in sys.argv:
-        s3.put_object(Bucket=bucket, Key="_prueba/conexion.txt", Body=b"ok", ContentType="text/plain")
-        s3.delete_object(Bucket=bucket, Key="_prueba/conexion.txt")
+        # el bucket solo acepta PDF/JPG/PNG: se prueba con un PDF mínimo
+        s3.put_object(Bucket=bucket, Key="_prueba/conexion.pdf", Body=b"%PDF-1.4\n%%EOF\n", ContentType="application/pdf")
+        s3.delete_object(Bucket=bucket, Key="_prueba/conexion.pdf")
         print(f"Conexion S3 OK con el bucket '{bucket}'.")
         return
     base = Path(config.STORAGE_LOCAL_DIR)
