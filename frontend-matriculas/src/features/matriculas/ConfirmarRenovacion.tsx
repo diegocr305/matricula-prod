@@ -514,7 +514,9 @@ export default function ConfirmarRenovacion() {
       </div>
 
       {/* Antecedentes Circular 0030 / EDE: padre, madre, identidad, origen */}
-      <SeccionFichaEde valor={fichaEde} onChange={setFichaEde} editable tieneSuplente={tieneSuplente} />
+      <SeccionFichaEde valor={fichaEde} onChange={setFichaEde} editable
+        titular={{ nombre: [apoderado.nombres, apoderado.apellido_paterno].filter(Boolean).join(' '), relacion: apoderado.relacion }}
+        suplente={tieneSuplente ? { nombre: [suplente.nombres, suplente.apellido_paterno].filter(Boolean).join(' '), relacion: suplente.relacion } : null} />
 
       {/* Ficha médica (opcional) */}
       <div className="bg-white rounded-2xl shadow-sm border border-gray-200 p-6 space-y-4">

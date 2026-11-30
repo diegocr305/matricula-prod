@@ -29,26 +29,50 @@ export interface FichaEde {
   nombre_social?: string | null; identidad_genero?: string | null; nacionalidad?: string | null;
   pueblo_originario?: string | null; region_nacimiento?: string | null; ciudad_nacimiento?: string | null;
   vive_con?: string | null;
-  sin_datos_padre: boolean; padre: PersonaFamiliar;
-  sin_datos_madre: boolean; madre: PersonaFamiliar;
+  sin_datos_padre: boolean; padre_es?: 'titular' | 'suplente' | 'otra' | null; padre: PersonaFamiliar;
+  sin_datos_madre: boolean; madre_es?: 'titular' | 'suplente' | 'otra' | null; madre: PersonaFamiliar;
   nivel_educacional_apoderado?: string | null; nivel_educacional_suplente?: string | null;
 }
 
+// Si ya hay una persona guardada que no es el apoderado, el vínculo es 'otra'.
 export const fichaEdeDesdeApi = (f: any): FichaEde => ({
   ...(f || {}),
-  sin_datos_padre: !!f?.sin_datos_padre, padre: f?.padre || {},
-  sin_datos_madre: !!f?.sin_datos_madre, madre: f?.madre || {},
+  sin_datos_padre: !!f?.sin_datos_padre, padre: f?.padre_es ? {} : (f?.padre || {}),
+  padre_es: f?.padre_es || (f?.padre ? 'otra' : null),
+  sin_datos_madre: !!f?.sin_datos_madre, madre: f?.madre_es ? {} : (f?.madre || {}),
+  madre_es: f?.madre_es || (f?.madre ? 'otra' : null),
 });
+
+export type VinculoFamiliar = 'titular' | 'suplente' | 'otra' | 'sin_datos';
+export interface ApoderadoRef { nombre: string; relacion?: string | null }
+
+export const vinculoActual = (f: FichaEde, rol: 'padre' | 'madre'): VinculoFamiliar | null =>
+  f[`sin_datos_${rol}`] ? 'sin_datos' : (f[`${rol}_es`] || null);
+
+// Propone 'es el apoderado titular/suplente' cuando su parentesco es Madre/Padre y aún no se eligió nada.
+export function sugerirVinculos(f: FichaEde, titular?: ApoderadoRef | null, suplente?: ApoderadoRef | null): FichaEde {
+  let r = f;
+  for (const rol of ['madre', 'padre'] as const) {
+    if (vinculoActual(r, rol)) continue;
+    const parentesco = rol === 'madre' ? 'madre' : 'padre';
+    const es = (a?: ApoderadoRef | null) => !!a?.nombre && (a.relacion || '').trim().toLowerCase() === parentesco;
+    if (es(titular)) r = { ...r, [`${rol}_es`]: 'titular' };
+    else if (es(suplente)) r = { ...r, [`${rol}_es`]: 'suplente' };
+  }
+  return r;
+}
 
 const vacio = (v?: string | null) => !v || !String(v).trim();
 
 // Misma regla que backend/services/ficha_ede_service.py::validar
 export function validarFichaEde(f: FichaEde): string | null {
   for (const [rol, etiqueta] of [['padre', 'del padre'], ['madre', 'de la madre']] as const) {
-    if (f[`sin_datos_${rol}`]) continue;
+    const v = vinculoActual(f, rol);
+    if (!v) return `Indique quién es ${rol === 'padre' ? 'el padre' : 'la madre'}: el apoderado, otra persona o "No se cuenta con datos".`;
+    if (v !== 'otra') continue;
     const p = f[rol] || {};
     if (vacio(p.nombres) || vacio(p.apellido_paterno))
-      return `Ingrese nombre y apellido ${etiqueta}, o marque "No se cuenta con datos ${etiqueta}".`;
+      return `Ingrese nombre y apellido ${etiqueta}, o elija "No se cuenta con datos".`;
     if (vacio(p.telefono) && vacio(p.correo) && vacio(p.domicilio))
       return `Ingrese al menos un dato de contacto ${etiqueta} (teléfono, correo o domicilio).`;
     if (!vacio(p.correo) && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(String(p.correo).trim()))
@@ -60,6 +84,6 @@ export function validarFichaEde(f: FichaEde): string | null {
 // Payload para el backend: si la casilla está marcada no se envía la persona.
 export const fichaEdeParaEnviar = (f: FichaEde) => ({
   ...f,
-  padre: f.sin_datos_padre ? null : f.padre,
-  madre: f.sin_datos_madre ? null : f.madre,
+  padre: f.padre_es === 'otra' && !f.sin_datos_padre ? f.padre : null,
+  madre: f.madre_es === 'otra' && !f.sin_datos_madre ? f.madre : null,
 });

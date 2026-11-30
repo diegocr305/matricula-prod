@@ -1287,9 +1287,6 @@ export default function Estudiantes() {
 
             {/* Columna Derecha: Directorio de Apoderados y Ficha de Salud */}
             <div className="space-y-6 lg:col-span-2">
-              {/* Antecedentes Circular 0030 / EDE (padre, madre, identidad, origen) */}
-              <SeccionFichaEde valor={fichaEde} onChange={setFichaEde} editable={modoEdicion}
-                tieneSuplente={!!datosEstudiante?.apoderado_suplente} />
               
               {/* Directorio de Apoderados */}
               <div className="bg-white p-6 rounded-xl shadow-sm border border-gray-200 space-y-6">
@@ -1469,6 +1466,15 @@ export default function Estudiantes() {
                   )}
                 </div>
               </div>
+
+              {/* Padre, madre y antecedentes Circular 0030 / EDE: va DESPUÉS del directorio (se vincula al apoderado) */}
+              <SeccionFichaEde valor={fichaEde} onChange={setFichaEde} editable={modoEdicion}
+                titular={modoEdicion
+                  ? { nombre: [datosEdicion.nombres_apoderado, datosEdicion.apellido_paterno_apoderado].filter(Boolean).join(' '), relacion: datosEdicion.relacion_apoderado }
+                  : datosEstudiante?.apoderado?.nombres ? { nombre: [datosEstudiante.apoderado.nombres, datosEstudiante.apoderado.apellido_paterno].filter(Boolean).join(' '), relacion: datosEstudiante.apoderado.relacion } : null}
+                suplente={modoEdicion
+                  ? (datosEdicion.tiene_suplente ? { nombre: [datosEdicion.nombres_suplente, datosEdicion.apellido_paterno_suplente].filter(Boolean).join(' '), relacion: datosEdicion.relacion_suplente } : null)
+                  : datosEstudiante?.apoderado_suplente?.nombres ? { nombre: [datosEstudiante.apoderado_suplente.nombres, datosEstudiante.apoderado_suplente.apellido_paterno].filter(Boolean).join(' '), relacion: datosEstudiante.apoderado_suplente.relacion } : null} />
 
               {/* Ficha Médica y Salud */}
               <div className="bg-white p-6 rounded-xl shadow-sm border border-gray-200 space-y-4">

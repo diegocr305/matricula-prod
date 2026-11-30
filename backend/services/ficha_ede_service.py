@@ -41,7 +41,8 @@ def validar(f: dict) -> list:
             errores.append("Nivel educacional del apoderado no válido.")
     for rol, etiqueta in (("padre", "del padre"), ("madre", "de la madre")):
         # Solo se exige si el cliente gestiona esa sección (envía la persona o la casilla).
-        if f.get(f"sin_datos_{rol}") or (rol not in f and f"sin_datos_{rol}" not in f):
+        if f.get(f"sin_datos_{rol}") or f.get(f"{rol}_es") in ("titular", "suplente") \
+                or (rol not in f and f"sin_datos_{rol}" not in f):
             continue
         p = f.get(rol) or {}
         if not (_txt(p.get("nombres")) and _txt(p.get("apellido_paterno"))):
@@ -83,7 +84,10 @@ def leer(cur, id_estudiante) -> dict:
     for clave, i in (("nivel_educacional_apoderado", id_ap), ("nivel_educacional_suplente", id_as)):
         p = _persona(cur, i)
         niveles[clave] = p["nivel_educacional"] if p else None
+    def es(id_p):
+        return "titular" if id_p and id_p == id_ap else "suplente" if id_p and id_p == id_as else None
     return {**datos, **niveles, "sin_datos_padre": sin_p, "sin_datos_madre": sin_m,
+            "padre_es": es(id_padre), "madre_es": es(id_madre),
             "padre": _persona(cur, id_padre), "madre": _persona(cur, id_madre)}
 
 
@@ -134,8 +138,14 @@ def guardar(cur, id_estudiante, run_alumno, f: dict):
     id_padre, id_madre, id_ap, id_as = cur.fetchone()
     nuevos = {}
     for rol, id_actual, sufijo in (("padre", id_padre, "P"), ("madre", id_madre, "M")):
+        vinculo = f.get(f"{rol}_es")
         if f.get(f"sin_datos_{rol}"):
             nuevos[f"id_{rol}"] = None
+        elif vinculo in ("titular", "suplente"):
+            id_vinc = id_ap if vinculo == "titular" else id_as
+            if not id_vinc:
+                raise HTTPException(status_code=422, detail=f"No hay apoderado {vinculo} registrado para vincular como {rol}.")
+            nuevos[f"id_{rol}"] = id_vinc
         elif f.get(rol):
             nuevos[f"id_{rol}"] = _guardar_persona(cur, id_actual, f[rol], run_alumno, sufijo)
         if f"sin_datos_{rol}" in f:

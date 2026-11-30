@@ -1,6 +1,6 @@
 # routers/estudiantes.py
 from fastapi import APIRouter, HTTPException, Depends, UploadFile, File
-from typing import Optional
+from typing import Literal, Optional
 from pydantic import BaseModel
 from security import obtener_usuario_actual, verificar_escritura, es_usuario_slep
 import roles
@@ -82,8 +82,10 @@ class FichaEde(BaseModel):
     ciudad_nacimiento: Optional[str] = None
     vive_con: Optional[str] = None
     sin_datos_padre: bool = False
+    padre_es: Optional[Literal["titular", "suplente", "otra"]] = None   # "es el mismo apoderado titular/suplente"
     padre: Optional[PersonaFamiliar] = None
     sin_datos_madre: bool = False
+    madre_es: Optional[Literal["titular", "suplente", "otra"]] = None
     madre: Optional[PersonaFamiliar] = None
     nivel_educacional_apoderado: Optional[str] = None
     nivel_educacional_suplente: Optional[str] = None

@@ -29,3 +29,7 @@ def test_correo_y_catalogos():
 def test_solo_se_valida_la_seccion_enviada():
     assert validar({"pueblo_originario": "Mapuche"}) == []
     assert len(validar({"padre": {}, "sin_datos_madre": True})) == 1
+
+
+def test_vinculo_con_apoderado_no_exige_datos():
+    assert validar({"padre_es": "titular", "sin_datos_madre": True, "sin_datos_padre": False}) == []
