@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { API_BASE_URL } from '../../config/api';
+import { etiquetaColegio } from '../../utils/colegio';
 import { esSlep, puedeVerPestana } from '../../config/roles';
 
 export interface Establecimiento {
@@ -46,7 +47,7 @@ export const useLayout = () => {
       setBusquedaFiltro('🌍 Ver todos los Establecimientos (Nivel Central)');
     } else {
       const col = establecimientos.find(e => String(e.id_establecimiento) === String(colegioSeleccionado));
-      if (col) setBusquedaFiltro(`RBD: ${col.rbd} - ${col.nombre}`);
+      if (col) setBusquedaFiltro(etiquetaColegio(col));
     }
   }, [colegioSeleccionado, establecimientos]);
 

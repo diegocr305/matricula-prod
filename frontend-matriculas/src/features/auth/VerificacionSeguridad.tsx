@@ -2,11 +2,10 @@ import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ShieldCheck, KeyRound, Loader2, LogOut } from 'lucide-react';
 import { API_BASE_URL } from '../../config/api';
+import CodigoOtp from '../../components/CodigoOtp';
 import { AVISO_PARRAFOS, AVISO_TITULO, AVISO_VERSION } from '../../config/avisoPrivacidad';
 
 type Paso = 'cargando' | 'aviso' | 'crear' | 'verificar';
-
-const entradaPin = 'w-full text-center tracking-[0.6em] text-2xl font-bold border border-gray-300 rounded-lg py-3 outline-none focus:ring-2 focus:ring-blue-600';
 
 // Paso obligatorio tras el login: aceptar el aviso de protección de datos y crear/ingresar el PIN.
 export default function VerificacionSeguridad() {
@@ -72,7 +71,6 @@ export default function VerificacionSeguridad() {
     } catch (e: any) { setError(e.message); setPin(''); setConfirmacion(''); } finally { setEnviando(false); }
   };
 
-  const soloDigitos = (v: string) => v.replace(/\D/g, '').slice(0, 6);
   const pinCompleto = pin.length === 6 && (paso === 'verificar' || confirmacion.length === 6);
 
   return (
@@ -116,18 +114,20 @@ export default function VerificacionSeguridad() {
                     : 'Segundo factor de seguridad: los 6 dígitos que creó.'}
                 </p>
               </div>
-              <input type="password" inputMode="numeric" autoComplete="off" autoFocus placeholder="••••••"
-                value={pin} onChange={e => setPin(soloDigitos(e.target.value))}
-                onKeyDown={e => e.key === 'Enter' && pinCompleto && enviarPin()} className={entradaPin} />
+              <CodigoOtp
+                valor={pin} onChange={setPin} etiqueta={paso === 'crear' ? 'PIN nuevo' : 'PIN'} oculto autoFocus
+                onCancelar={paso === 'verificar' ? salir : undefined}
+                onContinuar={paso === 'verificar' ? enviarPin : undefined}
+                textoContinuar="Continuar" continuarDeshabilitado={!pinCompleto || enviando} />
               {paso === 'crear' && (
-                <input type="password" inputMode="numeric" autoComplete="off" placeholder="Repita el PIN"
-                  value={confirmacion} onChange={e => setConfirmacion(soloDigitos(e.target.value))}
-                  onKeyDown={e => e.key === 'Enter' && pinCompleto && enviarPin()} className={`${entradaPin} mt-3`} />
+                <div className="mt-4">
+                  <p className="mb-2 text-center text-sm font-semibold text-gray-700">Repita el PIN</p>
+                  <CodigoOtp
+                    valor={confirmacion} onChange={setConfirmacion} etiqueta="Repetir PIN" oculto
+                    onCancelar={salir} onContinuar={enviarPin}
+                    textoContinuar="Crear PIN e ingresar" continuarDeshabilitado={!pinCompleto || enviando} />
+                </div>
               )}
-              <button onClick={enviarPin} disabled={!pinCompleto || enviando}
-                className="mt-5 w-full bg-blue-700 hover:bg-blue-800 disabled:bg-gray-300 text-white font-bold py-3 rounded-lg">
-                {enviando ? 'Verificando…' : paso === 'crear' ? 'Crear PIN e ingresar' : 'Ingresar'}
-              </button>
               {paso === 'verificar' && (
                 <p className="text-xs text-gray-500 text-center mt-3">¿Olvidó su PIN? Pida a TI (tecnologia@slepvalparaiso.cl) que lo reinicie.</p>
               )}
@@ -135,7 +135,7 @@ export default function VerificacionSeguridad() {
           )}
 
           {error && <div className="mt-4 p-3 bg-red-50 border border-red-200 text-red-800 text-sm rounded-lg">{error}</div>}
-          {paso !== 'cargando' && (
+          {paso === 'aviso' && (
             <button onClick={salir} className="mt-6 mx-auto flex items-center gap-2 text-sm text-gray-500 hover:text-gray-800">
               <LogOut size={14} /> Salir
             </button>

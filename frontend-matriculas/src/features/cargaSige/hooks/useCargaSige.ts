@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { API_URL } from '../../../config/api';
+import { enviarConProgreso } from '../../../utils/subirArchivo';
 
 export interface Permiso {
   permitido: boolean;
@@ -63,6 +64,8 @@ export interface CargaHistorial {
 
 export interface FilaRevisar { tipo: string; rut_cuerpo: string; nombre: string; curso: string; detalle: string }
 
+export interface EstadoSubidaArchivo { estado: 'subiendo' | 'completado' | 'error'; progreso: number; mensaje?: string }
+export const claveArchivo = (f: File) => `${f.name}|${f.size}`;
 const EN_CURSO: EstadoTrabajo[] = ['CLASIFICANDO', 'ANALIZANDO', 'APLICANDO'];
 
 async function llamar<T = any>(ruta: string, init: RequestInit = {}): Promise<T> {
@@ -85,6 +88,7 @@ export const useCargaSige = () => {
   const [trabajo, setTrabajo] = useState<Trabajo | null>(null);
   const [historial, setHistorial] = useState<CargaHistorial[]>([]);
   const [subida, setSubida] = useState<{ hecho: number; total: number } | null>(null);
+  const [subidas, setSubidas] = useState<Record<string, EstadoSubidaArchivo>>({});
   const [ocupado, setOcupado] = useState(false);
   const [error, setError] = useState('');
   const id = useRef<string | null>(null);
@@ -119,21 +123,34 @@ export const useCargaSige = () => {
     estadoAnterior.current = trabajo?.estado ?? null;
   }, [trabajo?.estado, cargarPermiso, cargarHistorial]);
 
-  const subirYAnalizar = async (archivos: File[]) => {
-    setError(''); setOcupado(true);
+  const subirYAnalizar = async (archivos: File[]): Promise<boolean> => {
+    setError(''); setOcupado(true); setSubidas({});
     try {
       const t = await llamar<Trabajo>('/trabajos', { method: 'POST' });
       id.current = t.id;
       setTrabajo(t);
+      const token = localStorage.getItem('token');
       for (let i = 0; i < archivos.length; i++) {
+        const clave = claveArchivo(archivos[i]);
         setSubida({ hecho: i, total: archivos.length });
+        setSubidas((s) => ({ ...s, [clave]: { estado: 'subiendo', progreso: 0 } }));
         const fd = new FormData();
         fd.append('archivo', archivos[i]);
-        await llamar(`/trabajos/${t.id}/archivos`, { method: 'POST', body: fd });
+        try {
+          // XMLHttpRequest para informar el avance; mismo endpoint y mismo contrato que antes
+          await enviarConProgreso(`${API_URL}/carga-sige/trabajos/${t.id}/archivos`, fd, {
+            token, onProgreso: (p) => setSubidas((s) => ({ ...s, [clave]: { estado: 'subiendo', progreso: p } })),
+          });
+        } catch (e: any) {
+          setSubidas((s) => ({ ...s, [clave]: { estado: 'error', progreso: 100, mensaje: e.message } }));
+          throw e;
+        }
+        setSubidas((s) => ({ ...s, [clave]: { estado: 'completado', progreso: 100 } }));
       }
       setSubida({ hecho: archivos.length, total: archivos.length });
       setTrabajo(await llamar<Trabajo>(`/trabajos/${t.id}/analizar`, { method: 'POST' }));
-    } catch (e: any) { setError(e.message); await refrescar(); }
+      return true;
+    } catch (e: any) { setError(e.message); await refrescar(); return false; }
     finally { setSubida(null); setOcupado(false); }
   };
 
@@ -170,5 +187,5 @@ export const useCargaSige = () => {
     id.current = null; setTrabajo(null); setError('');
   };
 
-  return { permiso, trabajo, historial, subida, ocupado, error, setError, subirYAnalizar, aplicar, revertir, verLista, descargarLista, nuevoTrabajo, cargarHistorial };
+  return { permiso, trabajo, historial, subida, subidas, ocupado, error, setError, subirYAnalizar, aplicar, revertir, verLista, descargarLista, nuevoTrabajo, cargarHistorial };
 };

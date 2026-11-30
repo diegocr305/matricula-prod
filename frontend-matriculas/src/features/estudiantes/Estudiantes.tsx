@@ -1,6 +1,8 @@
 // Estudiantes.tsx
 import { etiquetaColegio } from '../../utils/colegio';
 import SeccionFichaEde from '../../components/SeccionFichaEde';
+import SubirArchivo from '../../components/SubirArchivo';
+import { MAX_FILE_SIZE_BYTES } from '../../utils/fileValidation';
 import React from 'react';
 import { 
   Search, User, UserCheck, Clock, ArrowLeft, ChevronRight, ChevronLeft, 
@@ -340,7 +342,12 @@ export default function Estudiantes() {
                     {nuevoEstudiante.relacion_estudiante === PARENTESCO_REQUIERE_DOCUMENTO && (
                       <div className="md:col-span-2 bg-orange-50 border border-orange-200 p-4 rounded-xl">
                         <label className="block text-xs font-bold text-orange-900 mb-2">Adjuntar Resolución Judicial / Notarial de Tutoría (PDF) <span className="text-red-500">*</span></label>
-                        <input required={!archivoTutor} type="file" accept=".pdf" onChange={(e) => setArchivoTutor(e.target.files?.[0] || null)} className="text-sm" />
+                        <SubirArchivo
+                          etiqueta="Resolución de tutoría" accept=".pdf" maxBytes={MAX_FILE_SIZE_BYTES}
+                          ayuda="Formato PDF. Máximo 5 MB."
+                          archivos={archivoTutor ? [{ archivo: archivoTutor }] : []}
+                          onAgregar={(a) => setArchivoTutor(a[0])}
+                          onQuitar={() => setArchivoTutor(null)} />
                       </div>
                     )}
 
@@ -622,7 +629,7 @@ export default function Estudiantes() {
                 <option value="">-- Seleccione un establecimiento de la lista --</option>
                 {establecimientos.map((col: any) => (
                   <option key={col.id_establecimiento} value={col.id_establecimiento}>
-                    {col.nombre} {col.rbd ? `(RBD: ${col.rbd})` : ''}
+                    {etiquetaColegio(col)}
                   </option>
                 ))}
               </select>
@@ -793,7 +800,7 @@ export default function Estudiantes() {
                           {est.anio && <span>• Año: {est.anio}</span>}
                           {(busquedaGlobal || esPerfilGlobal) && est.nombre_colegio && (
                             <span className="inline-flex items-center gap-1 text-blue-700 bg-blue-50 px-2 py-0.5 rounded text-xs font-semibold">
-                              🏫 {est.nombre_colegio}
+                              🏫 {etiquetaColegio({ nombre: est.nombre_colegio })}
                             </span>
                           )}
                           {(busquedaGlobal || esPerfilGlobal) && !est.nombre_colegio && (

@@ -1,4 +1,5 @@
 import React from 'react';
+import { etiquetaColegio } from '../../utils/colegio';
 import { Filter, Calendar, User, Building, Info } from 'lucide-react';
 import { useAuditoria } from './hooks/useAuditoria';
 
@@ -137,7 +138,7 @@ export default function Auditoria() {
                       <td className="p-4 text-gray-700 text-xs font-medium">
                         <div className="flex items-center gap-1.5">
                           <Building size={14} className="text-gray-400 shrink-0" />
-                          <span>{reg.nombre_establecimiento}</span>
+                          <span>{etiquetaColegio({ nombre: reg.nombre_establecimiento })}</span>
                         </div>
                       </td>
                       <td className="p-4 font-mono text-blue-600 font-bold text-xs">#{reg.id_matricula}</td>

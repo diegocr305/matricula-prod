@@ -1,7 +1,8 @@
-import React, { useRef, useState } from 'react';
-import { AlertTriangle, CheckCircle2, ClipboardList, Download, FileSpreadsheet, Loader2, RotateCcw, ShieldAlert, Trash2, UploadCloud, X } from 'lucide-react';
+import { useState } from 'react';
+import { AlertTriangle, CheckCircle2, ClipboardList, Download, Loader2, RotateCcw, ShieldAlert, X } from 'lucide-react';
 import Stepper from '../../components/Stepper';
-import { useCargaSige } from './hooks/useCargaSige';
+import SubirArchivo from '../../components/SubirArchivo';
+import { claveArchivo, useCargaSige } from './hooks/useCargaSige';
 import type { ColegioTrabajo, EstadoColegio, FilaRevisar } from './hooks/useCargaSige';
 
 const ACCIONES: Record<string, string> = {
@@ -27,15 +28,12 @@ const ESTADOS: Record<EstadoColegio, { texto: string; clase: string }> = {
   ERROR: { texto: 'Con error', clase: 'bg-red-50 text-red-700' },
 };
 const suma = (o?: Record<string, number>) => Object.values(o || {}).reduce((a, b) => a + b, 0);
-const mb = (n: number) => `${(n / 1024 / 1024).toFixed(1)} MB`;
 
 export default function CargaSige() {
   const c = useCargaSige();
   const [seleccion, setSeleccion] = useState<File[]>([]);
-  const [arrastrando, setArrastrando] = useState(false);
   const [confirmar, setConfirmar] = useState<{ titulo: string; texto: string; accion: () => void } | null>(null);
   const [lista, setLista] = useState<{ rbd: string; total: number; filas: FilaRevisar[] } | null>(null);
-  const entrada = useRef<HTMLInputElement>(null);
 
   if (!c.permiso) return <div className="p-10 text-center text-gray-500"><Loader2 className="inline animate-spin mr-2" size={18} />Cargando…</div>;
   if (!c.permiso.permitido) {
@@ -51,7 +49,9 @@ export default function CargaSige() {
   const t = c.trabajo;
   const enProceso = !!t && ['CLASIFICANDO', 'ANALIZANDO', 'APLICANDO'].includes(t.estado);
   const paso = !t || t.estado === 'SUBIENDO' ? 1 : enProceso && t.estado !== 'APLICANDO' ? 2 : 3;
-  const agregar = (archivos: FileList | File[]) => {
+  // Sube y analiza; si algo falla la selección se conserva para usar 'Reintentar'.
+  const subir = async () => { if (await c.subirYAnalizar(seleccion)) setSeleccion([]); };
+  const agregar = (archivos: File[]) => {
     const nuevos = Array.from(archivos).filter((f) => /\.(xls|xlsx)$/i.test(f.name));
     setSeleccion((prev) => [...prev, ...nuevos.filter((n) => !prev.some((p) => p.name === n.name && p.size === n.size))]);
   };
@@ -89,31 +89,19 @@ export default function CargaSige() {
       {/* PASO 1 */}
       {paso === 1 && (
         <div className="bg-white rounded-xl border border-gray-200 shadow-sm p-6 space-y-4">
-          <div
-            onDragOver={(e) => { e.preventDefault(); setArrastrando(true); }} onDragLeave={() => setArrastrando(false)}
-            onDrop={(e) => { e.preventDefault(); setArrastrando(false); agregar(e.dataTransfer.files); }}
-            onClick={() => entrada.current?.click()}
-            className={`cursor-pointer rounded-xl border-2 border-dashed p-10 text-center transition-colors ${arrastrando ? 'border-[#006BB9] bg-blue-50' : 'border-gray-300 hover:border-[#006BB9]'}`}>
-            <UploadCloud className="mx-auto text-[#006BB9] mb-2" size={36} />
-            <p className="font-semibold text-[#25306B]">Arrastra aquí los archivos o haz clic para elegirlos</p>
-            <p className="text-xs text-gray-500 mt-1">Nóminas SIGE (.xls) y planillas de los colegios (.xlsx). Puedes subir varios colegios a la vez.</p>
-            <input ref={entrada} type="file" multiple accept=".xls,.xlsx" className="hidden" onChange={(e) => { if (e.target.files) agregar(e.target.files); e.target.value = ''; }} />
-          </div>
+          <SubirArchivo
+            multiple accept=".xls,.xlsx" etiqueta="Archivos de la carga SIGE" disabled={c.ocupado}
+            ayuda="Nóminas SIGE (.xls) y planillas de los colegios (.xlsx). Puedes subir varios colegios a la vez."
+            archivos={seleccion.map((f) => ({ archivo: f, estado: c.subidas[claveArchivo(f)]?.estado, progreso: c.subidas[claveArchivo(f)]?.progreso, mensaje: c.subidas[claveArchivo(f)]?.mensaje }))}
+            onAgregar={agregar}
+            onQuitar={(i) => setSeleccion(seleccion.filter((_, j) => j !== i))}
+            onReintentar={() => subir()} />
           {seleccion.length > 0 && (
             <>
-              <ul className="divide-y divide-gray-100 border border-gray-200 rounded-lg max-h-72 overflow-auto text-sm">
-                {seleccion.map((f, i) => (
-                  <li key={i} className="flex items-center gap-3 px-3 py-2">
-                    <FileSpreadsheet size={16} className={/\.xls$/i.test(f.name) ? 'text-blue-600' : 'text-green-600'} />
-                    <span className="flex-1 truncate">{f.name}</span>
-                    <span className="text-xs text-gray-400">{/\.xls$/i.test(f.name) ? 'Nómina SIGE' : 'Planilla'} · {mb(f.size)}</span>
-                    <button onClick={() => setSeleccion(seleccion.filter((_, j) => j !== i))} className="text-gray-400 hover:text-red-600"><Trash2 size={14} /></button>
-                  </li>
-                ))}
-              </ul>
+
               <div className="flex items-center justify-between">
                 <span className="text-sm text-gray-600">{seleccion.length} archivo(s) · {seleccion.filter((f) => /\.xls$/i.test(f.name)).length} nómina(s) SIGE · {seleccion.filter((f) => /\.xlsx$/i.test(f.name)).length} planilla(s)</span>
-                <button disabled={c.ocupado} onClick={async () => { await c.subirYAnalizar(seleccion); setSeleccion([]); }}
+                <button disabled={c.ocupado} onClick={async () => { await subir(); }}
                   className="px-5 py-2 rounded-lg bg-[#006BB9] text-white font-semibold hover:bg-[#25306B] disabled:opacity-50">
                   {c.subida ? `Subiendo ${c.subida.hecho + 1} de ${c.subida.total}…` : 'Subir y analizar'}
                 </button>

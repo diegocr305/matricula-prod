@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { etiquetaPlan } from '../../config/ensenanza';
+import { etiquetaColegio } from '../../utils/colegio';
 import { Link } from 'react-router-dom';
 import { AlertOctagon, CheckCircle2, Users, ChevronDown, ChevronUp, AlertCircle } from 'lucide-react';
 import ModalEmisionDocumento from '../../components/ModalEmisionDocumento';
@@ -243,7 +244,7 @@ export default function Matriculas() {
               <option value="">-- Seleccione un establecimiento de la lista --</option>
               {establecimientos.map((col: any) => (
                 <option key={col.id_establecimiento} value={col.id_establecimiento}>
-                  {col.nombre} {col.rbd ? `(RBD: ${col.rbd})` : ''}
+                  {etiquetaColegio(col)}
                 </option>
               ))}
             </select>

@@ -2,6 +2,9 @@ import { useEffect, useState } from 'react';
 import { X, FileText, Upload, Loader2, AlertTriangle, Clock, CheckCircle2, Trash2, Phone, Mail, Home, ClipboardCheck } from 'lucide-react';
 import { API_BASE_URL } from '../../../config/api';
 import { useToast } from '../../../components/Toast';
+import SubirArchivo from '../../../components/SubirArchivo';
+import type { EstadoArchivo } from '../../../components/SubirArchivo';
+import { enviarConProgreso } from '../../../utils/subirArchivo';
 
 interface Props {
   isOpen: boolean;
@@ -21,6 +24,9 @@ const TIPOS_GESTION: Record<string, { texto: string; icono: any }> = {
 };
 const COLOR = { info: 'bg-blue-50 border-blue-200 text-blue-900', warning: 'bg-amber-50 border-amber-300 text-amber-900',
   danger: 'bg-red-50 border-red-300 text-red-900' } as const;
+type EstadoSubida = { estado: EstadoArchivo; progreso: number } | null;
+const TIPOS_ARCHIVO = '.pdf,.jpg,.jpeg,.png';
+const MAX_BYTES = 5 * 1024 * 1024;
 const inp = 'w-full border border-gray-300 rounded-lg p-2 text-sm outline-none focus:ring-2 focus:ring-blue-500 bg-white';
 
 // Respaldos de la matrícula (Circular 30 / EDE) y procedimiento de ausencia prolongada (Res. Ex. 0432/2023).
@@ -33,12 +39,16 @@ export default function ModalRespaldos({ isOpen, onClose, idMatricula, estudiant
   const [cargando, setCargando] = useState(false);
   const [enviando, setEnviando] = useState(false);
   const [nuevoDoc, setNuevoDoc] = useState({ tipo: 'certificado_promocion', fecha: '', obs: '', archivo: null as File | null });
+  const [subidaDoc, setSubidaDoc] = useState<EstadoSubida>(null);
+  const [subidaGestion, setSubidaGestion] = useState<EstadoSubida>(null);
   const [inicio, setInicio] = useState('');
   const [gestion, setGestion] = useState({ tipo: 'llamada', fecha_hora: '', medio: '', contacto: false, detalle: '', archivo: null as File | null });
 
   const token = localStorage.getItem('token');
   const base = `${API_BASE_URL}/respaldos/matriculas/${idMatricula}`;
-  const llamar = async (url: string, init: RequestInit = {}) => {
+  const llamar = async (url: string, init: RequestInit = {}, onProgreso?: (p: number) => void) => {
+    // con archivos se usa XMLHttpRequest para informar el avance (mismo endpoint y mismo token)
+    if (init.body instanceof FormData) return enviarConProgreso(url, init.body, { token, metodo: init.method, onProgreso });
     const res = await fetch(url, { ...init, headers: { Authorization: `Bearer ${token}`, ...(init.headers || {}) } });
     const d = await res.json().catch(() => ({}));
     if (!res.ok) throw new Error(d.detail || 'Error');
@@ -68,8 +78,11 @@ export default function ModalRespaldos({ isOpen, onClose, idMatricula, estudiant
     f.append('tipo', nuevoDoc.tipo); f.append('archivo', nuevoDoc.archivo as File);
     if (nuevoDoc.fecha) f.append('fecha_documento', nuevoDoc.fecha);
     if (nuevoDoc.obs) f.append('observacion', nuevoDoc.obs);
-    await llamar(`${base}/documentos`, { method: 'POST', body: f });
-    setNuevoDoc({ ...nuevoDoc, fecha: '', obs: '', archivo: null });
+    setSubidaDoc({ estado: 'subiendo', progreso: 0 });
+    try { await llamar(`${base}/documentos`, { method: 'POST', body: f }, (p) => setSubidaDoc({ estado: 'subiendo', progreso: p })); }
+    catch (e) { setSubidaDoc({ estado: 'error', progreso: 100 }); throw e; }
+    setSubidaDoc({ estado: 'completado', progreso: 100 });
+    setNuevoDoc({ ...nuevoDoc, fecha: '', obs: '' });
   }, 'Documento adjuntado.');
 
   const verDoc = async (id: number) => {
@@ -96,7 +109,10 @@ export default function ModalRespaldos({ isOpen, onClose, idMatricula, estudiant
     if (gestion.medio) f.append('medio', gestion.medio);
     if (gestion.detalle) f.append('detalle', gestion.detalle);
     if (gestion.archivo) f.append('archivo', gestion.archivo);
-    await llamar(`${base}/ausencia/gestiones`, { method: 'POST', body: f });
+    if (gestion.archivo) setSubidaGestion({ estado: 'subiendo', progreso: 0 });
+    try { await llamar(`${base}/ausencia/gestiones`, { method: 'POST', body: f }, (p) => setSubidaGestion({ estado: 'subiendo', progreso: p })); }
+    catch (e) { if (gestion.archivo) setSubidaGestion({ estado: 'error', progreso: 100 }); throw e; }
+    setSubidaGestion(null);
     setGestion({ tipo: 'llamada', fecha_hora: '', medio: '', contacto: false, detalle: '', archivo: null });
   }, 'Gestión registrada.');
 
@@ -160,9 +176,15 @@ export default function ModalRespaldos({ isOpen, onClose, idMatricula, estudiant
                     </select>
                     <input type="date" className={inp} value={nuevoDoc.fecha} onChange={e => setNuevoDoc({ ...nuevoDoc, fecha: e.target.value })} title="Fecha del documento" />
                     <input className={`${inp} sm:col-span-2`} placeholder="Observación (opcional)" value={nuevoDoc.obs} onChange={e => setNuevoDoc({ ...nuevoDoc, obs: e.target.value })} />
-                    <input type="file" accept=".pdf,.jpg,.jpeg,.png" className="text-sm sm:col-span-2" onChange={e => setNuevoDoc({ ...nuevoDoc, archivo: e.target.files?.[0] || null })} />
+                    <SubirArchivo
+                      className="sm:col-span-2" etiqueta="Archivo del documento" accept={TIPOS_ARCHIVO} maxBytes={MAX_BYTES} disabled={enviando}
+                      ayuda="PDF, JPG o PNG. Máximo 5 MB."
+                      archivos={nuevoDoc.archivo ? [{ archivo: nuevoDoc.archivo, estado: subidaDoc?.estado, progreso: subidaDoc?.progreso }] : []}
+                      onAgregar={(a) => { setSubidaDoc(null); setNuevoDoc({ ...nuevoDoc, archivo: a[0] }); }}
+                      onQuitar={() => { setSubidaDoc(null); setNuevoDoc({ ...nuevoDoc, archivo: null }); }}
+                      onReintentar={subirDoc} />
                   </div>
-                  <button disabled={!nuevoDoc.archivo || enviando} onClick={subirDoc}
+                  <button disabled={!nuevoDoc.archivo || enviando || subidaDoc?.estado === 'completado'} onClick={subirDoc}
                     className="flex items-center gap-2 bg-blue-600 hover:bg-blue-700 disabled:bg-gray-300 text-white text-sm font-bold px-4 py-2 rounded-lg">
                     {enviando ? <Loader2 size={15} className="animate-spin" /> : <Upload size={15} />} Adjuntar
                   </button>
@@ -218,7 +240,13 @@ export default function ModalRespaldos({ isOpen, onClose, idMatricula, estudiant
                         <textarea className={`${inp} sm:col-span-2`} rows={2} placeholder="Detalle / resultado" value={gestion.detalle} onChange={e => setGestion({ ...gestion, detalle: e.target.value })} />
                         <div className="sm:col-span-2">
                           <label className="block text-xs font-bold text-gray-600 mb-1">{gestion.tipo === 'informe_direccion' ? 'Informe ratificado por la dirección (obligatorio)' : 'Medio de verificación (opcional)'}</label>
-                          <input type="file" accept=".pdf,.jpg,.jpeg,.png" className="text-sm" onChange={e => setGestion({ ...gestion, archivo: e.target.files?.[0] || null })} />
+                          <SubirArchivo
+                            etiqueta="Medio de verificación" accept={TIPOS_ARCHIVO} maxBytes={MAX_BYTES} disabled={enviando}
+                            ayuda="PDF, JPG o PNG. Máximo 5 MB."
+                            archivos={gestion.archivo ? [{ archivo: gestion.archivo, estado: subidaGestion?.estado, progreso: subidaGestion?.progreso }] : []}
+                            onAgregar={(a) => { setSubidaGestion(null); setGestion({ ...gestion, archivo: a[0] }); }}
+                            onQuitar={() => { setSubidaGestion(null); setGestion({ ...gestion, archivo: null }); }}
+                            onReintentar={registrarGestion} />
                         </div>
                       </div>
                       <button disabled={!gestion.fecha_hora || enviando || (gestion.tipo === 'informe_direccion' && !gestion.archivo)} onClick={registrarGestion}

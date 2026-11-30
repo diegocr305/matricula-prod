@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { etiquetaColegio } from '../../../utils/colegio';
 import { ShieldCheck, Loader2 } from 'lucide-react';
 import { API_BASE_URL } from '../../../config/api';
 
@@ -81,8 +82,7 @@ export default function SemaforoCalidad({ anio }: { anio?: string }) {
               {datos.map((c) => (
                 <tr key={c.id_establecimiento} className="hover:bg-gray-50">
                   <td className="p-3">
-                    <p className="font-semibold text-gray-800 leading-tight">{c.nombre}</p>
-                    <p className="text-[11px] text-gray-400">RBD {c.rbd}</p>
+                    <p className="font-semibold text-gray-800 leading-tight">{etiquetaColegio(c)}</p>
                   </td>
                   <td className="p-3 text-center font-bold text-gray-700">{c.total}</td>
                   <td className="p-3"><Barra pct={c.pct_direccion} /></td>

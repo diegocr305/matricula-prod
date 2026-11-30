@@ -8,7 +8,9 @@ import Stepper from '../../components/Stepper';
 import { ModalFaltantes } from './components/ModalFaltantes';
 import { ModalExito } from './components/ModalExito';
 import { ModalSalida } from './components/ModalSalida';
-import { validarTamanoArchivo } from '../../utils/fileValidation';
+import { MAX_FILE_SIZE_BYTES } from '../../utils/fileValidation';
+import SubirArchivo from '../../components/SubirArchivo';
+import { etiquetaColegio } from '../../utils/colegio';
 import { useToast } from '../../components/Toast';
 
 export default function NuevaMatricula() {
@@ -383,7 +385,7 @@ export default function NuevaMatricula() {
               <select name="id_establecimiento" value={formulario.id_establecimiento} onChange={handleChange} required disabled={esPerfilColegio} className={`w-full border rounded-lg p-2 outline-none font-medium ${esPerfilColegio ? 'bg-gray-100 border-gray-300 text-gray-500' : 'bg-white border-gray-300 text-gray-800'}`}>
                 {establecimientosDb.map((est) => (
                   <option key={est.id_establecimiento} value={est.id_establecimiento}>
-                    RBD: {est.rbd} - {est.nombre}
+                    {etiquetaColegio(est)}
                   </option>
                 ))}
               </select>
@@ -487,23 +489,12 @@ export default function NuevaMatricula() {
                         <label className="block text-xs font-bold text-purple-900">
                           📎 Adjuntar Certificado de Retiro o Traslado (PDF o Imagen - Opcional):
                         </label>
-                        <input
-                          type="file"
-                          accept=".pdf,image/png,image/jpeg"
-                          onChange={(e) => {
-                            if (e.target.files && e.target.files[0]) {
-                              setArchivoTraslado(e.target.files[0]);
-                            } else {
-                              setArchivoTraslado(null);
-                            }
-                          }}
-                          className="text-xs text-gray-700 file:mr-2 file:py-1 file:px-2.5 file:rounded file:border-0 file:text-xs file:font-semibold file:bg-purple-600 file:text-white hover:file:bg-purple-700 cursor-pointer"
-                        />
-                        {archivoTraslado && (
-                          <p className="text-xs text-purple-800 font-semibold pt-1">
-                            ✓ Archivo listo: {archivoTraslado.name} ({(archivoTraslado.size / 1024).toFixed(1)} KB)
-                          </p>
-                        )}
+                        <SubirArchivo
+                          etiqueta="Certificado de retiro o traslado" accept=".pdf,.png,.jpg,.jpeg" maxBytes={MAX_FILE_SIZE_BYTES}
+                          ayuda="PDF, JPG o PNG. Máximo 5 MB."
+                          archivos={archivoTraslado ? [{ archivo: archivoTraslado }] : []}
+                          onAgregar={(a) => setArchivoTraslado(a[0])}
+                          onQuitar={() => setArchivoTraslado(null)} />
                       </div>
                     )}
                   </div>
@@ -572,40 +563,12 @@ export default function NuevaMatricula() {
                         </div>
                         <div className="sm:col-span-2 border-t border-dashed border-orange-200 pt-3 mt-1">
                           <label className="block text-xs font-bold text-gray-700 mb-2">Adjuntar Documento Digital (PDF) <span className="text-red-500">*</span></label>
-                          <div className="flex items-center justify-center w-full">
-                            <label htmlFor="pdf-upload" className={`flex flex-col items-center justify-center w-full h-24 border-2 border-dashed rounded-lg cursor-pointer ${archivoResolucion ? 'border-emerald-500 bg-emerald-50' : 'border-gray-300 bg-gray-50'}`}>
-                              <div className="flex flex-col items-center justify-center pt-5 pb-6">
-                                {archivoResolucion ? (
-                                  <p className="text-sm font-semibold text-emerald-700">{archivoResolucion.name} ({(archivoResolucion.size / (1024 * 1024)).toFixed(2)} MB)</p>
-                                ) : (
-                                  <>
-                                    <p className="text-sm text-gray-500 font-medium">Haga clic para subir PDF de la resolución</p>
-                                    <p className="text-xs text-gray-400 mt-1">Formato PDF (máximo 5 MB)</p>
-                                  </>
-                                )}
-                              </div>
-                              <input 
-                                id="pdf-upload" 
-                                type="file" 
-                                accept=".pdf" 
-                                className="hidden" 
-                                required={!archivoResolucion} 
-                                onChange={(e) => {
-                                  const file = e.target.files?.[0] || null;
-                                  if (file) {
-                                    const res = validarTamanoArchivo(file);
-                                    if (!res.valido) {
-                                      alert(res.mensaje);
-                                      e.target.value = '';
-                                      setArchivoResolucion(null);
-                                      return;
-                                    }
-                                  }
-                                  setArchivoResolucion(file);
-                                }}
-                              />
-                            </label>
-                          </div>
+                          <SubirArchivo
+                            etiqueta="Resolución de sobrecupo" accept=".pdf" maxBytes={MAX_FILE_SIZE_BYTES}
+                            ayuda="Formato PDF. Máximo 5 MB."
+                            archivos={archivoResolucion ? [{ archivo: archivoResolucion }] : []}
+                            onAgregar={(a) => setArchivoResolucion(a[0])}
+                            onQuitar={() => setArchivoResolucion(null)} />
                         </div>
                       </div>
                     )}
