@@ -1,0 +1,65 @@
+import { Home, FolderOpen, Users, PieChart, CalendarCheck, Activity, UploadCloud } from 'lucide-react';
+import type { LucideIcon } from 'lucide-react';
+import { puedeVerPestana } from './roles';
+import type { Pestana } from './roles';
+
+export interface ItemNavegacion {
+  ruta: string;
+  texto: string;
+  icono: LucideIcon;
+  /** Pestaña del catálogo de roles que habilita el ítem (config/roles.ts). */
+  pestana?: Pestana;
+  /** Ítem habilitado por el permiso del servidor (Carga SIGE), no por rol. */
+  requierePermisoSige?: boolean;
+}
+
+export interface GrupoNavegacion {
+  titulo: string;
+  items: ItemNavegacion[];
+}
+
+/** Modelo de navegación del riel lateral (grupos aprobados en decisiones.md). */
+export const GRUPOS_NAVEGACION: GrupoNavegacion[] = [
+  {
+    titulo: 'Trabajo diario',
+    items: [
+      { ruta: '/', texto: 'Inicio', icono: Home },
+      { ruta: '/matriculas', texto: 'Admisión Escolar', icono: FolderOpen },
+      { ruta: '/estudiantes', texto: 'Estudiantes', icono: Users },
+    ],
+  },
+  {
+    titulo: 'Análisis',
+    items: [
+      { ruta: '/inicio', texto: 'Panel de Control', icono: PieChart, pestana: 'panel' },
+      { ruta: '/asistencia', texto: 'Asistencia', icono: CalendarCheck, pestana: 'asistencia' },
+    ],
+  },
+  {
+    titulo: 'Administración',
+    items: [
+      { ruta: '/auditoria', texto: 'Trazabilidad y Auditoría', icono: Activity, pestana: 'auditoria' },
+      { ruta: '/carga-sige', texto: 'Carga SIGE', icono: UploadCloud, requierePermisoSige: true },
+    ],
+  },
+];
+
+/** Filtra los grupos por rol y permiso SIGE. Un grupo sin ítems visibles se omite. */
+export function gruposVisibles(rol: string | null | undefined, puedeVerCargaSige: boolean): GrupoNavegacion[] {
+  return GRUPOS_NAVEGACION
+    .map(g => ({
+      ...g,
+      items: g.items.filter(i => {
+        if (i.requierePermisoSige) return puedeVerCargaSige;
+        if (i.pestana) return puedeVerPestana(rol, i.pestana);
+        return true;
+      }),
+    }))
+    .filter(g => g.items.length > 0);
+}
+
+/** ¿La ruta actual pertenece al ítem? Exacta para "/", por segmento para el resto. */
+export function rutaActiva(rutaActual: string, rutaItem: string): boolean {
+  if (rutaItem === '/') return rutaActual === '/';
+  return rutaActual === rutaItem || rutaActual.startsWith(rutaItem + '/');
+}

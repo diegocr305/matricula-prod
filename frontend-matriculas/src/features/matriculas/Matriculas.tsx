@@ -2,7 +2,11 @@ import React, { useState } from 'react';
 import { etiquetaPlan } from '../../config/ensenanza';
 import { etiquetaColegio } from '../../utils/colegio';
 import { Link } from 'react-router-dom';
-import { AlertOctagon, CheckCircle2, Users, ChevronDown, ChevronUp, AlertCircle } from 'lucide-react';
+import { AlertOctagon, CheckCircle2, Users, ChevronDown, ChevronUp, AlertCircle, Search, UserPlus, X } from 'lucide-react';
+import Badge from '../../components/Badge';
+import MenuAcciones from '../../components/MenuAcciones';
+import type { ItemMenuAcciones } from '../../components/MenuAcciones';
+import { badgeEstadoMatricula, badgeRenovacion } from './utils/estadoBadge';
 import ModalEmisionDocumento from '../../components/ModalEmisionDocumento';
 import ModalDescargaExcel from './components/ModalDescargaExcel';
 import ModalLibroMatricula from './components/ModalLibroMatricula';
@@ -65,156 +69,207 @@ export default function Matriculas() {
     return `${palabras[0]} ${palabras[1]}`;
   };
 
-  const renderEstadoBadge = (mat: any) => {
-    const estado = (mat.estado || '').trim();
-    const estadoLower = estado.toLowerCase();
-    const motivoCambio = (mat.motivo_cambio_curso || '').trim();
+  const [masFiltros, setMasFiltros] = useState(false);
 
-    if (estadoLower === 'pendiente retiro') {
-      return (
-        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold bg-amber-50 text-amber-800 border border-amber-300 shadow-sm animate-pulse" title="En proceso de baja - esperando respuesta a encuesta del apoderado">
-          <span className="w-2 h-2 rounded-full bg-amber-500"></span>
-          Pendiente Retiro
-        </span>
-      );
-    }
-    if (motivoCambio.startsWith('PENDIENTE_TRASLADO')) {
-      return (
-        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold bg-purple-50 text-purple-800 border border-purple-300 shadow-sm" title="Solicitud de traslado de sala en proceso">
-          <span className="w-2 h-2 rounded-full bg-purple-500"></span>
-          Traslado Pendiente
-        </span>
-      );
-    }
-    const esTraslado = (mat.motivo_retiro && mat.motivo_retiro.toLowerCase().includes('traslado')) ||
-                       (mat.observaciones && mat.observaciones.toLowerCase().includes('traslado'));
+  const abrirAdjunto = (tipo: 'resolucion' | 'traslado', id: number) => {
+    const token = localStorage.getItem('token');
+    window.open(`${API_BASE_URL}/documentos/adjunto?tipo=${tipo}&id=${id}&token=${token}`, '_blank');
+  };
 
-    if (esTraslado && (estadoLower === 'retirado' || estadoLower === 'retirada' || estadoLower === 'inactiva' || estadoLower === 'inactivo')) {
-      return (
-        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold bg-purple-50 text-purple-800 border border-purple-200 shadow-sm" title={mat.observaciones || "Retirado por traslado a otro establecimiento"}>
-          <span className="w-2 h-2 rounded-full bg-purple-500"></span>
-          Trasladado
-        </span>
+  const limpiarFiltros = () => {
+    setBusqueda('');
+    setFiltroCodigo('');
+    setFiltroCurso('');
+    setFiltroEstado('');
+    setPage(1);
+  };
+
+  const ETIQUETA_ESTADO: Record<string, string> = {
+    Activa: 'Solo activas',
+    traslados: 'Traslados intercolegio',
+    Inactiva: 'Inactivas / retirados',
+    'Pendiente Retiro': 'Pendientes de retiro',
+    Pendiente_Traslado: 'Traslados pendientes',
+    Anulada: 'Anuladas',
+  };
+
+  // Chips de filtros activos (cada uno se puede quitar)
+  const chips: { clave: string; texto: string; quitar: () => void }[] = [
+    ...(busqueda ? [{ clave: 'busqueda', texto: `Búsqueda: ${busqueda}`, quitar: () => setBusqueda('') }] : []),
+    ...(filtroCodigo ? [{ clave: 'plan', texto: `Plan: ${etiquetaPlan(filtroCodigo, estructuraColegio[String(filtroCodigo)]?.nombrePlan)}`, quitar: () => setFiltroCodigo('') }] : []),
+    ...(filtroCurso ? [{ clave: 'curso', texto: `Curso: ${filtroCurso}`, quitar: () => setFiltroCurso('') }] : []),
+    ...(filtroEstado ? [{ clave: 'estado', texto: `Estado: ${ETIQUETA_ESTADO[filtroEstado] || filtroEstado}`, quitar: () => setFiltroEstado('') }] : []),
+  ];
+
+  const claseControl = 'h-9 border border-gray-300 rounded-md px-2 text-sm bg-white text-gray-800 focus:outline-none focus:ring-2 focus:ring-[#006BB9] disabled:bg-gray-100 disabled:text-gray-400';
+
+  // Una acción principal visible según el estado + menú "⋯" con el resto (mismas condiciones que la grilla anterior)
+  const renderAcciones = (mat: any) => {
+    const pendienteTraslado = !!mat.motivo_cambio_curso?.startsWith('PENDIENTE_TRASLADO');
+    const esActiva = mat.estado === 'Activa';
+    const esRetirada = mat.estado === 'Inactiva' || mat.estado === 'Retirado' || mat.estado === 'Retirada';
+    const enRenovacion = mat.estado_renovacion === 'Por renovar' || mat.estado_renovacion === 'Pendiente firma';
+    const muestraMotivoTraslado = (mat.motivo_cambio_curso && !pendienteTraslado) ||
+      (mat.observaciones && mat.observaciones.toLowerCase().includes('traslado formalizado'));
+    const clasePrimaria = 'inline-flex items-center h-8 px-3 rounded-md text-xs font-semibold whitespace-nowrap focus:outline-none focus-visible:ring-2 focus-visible:ring-[#006BB9] transition-colors';
+
+    let primaria: React.ReactNode = null;
+    if (puedeEditar && mat.estado_renovacion === 'Por renovar' && esActiva) {
+      primaria = (
+        <Link
+          to={`/matriculas/confirmar-renovacion/${mat.id_matricula}`}
+          state={{ rut: mat.estudiante_rut, curso: mat.curso, anio: mat.anio_escolar }}
+          className={`${clasePrimaria} bg-[#006BB9] text-white hover:bg-[#25306B]`}
+          title="Actualizar datos del apoderado y estudiante y enviar a firma"
+        >
+          Confirmar renovación
+        </Link>
+      );
+    } else if (mat.estado === 'Pendiente Retiro') {
+      primaria = (
+        <a
+          href={`/encuesta-retiro/${mat.id_matricula}`}
+          target="_blank"
+          rel="noopener noreferrer"
+          className={`${clasePrimaria} bg-amber-500 text-white hover:bg-amber-600`}
+          title="Abrir el cuestionario confidencial de retiro"
+        >
+          Completar encuesta
+        </a>
+      );
+    } else if (esActiva && !enRenovacion) {
+      primaria = (
+        <button
+          type="button"
+          onClick={() => abrirModalEmision(mat.id_matricula, 'MATRICULA')}
+          className={`${clasePrimaria} border border-emerald-600 text-emerald-700 hover:bg-emerald-50`}
+        >
+          Emitir documento
+        </button>
+      );
+    } else if (esRetirada) {
+      primaria = (
+        <button
+          type="button"
+          onClick={() => abrirModalDetalleMotivo(mat.id_matricula, 'retiro')}
+          className={`${clasePrimaria} border border-amber-600 text-amber-800 hover:bg-amber-50`}
+          title="Ver causa y motivos detallados del retiro"
+        >
+          Ver motivo
+        </button>
       );
     }
-    if (estadoLower === 'promovido' || estadoLower === 'promovida') {
-      return (
-        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold bg-blue-50 text-blue-800 border border-blue-200 shadow-sm" title="Alumno promovido">
-          <span className="w-2 h-2 rounded-full bg-blue-500"></span>
-          Promovido
-        </span>
-      );
-    }
-    if (estadoLower === 'repitente') {
-      return (
-        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold bg-amber-50 text-amber-800 border border-amber-200 shadow-sm" title="Alumno repitente">
-          <span className="w-2 h-2 rounded-full bg-amber-500"></span>
-          Repitente
-        </span>
-      );
-    }
-    if (estadoLower === 'retirado' || estadoLower === 'retirada') {
-      return (
-        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold bg-red-50 text-red-700 border border-red-200" title="Matrícula finalizada / Alumno retirado">
-          <span className="w-2 h-2 rounded-full bg-red-500"></span>
-          Retirado
-        </span>
-      );
-    }
-    if (estadoLower === 'inactiva' || estadoLower === 'inactivo') {
-      return (
-        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold bg-orange-50 text-orange-700 border border-orange-200" title="Matrícula inactiva (baja o retiro registrado en SIGE)">
-          <span className="w-2 h-2 rounded-full bg-orange-500"></span>
-          Inactiva
-        </span>
-      );
-    }
-    if (estadoLower === 'pendiente firma') {
-      return (
-        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold bg-blue-50 text-blue-700 border border-blue-300 shadow-sm" title="Pendiente de firma del apoderado">
-          <span className="w-2 h-2 rounded-full bg-blue-500"></span>
-          Pendiente Firma
-        </span>
-      );
-    }
-    if (estadoLower === 'anulada' || estadoLower === 'anulado') {
-      return (
-        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold bg-gray-100 text-gray-700 border border-gray-300" title="Matrícula anulada">
-          <span className="w-2 h-2 rounded-full bg-gray-400"></span>
-          Anulada
-        </span>
-      );
-    }
-    if (estadoLower === 'activa' || estadoLower === 'activo') {
-      return (
-        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-50 text-emerald-800 border border-emerald-300 shadow-sm" title="Matrícula regular activa">
-          <span className="w-2 h-2 rounded-full bg-emerald-500"></span>
-          Activa
-        </span>
-      );
-    }
+
+    const items: ItemMenuAcciones[] = [
+      {
+        clave: 'cert-retiro',
+        texto: 'Certificado de retiro',
+        onClick: () => abrirModalEmision(mat.id_matricula, 'RETIRO'),
+        oculto: !esRetirada,
+      },
+      {
+        clave: 'motivo-traslado',
+        texto: 'Motivo de traslado',
+        onClick: () => abrirModalDetalleMotivo(mat.id_matricula, 'cambio_curso'),
+        oculto: !muestraMotivoTraslado,
+      },
+      {
+        clave: 'justificar-traslado',
+        texto: 'Justificar traslado',
+        href: `/encuesta-cambio-curso/${mat.id_matricula}`,
+        oculto: !(pendienteTraslado && esActiva),
+      },
+      {
+        clave: 'mover',
+        texto: 'Mover de curso',
+        onClick: () => iniciarCambioCurso(mat.id_matricula, mat.curso, mat.cod_tipo_ensenanza),
+        oculto: !(esActiva && puedeEditar && mat.anio_escolar === anioActual && !pendienteTraslado),
+      },
+      {
+        clave: 'resolucion',
+        texto: 'Resolución de sobrecupo (PDF)',
+        onClick: () => abrirAdjunto('resolucion', mat.id_matricula),
+        oculto: !mat.ruta_documento_resolucion,
+      },
+      {
+        clave: 'cert-traslado',
+        texto: 'Certificado de traslado',
+        onClick: () => abrirAdjunto('traslado', mat.id_matricula),
+        oculto: !mat.ruta_documento_traslado,
+      },
+      {
+        clave: 'respaldos',
+        texto: 'Respaldos',
+        onClick: () => setRespaldos({ id: mat.id_matricula, nombre: `${mat.estudiante_nombre} · ${mat.curso}` }),
+      },
+      {
+        clave: 'retirar',
+        texto: 'Retirar',
+        onClick: () => iniciarRetiro(mat.id_matricula),
+        peligro: true,
+        oculto: !(esActiva && puedeEditar),
+      },
+    ];
+
     return (
-      <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold bg-gray-100 text-gray-700 border border-gray-300" title={`Estado: ${estado || 'Sin estado'}`}>
-        <span className="w-2 h-2 rounded-full bg-gray-400"></span>
-        {estado || 'Sin Estado'}
-      </span>
+      <div className="flex justify-end items-center gap-2">
+        {primaria}
+        <MenuAcciones etiqueta={`Más acciones de ${mat.estudiante_nombre}`} items={items} />
+      </div>
     );
   };
 
   return (
-    <div className="space-y-6 relative">
-      
-      <div className="flex flex-col md:flex-row md:justify-between md:items-center gap-4">
-        <h1 className="text-2xl font-bold text-gray-800">Admisión Escolar</h1>
-        <div className="flex flex-wrap gap-3">
-          <button 
-            onClick={() => setModalExcelAbierto(true)}
-            disabled={!colegioSeleccionado && !matriculasProcesadas.length}
-            className={`flex items-center justify-center px-4 py-2 rounded-lg font-medium transition-colors border ${
-              !colegioSeleccionado && !matriculasProcesadas.length
-              ? 'bg-gray-100 text-gray-400 border-gray-200 cursor-not-allowed' 
-              : 'bg-white text-[#006BB9] border-[#006BB9] hover:bg-blue-50'
-            }`}
-          >
-            Descargar Excel
-          </button>
-          <button
-            onClick={() => setModalLibroAbierto(true)}
-            className="flex items-center justify-center px-4 py-2 rounded-lg font-medium transition-colors border bg-white text-[#25306B] border-[#25306B] hover:bg-blue-50"
-          >
-            Libro de Matrícula
-          </button>
-          {puedeEditar && (
+    <div className="space-y-4 relative">
+
+      <div className="flex flex-col md:flex-row md:justify-between md:items-center gap-3">
+        <h1 className="text-xl font-bold text-[#25306B] font-['gobCL',_sans-serif]">Admisión Escolar</h1>
+        <div className="flex flex-wrap items-center gap-2">
+          {/* Botón "Cargar SIGE / CSV" oculto a petición. Para reactivarlo,
+              cambiar `false` por `puedeCargarSIGE`. */}
+          {puedeEditar && false && puedeCargarSIGE && (
             <>
-              {/* Botón "Cargar SIGE / CSV" oculto a petición. Para reactivarlo,
-                  cambiar `false` por `puedeCargarSIGE`. */}
-              {false && puedeCargarSIGE && (
-                <>
-                  <input 
-                    type="file" accept=".csv, .xls, .xlsx" 
-                    id="csv-upload-matriculas" className="hidden" 
-                    onChange={manejarSubidaCSV} disabled={subiendoArchivo}
-                    multiple 
-                  />
-                  <label 
-                    htmlFor="csv-upload-matriculas" 
-                    className={`flex items-center justify-center cursor-pointer px-4 py-2 rounded-lg font-medium transition-colors border ${
-                      subiendoArchivo ? 'bg-gray-100 text-gray-400 border-gray-200 cursor-not-allowed' : 'bg-white text-emerald-600 border-emerald-600 hover:bg-emerald-50'
-                    }`}
-                  >
-                    {subiendoArchivo ? 'Procesando archivos...' : 'Cargar SIGE / CSV'}
-                  </label>
-                </>
-              )}
-              {colegioSeleccionado && (
-                <Link to="/matriculas/nueva" className="flex items-center justify-center bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg font-medium transition-colors">
-                  + Renovar Matrícula
-                </Link>
-              )}
+              <input
+                type="file" accept=".csv, .xls, .xlsx"
+                id="csv-upload-matriculas" className="hidden"
+                onChange={manejarSubidaCSV} disabled={subiendoArchivo}
+                multiple
+              />
+              <label
+                htmlFor="csv-upload-matriculas"
+                className={`flex items-center justify-center cursor-pointer px-4 py-2 rounded-lg font-medium transition-colors border ${
+                  subiendoArchivo ? 'bg-gray-100 text-gray-400 border-gray-200 cursor-not-allowed' : 'bg-white text-emerald-600 border-emerald-600 hover:bg-emerald-50'
+                }`}
+              >
+                {subiendoArchivo ? 'Procesando archivos...' : 'Cargar SIGE / CSV'}
+              </label>
             </>
           )}
+          <MenuAcciones
+            etiqueta="Exportar"
+            textoBoton="Exportar"
+            alineacion="derecha"
+            className="!h-9 !px-3 !text-sm"
+            items={[
+              {
+                clave: 'excel',
+                texto: 'Descargar Excel',
+                onClick: () => setModalExcelAbierto(true),
+                deshabilitado: !colegioSeleccionado && !matriculasProcesadas.length,
+              },
+              { clave: 'libro', texto: 'Libro de Matrícula', onClick: () => setModalLibroAbierto(true) },
+            ]}
+          />
+          {puedeEditar && colegioSeleccionado && (
+            <Link
+              to="/matriculas/nueva"
+              className="inline-flex items-center gap-1.5 h-9 px-4 rounded-md bg-[#006BB9] hover:bg-[#25306B] text-white text-sm font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#006BB9] focus-visible:ring-offset-2"
+            >
+              <UserPlus size={16} aria-hidden="true" /> Matricular estudiante
+            </Link>
+          )}
         </div>
-      </div>                         
+      </div>
 
       {!cargando && !error && !colegioSeleccionado && (
         <div className="bg-white border border-blue-200 p-8 sm:p-12 rounded-2xl shadow-sm text-center flex flex-col items-center justify-center max-w-2xl mx-auto space-y-6 animate-in fade-in duration-200">
@@ -256,44 +311,92 @@ export default function Matriculas() {
       {error && <p className="text-red-500 font-medium">Error: {error}</p>}
 
       {!cargando && !error && matriculasProcesadas.length >= 0 && colegioSeleccionado && (
-        <div className="bg-white p-4 rounded-xl shadow-sm border border-gray-200 grid grid-cols-1 sm:grid-cols-2 md:grid-cols-5 gap-4">
-          <div>
-            <label className="block text-xs font-bold text-gray-500 uppercase tracking-wider mb-1">🔍 Buscar</label>
-            <input type="text" placeholder="RUT o Nombre." value={busqueda} onChange={(e) => setBusqueda(e.target.value)} className="w-full border border-gray-300 rounded-lg p-2.5 text-sm focus:ring-blue-500 outline-none" />
+        <div className="bg-white px-3 py-2.5 rounded-lg shadow-sm border border-gray-200 space-y-2">
+          <div className="flex flex-wrap items-center gap-2" role="search">
+            <div className="relative flex-1 min-w-[220px]">
+              <Search size={15} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none" aria-hidden="true" />
+              <label htmlFor="filtro-busqueda-mat" className="sr-only">Buscar por RUT o nombre</label>
+              <input
+                id="filtro-busqueda-mat"
+                type="text"
+                placeholder="Buscar por RUT o nombre"
+                value={busqueda}
+                onChange={(e) => setBusqueda(e.target.value)}
+                className={`${claseControl} w-full pl-8`}
+              />
+            </div>
+            <div>
+              <label htmlFor="filtro-anio-mat" className="sr-only">Año</label>
+              <select id="filtro-anio-mat" value={filtroAnio} onChange={(e) => { setFiltroAnio(e.target.value); setPage(1); }} className={`${claseControl} cursor-pointer`}>
+                <option value="">Todos los años</option>
+                {aniosUnicos.map(anio => <option key={anio} value={anio}>{anio}</option>)}
+              </select>
+            </div>
+            <div>
+              <label htmlFor="filtro-estado-mat" className="sr-only">Estado</label>
+              <select id="filtro-estado-mat" value={filtroEstado} onChange={(e) => { setFiltroEstado(e.target.value); setPage(1); }} className={`${claseControl} cursor-pointer`}>
+                <option value="">Todos los estados</option>
+                <option value="Activa">Solo Activas</option>
+                <option value="traslados">Traslados Intercolegio</option>
+                <option value="Inactiva">Inactivas / Retirados</option>
+                <option value="Pendiente Retiro">Pendientes de Retiro</option>
+                <option value="Pendiente_Traslado">Traslados Pendientes</option>
+                <option value="Anulada">Anuladas</option>
+              </select>
+            </div>
+            <button
+              type="button"
+              onClick={() => setMasFiltros(v => !v)}
+              aria-expanded={masFiltros}
+              aria-controls="mas-filtros-mat"
+              className="inline-flex items-center gap-1 h-9 px-3 rounded-md border border-gray-300 bg-white text-sm font-medium text-[#25306B] hover:bg-[#EDF0F5] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#006BB9]"
+            >
+              Más filtros {masFiltros ? <ChevronUp size={14} aria-hidden="true" /> : <ChevronDown size={14} aria-hidden="true" />}
+            </button>
+            {chips.length > 0 && (
+              <button
+                type="button"
+                onClick={limpiarFiltros}
+                className="inline-flex items-center gap-1 h-9 px-3 rounded-md text-sm font-medium text-[#FF1D3D] hover:bg-red-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#006BB9]"
+              >
+                <X size={14} aria-hidden="true" /> Limpiar
+              </button>
+            )}
           </div>
-          <div>
-            <label className="block text-xs font-bold text-gray-500 uppercase tracking-wider mb-1">📅 1. Año</label>
-            <select value={filtroAnio} onChange={(e) => { setFiltroAnio(e.target.value); setPage(1); }} className="w-full border border-gray-300 rounded-lg p-2.5 text-sm outline-none bg-white cursor-pointer">
-              <option value="">Todos los años</option>
-              {aniosUnicos.map(anio => <option key={anio} value={anio}>{anio}</option>)}
-            </select>
-          </div>
-          <div>
-            <label className="block text-xs font-bold text-gray-500 uppercase tracking-wider mb-1">📚 2. Plan de Estudio</label>
-            <select value={filtroCodigo} onChange={(e) => { setFiltroCodigo(e.target.value); setPage(1); }} className="w-full border border-gray-300 rounded-lg p-2.5 text-sm outline-none bg-white cursor-pointer">
-              <option value="">Todos los planes</option>
-              {codigosUnicos.map(cod => <option key={cod} value={cod}>{etiquetaPlan(cod, estructuraColegio[String(cod)]?.nombrePlan)}</option>)}
-            </select>
-          </div>
-          <div>
-            <label className="block text-xs font-bold text-gray-500 uppercase tracking-wider mb-1">🏫 3. Curso</label>
-            <select value={filtroCurso} onChange={(e) => { setFiltroCurso(e.target.value); setPage(1); }} disabled={cursosUnicos.length === 0} className="w-full border border-gray-300 rounded-lg p-2.5 text-sm outline-none bg-white disabled:bg-gray-100 disabled:text-gray-400">
-              <option value="">Todos los cursos</option>
-              {cursosUnicos.map(curso => <option key={curso} value={curso}>{curso}</option>)}
-            </select>
-          </div>
-          <div>
-            <label className="block text-xs font-bold text-gray-500 uppercase tracking-wider mb-1">📋 4. Estado</label>
-            <select value={filtroEstado} onChange={(e) => { setFiltroEstado(e.target.value); setPage(1); }} className="w-full border border-gray-300 rounded-lg p-2.5 text-sm outline-none bg-white cursor-pointer">
-              <option value="">Todos los estados</option>
-              <option value="Activa">Solo Activas</option>
-              <option value="traslados">Traslados Intercolegio</option>
-              <option value="Inactiva">Inactivas / Retirados</option>
-              <option value="Pendiente Retiro">Pendientes de Retiro</option>
-              <option value="Pendiente_Traslado">Traslados Pendientes</option>
-              <option value="Anulada">Anuladas</option>
-            </select>
-          </div>
+
+          {masFiltros && (
+            <div id="mas-filtros-mat" className="flex flex-wrap items-center gap-2 pt-1 border-t border-gray-100">
+              <div>
+                <label htmlFor="filtro-plan-mat" className="sr-only">Plan de estudio</label>
+                <select id="filtro-plan-mat" value={filtroCodigo} onChange={(e) => { setFiltroCodigo(e.target.value); setPage(1); }} className={`${claseControl} cursor-pointer max-w-[320px]`}>
+                  <option value="">Todos los planes</option>
+                  {codigosUnicos.map(cod => <option key={cod} value={cod}>{etiquetaPlan(cod, estructuraColegio[String(cod)]?.nombrePlan)}</option>)}
+                </select>
+              </div>
+              <div>
+                <label htmlFor="filtro-curso-mat" className="sr-only">Curso</label>
+                <select id="filtro-curso-mat" value={filtroCurso} onChange={(e) => { setFiltroCurso(e.target.value); setPage(1); }} disabled={cursosUnicos.length === 0} className={claseControl}>
+                  <option value="">Todos los cursos</option>
+                  {cursosUnicos.map(curso => <option key={curso} value={curso}>{curso}</option>)}
+                </select>
+              </div>
+            </div>
+          )}
+
+          {chips.length > 0 && (
+            <ul className="flex flex-wrap gap-1.5" aria-label="Filtros activos">
+              {chips.map(c => (
+                <li key={c.clave}>
+                  <span className="inline-flex items-center gap-1 pl-2.5 pr-1 py-0.5 rounded-full bg-[#EDF0F5] border border-gray-300 text-xs font-medium text-[#25306B]">
+                    {c.texto}
+                    <button type="button" onClick={c.quitar} aria-label={`Quitar filtro ${c.texto}`} className="p-0.5 rounded-full hover:bg-gray-300 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#006BB9]">
+                      <X size={12} aria-hidden="true" />
+                    </button>
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
         </div>
       )}
 
@@ -330,212 +433,86 @@ export default function Matriculas() {
             )}
           </div>
 
+          <div className="overflow-auto max-h-[calc(100vh-20rem)] min-h-[200px]">
           <table className="w-full text-left border-collapse">
-            <thead>
-              <tr className="bg-white border-b border-gray-200 text-xs text-gray-500 uppercase tracking-wider">
-                <th className="p-4 font-medium">Folio</th>
-                <th className="p-4 font-medium text-center">RBD</th>
-                <th className="p-4 font-medium">Estudiante</th>
-                <th className="p-4 font-medium">Apoderado(s)</th>
-                <th className="p-4 font-medium">Curso y Plan</th>
-                <th className="p-4 font-medium text-center">Año</th>
-                <th className="p-4 font-medium cursor-pointer hover:bg-gray-200 transition-colors group select-none" onClick={() => setOrdenEstado(prev => prev === 'asc' ? 'desc' : 'asc')}>
-                  <div className="flex items-center gap-2">ESTADO <span className="text-xs">{ordenEstado === 'asc' ? '▲' : '▼'}</span></div>
+            <thead className="sticky top-0 z-10">
+              <tr className="bg-gray-50 border-b border-gray-200 text-[11px] text-gray-500 uppercase tracking-wider">
+                <th scope="col" className="px-3 py-2 font-semibold w-16">Folio</th>
+                <th scope="col" className="px-3 py-2 font-semibold w-16 text-center">RBD</th>
+                <th scope="col" className="px-3 py-2 font-semibold">Estudiante</th>
+                <th scope="col" className="px-3 py-2 font-semibold">Apoderado</th>
+                <th scope="col" className="px-3 py-2 font-semibold">Curso y plan</th>
+                <th scope="col" className="px-3 py-2 font-semibold w-14 text-center">Año</th>
+                <th scope="col" className="px-3 py-2 font-semibold" aria-sort={ordenEstado === 'asc' ? 'ascending' : 'descending'}>
+                  <button type="button" className="inline-flex items-center gap-1 uppercase font-semibold hover:text-[#25306B] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#006BB9] rounded" onClick={() => setOrdenEstado(prev => prev === 'asc' ? 'desc' : 'asc')}>
+                    Estado <span aria-hidden="true">{ordenEstado === 'asc' ? '▲' : '▼'}</span>
+                  </button>
                 </th>
-                <th className="p-4 font-medium text-right">Acciones</th>
+                <th scope="col" className="px-3 py-2 font-semibold text-right">Acciones</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-gray-200 text-sm">
+            <tbody className="divide-y divide-gray-100 text-sm">
               {matriculasProcesadas.length === 0 ? (
                 <tr><td colSpan={8} className="p-8 text-center text-gray-500">No se encontraron matrículas con esos filtros.</td></tr>
               ) : (
-                matriculasProcesadas.map((mat) => (
-                  <tr key={mat.id_matricula} className="hover:bg-gray-50 transition-colors">
-                    <td className="p-4 text-gray-900 font-medium">#{mat.numero_correlativo}</td>
-                    <td className="p-4 text-center"><span className="px-2 py-1 bg-indigo-100 text-indigo-700 font-bold rounded-md text-xs">{mat.rbd}</span></td>
-                    <td className="p-4">
-                        <div className="flex items-center gap-2">
-                          <p className="font-bold text-gray-800">{mat.estudiante_nombre}</p>
+                matriculasProcesadas.map((mat) => {
+                  const be = badgeEstadoMatricula(mat);
+                  const br = badgeRenovacion(mat);
+                  const pendienteTraslado = mat.motivo_cambio_curso?.startsWith('PENDIENTE_TRASLADO');
+                  return (
+                    <tr key={mat.id_matricula} className="hover:bg-gray-50 transition-colors h-14">
+                      <td className="px-3 py-1.5 text-gray-900 font-medium tabular-nums">#{mat.numero_correlativo}</td>
+                      <td className="px-3 py-1.5 text-center"><span className="px-1.5 py-0.5 bg-indigo-100 text-indigo-700 font-bold rounded text-xs tabular-nums">{mat.rbd}</span></td>
+                      <td className="px-3 py-1.5 max-w-[240px]">
+                        <div className="flex items-center gap-1.5">
+                          <p className="font-bold text-gray-800 truncate" title={mat.estudiante_nombre}>{mat.estudiante_nombre}</p>
                           {mat.es_excedente && (
-                            <span className="px-1.5 py-0.5 bg-orange-100 text-orange-800 rounded text-[10px] font-bold uppercase tracking-wider border border-orange-200" title={mat.numero_resolucion_excedente || 'Estudiante Excedente'}>
+                            <span className="px-1.5 py-0.5 bg-orange-100 text-orange-800 rounded text-[10px] font-bold uppercase tracking-wider border border-orange-200 shrink-0" title={mat.numero_resolucion_excedente || 'Estudiante Excedente'}>
                               Excedente
                             </span>
                           )}
                         </div>
-                        <p className="text-xs text-gray-500">{mat.estudiante_rut}</p>
-                    </td>
-                    <td className="p-4">
-                        <p className="font-medium text-emerald-700">{formatearNombreCorto(mat.apoderado_nombre)}</p>
-                        <p className="text-xs text-gray-500">{mat.apoderado_rut}</p>
-                        {mat.suplente_nombre && (
-                          <p className="text-[11px] text-gray-400 mt-1">
-                            <span className="font-semibold">Supl:</span> {formatearNombreCorto(mat.suplente_nombre)}
-                            {mat.suplente_rut ? ` · ${mat.suplente_rut}` : ''}
-                          </p>
-                        )}
-                    </td>
-                    <td className="p-4">
+                        <p className="text-xs text-gray-500 tabular-nums">{mat.estudiante_rut}</p>
+                      </td>
+                      <td
+                        className="px-3 py-1.5 max-w-[200px]"
+                        title={mat.suplente_nombre ? `Suplente: ${mat.suplente_nombre}${mat.suplente_rut ? ` · ${mat.suplente_rut}` : ''}` : undefined}
+                      >
+                        <p className="font-medium text-emerald-700 truncate">{formatearNombreCorto(mat.apoderado_nombre)}</p>
+                        <p className="text-xs text-gray-500 tabular-nums truncate">
+                          {mat.apoderado_rut}
+                          {mat.suplente_nombre && <span className="text-gray-400"> · Supl: {formatearNombreCorto(mat.suplente_nombre)}</span>}
+                        </p>
+                      </td>
+                      <td className="px-3 py-1.5 max-w-[260px]">
                         <div className="flex items-center gap-1.5">
                           <p className="font-bold text-blue-800">{mat.curso}</p>
-                          {mat.motivo_cambio_curso?.startsWith('PENDIENTE_TRASLADO') && (
-                            <span className="px-1.5 py-0.5 bg-purple-100 text-purple-800 rounded text-[10px] font-bold border border-purple-200" title={`Traslado solicitado hacia ${mat.motivo_cambio_curso.split('|')[2]}. En espera de justificación del apoderado.`}>
-                              ⏳ Solicitud Traslado
+                          {pendienteTraslado && (
+                            <span className="px-1.5 py-0.5 bg-purple-100 text-purple-800 rounded text-[10px] font-bold border border-purple-200" title={`Traslado solicitado hacia ${(mat.motivo_cambio_curso || '').split('|')[2]}. En espera de justificación del apoderado.`}>
+                              Solicitud de traslado
                             </span>
                           )}
                         </div>
-                        <p className="text-xs text-gray-600 truncate max-w-[250px]" title={mat.tipo_ensenanza}>
+                        <p className="text-xs text-gray-600 truncate" title={`${mat.tipo_ensenanza || ''}${mat.cod_tipo_ensenanza ? ` · ${mat.cod_tipo_ensenanza}` : ''}`}>
                           {mat.tipo_ensenanza}
                           {mat.cod_tipo_ensenanza && <span className="font-mono text-gray-400 ml-1">· {mat.cod_tipo_ensenanza}</span>}
                         </p>
-                    </td>
-                    <td className="p-4 text-center font-semibold text-gray-700">{mat.anio_escolar}</td>
-                    <td className="p-4">
-                      <div className="flex flex-col gap-1.5 items-start">
-                        {renderEstadoBadge(mat)}
-                        {mat.estado_renovacion && (
-                          <span className={`inline-flex items-center gap-1 px-2 py-1 rounded-md text-[11px] font-semibold border whitespace-nowrap ${
-                            mat.estado_renovacion === 'Firmada'
-                              ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                              : mat.estado_renovacion === 'Pendiente firma'
-                              ? 'bg-amber-50 text-amber-800 border-amber-200'
-                              : mat.estado_renovacion === 'Por renovar'
-                              ? 'bg-blue-50 text-blue-700 border-blue-200'
-                              : mat.estado_renovacion === 'No renueva'
-                              ? 'bg-gray-100 text-gray-600 border-gray-300'
-                              : 'bg-slate-100 text-slate-600 border-slate-300'
-                          }`} title={`Renovación: ${mat.estado_renovacion}`}>
-                            {mat.estado_renovacion === 'Firmada' ? '✅ Firmada'
-                              : mat.estado_renovacion === 'Pendiente firma' ? '✍️ Pendiente firma'
-                              : mat.estado_renovacion === 'Por renovar' ? '🔄 Por renovar'
-                              : mat.estado_renovacion === 'Egresado' ? '🎓 Egresado'
-                              : mat.estado_renovacion}
-                          </span>
-                        )}
-                      </div>
-                    </td>
-                    
-                    <td className="p-4 text-right">
-                      <div className="flex justify-end items-center gap-3">
-                        {mat.ruta_documento_resolucion && (
-                          <button 
-                            type="button"
-                            onClick={() => {
-                              const token = localStorage.getItem('token');
-                              window.open(`${API_BASE_URL}/documentos/adjunto?tipo=resolucion&id=${mat.id_matricula}&token=${token}`, '_blank');
-                            }}
-                            className="text-orange-600 hover:text-orange-800 font-semibold text-xs transition-colors underline cursor-pointer"
-                            title="Ver Resolución de Sobrecupo"
-                          >
-                            Resolución PDF
-                          </button>
-                        )}
-                        {mat.ruta_documento_traslado && (
-                          <button 
-                            type="button"
-                            onClick={() => {
-                              const token = localStorage.getItem('token');
-                              window.open(`${API_BASE_URL}/documentos/adjunto?tipo=traslado&id=${mat.id_matricula}&token=${token}`, '_blank');
-                            }}
-                            className="text-purple-600 hover:text-purple-800 font-semibold text-xs transition-colors underline cursor-pointer"
-                            title="Ver Certificado de Traslado Adjunto"
-                          >
-                            Cert. Traslado
-                          </button>
-                        )}
-                        {mat.estado === 'Pendiente Retiro' && (
-                          <a 
-                            href={`/encuesta-retiro/${mat.id_matricula}`} 
-                            target="_blank" 
-                            rel="noopener noreferrer" 
-                            className="text-amber-700 hover:text-amber-900 font-bold text-xs underline cursor-pointer"
-                            title="Abrir el cuestionario confidencial de retiro"
-                          >
-                            Completar Encuesta
-                          </a>
-                        )}
-                        {mat.motivo_cambio_curso?.startsWith('PENDIENTE_TRASLADO') && mat.estado === 'Activa' && (
-                          <a 
-                            href={`/encuesta-cambio-curso/${mat.id_matricula}`} 
-                            target="_blank" 
-                            rel="noopener noreferrer" 
-                            className="text-purple-700 hover:text-purple-900 font-bold text-xs underline cursor-pointer"
-                            title="Abrir la justificación de cambio de curso"
-                          >
-                            Justificar Traslado
-                          </a>
-                        )}
-                        {(mat.estado === 'Inactiva' || mat.estado === 'Retirado' || mat.estado === 'Retirada') && (
-                          <>
-                            <button 
-                              type="button"
-                              onClick={() => abrirModalEmision(mat.id_matricula, 'RETIRO')} 
-                              className="text-red-600 hover:text-red-800 font-medium transition-colors text-xs cursor-pointer"
-                              title="Emitir Comprobante de Retiro"
-                            >
-                              Cert. Retiro
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => abrirModalDetalleMotivo(mat.id_matricula, 'retiro')}
-                              className="text-amber-700 hover:text-amber-900 font-semibold transition-colors text-xs cursor-pointer underline"
-                              title="Ver causa y motivos detallados del retiro"
-                            >
-                              Motivo Retiro
-                            </button>
-                          </>
-                        )}
-                        {((mat.motivo_cambio_curso && !mat.motivo_cambio_curso.startsWith('PENDIENTE_TRASLADO')) || (mat.observaciones && mat.observaciones.toLowerCase().includes('traslado formalizado'))) && (
-                          <button
-                            type="button"
-                            onClick={() => abrirModalDetalleMotivo(mat.id_matricula, 'cambio_curso')}
-                            className="text-purple-700 hover:text-purple-900 font-semibold transition-colors text-xs cursor-pointer underline"
-                            title="Ver justificación y detalles del cambio de curso"
-                          >
-                            Motivo Traslado
-                          </button>
-                        )}
-                        {mat.estado === 'Activa' && (
-                          <>
-                            {/* "Emitir Doc." solo si la matrícula NO está en un flujo de
-                                renovación pendiente. Se oculta mientras esté 'Por renovar'
-                                o 'Pendiente firma' (aún no firmada por el apoderado).
-                                En matrículas históricas (estado_renovacion null) o ya
-                                'Firmada' se muestra normalmente. */}
-                            {mat.estado_renovacion !== 'Por renovar' && mat.estado_renovacion !== 'Pendiente firma' && (
-                              <button onClick={() => abrirModalEmision(mat.id_matricula, 'MATRICULA')} className="text-emerald-600 hover:text-emerald-800 font-medium transition-colors">
-                                Emitir Doc.
-                              </button>
-                            )}
-
-                            {puedeEditar && mat.estado_renovacion === 'Por renovar' && (
-                              <Link
-                                to={`/matriculas/confirmar-renovacion/${mat.id_matricula}`}
-                                state={{ rut: mat.estudiante_rut, curso: mat.curso, anio: mat.anio_escolar }}
-                                className="text-indigo-600 hover:text-indigo-800 font-bold transition-colors"
-                                title="Actualizar datos del apoderado y estudiante y enviar a firma"
-                              >
-                                Confirmar Renovación
-                              </Link>
-                            )}
-                            
-                            {puedeEditar && mat.anio_escolar === anioActual && !mat.motivo_cambio_curso?.startsWith('PENDIENTE_TRASLADO') && (
-                              <button onClick={() => iniciarCambioCurso(mat.id_matricula, mat.curso, mat.cod_tipo_ensenanza)} className="text-blue-600 hover:text-blue-800 font-medium transition-colors">Mover</button>
-                            )}
-                            {puedeEditar && (
-                              <button onClick={() => iniciarRetiro(mat.id_matricula)} className="text-red-600 hover:text-red-800 font-medium transition-colors">Retirar</button>
-                            )}
-                          </>
-                        )}
-                        <button onClick={() => setRespaldos({ id: mat.id_matricula, nombre: `${mat.estudiante_nombre} · ${mat.curso}` })}
-                          className="text-gray-600 hover:text-gray-900 font-medium transition-colors" title="Documentos de respaldo y seguimiento de ausencia prolongada">Respaldos</button>
-                      </div>
-                    </td>
-
-                  </tr>
-                ))
+                      </td>
+                      <td className="px-3 py-1.5 text-center font-semibold text-gray-700 tabular-nums">{mat.anio_escolar}</td>
+                      <td className="px-3 py-1.5">
+                        <div className="flex flex-col gap-1 items-start">
+                          <Badge tono={be.tono} titulo={be.titulo}>{be.texto}</Badge>
+                          {br && <Badge tono={br.tono} titulo={br.titulo}>{br.texto}</Badge>}
+                        </div>
+                      </td>
+                      <td className="px-3 py-1.5 text-right">{renderAcciones(mat)}</td>
+                    </tr>
+                  );
+                })
               )}
             </tbody>
           </table>
+          </div>
 
           {/* Controles de paginación */}
           {totalPages > 1 && (

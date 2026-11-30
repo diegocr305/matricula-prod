@@ -4,6 +4,10 @@ import { API_BASE_URL } from '../../config/api';
 import { etiquetaColegio } from '../../utils/colegio';
 import { esSlep, puedeVerPestana } from '../../config/roles';
 
+import { rutaActiva } from '../../config/navegacion';
+
+export const TEXTO_TODOS_COLEGIOS = 'Todos los establecimientos (Nivel Central)';
+
 export interface Establecimiento {
   id_establecimiento: number;
   rbd: string;
@@ -44,7 +48,7 @@ export const useLayout = () => {
 
   useEffect(() => {
     if (colegioSeleccionado === '') {
-      setBusquedaFiltro('🌍 Ver todos los Establecimientos (Nivel Central)');
+      setBusquedaFiltro(TEXTO_TODOS_COLEGIOS);
     } else {
       const col = establecimientos.find(e => String(e.id_establecimiento) === String(colegioSeleccionado));
       if (col) setBusquedaFiltro(etiquetaColegio(col));
@@ -57,7 +61,9 @@ export const useLayout = () => {
     navigate('/login');
   };
   
-  const isActive = (path: string) => location.pathname === path;
+  // Exacta para "/", por segmento para el resto (/matriculas/nueva mantiene activo /matriculas)
+  const isActive = (path: string) => rutaActiva(location.pathname, path);
+  const rutaActual = location.pathname;
   const colegioActual = establecimientos.find(e => e.id_establecimiento.toString() === colegioSeleccionado);
 
   return {
@@ -72,6 +78,7 @@ export const useLayout = () => {
     establecimientos,
     cerrarSesion,
     isActive,
+    rutaActual,
     colegioActual
   };
 };

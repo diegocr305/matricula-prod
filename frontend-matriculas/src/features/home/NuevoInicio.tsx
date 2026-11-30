@@ -1,137 +1,99 @@
-import React from 'react';
 import { Link } from 'react-router-dom';
-import { FolderOpen, Users, Activity, PieChart, CalendarCheck, ArrowRight } from 'lucide-react';
+import { FolderOpen, Users, Activity, PieChart, CalendarCheck, UserPlus, ClipboardCheck } from 'lucide-react';
+import type { LucideIcon } from 'lucide-react';
 import { useInicio } from './hooks/useInicio';
+import { etiquetaColegio } from '../../utils/colegio';
+
+interface Acceso {
+  ruta: string;
+  texto: string;
+  icono: LucideIcon;
+  primario?: boolean;
+}
 
 export default function Inicio() {
-  const { usuario, puedeVerPanel, puedeVerAsistencia, puedeVerAuditoria } = useInicio();
+  const {
+    usuario, colegioSeleccionado, colegioActual, anio, indicadores,
+    puedeMatricular, puedeVerPanel, puedeVerAsistencia, puedeVerAuditoria,
+  } = useInicio();
 
-  // Matrículas y Estudiantes son fijas (2). Sumamos las condicionales para el grid.
-  const totalTarjetas = 2 + [puedeVerPanel, puedeVerAsistencia, puedeVerAuditoria].filter(Boolean).length;
-  // Clases completas (Tailwind JIT no detecta strings interpolados).
-  const COLS_LG: Record<number, string> = {
-    2: 'lg:grid-cols-2',
-    3: 'lg:grid-cols-3',
-    4: 'lg:grid-cols-4',
-    5: 'lg:grid-cols-5',
-  };
-  const colsLg = COLS_LG[totalTarjetas] ?? 'lg:grid-cols-4';
+  // Accesos rápidos: mismas reglas de visibilidad que las tarjetas anteriores
+  const accesos: Acceso[] = [
+    ...(puedeMatricular && colegioSeleccionado
+      ? [{ ruta: '/matriculas/nueva', texto: 'Matricular estudiante', icono: UserPlus, primario: true }]
+      : []),
+    { ruta: '/matriculas', texto: 'Admisión Escolar', icono: FolderOpen },
+    { ruta: '/estudiantes', texto: 'Buscar estudiante', icono: Users },
+    ...(puedeVerPanel ? [{ ruta: '/inicio', texto: 'Panel de Control', icono: PieChart }] : []),
+    ...(puedeVerAsistencia ? [{ ruta: '/asistencia', texto: 'Asistencia', icono: CalendarCheck }] : []),
+    ...(puedeVerAuditoria ? [{ ruta: '/auditoria', texto: 'Trazabilidad y Auditoría', icono: Activity }] : []),
+  ];
 
   return (
-    <div className="max-w-6xl mx-auto space-y-6 animate-in fade-in duration-500">
-      
-      {/* MENSAJE DE BIENVENIDA */}
-      <div className="bg-white px-6 py-5 rounded-xl shadow-sm border border-gray-200 border-l-4 border-l-red-600">
-        <div className="flex items-center justify-between gap-4">
-          <div>
-            <h1 className="text-xl font-bold text-blue-950 mb-1">
-              Bienvenido, {usuario ? usuario.nombre : 'Funcionario'}
-            </h1>
-            <p className="text-gray-500 text-sm">
-              Sistema Oficial de Registro General de Matrículas (RGM) - SLEP Valparaíso.
-            </p>
-          </div>
-
-        </div>
+    <div className="max-w-5xl mx-auto space-y-4">
+      {/* Saludo */}
+      <div className="bg-white px-5 py-3 rounded-lg shadow-sm border border-gray-200 border-l-4 border-l-[#FF1D3D]">
+        <h1 className="text-lg font-bold text-[#25306B] font-['gobCL',_sans-serif]">
+          Hola, {usuario ? usuario.nombre : 'Funcionario'}
+        </h1>
+        <p className="text-sm text-gray-500">
+          {colegioActual ? etiquetaColegio(colegioActual) : 'Nivel central'} · Registro General de Matrículas
+        </p>
       </div>
 
-      {/* 🌟 GRID DINÁMICO: una columna por tarjeta visible según el rol */}
-      <div className={`grid grid-cols-1 md:grid-cols-2 gap-6 ${colsLg}`}>
-
-        {/* 1. BOTÓN MATRÍCULAS */}
-        <Link to="/matriculas" className="group bg-white rounded-xl shadow-sm border border-gray-200 hover:border-blue-900 hover:shadow-lg transition-all flex flex-col overflow-hidden">
-          <div className="p-5 flex-1">
-            <div className="w-11 h-11 bg-blue-50 text-blue-900 rounded-lg flex items-center justify-center mb-4 group-hover:scale-110 transition-transform">
-              <FolderOpen size={24} />
-            </div>
-            <h2 className="text-base font-bold text-gray-800 mb-2">Admisión Escolar</h2>
-            <p className="text-xs text-gray-500 leading-relaxed">
-              Inscriba nuevos alumnos, registre retiros oficiales, procese traslados de curso y emita certificados institucionales en formato PDF.
-            </p>
-          </div>
-          <div className="bg-gray-50 p-4 border-t border-gray-100 flex justify-between items-center text-blue-800 font-bold text-sm group-hover:bg-blue-900 group-hover:text-white transition-colors">
-            <span>Ir a Admisión Escolar</span>
-            <ArrowRight size={18} className="group-hover:translate-x-1 transition-transform" />
-          </div>
-        </Link>
-
-        {/* 2. BOTÓN ESTUDIANTES */}
-        <Link to="/estudiantes" className="group bg-white rounded-xl shadow-sm border border-gray-200 hover:border-emerald-600 hover:shadow-lg transition-all flex flex-col overflow-hidden">
-          <div className="p-5 flex-1">
-            <div className="w-11 h-11 bg-emerald-50 text-emerald-700 rounded-lg flex items-center justify-center mb-4 group-hover:scale-110 transition-transform">
-              <Users size={24} />
-            </div>
-            <h2 className="text-base font-bold text-gray-800 mb-2">Directorio de Estudiantes</h2>
-            <p className="text-xs text-gray-500 leading-relaxed">
-              Consulte la base de datos de estudiantes, edite datos personales, actualice información de apoderados y revise el historial académico.
-            </p>
-          </div>
-          <div className="bg-gray-50 p-4 border-t border-gray-100 flex justify-between items-center text-emerald-700 font-bold text-sm group-hover:bg-emerald-600 group-hover:text-white transition-colors">
-            <span>Ir a Estudiantes</span>
-            <ArrowRight size={18} className="group-hover:translate-x-1 transition-transform" />
-          </div>
-        </Link>
-
-        {/* 3. BOTÓN DASHBOARD */}
-        {puedeVerPanel && (
-        <Link to="/inicio" className="group bg-white rounded-xl shadow-sm border border-gray-200 hover:border-purple-600 hover:shadow-lg transition-all flex flex-col overflow-hidden">
-          <div className="p-5 flex-1">
-            <div className="w-11 h-11 bg-purple-50 text-purple-700 rounded-lg flex items-center justify-center mb-4 group-hover:scale-110 transition-transform">
-              <PieChart size={24} />
-            </div>
-            <h2 className="text-base font-bold text-gray-800 mb-2">Panel de Control General</h2>
-            <p className="text-xs text-gray-500 leading-relaxed">
-              Visualice métricas, estadísticas, distribución de alumnos por nivel/curso y el balance total de matrículas activas vs retiros.
-            </p>
-          </div>
-          <div className="bg-gray-50 p-4 border-t border-gray-100 flex justify-between items-center text-purple-700 font-bold text-sm group-hover:bg-purple-600 group-hover:text-white transition-colors">
-            <span>Ver Estadísticas</span>
-            <ArrowRight size={18} className="group-hover:translate-x-1 transition-transform" />
-          </div>
-        </Link>
-
-        )}
-
-        {/* 4. BOTÓN ASISTENCIA */}
-        {puedeVerAsistencia && (
-        <Link to="/asistencia" className="group bg-white rounded-xl shadow-sm border border-gray-200 hover:border-blue-700 hover:shadow-lg transition-all flex flex-col overflow-hidden">
-          <div className="p-5 flex-1">
-            <div className="w-11 h-11 bg-blue-50 text-blue-700 rounded-lg flex items-center justify-center mb-4 group-hover:scale-110 transition-transform">
-              <CalendarCheck size={24} />
-            </div>
-            <h2 className="text-base font-bold text-gray-800 mb-2">Panel de Asistencia</h2>
-            <p className="text-xs text-gray-500 leading-relaxed">
-              Monitoree la asistencia mensual, el semáforo de riesgo escolar, la evolución por mes y el ranking de establecimientos.
-            </p>
-          </div>
-          <div className="bg-gray-50 p-4 border-t border-gray-100 flex justify-between items-center text-blue-700 font-bold text-sm group-hover:bg-blue-700 group-hover:text-white transition-colors">
-            <span>Ver Asistencia</span>
-            <ArrowRight size={18} className="group-hover:translate-x-1 transition-transform" />
-          </div>
-        </Link>
-
-        )}
-
-        {/* 5. BOTÓN AUDITORÍA (Oculto para colegios, visible para admin) */}
-        {puedeVerAuditoria && (
-          <Link to="/auditoria" className="group bg-white rounded-xl shadow-sm border border-gray-200 hover:border-orange-600 hover:shadow-lg transition-all flex flex-col overflow-hidden">
-            <div className="p-5 flex-1">
-              <div className="w-11 h-11 bg-orange-50 text-orange-700 rounded-lg flex items-center justify-center mb-4 group-hover:scale-110 transition-transform">
-                <Activity size={24} />
+      {/* Indicadores (solo con un establecimiento seleccionado) */}
+      {indicadores.length > 0 && (
+        <section aria-label="Indicadores del establecimiento">
+          <p className="text-xs font-bold uppercase tracking-wider text-gray-500 mb-2">
+            Resumen {anio ? `año ${anio}` : ''}
+          </p>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            {indicadores.map(ind => (
+              <div key={ind.clave} className="bg-white rounded-lg border border-gray-200 shadow-sm px-4 py-3">
+                <p className="text-xs text-gray-500 font-medium">{ind.titulo}</p>
+                {ind.valor === null ? (
+                  <div className="h-7 w-16 mt-1 rounded bg-gray-200 animate-pulse" aria-label="Cargando" role="status"></div>
+                ) : (
+                  <p className="text-2xl font-bold text-[#25306B] tabular-nums">
+                    {ind.valor === undefined ? '—' : ind.valor.toLocaleString('es-CL')}
+                  </p>
+                )}
               </div>
-              <h2 className="text-base font-bold text-gray-800 mb-2">Trazabilidad y Auditoría</h2>
-              <p className="text-xs text-gray-500 leading-relaxed">
-                Módulo exclusivo de administración. Revise la bitácora inmutable de movimientos, altas, bajas y modificaciones realizadas en el sistema.
-              </p>
-            </div>
-            <div className="bg-gray-50 p-4 border-t border-gray-100 flex justify-between items-center text-orange-700 font-bold text-sm group-hover:bg-orange-600 group-hover:text-white transition-colors">
-              <span>Ir a Trazabilidad</span>
-              <ArrowRight size={18} className="group-hover:translate-x-1 transition-transform" />
-            </div>
-          </Link>
-        )}
+            ))}
+          </div>
+        </section>
+      )}
 
-      </div>
+      {/* Accesos rápidos */}
+      <section aria-label="Accesos rápidos">
+        <p className="text-xs font-bold uppercase tracking-wider text-gray-500 mb-2">Accesos rápidos</p>
+        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3">
+          {accesos.map(a => {
+            const Icono = a.icono;
+            return (
+              <Link
+                key={a.ruta}
+                to={a.ruta}
+                className={`flex items-center gap-3 h-14 px-4 rounded-lg border shadow-sm text-sm font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#006BB9] ${
+                  a.primario
+                    ? 'bg-[#006BB9] border-[#006BB9] text-white hover:bg-[#25306B]'
+                    : 'bg-white border-gray-200 text-[#25306B] hover:border-[#006BB9] hover:bg-[#EDF0F5]'
+                }`}
+              >
+                <Icono size={20} className="shrink-0" aria-hidden="true" />
+                <span className="leading-tight">{a.texto}</span>
+              </Link>
+            );
+          })}
+        </div>
+      </section>
+
+      {!colegioSeleccionado && (
+        <p className="flex items-center gap-2 text-xs text-gray-500">
+          <ClipboardCheck size={14} aria-hidden="true" />
+          Seleccione un establecimiento en el filtro institucional para ver los indicadores y matricular.
+        </p>
+      )}
     </div>
   );
 }

@@ -2,6 +2,9 @@
 import { etiquetaColegio } from '../../utils/colegio';
 import SeccionFichaEde from '../../components/SeccionFichaEde';
 import SubirArchivo from '../../components/SubirArchivo';
+import Badge from '../../components/Badge';
+import MenuAcciones from '../../components/MenuAcciones';
+import { badgeEstadoSimple } from '../matriculas/utils/estadoBadge';
 import { MAX_FILE_SIZE_BYTES } from '../../utils/fileValidation';
 import React from 'react';
 import { 
@@ -704,118 +707,156 @@ export default function Estudiantes() {
               </div>
             )}
 
-            {/* Fila de Filtros */}
-            <div className={`p-4 border-b border-gray-100 bg-gray-50 grid grid-cols-1 ${busquedaGlobal ? 'md:grid-cols-2' : 'md:grid-cols-4'} gap-4`}>
-              <div className={busquedaGlobal ? 'md:col-span-1' : ''}>
-                <label className="block text-xs font-bold text-gray-500 uppercase tracking-wider mb-1">🔍 Buscar</label>
-                <div className="relative">
-                  <Search className="absolute left-3 top-2.5 text-gray-400" size={18} />
-                  <input 
-                    type="text" 
-                    placeholder={busquedaGlobal ? "Escriba RUT o Nombre (mínimo 2 caracteres)..." : "RUT o Nombre..."}
-                    value={textoBusqueda} 
-                    onChange={(e) => setTextoBusqueda(e.target.value)}
-                    className="w-full pl-9 pr-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none text-sm"
-                  />
-                </div>
+            {/* Fila de filtros (una sola fila) */}
+            <div className="px-3 py-2.5 border-b border-gray-100 bg-gray-50 flex flex-wrap items-center gap-2" role="search">
+              <div className="relative flex-1 min-w-[220px]">
+                <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none" size={15} aria-hidden="true" />
+                <label htmlFor="filtro-busqueda-est" className="sr-only">Buscar por RUT o nombre</label>
+                <input
+                  id="filtro-busqueda-est"
+                  type="text"
+                  placeholder={busquedaGlobal ? "RUT o nombre (mínimo 2 caracteres)" : "Buscar por RUT o nombre"}
+                  value={textoBusqueda}
+                  onChange={(e) => setTextoBusqueda(e.target.value)}
+                  className="w-full h-9 pl-8 pr-3 border border-gray-300 rounded-md text-sm bg-white focus:ring-2 focus:ring-[#006BB9] outline-none"
+                />
               </div>
 
-              {!busquedaGlobal ? (
+              <div>
+                <label htmlFor="filtro-anio-est" className="sr-only">Año</label>
+                <select id="filtro-anio-est" value={filtroAnio} onChange={(e) => setFiltroAnio(e.target.value)} className="h-9 border border-gray-300 rounded-md px-2 text-sm outline-none bg-white cursor-pointer focus:ring-2 focus:ring-[#006BB9]">
+                  <option value="">{busquedaGlobal ? 'Histórico (todos los años)' : 'Todos los años'}</option>
+                  {aniosUnicos.map((anio: any) => <option key={anio} value={anio}>{anio}</option>)}
+                </select>
+              </div>
+
+              {!busquedaGlobal && (
                 <>
                   <div>
-                    <label className="block text-xs font-bold text-gray-500 uppercase tracking-wider mb-1">📅 1. Año</label>
-                    <select value={filtroAnio} onChange={(e) => setFiltroAnio(e.target.value)} className="w-full border border-gray-300 rounded-lg p-2 text-sm outline-none bg-white cursor-pointer">
-                      <option value="">Todos los años</option>
-                      {aniosUnicos.map((anio: any) => <option key={anio} value={anio}>{anio}</option>)}
-                    </select>
-                  </div>
-                  <div>
-                    <label className="block text-xs font-bold text-gray-500 uppercase tracking-wider mb-1">📚 2. Plan de Estudio</label>
-                    <select value={filtroCodigo} onChange={(e) => setFiltroCodigo(e.target.value)} className="w-full border border-gray-300 rounded-lg p-2 text-sm outline-none bg-white cursor-pointer">
+                    <label htmlFor="filtro-plan-est" className="sr-only">Plan de estudio</label>
+                    <select id="filtro-plan-est" value={filtroCodigo} onChange={(e) => setFiltroCodigo(e.target.value)} className="h-9 border border-gray-300 rounded-md px-2 text-sm outline-none bg-white cursor-pointer focus:ring-2 focus:ring-[#006BB9]">
                       <option value="">Todos los planes</option>
                       {codigosUnicos.map((cod: any) => <option key={cod} value={cod}>Cod. {cod}</option>)}
                     </select>
                   </div>
                   <div>
-                    <label className="block text-xs font-bold text-gray-500 uppercase tracking-wider mb-1">🏫 3. Curso</label>
-                    <select value={filtroCurso} onChange={(e) => setFiltroCurso(e.target.value)} disabled={cursosUnicos.length === 0} className="w-full border border-gray-300 rounded-lg p-2 text-sm outline-none bg-white disabled:bg-gray-100 disabled:text-gray-400">
+                    <label htmlFor="filtro-curso-est" className="sr-only">Curso</label>
+                    <select id="filtro-curso-est" value={filtroCurso} onChange={(e) => setFiltroCurso(e.target.value)} disabled={cursosUnicos.length === 0} className="h-9 border border-gray-300 rounded-md px-2 text-sm outline-none bg-white disabled:bg-gray-100 disabled:text-gray-400 focus:ring-2 focus:ring-[#006BB9]">
                       <option value="">Todos los cursos</option>
                       {cursosUnicos.map((curso: any) => <option key={curso} value={curso}>{curso}</option>)}
                     </select>
                   </div>
                 </>
-              ) : (
-                <div>
-                  <label className="block text-xs font-bold text-gray-500 uppercase tracking-wider mb-1">📅 Filtrar por Año (Opcional)</label>
-                  <select value={filtroAnio} onChange={(e) => setFiltroAnio(e.target.value)} className="w-full border border-gray-300 rounded-lg p-2 text-sm outline-none bg-white cursor-pointer">
-                    <option value="">Histórico (Todos los años)</option>
-                    {aniosUnicos.map((anio: any) => <option key={anio} value={anio}>{anio}</option>)}
-                  </select>
-                </div>
+              )}
+
+              {(textoBusqueda || filtroCodigo || filtroCurso) && (
+                <button
+                  type="button"
+                  onClick={() => { setTextoBusqueda(''); setFiltroCodigo(''); setFiltroCurso(''); }}
+                  className="inline-flex items-center gap-1 h-9 px-3 rounded-md text-sm font-medium text-[#FF1D3D] hover:bg-red-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#006BB9]"
+                >
+                  <X size={14} aria-hidden="true" /> Limpiar
+                </button>
               )}
             </div>
 
-            {/* Listado de Resultados */}
-            <ul className="divide-y divide-gray-100 max-h-[600px] overflow-y-auto">
-              {busquedaGlobal && (!textoBusqueda || textoBusqueda.trim().length < 2) ? (
-                <div className="p-10 text-center text-gray-500 space-y-2">
-                  <div className="text-3xl">🌐</div>
-                  <p className="font-bold text-gray-700">Ingrese al menos 2 caracteres en el buscador</p>
-                  <p className="text-xs text-gray-500 max-w-md mx-auto">
-                    Para consultar en toda la Red SLEP Valparaíso (más de 35.000 registros), escriba el RUT o parte del nombre del estudiante.
-                  </p>
-                </div>
-              ) : cargandoLista ? (
-                <div className="p-8 text-center text-gray-500 flex items-center justify-center gap-3">
-                  <div className="w-5 h-5 border-2 border-blue-600 border-t-transparent rounded-full animate-spin"></div>
-                  <span>Cargando estudiantes...</span>
-                </div>
-              ) : estudiantesFiltrados.length === 0 ? (
-                <div className="p-8 text-center text-gray-500">
-                  No se encontraron estudiantes que coincidan con los criterios de búsqueda.
-                </div>
-              ) : (
-                estudiantesFiltrados.map((est: any) => (
-                  <li key={est.id}>
-                    <button 
-                      onClick={() => verFichaEstudiante(est.run)}
-                      className="w-full flex items-center justify-between p-4 hover:bg-blue-50/60 transition-colors text-left"
-                    >
-                      <div className="space-y-1">
-                        <div className="flex items-center gap-2">
-                          <p className="font-semibold text-gray-800 text-base">{est.nombre_completo}</p>
-                          {est.estado && (
-                            <span className={`text-[11px] px-2 py-0.5 rounded-full font-bold ${
-                              est.estado.toLowerCase() === 'activa' ? 'bg-emerald-100 text-emerald-800' :
-                              est.estado.toLowerCase() === 'retirada' || est.estado.toLowerCase() === 'inactiva' ? 'bg-red-100 text-red-800' :
-                              'bg-gray-100 text-gray-700'
-                            }`}>
-                              {est.estado}
-                            </span>
+            {/* Listado de resultados */}
+            {busquedaGlobal && (!textoBusqueda || textoBusqueda.trim().length < 2) ? (
+              <div className="p-10 text-center text-gray-500 space-y-2">
+                <div className="text-3xl">🌐</div>
+                <p className="font-bold text-gray-700">Ingrese al menos 2 caracteres en el buscador</p>
+                <p className="text-xs text-gray-500 max-w-md mx-auto">
+                  Para consultar en toda la Red SLEP Valparaíso (más de 35.000 registros), escriba el RUT o parte del nombre del estudiante.
+                </p>
+              </div>
+            ) : cargandoLista ? (
+              <div className="p-8 text-center text-gray-500 flex items-center justify-center gap-3" role="status">
+                <div className="w-5 h-5 border-2 border-blue-600 border-t-transparent rounded-full animate-spin"></div>
+                <span>Cargando estudiantes...</span>
+              </div>
+            ) : estudiantesFiltrados.length === 0 ? (
+              <div className="p-8 text-center text-gray-500">
+                No se encontraron estudiantes que coincidan con los criterios de búsqueda.
+              </div>
+            ) : (
+              <div className="overflow-auto max-h-[calc(100vh-22rem)] min-h-[200px]">
+                <table className="w-full text-left border-collapse">
+                  <thead className="sticky top-0 z-10">
+                    <tr className="bg-gray-50 border-b border-gray-200 text-[11px] text-gray-500 uppercase tracking-wider">
+                      <th scope="col" className="px-3 py-2 font-semibold">Estudiante</th>
+                      <th scope="col" className="px-3 py-2 font-semibold">Curso</th>
+                      <th scope="col" className="px-3 py-2 font-semibold w-14 text-center">Año</th>
+                      <th scope="col" className="px-3 py-2 font-semibold">Estado</th>
+                      {(busquedaGlobal || esPerfilGlobal) && <th scope="col" className="px-3 py-2 font-semibold">Establecimiento</th>}
+                      <th scope="col" className="px-3 py-2 font-semibold text-right">Acciones</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-gray-100 text-sm">
+                    {estudiantesFiltrados.map((est: any) => {
+                      const be = badgeEstadoSimple(est.estado);
+                      return (
+                        <tr
+                          key={est.id}
+                          className="h-12 hover:bg-blue-50/60 transition-colors cursor-pointer"
+                          onClick={() => verFichaEstudiante(est.run)}
+                        >
+                          <td className="px-3 py-1.5 max-w-[280px]">
+                            <button
+                              type="button"
+                              onClick={(e) => { e.stopPropagation(); verFichaEstudiante(est.run); }}
+                              className="block max-w-full text-left font-semibold text-gray-800 hover:text-[#006BB9] truncate focus:outline-none focus-visible:ring-2 focus-visible:ring-[#006BB9] rounded"
+                              title={est.nombre_completo}
+                            >
+                              {est.nombre_completo}
+                            </button>
+                            <span className="block text-xs font-mono text-gray-500 tabular-nums">{est.run}</span>
+                          </td>
+                          <td className="px-3 py-1.5 text-gray-700">{est.curso || <span className="text-gray-300">—</span>}</td>
+                          <td className="px-3 py-1.5 text-center text-gray-700 tabular-nums">{est.anio || <span className="text-gray-300">—</span>}</td>
+                          <td className="px-3 py-1.5">{be ? <Badge tono={be.tono}>{be.texto}</Badge> : <span className="text-gray-300">—</span>}</td>
+                          {(busquedaGlobal || esPerfilGlobal) && (
+                            <td className="px-3 py-1.5 max-w-[260px]">
+                              {est.nombre_colegio ? (
+                                <span className="block truncate text-xs font-semibold text-blue-800" title={etiquetaColegio({ nombre: est.nombre_colegio })}>
+                                  {etiquetaColegio({ nombre: est.nombre_colegio })}
+                                </span>
+                              ) : (
+                                <span className="text-xs text-amber-700">Sin matrícula activa registrada</span>
+                              )}
+                            </td>
                           )}
-                        </div>
-                        <p className="text-xs text-gray-500 flex flex-wrap items-center gap-x-2 gap-y-1">
-                          <span className="font-mono font-medium text-gray-700">RUT: {est.run}</span>
-                          {est.curso && <span>• Curso: {est.curso}</span>}
-                          {est.anio && <span>• Año: {est.anio}</span>}
-                          {(busquedaGlobal || esPerfilGlobal) && est.nombre_colegio && (
-                            <span className="inline-flex items-center gap-1 text-blue-700 bg-blue-50 px-2 py-0.5 rounded text-xs font-semibold">
-                              🏫 {etiquetaColegio({ nombre: est.nombre_colegio })}
-                            </span>
-                          )}
-                          {(busquedaGlobal || esPerfilGlobal) && !est.nombre_colegio && (
-                            <span className="text-amber-700 bg-amber-50 px-2 py-0.5 rounded text-xs font-medium">
-                              Sin matrícula activa registrada
-                            </span>
-                          )}
-                        </p>
-                      </div>
-                      <div className="text-blue-500 shrink-0 ml-4"><ChevronRight size={20} /></div>
-                    </button>
-                  </li>
-                ))
-              )}
-            </ul>
+                          <td className="px-3 py-1.5 text-right" onClick={(e) => e.stopPropagation()}>
+                            <div className="flex justify-end items-center gap-2">
+                              <button
+                                type="button"
+                                onClick={() => verFichaEstudiante(est.run)}
+                                className="inline-flex items-center h-8 px-3 rounded-md border border-[#006BB9] text-[#006BB9] text-xs font-semibold hover:bg-blue-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#006BB9]"
+                              >
+                                Ver ficha
+                              </button>
+                              <MenuAcciones
+                                etiqueta={`Más acciones de ${est.nombre_completo}`}
+                                items={[
+                                  { clave: 'ver', texto: 'Ver ficha', onClick: () => verFichaEstudiante(est.run) },
+                                  {
+                                    clave: 'editar',
+                                    texto: 'Editar ficha',
+                                    icono: <Edit2 size={14} aria-hidden="true" />,
+                                    oculto: !puedeEditar,
+                                    onClick: async () => { await verFichaEstudiante(est.run); setModoEdicion(true); },
+                                  },
+                                ]}
+                              />
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            )}
+
 
             {/* Paginación */}
             {totalPages > 1 && (

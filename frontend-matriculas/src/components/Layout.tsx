@@ -1,91 +1,73 @@
 import { etiquetaColegio } from '../utils/colegio';
-import React from 'react';
 import { Outlet, Link } from 'react-router-dom';
-import { Home, FolderOpen, Users, LogOut, Activity, PieChart, CalendarCheck, UploadCloud } from 'lucide-react';
-import { useLayout } from './hooks/useLayout';
+import { LogOut, Menu, Search, Building2 } from 'lucide-react';
+import { useLayout, TEXTO_TODOS_COLEGIOS } from './hooks/useLayout';
+import { useRiel } from './hooks/useRiel';
+import Riel from './Riel';
 import Footer from './Footer';
 import { usePermisoCargaSige } from '../features/cargaSige/hooks/usePermisoCargaSige';
+import { gruposVisibles } from '../config/navegacion';
 
 export default function Layout() {
   const {
     usuario,
     esPerfilGlobal,
-    puedeVerPanel,
-    puedeVerAsistencia,
-    puedeVerAuditoria,
     colegioSeleccionado, setColegioSeleccionado,
     busquedaFiltro, setBusquedaFiltro,
     mostrarDropdownFiltro, setMostrarDropdownFiltro,
     establecimientos,
     cerrarSesion,
-    isActive,
+    rutaActual,
     colegioActual
   } = useLayout();
   const puedeVerCargaSige = usePermisoCargaSige();
+  const { contraido, alternarContraido, esMovil, cajonAbierto, abrirCajon, cerrarCajon } = useRiel();
+
+  // La visibilidad por rol/permiso se resuelve en config/navegacion (puedeVerPestana + permiso SIGE)
+  const grupos = gruposVisibles(usuario?.rol, puedeVerCargaSige);
+
+  const filtrados = establecimientos.filter(est =>
+    est.nombre.toLowerCase().includes(busquedaFiltro.toLowerCase()) ||
+    String(est.rbd).includes(busquedaFiltro)
+  );
 
   return (
     <div className="flex flex-col h-screen bg-[#EDF0F5] font-['Museo_Sans',_sans-serif]">
-      {/* 🌟 TIPOGRAFÍA SECUNDARIA BASE Y FONDO OFICIAL */}
-      
-      {/* HEADER PRINCIPAL (Color Texto Institucional como fondo) */}
+
+      {/* HEADER PRINCIPAL */}
       <header className="bg-[#25306B] text-white shrink-0 z-20 relative shadow-md">
-        
-        {/* 🌟 FRANJA SUPERIOR GOBIERNO DE CHILE */}
+        {/* Franja superior Gobierno de Chile */}
         <div className="absolute top-0 left-0 w-full h-1 flex">
           <div className="w-1/2 bg-[#006BB9]"></div>
           <div className="w-1/2 bg-[#FF1D3D]"></div>
         </div>
 
-        <div className="px-9 h-20 flex items-center justify-between mt-1">
-                
-          {/* IZQUIERDA: Logo */}
-          <Link to="/" className="flex items-center gap-3 group cursor-pointer focus:outline-none">
-            <img 
-              src="/images/logo_slep.png" 
-              alt="Logo SLEP Valparaíso" 
-              className="h-14 w-auto object-contain group-hover:opacity-90 transition-opacity" 
-            />
-          </Link>
-
-          {/* CENTRO: Navegación Horizontal */}
-          <nav className="hidden md:flex items-center gap-2">
-            <Link to="/" className={`flex items-center gap-2 px-4 py-2 rounded-md transition-all text-sm font-medium ${isActive('/') ? 'bg-[#006BB9] text-white shadow-inner border-b-2 border-[#FF1D3D]' : 'text-blue-200 hover:bg-[#006BB9] hover:text-white border-b-2 border-transparent'}`}>
-              <Home size={18} /> Inicio
-            </Link>
-            <Link to="/matriculas" className={`flex items-center gap-2 px-4 py-2 rounded-md transition-all text-sm font-medium ${isActive('/matriculas') ? 'bg-[#006BB9] text-white shadow-inner border-b-2 border-[#FF1D3D]' : 'text-blue-200 hover:bg-[#006BB9] hover:text-white border-b-2 border-transparent'}`}>
-              <FolderOpen size={18} /> Admisión Escolar
-            </Link>
-            <Link to="/estudiantes" className={`flex items-center gap-2 px-4 py-2 rounded-md transition-all text-sm font-medium ${isActive('/estudiantes') ? 'bg-[#006BB9] text-white shadow-inner border-b-2 border-[#FF1D3D]' : 'text-blue-200 hover:bg-[#006BB9] hover:text-white border-b-2 border-transparent'}`}>
-              <Users size={18} /> Estudiantes
-            </Link>
-            {puedeVerPanel && (
-             <Link to="/inicio" className={`flex items-center gap-2 px-4 py-2 rounded-md transition-all text-sm font-medium ${isActive('/inicio') ? 'bg-[#006BB9] text-white shadow-inner border-b-2 border-[#FF1D3D]' : 'text-blue-200 hover:bg-[#006BB9] hover:text-white border-b-2 border-transparent'}`}>
-              <PieChart size={18} /> Panel de Control
-            </Link>
+        <div className="px-4 sm:px-6 h-16 flex items-center justify-between mt-1">
+          <div className="flex items-center gap-3">
+            {esMovil && (
+              <button
+                type="button"
+                onClick={abrirCajon}
+                aria-label="Abrir menú"
+                aria-haspopup="dialog"
+                aria-expanded={cajonAbierto}
+                className="p-2 rounded-md text-blue-100 hover:bg-white/10 hover:text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-white"
+              >
+                <Menu size={22} aria-hidden="true" />
+              </button>
             )}
-
-            {puedeVerAsistencia && (
-            <Link to="/asistencia" className={`flex items-center gap-2 px-4 py-2 rounded-md transition-all text-sm font-medium ${isActive('/asistencia') ? 'bg-[#006BB9] text-white shadow-inner border-b-2 border-[#FF1D3D]' : 'text-blue-200 hover:bg-[#006BB9] hover:text-white border-b-2 border-transparent'}`}>
-              <CalendarCheck size={18} /> Asistencia
+            <Link to="/" className="flex items-center gap-3 group cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-white rounded">
+              <img
+                src="/images/logo_slep.png"
+                alt="Logo SLEP Valparaíso"
+                className="h-12 w-auto object-contain group-hover:opacity-90 transition-opacity"
+              />
             </Link>
-            )}
+          </div>
 
-            {puedeVerAuditoria && (
-              <Link to="/auditoria" className={`flex items-center gap-2 px-4 py-2 rounded-md transition-all text-sm font-medium ${isActive('/auditoria') ? 'bg-[#006BB9] text-white shadow-inner border-b-2 border-[#FF1D3D]' : 'text-blue-200 hover:bg-[#006BB9] hover:text-white border-b-2 border-transparent'}`}>
-               <Activity size={18} /> Trazabilidad & Auditoría
-              </Link>
-            )}
-            {puedeVerCargaSige && (
-              <Link to="/carga-sige" className={`flex items-center gap-2 px-4 py-2 rounded-md transition-all text-sm font-medium ${isActive('/carga-sige') ? 'bg-[#006BB9] text-white shadow-inner border-b-2 border-[#FF1D3D]' : 'text-blue-200 hover:bg-[#006BB9] hover:text-white border-b-2 border-transparent'}`}>
-                <UploadCloud size={18} /> Carga SIGE
-              </Link>
-            )}
-          </nav>
-
-          {/* DERECHA: Usuario y Logout */}
+          {/* Usuario y cierre de sesión */}
           <div className="flex items-center gap-4">
             <div className="text-right hidden sm:block">
-              {/* 🌟 TIPOGRAFÍA PRIMARIA PARA TITULARES */}
               <p className="text-sm font-bold text-white leading-tight font-['gobCL',_sans-serif]">
                 {usuario ? usuario.nombre : 'Usuario Activo'}
               </p>
@@ -93,104 +75,135 @@ export default function Layout() {
                 Perfil: {usuario ? usuario.rol : 'Cargando...'}
               </p>
             </div>
-            <button 
+            <button
               onClick={cerrarSesion}
-              className="text-blue-200 hover:text-white bg-[#006BB9] hover:bg-[#FF1D3D] p-2 rounded-full transition-all border border-transparent shadow-sm"
+              className="text-blue-200 hover:text-white bg-[#006BB9] hover:bg-[#FF1D3D] p-2 rounded-full transition-all border border-transparent shadow-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-white"
               title="Cerrar sesión"
+              aria-label="Cerrar sesión"
             >
-              <LogOut size={18} />
+              <LogOut size={18} aria-hidden="true" />
             </button>
           </div>
-
         </div>
       </header>
 
-      {/* SUB-HEADER (Filtro de Colegio / Contexto) */}
-      <div className="bg-white border-b border-gray-200 h-14 flex items-center px-6 shrink-0 shadow-sm z-10">
+      {/* FILTRO INSTITUCIONAL */}
+      <div className="bg-white border-b border-gray-200 h-12 flex items-center px-4 sm:px-6 shrink-0 shadow-sm z-10">
         {esPerfilGlobal ? (
           <div className="flex items-center gap-3 w-full max-w-3xl relative">
-            <span className="text-xs font-bold text-[#25306B] uppercase font-['gobCL',_sans-serif]">Filtro Institucional:</span>
-            
+            <label htmlFor="filtro-institucional" className="text-xs font-bold text-[#25306B] uppercase font-['gobCL',_sans-serif] whitespace-nowrap">
+              Filtro institucional
+            </label>
             <div className="relative flex-1">
-              <input 
+              <Search size={15} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none" aria-hidden="true" />
+              <input
+                id="filtro-institucional"
                 type="text"
+                role="combobox"
+                aria-expanded={mostrarDropdownFiltro}
+                aria-controls="lista-filtro-institucional"
+                aria-autocomplete="list"
+                autoComplete="off"
                 value={busquedaFiltro}
                 onChange={(e) => {
                   setBusquedaFiltro(e.target.value);
                   setMostrarDropdownFiltro(true);
                 }}
                 onFocus={() => {
-                  setBusquedaFiltro(''); 
+                  setBusquedaFiltro('');
                   setMostrarDropdownFiltro(true);
                 }}
+                onKeyDown={(e) => { if (e.key === 'Escape') setMostrarDropdownFiltro(false); }}
                 onBlur={() => {
                   setTimeout(() => {
                     setMostrarDropdownFiltro(false);
                     if (colegioSeleccionado === '') {
-                      setBusquedaFiltro('🌍 Ver todos los Establecimientos (Nivel Central)');
+                      setBusquedaFiltro(TEXTO_TODOS_COLEGIOS);
                     } else {
                       const col = establecimientos.find(e => String(e.id_establecimiento) === String(colegioSeleccionado));
                       if (col) setBusquedaFiltro(etiquetaColegio(col));
                     }
                   }, 200);
                 }}
-                placeholder="🔍 Buscar por nombre o número de RBD..."
-                // 🌟 RING FOCUS CON COLOR OFICIAL
-                className="w-full border border-gray-300 rounded-md py-1.5 px-3 bg-[#EDF0F5] focus:outline-none focus:ring-2 focus:ring-[#006BB9] text-sm font-bold text-[#25306B] cursor-text"
+                placeholder="Buscar por RBD o nombre…"
+                className="w-full border border-gray-300 rounded-md py-1.5 pl-8 pr-3 bg-[#EDF0F5] focus:outline-none focus:ring-2 focus:ring-[#006BB9] text-sm font-bold text-[#25306B] cursor-text"
               />
-              
               {mostrarDropdownFiltro && (
-                <ul className="absolute z-50 w-full mt-1 bg-white border border-gray-300 rounded-md shadow-xl max-h-60 overflow-y-auto">
-                  <li 
+                <ul
+                  id="lista-filtro-institucional"
+                  role="listbox"
+                  aria-label="Establecimientos"
+                  className="absolute z-50 w-full mt-1 bg-white border border-gray-300 rounded-md shadow-xl max-h-72 overflow-y-auto"
+                >
+                  <li
+                    role="option"
+                    aria-selected={colegioSeleccionado === ''}
                     className="px-3 py-2 text-sm cursor-pointer hover:bg-blue-50 text-[#25306B] font-bold border-b border-gray-100"
-                    onClick={() => {
+                    onMouseDown={() => {
                       setColegioSeleccionado('');
                       setMostrarDropdownFiltro(false);
                     }}
                   >
-                    🌍 Ver todos los Establecimientos (Nivel Central)
+                    {TEXTO_TODOS_COLEGIOS}
                   </li>
-                  {establecimientos
-                    .filter(est => 
-                      est.nombre.toLowerCase().includes(busquedaFiltro.toLowerCase()) || 
-                      String(est.rbd).includes(busquedaFiltro)
-                    )
-                    .map(est => (
-                      <li 
-                        key={est.id_establecimiento}
-                        className="px-3 py-2 text-sm cursor-pointer hover:bg-[#EDF0F5] text-gray-700 border-b border-gray-50"
-                        onMouseDown={() => {
-                          setColegioSeleccionado(String(est.id_establecimiento));
-                          setMostrarDropdownFiltro(false);
-                        }}
-                      >
-                         {etiquetaColegio(est)}
-                      </li>
-                    ))}
+                  {filtrados.map(est => (
+                    <li
+                      key={est.id_establecimiento}
+                      role="option"
+                      aria-selected={String(est.id_establecimiento) === String(colegioSeleccionado)}
+                      className="grid grid-cols-[4.5rem_1fr] items-center px-3 py-1.5 text-sm cursor-pointer hover:bg-[#EDF0F5] text-gray-700 border-b border-gray-50"
+                      onMouseDown={() => {
+                        setColegioSeleccionado(String(est.id_establecimiento));
+                        setMostrarDropdownFiltro(false);
+                      }}
+                    >
+                      <span className="font-mono tabular-nums font-bold text-[#25306B]">{est.rbd}</span>
+                      <span className="truncate">{etiquetaColegio({ nombre: est.nombre })}</span>
+                    </li>
+                  ))}
+                  {filtrados.length === 0 && (
+                    <li role="option" aria-selected="false" aria-disabled="true" className="px-3 py-2 text-sm text-gray-400">Sin resultados</li>
+                  )}
                 </ul>
               )}
             </div>
           </div>
         ) : (
           <div className="flex items-center gap-3">
-            {/* 🌟 TIPOGRAFÍA PRIMARIA Y COLOR INSTITUCIONAL */}
-            <span className="text-[10px] bg-[#25306B] text-white font-['gobCL',_sans-serif] px-2 py-1 rounded shadow-sm uppercase tracking-wider">Mi Establecimiento</span>
-            <h2 className="text-sm font-bold text-[#25306B] font-['gobCL',_sans-serif]">
-              {colegioActual ? `${etiquetaColegio(colegioActual)} ` : 'Cargando información...'}
+            <span className="inline-flex items-center gap-1 text-[10px] bg-[#25306B] text-white font-['gobCL',_sans-serif] px-2 py-1 rounded shadow-sm uppercase tracking-wider">
+              <Building2 size={12} aria-hidden="true" /> Mi establecimiento
+            </span>
+            <h2 className="text-sm font-bold text-[#25306B] font-['gobCL',_sans-serif] flex items-baseline gap-2">
+              {colegioActual ? (
+                <>
+                  <span className="font-mono tabular-nums">{colegioActual.rbd}</span>
+                  <span>{etiquetaColegio({ nombre: colegioActual.nombre })}</span>
+                </>
+              ) : 'Cargando información...'}
             </h2>
           </div>
         )}
       </div>
-      
-      {/* CONTENIDO PRINCIPAL */}
-      <main className="flex-1 overflow-auto bg-[#EDF0F5] flex flex-col">
-        <div className="flex-1 p-6 lg:p-8">
-          <Outlet context={{ colegioSeleccionado }} />
-        </div>
 
-        {/* FOOTER INSTITUCIONAL */}
-        <Footer />
-      </main>
+      {/* RIEL + CONTENIDO */}
+      <div className="flex flex-1 min-h-0">
+        <Riel
+          grupos={grupos}
+          rutaActual={rutaActual}
+          contraido={contraido}
+          onAlternar={alternarContraido}
+          esMovil={esMovil}
+          cajonAbierto={cajonAbierto}
+          onCerrarCajon={cerrarCajon}
+        />
+        {/* Footer pegado al fondo: el contenido empuja (flex-1) y el footer va dentro de main */}
+        <main className="flex-1 min-w-0 overflow-auto bg-[#EDF0F5] flex flex-col">
+          <div className="flex-1 p-4 lg:p-6">
+            <Outlet context={{ colegioSeleccionado, setColegioSeleccionado, establecimientos, colegioActual }} />
+          </div>
+          <Footer />
+        </main>
+      </div>
     </div>
   );
 }
