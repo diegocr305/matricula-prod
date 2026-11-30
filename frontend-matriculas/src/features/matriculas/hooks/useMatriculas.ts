@@ -780,7 +780,7 @@ export const useMatriculas = () => {
     modalEmisionAbierto, setModalEmisionAbierto,
     datosEmision,
     matriculaSeleccionada,
-    aniosUnicos, codigosUnicos, cursosUnicos, estructuraColegio, matriculasProcesadas,
+    cargarMatriculas, aniosUnicos, codigosUnicos, cursosUnicos, estructuraColegio, matriculasProcesadas,
     manejarSubidaCSV, abrirModalEmision, iniciarRetiro, confirmarRetiro, iniciarCambioCurso, confirmarCambioCurso,
     mostrarCupos, cuposOcupados, descargandoExcel, exportarAExcel, capacidadSala,
     capacidadCursoDestino, cargandoCapacidadDestino, matriculadosCursoDestino, cursoDestinoLleno, cuposPorCurso,

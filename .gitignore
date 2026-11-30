@@ -57,3 +57,4 @@ backend/etl/salida/
 
 # OCR libro digital (datos de Tesseract, pesados)
 csv pruebas/libro-digital/tessdata/
+csv pruebas/libro-digital/DockerEdeCode/

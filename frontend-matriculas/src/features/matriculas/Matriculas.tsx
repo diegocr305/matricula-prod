@@ -6,6 +6,7 @@ import ModalEmisionDocumento from '../../components/ModalEmisionDocumento';
 import ModalDescargaExcel from './components/ModalDescargaExcel';
 import ModalLibroMatricula from './components/ModalLibroMatricula';
 import ModalDetalleMotivo from './components/ModalDetalleMotivo';
+import ModalRespaldos from './components/ModalRespaldos';
 import { useMatriculas } from './hooks/useMatriculas'; 
 import { API_BASE_URL } from '../../config/api';
 
@@ -20,7 +21,7 @@ export default function Matriculas() {
     filtroCurso, setFiltroCurso,
     filtroEstado, setFiltroEstado,
     ordenEstado, setOrdenEstado,
-    aniosUnicos, codigosUnicos, cursosUnicos, estructuraColegio, matriculasProcesadas,
+    cargarMatriculas, aniosUnicos, codigosUnicos, cursosUnicos, estructuraColegio, matriculasProcesadas,
     modalCursoAbierto, setModalCursoAbierto, procesandoCurso,
     planDestino, setPlanDestino, cursoDestino, setCursoDestino, advertenciaNivel,
     enviarApoderadoCurso, setEnviarApoderadoCurso, correoApoderadoCurso, setCorreoApoderadoCurso,
@@ -45,6 +46,8 @@ export default function Matriculas() {
   const [modalDetalleMotivoAbierto, setModalDetalleMotivoAbierto] = useState(false);
   const [idMatriculaDetalleMotivo, setIdMatriculaDetalleMotivo] = useState<number | null>(null);
   const [modoDetalleMotivo, setModoDetalleMotivo] = useState<'retiro' | 'cambio_curso'>('retiro');
+
+  const [respaldos, setRespaldos] = useState<{ id: number; nombre: string } | null>(null);
 
   const abrirModalDetalleMotivo = (id: number, modo: 'retiro' | 'cambio_curso') => {
     setIdMatriculaDetalleMotivo(id);
@@ -522,6 +525,8 @@ export default function Matriculas() {
                             )}
                           </>
                         )}
+                        <button onClick={() => setRespaldos({ id: mat.id_matricula, nombre: `${mat.estudiante_nombre} · ${mat.curso}` })}
+                          className="text-gray-600 hover:text-gray-900 font-medium transition-colors" title="Documentos de respaldo y seguimiento de ausencia prolongada">Respaldos</button>
                       </div>
                     </td>
 
@@ -873,6 +878,9 @@ export default function Matriculas() {
         onCerrar={() => setModalExcelAbierto(false)}
         colegioSeleccionado={colegioSeleccionado || ''}
       />
+
+      <ModalRespaldos isOpen={!!respaldos} onClose={() => setRespaldos(null)} idMatricula={respaldos?.id ?? null}
+        estudiante={respaldos?.nombre} puedeEditar={puedeEditar} onCambio={cargarMatriculas} />
 
       <ModalDetalleMotivo
         isOpen={modalDetalleMotivoAbierto}
