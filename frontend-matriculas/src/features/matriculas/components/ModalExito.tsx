@@ -14,6 +14,9 @@ interface ModalExitoProps {
   // Datos para el envío digital a SIMPLE (opcionales)
   rutAlumno?: string;
   anioEscolar?: string | number;
+  // Documentos que no alcanzaron a subirse: la matrícula existe, solo falta adjuntarlos.
+  documentosPendientes?: { clave: string; etiqueta: string; mensaje?: string }[];
+  onReintentarDocumento?: (clave: string) => void;
 }
 
 export const ModalExito: React.FC<ModalExitoProps> = ({
@@ -23,6 +26,8 @@ export const ModalExito: React.FC<ModalExitoProps> = ({
   onVolver,
   rutAlumno,
   anioEscolar,
+  documentosPendientes = [],
+  onReintentarDocumento,
 }) => {
   const [copiado, setCopiado] = useState(false);
 
@@ -53,6 +58,22 @@ export const ModalExito: React.FC<ModalExitoProps> = ({
         </div>
 
         <div className="p-6 space-y-4">
+          {documentosPendientes.length > 0 && (
+            <div role="alert" className="bg-red-50 border border-red-200 p-3 text-sm text-red-800">
+              <p className="font-bold">Matrícula creada, falta subir el documento</p>
+              <ul className="mt-2 space-y-1">
+                {documentosPendientes.map(d => (
+                  <li key={d.clave} className="flex items-center justify-between gap-2 text-xs">
+                    <span>{d.etiqueta}{d.mensaje ? `: ${d.mensaje}` : ''}</span>
+                    {onReintentarDocumento && (
+                      <button type="button" onClick={() => onReintentarDocumento(d.clave)} className="font-semibold text-[#0F69C4] underline">Reintentar</button>
+                    )}
+                  </li>
+                ))}
+              </ul>
+              <p className="mt-2 text-xs">También puede adjuntarlo después desde «Respaldos» en Admisión Escolar.</p>
+            </div>
+          )}
           {esDigital ? (
             <>
               <div className="bg-blue-50 border border-blue-200 p-4 rounded-lg text-center">

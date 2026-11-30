@@ -7,6 +7,8 @@ import { coincideBusqueda } from '../../../utils/search';
 import { useToast } from '../../../components/Toast';
 import { obtenerRangoCurso } from '../../../utils/gradeHierarchy';
 import { esCorreoValido } from '../../../config/reglasEstudiante';
+import { enviarConProgreso } from '../../../utils/subirArchivo';
+import { clasificarSituacion, type ProcedenciaMatricula } from '../utils/situacionMatricula';
 
 export interface MatriculaBase {
   id_establecimiento: number;
@@ -17,6 +19,17 @@ export interface MatriculaBase {
   estudiante_rut: string;
   anio_escolar: number;
   estado?: string; 
+}
+
+export interface SubidaDoc {
+  clave: 'resolucion' | 'traslado' | 'promocion';
+  etiqueta: string;
+  archivo: File;
+  url: string;
+  campos: Record<string, string>;
+  estado: 'listo' | 'subiendo' | 'completado' | 'error';
+  progreso: number;
+  mensaje?: string;
 }
 
 export const useNuevaMatricula = () => {
@@ -33,14 +46,42 @@ export const useNuevaMatricula = () => {
   const [mensajeAntiguedad, setMensajeAntiguedad] = useState('');
   const [fechaUltimaActualizacion, setFechaUltimaActualizacion] = useState<string | null>(null);
 
-  // Control del Wizard
+  // Control del Wizard (5 pasos: Buscar, Situación, Datos y curso, Respaldos, Confirmar)
   const [pasoActual, setPasoActual] = useState(1);
+
+  // Estudiante que no existe en el RGM (viene de fuera del SLEP): se registra dentro del mismo asistente.
+  const [modoEstudianteNuevo, setModoEstudianteNuevo] = useState(false);
+  const [esMigrante, setEsMigrante] = useState(false);
+  const [idEstudianteCreado, setIdEstudianteCreado] = useState<number | null>(null);
+  const [procedencia, setProcedencia] = useState<ProcedenciaMatricula | null>(null);
+  const [archivoPromocion, setArchivoPromocion] = useState<File | null>(null);
+  // Paso al que saltar cuando se llega desde la ficha del estudiante (state.pasoInicial).
+  const [pasoInicialPendiente, setPasoInicialPendiente] = useState<number | null>(null);
+  const [sinResultados, setSinResultados] = useState(false);
+  // Matrícula ya creada y subidas de respaldos (un fallo de subida no deshace la matrícula).
+  const [idMatriculaCreada, setIdMatriculaCreada] = useState<number | null>(null);
+  const [subidas, setSubidas] = useState<SubidaDoc[]>([]);
+  // Control del Wizard (5 pasos: Buscar, Situación, Datos y curso, Respaldos, Confirmar)
   const irSiguientePaso = () => {
-    if (pasoActual === 1 && (!estudiante || !fichaConfirmada)) {
-      toast.warning("Es obligatorio actualizar y confirmar los antecedentes del estudiante y su apoderado antes de continuar.");
+    if (pasoActual === 1 && !estudiante && !modoEstudianteNuevo) {
+      toast.warning("Busque al estudiante por RUN o IPE, o regístrelo como nuevo.");
       return;
     }
     if (pasoActual === 2) {
+      if (situacion.situacion === 'renovacion') {
+        toast.warning("Este estudiante tiene una renovación pendiente: use «Ir a Confirmar renovación».");
+        return;
+      }
+      if (estudiante && !fichaConfirmada) {
+        toast.warning("Es obligatorio actualizar y confirmar los antecedentes del estudiante y su apoderado antes de continuar.");
+        return;
+      }
+    }
+    if (pasoActual === 3) {
+      if (modoEstudianteNuevo && !idEstudianteCreado) {
+        toast.warning("Complete el registro del estudiante antes de elegir el curso.");
+        return;
+      }
       const rankPrev = obtenerRangoCurso(cursoPrevio);
       const rankDest = obtenerRangoCurso(formulario.cursoSeleccionado);
       if (rankPrev > 0 && rankDest > 0 && rankDest < rankPrev) {
@@ -48,7 +89,11 @@ export const useNuevaMatricula = () => {
         return;
       }
     }
-    setPasoActual(prev => prev + 1);
+    if (pasoActual === 4 && formulario.es_excedente && !archivoResolucion) {
+      toast.warning("Adjunte la resolución de sobrecupo (PDF) para matricular como estudiante excedente.");
+      return;
+    }
+    setPasoActual(prev => Math.min(5, prev + 1));
   };
   const irPasoAnterior = () => setPasoActual(prev => prev - 1);
 
@@ -60,7 +105,7 @@ export const useNuevaMatricula = () => {
   const [mostrarSugerencias, setMostrarSugerencias] = useState(false);
   
   // Control de Búsqueda Separada (Local Colegio vs Global Toda la Red)
-  const [busquedaGlobal, setBusquedaGlobal] = useState(false);
+  const [busquedaGlobal, setBusquedaGlobal] = useState(true);
   const [buscandoSugerencias, setBuscandoSugerencias] = useState(false);
   const [buscandoDirecto, setBuscandoDirecto] = useState(false);
   const debounceBusquedaRef = React.useRef<any>(null);
@@ -196,6 +241,15 @@ export const useNuevaMatricula = () => {
     metodo_firma: 'Digital',
     tipo_matricula: 'Definitiva'
   });
+
+  const situacion = useMemo(() => clasificarSituacion({
+    existe: !modoEstudianteNuevo && estudiante !== null,
+    historial: estudianteCompleto?.historial,
+    procedencia,
+    idEstablecimientoDestino: formulario.id_establecimiento,
+    anioDestino: formulario.anio_escolar,
+    esMigrante,
+  }), [modoEstudianteNuevo, estudiante, estudianteCompleto, procedencia, formulario.id_establecimiento, formulario.anio_escolar, esMigrante]);
 
   const [checkCertNotas, setCheckCertNotas] = useState(false);
   const [checkCertRetiro, setCheckCertRetiro] = useState(false);
@@ -342,6 +396,7 @@ export const useNuevaMatricula = () => {
     const rutPre = location.state?.rutPreseleccionado;
     if (rutPre) {
       setCargandoPreseleccion(true);
+      setPasoInicialPendiente(Number(location.state?.pasoInicial) || 2);
       fetch(`${API_BASE_URL}/estudiante/${encodeURIComponent(rutPre)}`, { headers })
         .then(res => {
           if (!res.ok) throw new Error("Estudiante preseleccionado no encontrado");
@@ -359,6 +414,15 @@ export const useNuevaMatricula = () => {
         });
     }
   }, [location.state]);
+
+  // Al llegar con un estudiante preseleccionado (desde su ficha o tras registrarlo) se salta a su paso:
+  // 3 (Datos y curso) si la ficha ya está vigente y no hay renovación pendiente; si no, 2 (Situación).
+  useEffect(() => {
+    if (pasoInicialPendiente === null || !estudiante || cargandoPreseleccion) return;
+    const destino = fichaConfirmada && situacion.situacion !== 'renovacion' ? pasoInicialPendiente : 2;
+    setPasoActual(Math.max(2, destino));
+    setPasoInicialPendiente(null);
+  }, [pasoInicialPendiente, estudiante, cargandoPreseleccion, fichaConfirmada, situacion.situacion]);
 
   // Carga de catálogo oficial de planes y cursos del establecimiento seleccionado
   const [opcionesColegio, setOpcionesColegio] = useState<{
@@ -500,6 +564,7 @@ export const useNuevaMatricula = () => {
 
   const handleEscribirBuscador = (texto: string, forzarGlobal?: boolean) => {
     setRutBusqueda(texto);
+    setSinResultados(false);
 
     if (!texto || texto.trim().length < 2) {
       setSugerencias([]);
@@ -560,6 +625,7 @@ export const useNuevaMatricula = () => {
     if (debounceBusquedaRef.current) clearTimeout(debounceBusquedaRef.current);
     setBuscandoDirecto(true);
     setError('');
+    setSinResultados(false);
 
     try {
       const token = localStorage.getItem('token');
@@ -570,6 +636,7 @@ export const useNuevaMatricula = () => {
 
       if (respuesta.ok) {
         const datos = await respuesta.json();
+        setModoEstudianteNuevo(false);
         await procesarEstudiante(datos, query);
         setRutBusqueda(datos.personal?.run || query);
         setMostrarSugerencias(false);
@@ -606,7 +673,9 @@ export const useNuevaMatricula = () => {
       if (!esGlobal) {
         setError(`No se encontró el estudiante en este establecimiento. Active la opción '¿Alumno de otro establecimiento?' para buscar en toda la base de datos.`);
       } else {
-        setError(`No se encontró ningún estudiante con '${query}'. Verifique el RUT o registre al estudiante si es nuevo.`);
+        // No existe en toda la base: se ofrece registrarlo como estudiante nuevo (viene de fuera del SLEP).
+        setSinResultados(true);
+        setError(`No se encontró ningún estudiante con '${query}' en el RGM. Verifique el RUN o registre al estudiante si viene de fuera del SLEP Valparaíso.`);
       }
     } catch (err: any) {
       console.error("Error en búsqueda directa:", err);
@@ -619,6 +688,7 @@ export const useNuevaMatricula = () => {
   const procesarEstudiante = async (datos: any, estRun: string) => {
     const personal = datos.personal || datos || {};
     const apoderado = datos.apoderado || {};
+    setProcedencia(null);
 
     const rawFechaAct = personal.fecha_actualizacion || datos.fecha_actualizacion || null;
     setFechaUltimaActualizacion(rawFechaAct);
@@ -755,6 +825,7 @@ export const useNuevaMatricula = () => {
       });
       if (resProcedencia.ok) {
           const procedencia = await resProcedencia.json();
+          setProcedencia(procedencia);
           if (procedencia.encontrado) {
               setIdEstablecimientoPrevio(String(procedencia.id_establecimiento_previo)); 
               setColegioProcedencia(`${procedencia.colegio_procedencia} (RBD: ${procedencia.rbd_procedencia})`);
@@ -814,6 +885,7 @@ export const useNuevaMatricula = () => {
     setError('');
     setHuboPrecarga(false);
     setFichaConfirmada(false);
+    setModoEstudianteNuevo(false);
     
     try {
       const token = localStorage.getItem('token');
@@ -938,9 +1010,84 @@ export const useNuevaMatricula = () => {
     }
   };
 
+  const actualizarSubida = (clave: SubidaDoc['clave'], cambios: Partial<SubidaDoc>) =>
+    setSubidas(prev => prev.map(s => (s.clave === clave ? { ...s, ...cambios } : s)));
+
+  const subirDocumento = async (item: SubidaDoc) => {
+    const formArchivo = new FormData();
+    Object.entries(item.campos).forEach(([k, v]) => formArchivo.append(k, v));
+    formArchivo.append('archivo', item.archivo);
+    actualizarSubida(item.clave, { estado: 'subiendo', progreso: 0, mensaje: undefined });
+    try {
+      await enviarConProgreso(item.url, formArchivo, {
+        token: localStorage.getItem('token'),
+        onProgreso: (p) => actualizarSubida(item.clave, { progreso: p }),
+      });
+      actualizarSubida(item.clave, { estado: 'completado', progreso: 100 });
+    } catch (err: any) {
+      actualizarSubida(item.clave, { estado: 'error', progreso: 100, mensaje: err?.message || 'Error al subir el archivo' });
+    }
+  };
+
+  const reintentarSubida = async (clave: SubidaDoc['clave']) => {
+    const item = subidas.find(s => s.clave === clave);
+    if (item) await subirDocumento(item);
+  };
+
+  // Caso (c): el estudiante no existe en el RGM, se registra dentro del mismo asistente.
+  const registrarComoNuevo = () => {
+    setModoEstudianteNuevo(true);
+    setEstudiante(null);
+    setEstudianteCompleto(null);
+    setProcedencia(null);
+    setError('');
+    setMostrarSugerencias(false);
+    setPasoActual(2);
+  };
+
+  // Se ejecuta cuando el formulario de estudiante nuevo guardó con éxito: se carga su ficha y se continúa al curso.
+  const alCrearseEstudiante = async (res: { id_estudiante: number | null; run: string }) => {
+    setIdEstudianteCreado(res.id_estudiante ?? -1);
+    setCargando(true);
+    try {
+      const token = localStorage.getItem('token');
+      const r = await fetch(`${API_BASE_URL}/estudiante/${encodeURIComponent(res.run)}`, { headers: { 'Authorization': `Bearer ${token}` } });
+      if (!r.ok) throw new Error('No se pudo cargar la ficha del estudiante recién registrado.');
+      await procesarEstudiante(await r.json(), res.run);
+      // Recién registrado con todos sus antecedentes: la ficha queda vigente.
+      setFichaConfirmada(true);
+      setEstadoActualizacion('vigente');
+      setMensajeAntiguedad('Información recién registrada.');
+    } catch (err: any) {
+      toast.error(err.message);
+    } finally {
+      setCargando(false);
+    }
+  };
+
+  // Vuelve al paso de búsqueda descartando lo elegido (no borra nada en el servidor).
+  const reiniciarBusqueda = () => {
+    setEstudiante(null); setEstudianteCompleto(null); setProcedencia(null);
+    handleEscribirBuscador(''); setHuboPrecarga(false);
+    setCursoPrevio(''); setCodigoPrevio(null); setAlertasTransicion([]);
+    setCheckCertNotas(false); setCheckCertRetiro(false); setIdEstablecimientoPrevio(null);
+    setFichaConfirmada(false);
+    setModoEstudianteNuevo(false); setEsMigrante(false); setIdEstudianteCreado(null);
+    setArchivoPromocion(null); setArchivoTraslado(null);
+    setError(''); setPasoActual(1);
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!estudiante || !fichaConfirmada) return;
+    // Reintento tras una matrícula ya creada: solo se vuelven a intentar las subidas pendientes.
+    if (idMatriculaCreada) {
+      setCargando(true);
+      for (const s of subidas.filter(x => x.estado !== 'completado')) await subirDocumento(s);
+      setCargando(false);
+      setMatriculaExitosa(true);
+      return;
+    }
 
     const rankPrev = obtenerRangoCurso(cursoPrevio);
     const rankDest = obtenerRangoCurso(formulario.cursoSeleccionado);
@@ -1000,36 +1147,27 @@ export const useNuevaMatricula = () => {
       const datos = await respuesta.json();
       if (!respuesta.ok) throw new Error(datos.detail || 'Error al guardar la matrícula.');
       
-      // Si es estudiante excedente y adjuntó archivo de resolución, subirlo al almacenamiento
-      if (formulario.es_excedente && archivoResolucion && datos.id_matricula) {
-        try {
-          const formArchivo = new FormData();
-          formArchivo.append('archivo', archivoResolucion);
-          await fetch(`${API_BASE_URL}/matriculas/${datos.id_matricula}/documento-resolucion`, {
-            method: 'POST',
-            headers: { 'Authorization': `Bearer ${token}` },
-            body: formArchivo
-          });
-        } catch (uploadErr) {
-          console.warn("Advertencia al subir archivo de resolución:", uploadErr);
-        }
-      }
+      // La matrícula ya existe: desde aquí un fallo de subida NO la deshace, queda "pendiente" con opción de reintentar.
+      setIdMatriculaCreada(datos.id_matricula);
 
-      // Si adjuntó archivo de certificado de traslado, subirlo al almacenamiento
-      if (archivoTraslado && datos.id_matricula) {
-        try {
-          const formArchivo = new FormData();
-          formArchivo.append('archivo', archivoTraslado);
-          await fetch(`${API_BASE_URL}/matriculas/${datos.id_matricula}/documento-traslado`, {
-            method: 'POST',
-            headers: { 'Authorization': `Bearer ${token}` },
-            body: formArchivo
-          });
-        } catch (uploadErr) {
-          console.warn("Advertencia al subir certificado de traslado:", uploadErr);
-        }
+      const lista: SubidaDoc[] = [];
+      if (formulario.es_excedente && archivoResolucion) {
+        lista.push({ clave: 'resolucion', etiqueta: 'Resolución de sobrecupo', archivo: archivoResolucion,
+          url: `${API_BASE_URL}/matriculas/${datos.id_matricula}/documento-resolucion`, campos: {}, estado: 'listo', progreso: 0 });
       }
-
+      if (archivoTraslado) {
+        lista.push({ clave: 'traslado', etiqueta: 'Certificado de traslado', archivo: archivoTraslado,
+          url: `${API_BASE_URL}/matriculas/${datos.id_matricula}/documento-traslado`, campos: {}, estado: 'listo', progreso: 0 });
+      }
+      if (archivoPromocion) {
+        const tipo = modoEstudianteNuevo && esMigrante ? 'convalidacion_estudios' : 'certificado_promocion';
+        lista.push({ clave: 'promocion', etiqueta: tipo === 'convalidacion_estudios' ? 'Convalidación de estudios' : 'Certificado de promoción', archivo: archivoPromocion,
+          url: `${API_BASE_URL}/respaldos/matriculas/${datos.id_matricula}/documentos`, campos: { tipo }, estado: 'listo', progreso: 0 });
+      }
+      setSubidas(lista);
+      for (const item of lista) {
+        await subirDocumento(item);
+      }
       setMatriculaExitosa(true);
 
     } catch (err: any) {
@@ -1120,6 +1258,10 @@ export const useNuevaMatricula = () => {
     cargandoPreseleccion,
     // Búsqueda ágil y directa (Separación Local vs Global)
     busquedaGlobal, setBusquedaGlobal, toggleBusquedaGlobal,
-    buscarEstudianteDirecto, buscandoSugerencias, buscandoDirecto
+    buscarEstudianteDirecto, buscandoSugerencias, buscandoDirecto,
+    // Asistente unificado: situación, estudiante nuevo y respaldos
+    situacion, sinResultados, modoEstudianteNuevo, registrarComoNuevo, alCrearseEstudiante, reiniciarBusqueda,
+    esMigrante, setEsMigrante, idEstudianteCreado, archivoPromocion, setArchivoPromocion,
+    subidas, reintentarSubida, idMatriculaCreada, setPasoActual
   };
 };

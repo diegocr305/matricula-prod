@@ -1,8 +1,9 @@
-import { etiquetaPlan } from '../../config/ensenanza';
 // NuevaMatricula.tsx
+// Asistente único "Matricular estudiante" (5 pasos): Buscar, Situación, Datos y curso, Respaldos, Confirmar.
+// Cubre: traslado desde otro colegio SLEP, nueva matrícula/reingreso y estudiante que viene de fuera del SLEP.
 import React from 'react';
-import { mostrarRutApoderado } from '../../utils/rutPendiente';
-import { Search, UserCheck, AlertCircle, CheckCircle, Download, Mail, ArrowRight, ChevronRight, ChevronLeft, AlertTriangle, Calendar, Edit3, Loader2, Globe, Building2 } from 'lucide-react';
+import { Search, UserCheck, AlertCircle, CheckCircle, Mail, ChevronRight, ChevronLeft, AlertTriangle, Calendar, Edit3, Loader2, Globe, UserPlus, Info } from 'lucide-react';
+import { etiquetaPlan } from '../../config/ensenanza';
 import { useNuevaMatricula } from './hooks/useNuevaMatricula';
 import Stepper from '../../components/Stepper';
 import { ModalFaltantes } from './components/ModalFaltantes';
@@ -10,261 +11,188 @@ import { ModalExito } from './components/ModalExito';
 import { ModalSalida } from './components/ModalSalida';
 import { MAX_FILE_SIZE_BYTES } from '../../utils/fileValidation';
 import SubirArchivo from '../../components/SubirArchivo';
+import FormEstudianteNuevo from '../estudiantes/components/FormEstudianteNuevo';
 import { etiquetaColegio } from '../../utils/colegio';
-import { useToast } from '../../components/Toast';
+
+const TIPOS_ARCHIVO = '.pdf,.png,.jpg,.jpeg';
+const CLASE_PRIMARIO = 'inline-flex items-center gap-2 h-10 px-5 bg-[#006BB9] hover:bg-[#25306B] text-white text-sm font-bold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#006BB9] focus-visible:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed';
+const CLASE_SECUNDARIO = 'inline-flex items-center gap-2 h-10 px-5 border border-gray-300 bg-white hover:bg-gray-50 text-gray-700 text-sm font-bold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#006BB9]';
+const CLASE_TARJETA = 'bg-white border border-gray-200 p-6 space-y-5';
+const CLASE_CAMPO = 'w-full border border-gray-300 p-2 text-sm outline-none focus:ring-2 focus:ring-[#006BB9] bg-white';
+
+const TONOS = {
+  info: 'bg-blue-50 border-blue-200 text-blue-900',
+  alerta: 'bg-amber-50 border-amber-300 text-amber-900',
+  exito: 'bg-emerald-50 border-emerald-300 text-emerald-900',
+} as const;
 
 export default function NuevaMatricula() {
-  const { toast } = useToast();
   const {
     navigate, cargando, error, matriculaExitosa,
-    rutBusqueda, estudiante, setEstudiante,
-    sugerencias, mostrarSugerencias, setMostrarSugerencias, 
+    rutBusqueda, estudiante,
+    sugerencias, mostrarSugerencias, setMostrarSugerencias,
     handleEscribirBuscador, seleccionarEstudiante,
     modalFaltantes, setModalFaltantes,
     formulario, handleChange, establecimientosDb, esPerfilColegio,
     codigosDisponibles, cursosDisponibles, seleccionarCurso,
-    colegioProcedencia, esTraslado, setHuboPrecarga,
-    idEstablecimientoPrevio, setIdEstablecimientoPrevio,
-    setCursoPrevio, setCodigoPrevio, alertasTransicion, setAlertasTransicion,
+    colegioProcedencia, esTraslado, idEstablecimientoPrevio,
+    alertasTransicion,
     checkCertNotas, setCheckCertNotas, checkCertRetiro, setCheckCertRetiro,
-    handleSubmit, generarComprobantePDF, estudianteCompleto,
+    handleSubmit, generarComprobantePDF,
     cuposOcupados, limiteCupos,
     archivoResolucion, setArchivoResolucion,
     archivoTraslado, setArchivoTraslado,
     pasoActual, irSiguientePaso, irPasoAnterior,
     modalSalidaAbierto, confirmarSalida, cancelarSalida,
-    // Estados de la regla de 1 año
-    fichaConfirmada, setFichaConfirmada, estadoActualizacion,
-    mensajeAntiguedad, fechaUltimaActualizacion,
-    formFaltantes, handleFaltantesChange, guardarDatosFaltantes,
-    guardandoFaltantes, copiarDomicilio,
+    fichaConfirmada, estadoActualizacion, mensajeAntiguedad, fechaUltimaActualizacion,
+    formFaltantes, handleFaltantesChange, guardarDatosFaltantes, guardandoFaltantes, copiarDomicilio,
     cargandoPreseleccion,
-    busquedaGlobal, setBusquedaGlobal, toggleBusquedaGlobal,
-    buscarEstudianteDirecto, buscandoSugerencias, buscandoDirecto
+    busquedaGlobal, toggleBusquedaGlobal, buscarEstudianteDirecto, buscandoSugerencias, buscandoDirecto,
+    situacion, sinResultados, modoEstudianteNuevo, registrarComoNuevo, alCrearseEstudiante, reiniciarBusqueda,
+    esMigrante, setEsMigrante, idEstudianteCreado, archivoPromocion, setArchivoPromocion,
+    subidas, reintentarSubida, idMatriculaCreada,
   } = useNuevaMatricula();
-
-  const abrirPortalPrueba = () => {
-    const colegioObj = establecimientosDb.find(e => String(e.id_establecimiento) === String(formulario.id_establecimiento));
-    const apoderadoInfo = estudianteCompleto?.apoderado || {};
-    
-    const datosParaFirma = {
-      estudiante: `${estudiante?.nombres || ''} ${estudiante?.apellidos || ''}`.trim().toUpperCase(),
-      rutEstudiante: estudiante?.run || estudiante?.run_ipe || 'SIN REGISTRO',
-      curso: formulario.cursoSeleccionado || 'Sin Asignar',
-      apoderado: (apoderadoInfo.nombre || apoderadoInfo.nombres || 'APODERADO NO REGISTRADO').toUpperCase(),
-      rutApoderado: mostrarRutApoderado(apoderadoInfo.rut || apoderadoInfo.rut_pasaporte) || 'SIN RUT',
-      relacion: (apoderadoInfo.relacion || apoderadoInfo.relacion_estudiante || 'APODERADO/A').toUpperCase(),
-      domicilio: estudiante?.domicilio || 'Sin registro',
-      colegio: colegioObj ? colegioObj.nombre.toUpperCase() : 'ESTABLECIMIENTO EDUCACIONAL',
-      anio: formulario.anio_escolar,
-      fecha: new Date().toLocaleDateString('es-CL', { day: '2-digit', month: 'long', year: 'numeric' })
-    };
-    
-    localStorage.setItem('datosPruebaFirma', JSON.stringify(datosParaFirma));
-    window.open('/firma-prueba', '_blank');
-  };
 
   const formatearFechaDisplay = (fechaStr: string | null) => {
     if (!fechaStr) return 'Sin registro previo';
-    try {
-      const d = new Date(fechaStr);
-      if (isNaN(d.getTime())) return fechaStr;
-      return d.toLocaleDateString('es-CL', { day: '2-digit', month: 'short', year: 'numeric' });
-    } catch {
-      return fechaStr;
-    }
+    const d = new Date(fechaStr);
+    return isNaN(d.getTime()) ? fechaStr : d.toLocaleDateString('es-CL', { day: '2-digit', month: 'short', year: 'numeric' });
   };
+
+  const colegioDestino = establecimientosDb.find(e => String(e.id_establecimiento) === String(formulario.id_establecimiento));
+  const hayPeligro = alertasTransicion.some(a => a.tipo === 'peligro');
+  const necesitaTraslado = situacion.situacion === 'traslado' || (!!estudiante && !modoEstudianteNuevo && idEstablecimientoPrevio !== null && idEstablecimientoPrevio !== String(formulario.id_establecimiento));
+  const etiquetaPromocion = modoEstudianteNuevo && esMigrante ? 'Convalidación de estudios' : 'Certificado de promoción';
+  const pendientes = subidas.filter(s => s.estado === 'error');
+  const mostrarFormNuevo = pasoActual === 3 && modoEstudianteNuevo && !idEstudianteCreado;
+
+  const irAConfirmarRenovacion = () => {
+    const fila = situacion.filaRelacionada;
+    if (!fila?.id) return;
+    navigate(`/matriculas/confirmar-renovacion/${fila.id}`, { state: { rut: estudiante?.run, curso: fila.curso, anio: fila.anio } });
+  };
+
+  const tarjetaEstudiante = estudiante && (
+    <div className="flex items-start gap-4 border border-gray-200 bg-slate-50 p-4">
+      <UserCheck size={26} className="mt-1 shrink-0 text-[#006BB9]" aria-hidden="true" />
+      <div className="min-w-0 flex-1">
+        <p className="text-lg font-bold text-gray-900">{estudiante.nombres} {estudiante.apellidos}</p>
+        <p className="font-mono text-sm text-gray-600">RUN / IPE: {estudiante.run}</p>
+        <p className="mt-0.5 flex items-center gap-1 text-xs text-gray-500">
+          <Calendar size={13} aria-hidden="true" /> Última actualización: {formatearFechaDisplay(fechaUltimaActualizacion)}
+        </p>
+      </div>
+    </div>
+  );
 
   return (
     <div className="max-w-4xl mx-auto space-y-6 pb-10">
 
-      {/* Banner de carga — visible solo cuando el sistema está sincronizando el estudiante recién creado */}
       {cargandoPreseleccion && !estudiante && (
-        <div className="flex items-center gap-4 px-5 py-4 bg-blue-50 border border-blue-200 rounded-xl shadow-sm animate-pulse">
-          <svg className="animate-spin h-6 w-6 text-blue-600 shrink-0" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
-            <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"/>
-            <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"/>
-          </svg>
+        <div role="status" className="flex items-center gap-4 border border-blue-200 bg-blue-50 px-5 py-4">
+          <Loader2 className="animate-spin text-[#006BB9] shrink-0" size={24} aria-hidden="true" />
           <div>
-            <p className="font-bold text-blue-900 text-sm">Sincronizando datos del estudiante recién registrado...</p>
-            <p className="text-xs text-blue-600 mt-0.5">Por favor espere mientras el sistema carga la información. Evite hacer clic en otros elementos.</p>
+            <p className="font-bold text-blue-900 text-sm">Cargando los datos del estudiante...</p>
+            <p className="text-xs text-blue-700 mt-0.5">Por favor espere mientras el sistema carga la información.</p>
           </div>
         </div>
       )}
 
-      <div className="mb-8">
-        <h2 className="text-2xl font-bold text-gray-800 mb-6">Registrar Nueva Matrícula</h2>
-
+      <div>
+        <h2 className="text-2xl font-bold text-gray-800 mb-6">Matricular estudiante</h2>
         <Stepper
           pasoActual={pasoActual}
           pasos={[
-            { titulo: 'Identificación', descripcion: 'Estudiante y ficha' },
-            { titulo: 'Académico', descripcion: 'Establecimiento y curso' },
-            { titulo: 'Autorizaciones', descripcion: 'Documentos y firma' },
+            { titulo: 'Buscar', descripcion: 'RUN o IPE' },
+            { titulo: 'Situación', descripcion: 'Ficha y procedencia' },
+            { titulo: 'Datos y curso', descripcion: 'Colegio, plan y curso' },
+            { titulo: 'Respaldos', descripcion: 'Documentos' },
+            { titulo: 'Confirmar', descripcion: 'Firma y registro' },
           ]}
-          className="max-w-2xl mx-auto"
+          className="max-w-3xl mx-auto"
         />
       </div>
-      
-      <form onSubmit={handleSubmit}>
-        
-        {/* PASO 1: BÚSQUEDA E IDENTIFICACIÓN CON VALIDACIÓN DE 1 AÑO */}
-        {pasoActual === 1 && (
-          <div className="bg-white p-6 rounded-xl shadow-sm border border-gray-200 animate-in fade-in slide-in-from-right-4">
-            <h3 className="font-semibold text-gray-700 mb-4 border-b pb-2">Paso 1: Identificación y Validación del Estudiante</h3>
-            
-            {/* SELECTOR DE ALCANCE DE BÚSQUEDA (LOCAL COLEGIO vs GLOBAL TODA LA RED) */}
-            {!estudiante && (
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4 bg-slate-50 border border-slate-200 p-3.5 rounded-xl">
-                <div className="flex items-center gap-2.5">
-                  <div className={`p-2 rounded-lg ${busquedaGlobal ? 'bg-amber-100 text-amber-700' : 'bg-blue-100 text-blue-700'}`}>
-                    {busquedaGlobal ? <Globe size={18} /> : <Building2 size={18} />}
-                  </div>
-                  <div>
-                    <p className="text-sm font-bold text-gray-800">
-                      {busquedaGlobal ? "Búsqueda Global (Todos los Colegios / SLEP)" : "Búsqueda Local (Solo este Establecimiento)"}
-                    </p>
-                    <p className="text-xs text-gray-500">
-                      {busquedaGlobal 
-                        ? "Buscando en toda la base de datos para traslados o alumnos nuevos provenientes de otros colegios."
-                        : "Búsqueda rápida enfocada únicamente en alumnos de este colegio para renovación de matrícula."}
-                    </p>
-                  </div>
-                </div>
 
-                <label className="flex items-center gap-2.5 cursor-pointer select-none bg-white px-3.5 py-2 rounded-lg border border-gray-300 hover:border-blue-400 transition-all shadow-sm shrink-0">
-                  <input 
-                    type="checkbox"
-                    checked={busquedaGlobal}
-                    onChange={(e) => toggleBusquedaGlobal(e.target.checked)}
-                    disabled={buscandoDirecto}
-                    className="w-4 h-4 text-blue-600 rounded border-gray-300 focus:ring-blue-500 cursor-pointer"
-                  />
-                  <span className="text-xs font-bold text-gray-700">
-                    ¿Alumno de otro establecimiento?
-                  </span>
-                </label>
-              </div>
+      {/* Caso (c), paso 3: el estudiante nuevo se registra con su propio formulario (fuera del <form> de la matrícula). */}
+      {mostrarFormNuevo && (
+        <div className={CLASE_TARJETA}>
+          <h3 className="font-semibold text-gray-700 border-b pb-2">Paso 3: Datos del estudiante nuevo y curso</h3>
+          <p className="text-sm text-gray-600">Registre al estudiante con sus apoderados y ficha médica. Luego elegirá el curso.</p>
+          <FormEstudianteNuevo rutInicial={rutBusqueda} onCreado={alCrearseEstudiante} ocultarCabecera />
+          <div className="pt-2">
+            <button type="button" onClick={irPasoAnterior} className={CLASE_SECUNDARIO}><ChevronLeft size={18} aria-hidden="true" /> Volver</button>
+          </div>
+        </div>
+      )}
+
+      {!mostrarFormNuevo && (
+      <form onSubmit={handleSubmit}>
+
+        {/* PASO 1: BUSCAR */}
+        {pasoActual === 1 && (
+          <div className={CLASE_TARJETA}>
+            <h3 className="font-semibold text-gray-700 border-b pb-2">Paso 1: Buscar al estudiante</h3>
+            <p className="text-sm text-gray-600">Busque por RUN, IPE o nombre. La búsqueda abarca todo el RGM del SLEP, así se detecta si viene de otro colegio.</p>
+
+            {!estudiante && (
+              <label className="inline-flex cursor-pointer select-none items-center gap-2 text-xs font-semibold text-gray-700">
+                <input
+                  type="checkbox" checked={!busquedaGlobal} onChange={(e) => toggleBusquedaGlobal(!e.target.checked)} disabled={buscandoDirecto}
+                  className="h-4 w-4 cursor-pointer"
+                />
+                Buscar solo en este establecimiento
+              </label>
             )}
 
-            <div className="relative mb-6">
+            <div className="relative">
               <div className="flex gap-3">
-                <div className="flex-1 relative">
-                  <Search className="absolute left-3 top-3 text-gray-400" size={20} />
-                  <input 
-                    type="text" 
-                    placeholder={busquedaGlobal 
-                      ? "Buscar en toda la red por RUT o Nombre completo..." 
-                      : "Buscar estudiante de este colegio por RUT o Nombre..."}
-                    value={rutBusqueda} 
+                <div className="relative flex-1">
+                  <Search className="absolute left-3 top-2.5 text-gray-400" size={20} aria-hidden="true" />
+                  <input
+                    type="text" aria-label="RUN, IPE o nombre del estudiante"
+                    placeholder={busquedaGlobal ? 'RUN, IPE o nombre en todo el RGM...' : 'RUN, IPE o nombre en este colegio...'}
+                    value={rutBusqueda}
                     onChange={(e) => handleEscribirBuscador(e.target.value)}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter') {
-                        e.preventDefault();
-                        buscarEstudianteDirecto();
-                      }
-                    }}
+                    onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); buscarEstudianteDirecto(); } }}
                     onFocus={() => { if (sugerencias.length > 0 || buscandoSugerencias) setMostrarSugerencias(true); }}
-                    className="w-full pl-10 pr-10 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none transition-all"
-                    disabled={estudiante !== null || buscandoDirecto} 
+                    className={`${CLASE_CAMPO} pl-10 pr-10 h-10`}
+                    disabled={estudiante !== null || buscandoDirecto}
                   />
-                  {buscandoSugerencias && (
-                    <div className="absolute right-3 top-2.5 text-blue-500">
-                      <Loader2 size={18} className="animate-spin" />
-                    </div>
-                  )}
+                  {buscandoSugerencias && <Loader2 size={18} className="absolute right-3 top-3 animate-spin text-[#006BB9]" aria-hidden="true" />}
                 </div>
-                
                 {estudiante ? (
-                  <button 
-                    type="button" 
-                    onClick={() => { 
-                      setEstudiante(null); handleEscribirBuscador(''); setHuboPrecarga(false);
-                      setCursoPrevio(''); setCodigoPrevio(null); setAlertasTransicion([]);
-                      setCheckCertNotas(false); setCheckCertRetiro(false); setIdEstablecimientoPrevio(null);
-                      setFichaConfirmada(false);
-                    }} 
-                    className="px-5 py-2 bg-gray-200 hover:bg-gray-300 text-gray-700 rounded-lg transition-colors font-bold shrink-0"
-                  >
-                    Cambiar Alumno
-                  </button>
+                  <button type="button" onClick={reiniciarBusqueda} className={CLASE_SECUNDARIO}>Cambiar alumno</button>
                 ) : (
-                  <button
-                    type="button"
-                    onClick={() => buscarEstudianteDirecto()}
-                    disabled={buscandoDirecto || !rutBusqueda.trim()}
-                    className="px-5 py-2 bg-blue-600 hover:bg-blue-700 disabled:bg-blue-300 text-white rounded-lg transition-colors font-bold flex items-center gap-2 shadow-sm shrink-0"
-                  >
-                    {buscandoDirecto ? (
-                      <>
-                        <Loader2 className="animate-spin" size={18} />
-                        <span>Buscando...</span>
-                      </>
-                    ) : (
-                      <>
-                        <Search size={18} />
-                        <span>Buscar</span>
-                      </>
-                    )}
+                  <button type="button" onClick={() => buscarEstudianteDirecto()} disabled={buscandoDirecto || !rutBusqueda.trim()} className={CLASE_PRIMARIO}>
+                    {buscandoDirecto ? <><Loader2 className="animate-spin" size={18} aria-hidden="true" /> Buscando...</> : <><Search size={18} aria-hidden="true" /> Buscar</>}
                   </button>
                 )}
               </div>
 
               {mostrarSugerencias && !estudiante && (
-                <ul className="absolute z-50 w-full md:w-[calc(100%-120px)] mt-1 bg-white border border-gray-200 rounded-lg shadow-xl max-h-64 overflow-y-auto">
+                <ul className="absolute z-50 mt-1 max-h-64 w-full overflow-y-auto border border-gray-200 bg-white shadow-xl md:w-[calc(100%-120px)]">
                   {buscandoSugerencias ? (
-                    <li className="p-4 text-sm text-blue-700 bg-blue-50 flex items-center justify-center gap-2">
-                      <Loader2 className="animate-spin text-blue-600" size={18} />
-                      <span>{busquedaGlobal ? "Buscando en toda la base de datos..." : "Buscando en este colegio..."}</span>
-                    </li>
+                    <li className="flex items-center justify-center gap-2 bg-blue-50 p-4 text-sm text-blue-700"><Loader2 className="animate-spin" size={18} aria-hidden="true" /> Buscando...</li>
                   ) : sugerencias.length === 0 ? (
-                    <li className="p-4 text-sm text-gray-600 text-center flex flex-col items-center gap-2">
-                      <span>
-                        {busquedaGlobal
-                          ? `No se encontraron coincidencias en la base de datos para "${rutBusqueda}".`
-                          : `No se encontró al estudiante en este colegio con "${rutBusqueda}".`}
-                      </span>
-                      {!busquedaGlobal ? (
-                        <button
-                          type="button"
-                          onClick={() => toggleBusquedaGlobal(true)}
-                          className="px-3.5 py-1.5 bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold rounded-lg transition-colors flex items-center gap-1.5 shadow-sm"
-                        >
-                          <Globe size={14} /> Buscar en otros establecimientos (Búsqueda Global)
-                        </button>
-                      ) : (
-                        <button
-                          type="button"
-                          onClick={() => buscarEstudianteDirecto()}
-                          className="px-3.5 py-1.5 bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold rounded-lg transition-colors flex items-center gap-1.5 shadow-sm"
-                        >
-                          <Search size={14} /> Buscar directamente por RUT en el servidor
-                        </button>
+                    <li className="flex flex-col items-center gap-2 p-4 text-center text-sm text-gray-600">
+                      <span>No hay coincidencias para "{rutBusqueda}".</span>
+                      {!busquedaGlobal && (
+                        <button type="button" onClick={() => toggleBusquedaGlobal(true)} className={CLASE_SECUNDARIO}><Globe size={16} aria-hidden="true" /> Buscar en todo el RGM</button>
                       )}
                     </li>
                   ) : (
                     sugerencias.map((est, idx) => (
-                      <li 
-                        key={est.id || est.run || idx}
-                        onClick={() => seleccionarEstudiante(est)}
-                        className="p-3 border-b border-gray-100 hover:bg-blue-50 cursor-pointer transition-colors flex flex-col"
-                      >
-                        <div className="flex items-center justify-between">
-                          <span className="font-semibold text-gray-800">{est.nombre_completo}</span>
-                          <div className="flex items-center gap-1.5">
-                            {est.curso && est.curso !== 'Sin Curso' && (
-                              <span className="text-xs px-2 py-0.5 bg-blue-100 text-blue-700 rounded-full font-medium">
-                                {est.curso}
-                              </span>
-                            )}
-                            {busquedaGlobal && est.colegio && (
-                              <span className="text-[11px] px-2 py-0.5 bg-slate-100 text-slate-600 rounded-full font-medium">
-                                {etiquetaColegio({ nombre: est.colegio })}
-                              </span>
-                            )}
-                          </div>
-                        </div>
-                        <span className="text-xs text-gray-500 font-mono">RUT: {est.run || est.run_ipe || 'Sin registro'}</span>
+                      <li key={est.id || est.run || idx}>
+                        <button type="button" onClick={() => seleccionarEstudiante(est)} className="flex w-full flex-col border-b border-gray-100 p-3 text-left transition-colors hover:bg-blue-50">
+                          <span className="flex items-center justify-between gap-2">
+                            <span className="font-semibold text-gray-800">{est.nombre_completo}</span>
+                            <span className="flex items-center gap-1.5">
+                              {est.curso && est.curso !== 'Sin Curso' && <span className="bg-blue-100 px-2 py-0.5 text-xs font-medium text-blue-700">{est.curso}</span>}
+                              {busquedaGlobal && est.colegio && <span className="bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-600">{etiquetaColegio({ nombre: est.colegio })}</span>}
+                            </span>
+                          </span>
+                          <span className="font-mono text-xs text-gray-500">RUN: {est.run || est.run_ipe || 'Sin registro'}</span>
+                        </button>
                       </li>
                     ))
                   )}
@@ -273,396 +201,384 @@ export default function NuevaMatricula() {
             </div>
 
             {cargando && !estudiante && (
-              <div className="flex items-center gap-3 p-4 bg-blue-50 border border-blue-200 rounded-xl text-blue-900 animate-pulse mb-6">
-                <Loader2 className="animate-spin text-blue-600 shrink-0" size={22} />
-                <div>
-                  <p className="font-bold text-sm">Cargando expediente completo del estudiante...</p>
-                  <p className="text-xs text-blue-700">Recuperando antecedentes familiares, médicos e historial académico. Por favor espere un momento.</p>
-                </div>
+              <div role="status" className="flex items-center gap-3 border border-blue-200 bg-blue-50 p-4 text-blue-900">
+                <Loader2 className="animate-spin text-[#006BB9] shrink-0" size={22} aria-hidden="true" />
+                <p className="text-sm font-bold">Cargando el expediente del estudiante...</p>
               </div>
             )}
 
-            {error && <div className="p-3 bg-red-100 text-red-700 rounded-lg mb-4">{error}</div>}
+            {error && <div role="alert" className="border border-red-200 bg-red-50 p-3 text-sm text-red-700">{error}</div>}
 
-            {estudiante && (
-              <div className="bg-slate-50 border border-slate-200 p-5 rounded-xl flex flex-col gap-4 mb-6 shadow-sm">
-                <div className="flex items-start gap-4">
-                  <div className="bg-blue-100 p-2.5 rounded-full text-blue-700 mt-1">
-                    <UserCheck size={26} />
-                  </div>
-                  <div className="flex-1">
-                    <div className="flex items-center gap-2">
-                      <span className="text-xs text-blue-700 font-bold uppercase tracking-wider bg-blue-50 px-2 py-0.5 rounded border border-blue-200">
-                        Estudiante Seleccionado
-                      </span>
-                      <span className="text-xs text-gray-500 flex items-center gap-1">
-                        <Calendar size={13} /> Última actualización: {formatearFechaDisplay(fechaUltimaActualizacion)}
-                      </span>
-                    </div>
-                    <p className="text-xl font-bold text-gray-900 mt-1">
-                      {estudiante.nombres} {estudiante.apellidos}
-                    </p>
-                    <p className="text-sm text-gray-600 font-mono">
-                      RUT / IPE: {estudiante.run}
-                    </p>
-                    <p className="text-xs text-gray-500 mt-0.5">
-                      Domicilio registrado: {formFaltantes.domicilio_estudiante || 'Sin registrar'}
-                    </p>
-                  </div>
-                </div>
-
-                {/* CONDICIONAL: ESTADO VIGENTE (< 1 AÑO) VS VENCIDA (> 1 AÑO O INCOMPLETA) */}
-                {estadoActualizacion === 'vigente' && fichaConfirmada ? (
-                  <div className="p-4 bg-emerald-50 border border-emerald-300 rounded-xl flex items-center justify-between animate-in fade-in">
-                    <div className="flex items-start gap-3">
-                      <CheckCircle className="text-emerald-600 shrink-0 mt-0.5" size={22} />
-                      <div>
-                        <p className="text-sm font-bold text-emerald-900">
-                          Información Vigente (Actualizada hace menos de 1 año)
-                        </p>
-                        <p className="text-xs text-emerald-700 mt-0.5">
-                          {mensajeAntiguedad} No es obligatorio actualizar la ficha; puede avanzar directamente o editar si algún dato cambió.
-                        </p>
-                      </div>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => setModalFaltantes(true)}
-                      className="flex items-center gap-1.5 text-xs font-bold text-emerald-800 bg-white border border-emerald-300 hover:bg-emerald-100 px-3.5 py-2 rounded-lg transition-colors shadow-sm ml-3 shrink-0"
-                    >
-                      <Edit3 size={14} /> Modificar antecedentes
-                    </button>
-                  </div>
-                ) : (
-                  <div className="p-4 bg-amber-50 border-2 border-amber-300 rounded-xl space-y-3 animate-in fade-in">
-                    <div className="flex items-start gap-3">
-                      <AlertTriangle className="text-amber-600 shrink-0 mt-0.5" size={24} />
-                      <div>
-                        <h4 className="text-sm font-black text-amber-900 uppercase tracking-wide">
-                          Actualización Obligatoria Requerida (+1 año)
-                        </h4>
-                        <p className="text-xs text-amber-800 mt-1 leading-relaxed">
-                          {mensajeAntiguedad} Por normativa institucional, <strong>cuando la información tiene más de 1 año sin actualizarse es mandatorio revisar y guardar nuevamente los antecedentes</strong> para asegurar la validez de los contactos de emergencia y residencia.
-                        </p>
-                      </div>
-                    </div>
-
-                    <div className="flex justify-end pt-1">
-                      <button
-                        type="button"
-                        onClick={() => setModalFaltantes(true)}
-                        className="flex items-center gap-2 px-5 py-2.5 bg-amber-600 hover:bg-amber-700 text-white rounded-lg font-bold text-sm shadow-md transition-all hover:scale-[1.01]"
-                      >
-                        <UserCheck size={18} />
-                        Actualizar y Validar Ficha Obligatoria
-                      </button>
-                    </div>
-                  </div>
-                )}
+            {sinResultados && !estudiante && (
+              <div className="flex flex-col gap-3 border border-blue-200 bg-blue-50 p-4 sm:flex-row sm:items-center sm:justify-between">
+                <p className="text-sm text-blue-900">¿El estudiante viene de fuera del SLEP Valparaíso? Puede registrarlo junto con su matrícula.</p>
+                <button type="button" onClick={registrarComoNuevo} className={CLASE_PRIMARIO}><UserPlus size={18} aria-hidden="true" /> Registrar como estudiante nuevo</button>
               </div>
             )}
-
-            <div className="flex justify-end pt-4 border-t border-gray-100">
-              <button 
-                type="button" 
-                onClick={irSiguientePaso}
-                disabled={!estudiante || !fichaConfirmada} 
-                className="flex items-center gap-2 px-6 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-lg font-bold transition-all disabled:opacity-50 disabled:cursor-not-allowed shadow-sm"
-              >
-                Siguiente Paso <ChevronRight size={18} />
+            {!estudiante && !sinResultados && (
+              <button type="button" onClick={registrarComoNuevo} className="text-sm font-semibold text-[#006BB9] underline hover:text-[#25306B]">
+                El estudiante no está en el RGM: registrarlo como estudiante nuevo
               </button>
+            )}
+
+            {tarjetaEstudiante}
+
+            <div className="flex justify-end border-t border-gray-100 pt-4">
+              <button type="button" onClick={irSiguientePaso} disabled={!estudiante} className={CLASE_PRIMARIO}>Continuar <ChevronRight size={18} aria-hidden="true" /></button>
             </div>
           </div>
         )}
 
-        {/* PASO 2: DATOS DE MATRÍCULA Y ESTABLECIMIENTO */}
+        {/* PASO 2: SITUACIÓN */}
         {pasoActual === 2 && (
-          <div className="bg-white p-6 rounded-xl shadow-sm border border-gray-200 animate-in fade-in slide-in-from-right-4 space-y-5">
-            <h3 className="font-semibold text-gray-700 mb-4 border-b pb-2">Paso 2: Datos Académicos y de Establecimiento</h3>
-            
+          <div className={CLASE_TARJETA}>
+            <h3 className="font-semibold text-gray-700 border-b pb-2">Paso 2: Situación del estudiante</h3>
+
+            {tarjetaEstudiante}
+
+            <div role="status" className={`flex items-start gap-3 border p-4 text-sm ${TONOS[situacion.banner.tono]}`}>
+              <Info size={20} className="mt-0.5 shrink-0" aria-hidden="true" />
+              <p className="font-medium">{situacion.banner.texto}</p>
+            </div>
+
+            {modoEstudianteNuevo && (
+              <label className="flex cursor-pointer items-start gap-3 border border-gray-200 bg-gray-50 p-3">
+                <input type="checkbox" checked={esMigrante} onChange={(e) => setEsMigrante(e.target.checked)} className="mt-1 h-4 w-4" />
+                <span>
+                  <span className="block text-sm font-bold text-gray-800">Estudiante migrante</span>
+                  <span className="block text-xs text-gray-500">Se solicitará la convalidación de estudios en lugar del certificado de promoción.</span>
+                </span>
+              </label>
+            )}
+
+            {situacion.situacion === 'renovacion' && (
+              <div className="space-y-3 border border-amber-300 bg-amber-50 p-4">
+                <p className="text-sm font-bold text-amber-900">Este estudiante tiene una renovación pendiente</p>
+                <p className="text-xs text-amber-800">No se crea una matrícula nueva: la renovación se completa y se firma desde «Confirmar renovación».</p>
+                <button type="button" onClick={irAConfirmarRenovacion} className={CLASE_PRIMARIO}>Ir a Confirmar renovación <ChevronRight size={18} aria-hidden="true" /></button>
+              </div>
+            )}
+
+            {situacion.situacion === 'duplicado' && (
+              <p className="text-xs text-gray-600">
+                Puede revisar la matrícula vigente en <button type="button" onClick={() => navigate('/matriculas')} className="font-semibold text-[#006BB9] underline">Admisión Escolar</button>.
+              </p>
+            )}
+
+            {estudiante && situacion.situacion !== 'renovacion' && (
+              estadoActualizacion === 'vigente' && fichaConfirmada ? (
+                <div className="flex items-center justify-between gap-3 border border-emerald-300 bg-emerald-50 p-4">
+                  <div className="flex items-start gap-3">
+                    <CheckCircle className="mt-0.5 shrink-0 text-emerald-600" size={22} aria-hidden="true" />
+                    <div>
+                      <p className="text-sm font-bold text-emerald-900">Ficha vigente (actualizada hace menos de 1 año)</p>
+                      <p className="mt-0.5 text-xs text-emerald-700">{mensajeAntiguedad} Puede continuar o modificar los antecedentes si algo cambió.</p>
+                    </div>
+                  </div>
+                  <button type="button" onClick={() => setModalFaltantes(true)} className={`${CLASE_SECUNDARIO} shrink-0`}><Edit3 size={14} aria-hidden="true" /> Modificar antecedentes</button>
+                </div>
+              ) : (
+                <div className="space-y-3 border-2 border-amber-300 bg-amber-50 p-4">
+                  <div className="flex items-start gap-3">
+                    <AlertTriangle className="mt-0.5 shrink-0 text-amber-600" size={24} aria-hidden="true" />
+                    <div>
+                      <h4 className="text-sm font-black uppercase tracking-wide text-amber-900">Actualización obligatoria de la ficha</h4>
+                      <p className="mt-1 text-xs leading-relaxed text-amber-800">
+                        {mensajeAntiguedad} Cuando la información tiene más de 1 año o está incompleta, <strong>es obligatorio revisar y guardar nuevamente los antecedentes</strong> antes de matricular.
+                      </p>
+                    </div>
+                  </div>
+                  <div className="flex justify-end">
+                    <button type="button" onClick={() => setModalFaltantes(true)} className={CLASE_PRIMARIO}><UserCheck size={18} aria-hidden="true" /> Actualizar y validar ficha</button>
+                  </div>
+                </div>
+              )
+            )}
+
+            <div className="flex justify-between border-t border-gray-100 pt-4">
+              <button type="button" onClick={irPasoAnterior} className={CLASE_SECUNDARIO}><ChevronLeft size={18} aria-hidden="true" /> Volver</button>
+              <button
+                type="button" onClick={irSiguientePaso}
+                disabled={situacion.situacion === 'renovacion' || (!!estudiante && !fichaConfirmada)}
+                className={CLASE_PRIMARIO}
+              >Continuar <ChevronRight size={18} aria-hidden="true" /></button>
+            </div>
+          </div>
+        )}
+
+        {/* PASO 3: DATOS Y CURSO */}
+        {pasoActual === 3 && (
+          <div className={CLASE_TARJETA}>
+            <h3 className="font-semibold text-gray-700 border-b pb-2">Paso 3: Datos y curso</h3>
+
+            {estudiante && (
+              <div className="sticky top-0 z-10 flex flex-wrap items-center justify-between gap-2 border border-gray-200 bg-slate-50 px-4 py-2 text-sm">
+                <span className="font-bold text-gray-900">{estudiante.nombres} {estudiante.apellidos}</span>
+                <span className="font-mono text-xs text-gray-600">{estudiante.run}</span>
+              </div>
+            )}
+
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">Establecimiento Educacional</label>
-              <select name="id_establecimiento" value={formulario.id_establecimiento} onChange={handleChange} required disabled={esPerfilColegio} className={`w-full border rounded-lg p-2 outline-none font-medium ${esPerfilColegio ? 'bg-gray-100 border-gray-300 text-gray-500' : 'bg-white border-gray-300 text-gray-800'}`}>
+              <label htmlFor="nm-establecimiento" className="mb-1 block text-sm font-medium text-gray-700">Establecimiento educacional</label>
+              <select id="nm-establecimiento" name="id_establecimiento" value={formulario.id_establecimiento} onChange={handleChange} required disabled={esPerfilColegio} className={`${CLASE_CAMPO} font-medium ${esPerfilColegio ? 'bg-gray-100 text-gray-500' : ''}`}>
                 {establecimientosDb.map((est) => (
-                  <option key={est.id_establecimiento} value={est.id_establecimiento}>
-                    {etiquetaColegio(est)}
-                  </option>
+                  <option key={est.id_establecimiento} value={est.id_establecimiento}>{etiquetaColegio(est)}</option>
                 ))}
               </select>
             </div>
 
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Colegio de Procedencia</label>
-                <input type="text" disabled value={colegioProcedencia || 'Esperando selección...'} className={`w-full border rounded-lg p-2 outline-none font-medium text-sm ${esTraslado ? 'bg-orange-50 border-orange-300 text-orange-800' : 'bg-gray-100 border-gray-300 text-gray-600'}`} />
+                <label className="mb-1 block text-sm font-medium text-gray-700">Colegio de procedencia</label>
+                <input type="text" disabled value={colegioProcedencia || '—'} className={`${CLASE_CAMPO} ${esTraslado ? 'border-orange-300 bg-orange-50 text-orange-800' : 'bg-gray-100 text-gray-600'}`} />
               </div>
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Año Escolar</label>
-                <input required type="number" name="anio_escolar" value={formulario.anio_escolar} onChange={handleChange} className="w-full border border-gray-300 rounded-lg p-2 outline-none" />
+                <label htmlFor="nm-anio" className="mb-1 block text-sm font-medium text-gray-700">Año escolar</label>
+                <input id="nm-anio" required type="number" name="anio_escolar" value={formulario.anio_escolar} onChange={handleChange} className={CLASE_CAMPO} />
               </div>
             </div>
 
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">Fecha de Matrícula</label>
-              <input required type="date" name="fecha_matricula" value={formulario.fecha_matricula} onChange={handleChange} className="w-full border border-gray-300 rounded-lg p-2 outline-none" />
+              <label htmlFor="nm-fecha" className="mb-1 block text-sm font-medium text-gray-700">Fecha de matrícula</label>
+              <input id="nm-fecha" required type="date" name="fecha_matricula" value={formulario.fecha_matricula} onChange={handleChange} className={CLASE_CAMPO} />
             </div>
 
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Plan de estudio</label>
-                <select name="cod_tipo_ensenanza" value={formulario.cod_tipo_ensenanza} onChange={handleChange} required className="w-full border border-gray-300 rounded-lg p-2 outline-none bg-white">
+                <label htmlFor="nm-plan" className="mb-1 block text-sm font-medium text-gray-700">Plan de estudio</label>
+                <select id="nm-plan" name="cod_tipo_ensenanza" value={formulario.cod_tipo_ensenanza} onChange={handleChange} required className={CLASE_CAMPO}>
                   {codigosDisponibles.length === 0 ? <option value="">No hay planes</option> : codigosDisponibles.map(item => <option key={item.codigo} value={item.codigo}>{etiquetaPlan(item.codigo, item.nombre)}</option>)}
                 </select>
               </div>
-              
               <div>
-                <div className="flex justify-between items-end mb-1">
-                  <label className="block text-sm font-medium text-gray-700">Curso (Sala)</label>
+                <div className="mb-1 flex items-end justify-between">
+                  <label htmlFor="nm-curso" className="block text-sm font-medium text-gray-700">Curso (sala)</label>
                   {formulario.cursoSeleccionado && (
-                    <span 
-                      className={`text-[10px] font-bold px-2 py-0.5 rounded-full shadow-sm ${
-                        limiteCupos - cuposOcupados <= 0 
-                          ? 'bg-red-100 text-red-700' 
-                          : 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-                      }`}
-                    >
-                      Disponibles: {Math.max(0, limiteCupos - cuposOcupados)} vacantes (Capacidad: {limiteCupos})
+                    <span className={`px-2 py-0.5 text-[10px] font-bold ${limiteCupos - cuposOcupados <= 0 ? 'bg-red-100 text-red-700' : 'border border-emerald-200 bg-emerald-50 text-emerald-700'}`}>
+                      Vacantes: {Math.max(0, limiteCupos - cuposOcupados)} (capacidad {limiteCupos})
                     </span>
                   )}
                 </div>
-                <select 
-                  name="cursoSeleccionado" 
-                  value={formulario.cursoSeleccionado} 
-                  onChange={(e) => seleccionarCurso(e.target.value)} 
-                  required 
-                  className={`w-full border rounded-lg p-2 outline-none font-bold ${
-                    cuposOcupados >= limiteCupos 
-                      ? 'border-red-300 text-red-800 bg-red-50' 
-                      : 'border-gray-300 text-blue-800 bg-white'
-                  }`}
+                <select
+                  id="nm-curso" name="cursoSeleccionado" value={formulario.cursoSeleccionado} onChange={(e) => seleccionarCurso(e.target.value)} required
+                  className={`${CLASE_CAMPO} font-bold ${cuposOcupados >= limiteCupos ? 'border-red-300 bg-red-50 text-red-800' : 'text-blue-800'}`}
                 >
-                  {cursosDisponibles.length === 0 ? (
-                    <option value="">Seleccione un plan</option>
-                  ) : (
-                    cursosDisponibles.map(curso => (
-                      <option key={curso} value={curso}>{curso}</option>
-                    ))
-                  )}
+                  {cursosDisponibles.length === 0 ? <option value="">Seleccione un plan</option> : cursosDisponibles.map(curso => <option key={curso} value={curso}>{curso}</option>)}
                 </select>
               </div>
             </div>
 
-            {/* Alertas de Transición */}
             {alertasTransicion.length > 0 && (
-              <div className="flex flex-col gap-2 mt-2">
+              <div className="flex flex-col gap-2">
                 {alertasTransicion.map((alerta, index) => (
-                  <div key={index} className={`p-3 rounded-lg border text-sm font-medium flex items-start gap-2 ${alerta.tipo === 'info' ? 'bg-blue-50 border-blue-200 text-blue-800' : alerta.tipo === 'alerta' ? 'bg-orange-50 border-orange-200 text-orange-800' : 'bg-red-50 border-red-200 text-red-800'}`}>
-                    <span>{alerta.tipo === 'info' ? '✅' : alerta.tipo === 'alerta' ? '⚠️' : '🚨'}</span>
+                  <div key={index} role={alerta.tipo === 'peligro' ? 'alert' : undefined} className={`flex items-start gap-2 border p-3 text-sm font-medium ${alerta.tipo === 'info' ? 'border-blue-200 bg-blue-50 text-blue-800' : alerta.tipo === 'alerta' ? 'border-orange-200 bg-orange-50 text-orange-800' : 'border-red-200 bg-red-50 text-red-800'}`}>
+                    <span aria-hidden="true">{alerta.tipo === 'info' ? '✅' : alerta.tipo === 'alerta' ? '⚠️' : '🚨'}</span>
                     <p>{alerta.texto}</p>
                   </div>
                 ))}
               </div>
             )}
 
-            <div className="border-t border-gray-200 pt-5 mt-5">
-              <h4 className="text-sm font-bold text-gray-700 mb-3 uppercase tracking-wider">Recepción de Documentos Obligatorios</h4>
-              <div className="space-y-3 bg-gray-50 p-4 rounded-lg border border-gray-200">
-                <label className="flex items-start gap-3 cursor-pointer group">
-                  <input type="checkbox" checked={checkCertNotas} onChange={(e) => setCheckCertNotas(e.target.checked)} className="mt-1 w-4 h-4 text-blue-600 rounded border-gray-300 focus:ring-blue-500 cursor-pointer" />
-                  <div>
-                    <p className="text-sm font-bold text-gray-800 group-hover:text-blue-700">Se presentó el Certificado de Promoción (Notas)</p>
-                    <p className="text-xs text-gray-500">Documento que acredita la aprobación o repitencia del último curso.</p>
-                  </div>
-                </label>
-                {idEstablecimientoPrevio !== String(formulario.id_establecimiento) && (
-                  <div className="space-y-2 pt-1 border-t border-gray-200">
-                    <label className="flex items-start gap-3 cursor-pointer group">
-                      <input type="checkbox" checked={checkCertRetiro} onChange={(e) => setCheckCertRetiro(e.target.checked)} className="mt-1 w-4 h-4 text-blue-600 rounded border-gray-300 focus:ring-blue-500 cursor-pointer" />
-                      <div>
-                        <p className="text-sm font-bold text-gray-800 group-hover:text-blue-700">Se presentó el Certificado de Retiro o Traslado</p>
-                        <p className="text-xs text-gray-500">Documento que acredita la desvinculación oficial del establecimiento de origen.</p>
-                      </div>
-                    </label>
-
-                    {checkCertRetiro && (
-                      <div className="ml-7 p-3 bg-purple-50 rounded-lg border border-purple-200 space-y-1.5 animate-in slide-in-from-top-1">
-                        <label className="block text-xs font-bold text-purple-900">
-                          📎 Adjuntar Certificado de Retiro o Traslado (PDF o Imagen - Opcional):
-                        </label>
-                        <SubirArchivo
-                          etiqueta="Certificado de retiro o traslado" accept=".pdf,.png,.jpg,.jpeg" maxBytes={MAX_FILE_SIZE_BYTES}
-                          ayuda="PDF, JPG o PNG. Máximo 5 MB."
-                          archivos={archivoTraslado ? [{ archivo: archivoTraslado }] : []}
-                          onAgregar={(a) => setArchivoTraslado(a[0])}
-                          onQuitar={() => setArchivoTraslado(null)} />
-                      </div>
-                    )}
-                  </div>
-                )}
-              </div>
-            </div>
-
-            {/* TIPO DE MATRÍCULA (Circular 0030) */}
-            <div className="border-t border-gray-200 pt-5 mt-5">
-              <h4 className="text-sm font-bold text-gray-700 mb-2 uppercase tracking-wider">Tipo de Matrícula</h4>
+            <div className="border-t border-gray-200 pt-4">
+              <h4 className="mb-2 text-sm font-bold uppercase tracking-wider text-gray-700">Tipo de matrícula</h4>
               <div className="flex flex-wrap gap-3">
                 {['Definitiva', 'Provisoria'].map(t => (
-                  <label key={t} className={`flex items-center gap-2 px-4 py-2 rounded-lg border cursor-pointer text-sm ${formulario.tipo_matricula === t ? 'bg-blue-50 border-blue-500 font-bold text-blue-900' : 'bg-white border-gray-300 text-gray-700'}`}>
+                  <label key={t} className={`flex cursor-pointer items-center gap-2 border px-4 py-2 text-sm ${formulario.tipo_matricula === t ? 'border-[#006BB9] bg-blue-50 font-bold text-blue-900' : 'border-gray-300 bg-white text-gray-700'}`}>
                     <input type="radio" name="tipo_matricula" value={t} checked={formulario.tipo_matricula === t} onChange={handleChange} />
                     {t}
                   </label>
                 ))}
               </div>
-              <p className="text-xs text-gray-500 mt-1">Provisoria: el/la estudiante tiene documentos pendientes (ej. certificado de estudios o convalidación).</p>
+              <p className="mt-1 text-xs text-gray-500">Provisoria: el estudiante tiene documentos pendientes (ej. certificado de estudios o convalidación).</p>
             </div>
 
-            {/* SECCIÓN EXCEDENTES */}
-            <div className="border-t border-gray-200 pt-5 mt-5">
-              <h4 className="text-sm font-bold text-gray-700 mb-3 uppercase tracking-wider">Condición de Matrícula (Cupos)</h4>
-              <div className={`p-4 rounded-lg border transition-colors ${formulario.es_excedente ? (cuposOcupados >= limiteCupos ? 'bg-red-50 border-red-200' : 'bg-orange-50 border-orange-200') : 'bg-gray-50 border-gray-200'}`}>
-                <label className="flex items-start gap-3 cursor-pointer group">
-                  <input 
-                    type="checkbox" name="es_excedente" checked={formulario.es_excedente} onChange={handleChange} disabled={cuposOcupados >= limiteCupos} 
-                    className={`mt-1 w-4 h-4 rounded cursor-pointer ${cuposOcupados >= limiteCupos ? 'text-red-600 border-red-300' : 'text-orange-600 border-gray-300'}`}
-                  />
-                  <div>
-                    <p className={`text-sm font-bold ${cuposOcupados >= limiteCupos ? 'text-red-900' : 'text-gray-800'}`}>Matricular como Estudiante Excedente (Sobrecupo Autorizado)</p>
-                  </div>
+            {/* Avanzado: sobrecupo. Se abre solo cuando el curso no tiene vacantes. */}
+            <details open={formulario.es_excedente} className="border-t border-gray-200 pt-4">
+              <summary className="cursor-pointer text-sm font-bold uppercase tracking-wider text-gray-700">Condición de matrícula (cupos)</summary>
+              <div className={`mt-3 border p-4 ${formulario.es_excedente ? (cuposOcupados >= limiteCupos ? 'border-red-200 bg-red-50' : 'border-orange-200 bg-orange-50') : 'border-gray-200 bg-gray-50'}`}>
+                <label className="flex cursor-pointer items-start gap-3">
+                  <input type="checkbox" name="es_excedente" checked={formulario.es_excedente} onChange={handleChange} disabled={cuposOcupados >= limiteCupos} className="mt-1 h-4 w-4" />
+                  <span className={`text-sm font-bold ${cuposOcupados >= limiteCupos ? 'text-red-900' : 'text-gray-800'}`}>Matricular como estudiante excedente (sobrecupo autorizado)</span>
                 </label>
                 {formulario.es_excedente && (
-                  <div className="mt-4 pt-4 border-t border-orange-200 animate-in slide-in-from-top-2 space-y-4">
+                  <div className="mt-4 space-y-4 border-t border-orange-200 pt-4">
                     <div>
-                      <label className="block text-xs font-bold text-orange-800 mb-1">Tipo de Resolución <span className="text-red-500">*</span></label>
-                      <select required={formulario.es_excedente} name="res_tipo" value={formulario.res_tipo} onChange={handleChange} className="w-full border border-orange-300 rounded-lg p-2 text-sm outline-none focus:ring-2 focus:ring-orange-500 bg-white">
+                      <label htmlFor="nm-res-tipo" className="mb-1 block text-xs font-bold text-orange-800">Tipo de resolución <span className="text-red-500">*</span></label>
+                      <select id="nm-res-tipo" required name="res_tipo" value={formulario.res_tipo} onChange={handleChange} className={CLASE_CAMPO}>
                         <option value="">Seleccione el tipo...</option>
                         <option value="Administrativa">Resolución Administrativa</option>
                         <option value="Judicial">Resolución Judicial</option>
                       </select>
                     </div>
                     {formulario.res_tipo && (
-                      <div className="bg-white p-4 rounded-lg border border-orange-200 shadow-sm grid grid-cols-1 sm:grid-cols-2 gap-4">
+                      <div className="grid grid-cols-1 gap-4 border border-orange-200 bg-white p-4 sm:grid-cols-2">
                         <div className="sm:col-span-2">
-                          <label className="block text-xs font-bold text-gray-700 mb-1">Causa / Materia <span className="text-red-500">*</span></label>
-                          <input required type="text" name="res_causa" value={formulario.res_causa} onChange={handleChange} placeholder="Ej: Vulneración de derechos..." className="w-full border rounded p-2 text-sm outline-none bg-gray-50 focus:bg-white" />
+                          <label htmlFor="nm-res-causa" className="mb-1 block text-xs font-bold text-gray-700">Causa / materia <span className="text-red-500">*</span></label>
+                          <input id="nm-res-causa" required type="text" name="res_causa" value={formulario.res_causa} onChange={handleChange} placeholder="Ej: Vulneración de derechos..." className={CLASE_CAMPO} />
                         </div>
                         <div>
-                          <label className="block text-xs font-bold text-gray-700 mb-1">N° de Resolución <span className="text-red-500">*</span></label>
-                          <input required type="text" name="res_numero" value={formulario.res_numero} onChange={handleChange} className="w-full border rounded p-2 text-sm outline-none bg-gray-50 focus:bg-white" />
+                          <label htmlFor="nm-res-num" className="mb-1 block text-xs font-bold text-gray-700">N° de resolución <span className="text-red-500">*</span></label>
+                          <input id="nm-res-num" required type="text" name="res_numero" value={formulario.res_numero} onChange={handleChange} className={CLASE_CAMPO} />
                         </div>
                         <div>
-                          <label className="block text-xs font-bold text-gray-700 mb-1">Año <span className="text-red-500">*</span></label>
-                          <input required type="number" name="res_anio" value={formulario.res_anio} onChange={handleChange} className="w-full border rounded p-2 text-sm outline-none bg-gray-50 focus:bg-white" />
+                          <label htmlFor="nm-res-anio" className="mb-1 block text-xs font-bold text-gray-700">Año <span className="text-red-500">*</span></label>
+                          <input id="nm-res-anio" required type="number" name="res_anio" value={formulario.res_anio} onChange={handleChange} className={CLASE_CAMPO} />
                         </div>
                         <div>
-                          <label className="block text-xs font-bold text-gray-700 mb-1">Tribunal / Entidad <span className="text-red-500">*</span></label>
-                          <input required type="text" name="res_tribunal" value={formulario.res_tribunal} onChange={handleChange} className="w-full border rounded p-2 text-sm outline-none bg-gray-50 focus:bg-white" />
+                          <label htmlFor="nm-res-trib" className="mb-1 block text-xs font-bold text-gray-700">Tribunal / entidad <span className="text-red-500">*</span></label>
+                          <input id="nm-res-trib" required type="text" name="res_tribunal" value={formulario.res_tribunal} onChange={handleChange} className={CLASE_CAMPO} />
                         </div>
                         <div>
-                          <label className="block text-xs font-bold text-gray-700 mb-1">Fecha de Emisión <span className="text-red-500">*</span></label>
-                          <input required type="date" name="fecha_resolucion_excedente" value={formulario.fecha_resolucion_excedente} onChange={handleChange} className="w-full border rounded p-2 text-sm outline-none bg-gray-50 focus:bg-white" />
+                          <label htmlFor="nm-res-fecha" className="mb-1 block text-xs font-bold text-gray-700">Fecha de emisión <span className="text-red-500">*</span></label>
+                          <input id="nm-res-fecha" required type="date" name="fecha_resolucion_excedente" value={formulario.fecha_resolucion_excedente} onChange={handleChange} className={CLASE_CAMPO} />
                         </div>
-                        <div className="sm:col-span-2 border-t border-dashed border-orange-200 pt-3 mt-1">
-                          <label className="block text-xs font-bold text-gray-700 mb-2">Adjuntar Documento Digital (PDF) <span className="text-red-500">*</span></label>
-                          <SubirArchivo
-                            etiqueta="Resolución de sobrecupo" accept=".pdf" maxBytes={MAX_FILE_SIZE_BYTES}
-                            ayuda="Formato PDF. Máximo 5 MB."
-                            archivos={archivoResolucion ? [{ archivo: archivoResolucion }] : []}
-                            onAgregar={(a) => setArchivoResolucion(a[0])}
-                            onQuitar={() => setArchivoResolucion(null)} />
-                        </div>
+                        <p className="text-xs text-gray-500 sm:col-span-2">El PDF de la resolución se adjunta en el paso «Respaldos» (obligatorio para el sobrecupo).</p>
                       </div>
                     )}
                   </div>
                 )}
               </div>
-            </div>
+            </details>
 
-            <div className="flex justify-between pt-4 border-t border-gray-100">
-              <button type="button" onClick={irPasoAnterior} className="flex items-center gap-2 px-6 py-2 text-gray-600 bg-gray-100 hover:bg-gray-200 rounded-lg font-bold transition-colors">
-                <ChevronLeft size={18} /> Volver
-              </button>
-              <button 
-                type="button" 
-                onClick={irSiguientePaso}
-                disabled={!checkCertNotas || (idEstablecimientoPrevio !== String(formulario.id_establecimiento) && !checkCertRetiro) || (formulario.es_excedente && !archivoResolucion) || alertasTransicion.some(a => a.tipo === 'peligro')} 
-                className="flex items-center gap-2 px-6 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg font-bold transition-colors disabled:opacity-50"
-              >
-                Siguiente Paso <ChevronRight size={18} />
-              </button>
+            <div className="flex justify-between border-t border-gray-100 pt-4">
+              <button type="button" onClick={irPasoAnterior} className={CLASE_SECUNDARIO}><ChevronLeft size={18} aria-hidden="true" /> Volver</button>
+              <button type="button" onClick={irSiguientePaso} disabled={hayPeligro || !formulario.cursoSeleccionado} className={CLASE_PRIMARIO}>Continuar <ChevronRight size={18} aria-hidden="true" /></button>
             </div>
           </div>
         )}
 
-        {/* PASO 3: AUTORIZACIONES Y MÉTODO DE FIRMA */}
-        {pasoActual === 3 && (
-          <div className="bg-white p-6 rounded-xl shadow-sm border border-gray-200 animate-in fade-in slide-in-from-right-4 space-y-6">
-            <h3 className="font-semibold text-gray-700 mb-2 border-b pb-2">Paso 3: Envío y Firma de Documentos</h3>
-            <p className="text-sm text-gray-500 mb-6">La religión, el acta de compromiso y las autorizaciones institucionales las decide y marca directamente el apoderado. Usted solo define cómo se le harán llegar los documentos para su firma.</p>
+        {/* PASO 4: RESPALDOS */}
+        {pasoActual === 4 && (
+          <div className={CLASE_TARJETA}>
+            <h3 className="font-semibold text-gray-700 border-b pb-2">Paso 4: Respaldos</h3>
+            <p className="text-sm text-gray-600">Adjunte los documentos que tenga a la mano. Si falta alguno, la matrícula se registra igual y queda pendiente en «Respaldos».</p>
 
-            <div className="bg-blue-50 border border-blue-200 p-4 rounded-lg flex items-start gap-3">
-              <AlertCircle className="text-blue-600 mt-0.5 shrink-0" size={20} />
-              <div>
-                <p className="text-sm font-bold text-blue-900">Religión y autorizaciones: las responde el apoderado</p>
-                <p className="text-xs text-blue-700 mt-1">
-                  La opción de religión (Decreto N°924/1983), el acta de compromiso, la autorización de entrevistas y la autorización de uso de imágenes ya no se marcan aquí.
-                  Si el envío es <span className="font-bold">Digital</span>, el apoderado las responderá en el enlace de firma con Clave Única.
-                  Si es <span className="font-bold">Manual (Papel)</span>, los documentos impresos incluirán esos casilleros en blanco para que el apoderado los marque y firme a mano en el establecimiento.
-                </p>
+            {necesitaTraslado && (
+              <div className="space-y-2 border border-gray-200 p-4">
+                <h4 className="text-sm font-bold text-gray-800">Certificado de traslado {situacion.situacion === 'traslado' ? '(recomendado)' : '(opcional)'}</h4>
+                <p className="text-xs text-gray-500">Acredita la salida del establecimiento de origen.</p>
+                <label className="flex cursor-pointer items-center gap-2 text-xs text-gray-700">
+                  <input type="checkbox" checked={checkCertRetiro} onChange={(e) => setCheckCertRetiro(e.target.checked)} className="h-4 w-4" />
+                  Se presentó el certificado de retiro o traslado
+                </label>
+                <SubirArchivo
+                  etiqueta="Certificado de traslado" accept={TIPOS_ARCHIVO} maxBytes={MAX_FILE_SIZE_BYTES} ayuda="PDF, JPG o PNG. Máximo 5 MB."
+                  archivos={archivoTraslado ? [{ archivo: archivoTraslado }] : []}
+                  onAgregar={(a) => setArchivoTraslado(a[0])} onQuitar={() => setArchivoTraslado(null)}
+                />
               </div>
+            )}
+
+            <div className="space-y-2 border border-gray-200 p-4">
+              <h4 className="text-sm font-bold text-gray-800">{etiquetaPromocion} {situacion.situacion === 'nuevo' ? '(recomendado)' : '(opcional)'}</h4>
+              <p className="text-xs text-gray-500">
+                {modoEstudianteNuevo && esMigrante
+                  ? 'Reconocimiento de estudios cursados en el extranjero.'
+                  : 'Acredita la aprobación o repitencia del último curso.'} Si falta, quedará pendiente en Respaldos.
+              </p>
+              <label className="flex cursor-pointer items-center gap-2 text-xs text-gray-700">
+                <input type="checkbox" checked={checkCertNotas} onChange={(e) => setCheckCertNotas(e.target.checked)} className="h-4 w-4" />
+                Se presentó el documento
+              </label>
+              <SubirArchivo
+                etiqueta={etiquetaPromocion} accept={TIPOS_ARCHIVO} maxBytes={MAX_FILE_SIZE_BYTES} ayuda="PDF, JPG o PNG. Máximo 5 MB."
+                archivos={archivoPromocion ? [{ archivo: archivoPromocion }] : []}
+                onAgregar={(a) => setArchivoPromocion(a[0])} onQuitar={() => setArchivoPromocion(null)}
+              />
             </div>
 
-            <div className="mt-6 border-t border-gray-200 pt-6">
-              <h4 className="font-bold text-gray-800 mb-3">Método de Firma de Documentos</h4>
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                
-                <label className={`relative flex flex-col p-4 cursor-pointer rounded-xl border-2 transition-all ${formulario.metodo_firma === 'Digital' ? 'border-blue-600 bg-blue-50/50' : 'border-gray-200 bg-white hover:border-blue-300'}`}>
-                  <div className="flex items-center justify-between mb-2">
-                    <span className="font-bold text-blue-900 flex items-center gap-2">
-                      📧 Envío Digital (Clave Única)
-                    </span>
-                    <input type="radio" name="metodo_firma" value="Digital" checked={formulario.metodo_firma === 'Digital'} onChange={handleChange} className="w-5 h-5 text-blue-600" />
-                  </div>
-                  <p className="text-xs text-gray-600 leading-relaxed">
-                    Se enviará un enlace al correo del apoderado para que valide los 5 documentos usando su Clave Única del Estado. <span className="font-bold text-emerald-600">Recomendado.</span>
-                  </p>
-                </label>
-
-                <label className={`relative flex flex-col p-4 cursor-pointer rounded-xl border-2 transition-all ${formulario.metodo_firma === 'Manual' ? 'border-orange-500 bg-orange-50/50' : 'border-gray-200 bg-white hover:border-orange-300'}`}>
-                  <div className="flex items-center justify-between mb-2">
-                    <span className="font-bold text-orange-900 flex items-center gap-2">
-                      🖨️ Firma Presencial (Papel)
-                    </span>
-                    <input type="radio" name="metodo_firma" value="Manual" checked={formulario.metodo_firma === 'Manual'} onChange={handleChange} className="w-5 h-5 text-orange-500" />
-                  </div>
-                  <p className="text-xs text-gray-600 leading-relaxed">
-                    Se generará un único archivo PDF con los 5 documentos para que los imprima y el apoderado firme manualmente en el establecimiento.
-                  </p>
-                </label>
-
+            {formulario.es_excedente && (
+              <div className="space-y-2 border border-orange-200 bg-orange-50 p-4">
+                <h4 className="text-sm font-bold text-orange-900">Resolución de sobrecupo (obligatoria) <span className="text-red-600">*</span></h4>
+                <SubirArchivo
+                  etiqueta="Resolución de sobrecupo" accept=".pdf" maxBytes={MAX_FILE_SIZE_BYTES} ayuda="Formato PDF. Máximo 5 MB."
+                  archivos={archivoResolucion ? [{ archivo: archivoResolucion }] : []}
+                  onAgregar={(a) => setArchivoResolucion(a[0])} onQuitar={() => setArchivoResolucion(null)}
+                />
               </div>
-            </div>
+            )}
 
-            <div className="flex justify-between pt-6 border-t border-gray-100">
-              <button type="button" onClick={irPasoAnterior} className="flex items-center gap-2 px-6 py-2 text-gray-600 bg-gray-100 hover:bg-gray-200 rounded-lg font-bold transition-colors">
-                <ChevronLeft size={18} /> Volver
-              </button>
-
-              <button
-                type="submit"
-                disabled={cargando}
-                className="flex items-center gap-2 px-8 py-2.5 bg-blue-700 hover:bg-blue-800 text-white rounded-lg font-black tracking-wide transition-all shadow-md hover:shadow-lg disabled:opacity-50"
-              >
-                {cargando
-                  ? 'Procesando...'
-                  : (formulario.metodo_firma === 'Digital' ? 'Registrar y Enviar a Firma' : 'Generar Documentos para Firma')}
-              </button>
+            <div className="flex justify-between border-t border-gray-100 pt-4">
+              <button type="button" onClick={irPasoAnterior} className={CLASE_SECUNDARIO}><ChevronLeft size={18} aria-hidden="true" /> Volver</button>
+              <button type="button" onClick={irSiguientePaso} disabled={formulario.es_excedente && !archivoResolucion} className={CLASE_PRIMARIO}>Continuar <ChevronRight size={18} aria-hidden="true" /></button>
             </div>
           </div>
         )}
 
+        {/* PASO 5: CONFIRMAR */}
+        {pasoActual === 5 && (
+          <div className={CLASE_TARJETA}>
+            <h3 className="font-semibold text-gray-700 border-b pb-2">Paso 5: Confirmar y enviar a firma</h3>
+
+            <dl className="grid grid-cols-1 gap-x-6 gap-y-2 border border-gray-200 bg-slate-50 p-4 text-sm sm:grid-cols-2">
+              <div><dt className="text-xs text-gray-500">Estudiante</dt><dd className="font-bold text-gray-900">{estudiante?.nombres} {estudiante?.apellidos}</dd></div>
+              <div><dt className="text-xs text-gray-500">RUN / IPE</dt><dd className="font-mono">{estudiante?.run}</dd></div>
+              <div><dt className="text-xs text-gray-500">Establecimiento</dt><dd>{colegioDestino ? etiquetaColegio(colegioDestino) : '—'}</dd></div>
+              <div><dt className="text-xs text-gray-500">Curso y año</dt><dd>{formulario.cursoSeleccionado || '—'} · {formulario.anio_escolar}</dd></div>
+              <div className="sm:col-span-2"><dt className="text-xs text-gray-500">Situación</dt><dd>{situacion.banner.texto}</dd></div>
+              <div className="sm:col-span-2">
+                <dt className="text-xs text-gray-500">Documentos adjuntos</dt>
+                <dd>{[archivoTraslado && 'Certificado de traslado', archivoPromocion && etiquetaPromocion, formulario.es_excedente && archivoResolucion && 'Resolución de sobrecupo'].filter(Boolean).join(', ') || 'Ninguno (quedarán pendientes en Respaldos)'}</dd>
+              </div>
+            </dl>
+
+            <div className="flex items-start gap-3 border border-blue-200 bg-blue-50 p-4">
+              <AlertCircle className="mt-0.5 shrink-0 text-blue-600" size={20} aria-hidden="true" />
+              <p className="text-xs text-blue-800">
+                La religión, el acta de compromiso y las autorizaciones las responde el apoderado. Si el envío es <strong>Digital</strong>, las completa en el enlace de firma con Clave Única;
+                si es <strong>Manual (papel)</strong>, los documentos impresos incluyen esos casilleros en blanco.
+              </p>
+            </div>
+
+            <fieldset>
+              <legend className="mb-3 font-bold text-gray-800">Método de firma de documentos</legend>
+              <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                <label className={`flex cursor-pointer flex-col border-2 p-4 transition-all ${formulario.metodo_firma === 'Digital' ? 'border-[#006BB9] bg-blue-50/50' : 'border-gray-200 bg-white hover:border-blue-300'}`}>
+                  <span className="mb-2 flex items-center justify-between">
+                    <span className="flex items-center gap-2 font-bold text-blue-900"><Mail size={18} aria-hidden="true" /> Envío digital (Clave Única)</span>
+                    <input type="radio" name="metodo_firma" value="Digital" checked={formulario.metodo_firma === 'Digital'} onChange={handleChange} className="h-5 w-5" />
+                  </span>
+                  <span className="text-xs leading-relaxed text-gray-600">El apoderado firma con su Clave Única, desde su celular, escaneando un código QR. <strong className="text-emerald-600">Recomendado.</strong></span>
+                </label>
+                <label className={`flex cursor-pointer flex-col border-2 p-4 transition-all ${formulario.metodo_firma === 'Manual' ? 'border-orange-500 bg-orange-50/50' : 'border-gray-200 bg-white hover:border-orange-300'}`}>
+                  <span className="mb-2 flex items-center justify-between">
+                    <span className="font-bold text-orange-900">Firma presencial (papel)</span>
+                    <input type="radio" name="metodo_firma" value="Manual" checked={formulario.metodo_firma === 'Manual'} onChange={handleChange} className="h-5 w-5" />
+                  </span>
+                  <span className="text-xs leading-relaxed text-gray-600">Se genera un PDF con los documentos para imprimir y firmar en el establecimiento.</span>
+                </label>
+              </div>
+            </fieldset>
+
+            {subidas.length > 0 && (
+              <ul className="space-y-2" aria-live="polite">
+                {subidas.map(s => (
+                  <li key={s.clave} className="border border-gray-200 px-3 py-2 text-sm">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-semibold text-gray-800">{s.etiqueta}</span>
+                      <span className={`text-xs font-semibold ${s.estado === 'error' ? 'text-red-700' : s.estado === 'completado' ? 'text-green-700' : 'text-gray-500'}`}>
+                        {s.estado === 'subiendo' ? `Subiendo ${s.progreso}%` : s.estado === 'completado' ? 'Completado' : s.estado === 'error' ? (s.mensaje || 'Error al subir') : 'En cola'}
+                      </span>
+                      {s.estado === 'error' && <button type="button" onClick={() => reintentarSubida(s.clave)} className="text-xs font-semibold text-[#006BB9] underline">Reintentar</button>}
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            )}
+
+            {error && <div role="alert" className="border border-red-200 bg-red-50 p-3 text-sm text-red-700">{error}</div>}
+
+            <div className="flex justify-between border-t border-gray-100 pt-4">
+              <button type="button" onClick={irPasoAnterior} disabled={cargando || !!idMatriculaCreada} className={CLASE_SECUNDARIO}><ChevronLeft size={18} aria-hidden="true" /> Volver</button>
+              <button type="submit" disabled={cargando} className={CLASE_PRIMARIO}>
+                {cargando ? 'Procesando...' : idMatriculaCreada ? 'Reintentar subida de documentos' : (formulario.metodo_firma === 'Digital' ? 'Registrar y enviar a firma' : 'Generar documentos para firma')}
+              </button>
+            </div>
+          </div>
+        )}
       </form>
+      )}
 
-      {/* MODAL DE ACTUALIZACIÓN DE DATOS */}
       <ModalFaltantes
         isOpen={modalFaltantes}
         onClose={() => setModalFaltantes(false)}
@@ -674,7 +590,6 @@ export default function NuevaMatricula() {
         copiarDomicilio={copiarDomicilio}
       />
 
-      {/* MODAL ÉXITO */}
       <ModalExito
         isOpen={matriculaExitosa}
         metodoFirma={formulario.metodo_firma}
@@ -682,14 +597,11 @@ export default function NuevaMatricula() {
         onVolver={() => navigate('/matriculas')}
         rutAlumno={estudiante?.run || estudiante?.run_ipe}
         anioEscolar={formulario.anio_escolar}
+        documentosPendientes={pendientes}
+        onReintentarDocumento={(clave) => reintentarSubida(clave as 'resolucion' | 'traslado' | 'promocion')}
       />
 
-      {/* MODAL ADVERTENCIA DE SALIDA */}
-      <ModalSalida
-        isOpen={modalSalidaAbierto}
-        onCancelar={cancelarSalida}
-        onConfirmar={confirmarSalida}
-      />
+      <ModalSalida isOpen={modalSalidaAbierto} onCancelar={cancelarSalida} onConfirmar={confirmarSalida} />
 
     </div>
   );

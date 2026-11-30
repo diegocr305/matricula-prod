@@ -7,12 +7,14 @@ import MenuAcciones from '../../components/MenuAcciones';
 import { badgeEstadoSimple } from '../matriculas/utils/estadoBadge';
 import { MAX_FILE_SIZE_BYTES } from '../../utils/fileValidation';
 import React from 'react';
+import { Link, useNavigate } from 'react-router-dom';
 import { 
   Search, User, UserCheck, Clock, ArrowLeft, ChevronRight, ChevronLeft, 
   UserPlus, Edit2, Save, X, CheckCircle, HeartPulse, ShieldAlert, Activity, 
   Stethoscope, Check, FileText, Globe, Building2, ChevronDown, ChevronUp, Calendar, Info 
 } from 'lucide-react';
 import { useEstudiantes } from './hooks/useEstudiantes'; 
+import { formatearRUT } from './hooks/useCrearEstudiante';
 import { API_BASE_URL } from '../../config/api';
 import ModalDetalleMotivo from '../matriculas/components/ModalDetalleMotivo';
 import SelectParentesco from '../../components/SelectParentesco';
@@ -34,12 +36,6 @@ export default function Estudiantes() {
     busquedaGlobal, setBusquedaGlobal,
     // Paginación
     page, setPage, totalPages, total,
-    // Wizard Nuevo Estudiante
-    vistaCrearEstudiante, setVistaCrearEstudiante,
-    pasoCrear, irSiguientePasoCrear, irPasoAnteriorCrear, iniciarCrearEstudiante,
-    estudianteCreadoExito, rutRecienCreado, cerrarModalExito, irAMatricular, navegandoAMatricular,
-    nuevoEstudiante, setNuevoEstudiante, formatearRUT, handleCrearEstudiante,
-    creando, buscarSugerencias, buscandoMapa, sugerenciasMapa, seleccionarDireccion, archivoTutor, setArchivoTutor,
     
     filtroAnio, setFiltroAnio,
     filtroCodigo, setFiltroCodigo,
@@ -48,8 +44,10 @@ export default function Estudiantes() {
     buscarApoderadoPorRut, buscandoApoderado, avisoApoderado
   } = useEstudiantes();
 
-  const esIpeEstudiante = nuevoEstudiante.run.replace(/[^0-9kK]/g, '').length >= 10;
-  const esIpaApoderado = nuevoEstudiante.run_apoderado.replace(/[^0-9kK]/g, '').length >= 10;
+  const navigate = useNavigate();
+  // ¿Ya tiene matrícula activa este año en el establecimiento seleccionado? Entonces se ofrece 'Ver matrícula' en vez de 'Matricular'.
+  const matriculaActivaAqui = !!colegioSeleccionado && (datosEstudiante?.historial || []).some((h: any) =>
+    h.estado === 'Activa' && String(h.id_establecimiento) === String(colegioSeleccionado) && Number(h.anio) === new Date().getFullYear());
 
   // Estado para el historial RGM colapsable y detalles individuales por matrícula
   const [historialExpandido, setHistorialExpandido] = React.useState(false);
@@ -71,60 +69,74 @@ export default function Estudiantes() {
   return (
     <div className="space-y-6 max-w-6xl mx-auto relative pb-10">
       
-      {/* =======================================================================
-          CABECERA GLOBAL DINÁMICA
-          ======================================================================= */}
-      <div className="flex items-center justify-between">
+      {/* CABECERA */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-4">
-          {(datosEstudiante || vistaCrearEstudiante) && (
+          {datosEstudiante && (
             <button 
               onClick={() => { 
                 setDatosEstudiante(null); 
                 setModoEdicion(false); 
-                setVistaCrearEstudiante(false); 
               }} 
+              aria-label="Volver al directorio"
               className="p-2 bg-gray-100 hover:bg-gray-200 text-gray-600 rounded-lg transition-colors"
             >
               <ArrowLeft size={20} />
             </button>
           )}
           <h1 className="text-2xl font-bold text-gray-800">
-            {vistaCrearEstudiante 
-              ? 'Ingreso de Nuevo Estudiante' 
-              : datosEstudiante 
+            {datosEstudiante 
               ? (modoEdicion ? 'Editando Ficha Completa del Estudiante' : 'Ficha del Estudiante') 
               : 'Directorio de Estudiantes'}
           </h1>
         </div>
         
-        {vistaCrearEstudiante ? (
-          <div className="hidden sm:flex items-center gap-2 text-sm font-bold">
-            <span className={`px-3 py-1 rounded-full ${pasoCrear >= 1 ? 'bg-blue-600 text-white' : 'bg-gray-200 text-gray-500'}`}>1. Estudiante</span>
-            <div className={`w-8 h-1 ${pasoCrear >= 2 ? 'bg-blue-600' : 'bg-gray-200'}`}></div>
-            <span className={`px-3 py-1 rounded-full ${pasoCrear >= 2 ? 'bg-blue-600 text-white' : 'bg-gray-200 text-gray-500'}`}>2. Apoderados</span>
-            <div className={`w-8 h-1 ${pasoCrear >= 3 ? 'bg-blue-600' : 'bg-gray-200'}`}></div>
-            <span className={`px-3 py-1 rounded-full ${pasoCrear >= 3 ? 'bg-blue-600 text-white' : 'bg-gray-200 text-gray-500'}`}>3. Ficha Médica</span>
-          </div>
-        ) : !datosEstudiante ? (
+        {!datosEstudiante ? (
           <div className="flex gap-3">
             {puedeEditar && (
-              <button 
-                onClick={iniciarCrearEstudiante} 
-                className="flex items-center gap-2 bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg font-bold transition-colors shadow-sm"
-              >
-                <UserPlus size={20} /> Nuevo Estudiante
-              </button>
+              colegioSeleccionado ? (
+                <Link
+                  to="/matriculas/nueva"
+                  className="inline-flex items-center gap-1.5 h-9 px-4 rounded-md bg-[#006BB9] hover:bg-[#25306B] text-white text-sm font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#006BB9] focus-visible:ring-offset-2"
+                >
+                  <UserPlus size={16} aria-hidden="true" /> Matricular estudiante
+                </Link>
+              ) : (
+                <span
+                  aria-disabled="true" title="Seleccione un establecimiento"
+                  className="inline-flex items-center gap-1.5 h-9 px-4 rounded-md bg-gray-200 text-gray-500 text-sm font-semibold cursor-not-allowed"
+                >
+                  <UserPlus size={16} aria-hidden="true" /> Matricular estudiante
+                </span>
+              )
             )}
           </div>
         ) : (
           !modoEdicion ? (
             puedeEditar && (
-              <button 
-                onClick={() => setModoEdicion(true)} 
-                className="flex items-center gap-2 bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg font-bold transition-colors shadow-sm"
-              >
-                <Edit2 size={18} /> Editar Ficha Completa
-              </button>
+              <div className="flex flex-wrap gap-2">
+                {matriculaActivaAqui ? (
+                  <Link
+                    to="/matriculas"
+                    className="inline-flex items-center gap-2 border border-[#006BB9] text-[#006BB9] hover:bg-blue-50 px-4 py-2 rounded-lg font-bold transition-colors"
+                  >
+                    <FileText size={18} aria-hidden="true" /> Ver matrícula
+                  </Link>
+                ) : (
+                  <button
+                    onClick={() => navigate('/matriculas/nueva', { state: { rutPreseleccionado: datosEstudiante.personal?.run, pasoInicial: 3 } })}
+                    className="inline-flex items-center gap-2 bg-[#006BB9] hover:bg-[#25306B] text-white px-4 py-2 rounded-lg font-bold transition-colors shadow-sm"
+                  >
+                    <UserPlus size={18} aria-hidden="true" /> Matricular
+                  </button>
+                )}
+                <button 
+                  onClick={() => setModoEdicion(true)} 
+                  className="flex items-center gap-2 bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg font-bold transition-colors shadow-sm"
+                >
+                  <Edit2 size={18} /> Editar Ficha Completa
+                </button>
+              </div>
             )
           ) : (
             <div className="flex gap-2">
@@ -145,463 +157,10 @@ export default function Estudiantes() {
           )
         )}
       </div>
-
-      {/* =======================================================================
-          VISTA: ASISTENTE INTEGRAL DE CREACIÓN
-          ======================================================================= */}
-      {vistaCrearEstudiante && (
-        estudianteCreadoExito ? (
-          <div className="bg-white p-10 rounded-2xl shadow-sm border border-gray-200 text-center max-w-xl mx-auto animate-in zoom-in-95 duration-200">
-            <div className="w-20 h-20 bg-green-100 text-green-600 rounded-full flex items-center justify-center mx-auto mb-4">
-              <CheckCircle size={44} />
-            </div>
-            <h3 className="text-2xl font-black text-gray-900 mb-2">¡Estudiante Registrado con Éxito!</h3>
-            <p className="text-gray-600 text-sm mb-6 leading-relaxed">
-              El estudiante quedó registrado en la base de datos central bajo el identificador <strong className="font-mono bg-gray-100 px-2 py-0.5 rounded text-blue-800">{rutRecienCreado}</strong>, junto a sus apoderados y su ficha médica completa.
-            </p>
-
-            {/* Banner de carga visible al presionar "Matricular Ahora" */}
-            {navegandoAMatricular && (
-              <div className="mb-4 px-4 py-3 bg-blue-50 border border-blue-200 rounded-xl flex items-center justify-center gap-3 text-blue-800 text-sm font-semibold">
-                <svg className="animate-spin h-5 w-5 text-blue-600 shrink-0" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
-                  <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"/>
-                  <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"/>
-                </svg>
-                Cargando datos del estudiante, por favor espere...
-              </div>
-            )}
-
-            <div className="flex justify-center gap-4">
-              <button 
-                onClick={cerrarModalExito}
-                disabled={navegandoAMatricular}
-                className="px-6 py-2.5 text-gray-700 bg-gray-100 hover:bg-gray-200 disabled:opacity-40 disabled:cursor-not-allowed rounded-xl font-bold transition-colors"
-              >
-                Volver al Directorio
-              </button>
-              <button 
-                onClick={irAMatricular}
-                disabled={navegandoAMatricular}
-                className="px-6 py-2.5 bg-blue-600 hover:bg-blue-700 disabled:bg-blue-400 disabled:cursor-not-allowed text-white rounded-xl font-bold transition-colors flex items-center gap-2 shadow-md"
-              >
-                {navegandoAMatricular ? (
-                  <>
-                    <svg className="animate-spin h-4 w-4" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
-                      <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"/>
-                      <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"/>
-                    </svg>
-                    Cargando...
-                  </>
-                ) : (
-                  <>Matricular Ahora <ChevronRight size={18} /></>
-                )}
-              </button>
-            </div>
-          </div>
-        ) : (
-          <form onSubmit={handleCrearEstudiante} className="space-y-6">
-            
-            {/* PASO 1: DATOS PERSONALES */}
-            {pasoCrear === 1 && (
-              <div className="bg-white p-6 sm:p-8 rounded-2xl shadow-sm border border-gray-200 space-y-6 animate-in fade-in slide-in-from-right-4 duration-200">
-                <div className="border-b pb-4 flex items-center justify-between">
-                  <div>
-                    <h3 className="text-lg font-black text-gray-800">Paso 1: Identificación y Datos Personales del Estudiante</h3>
-                    <p className="text-xs text-gray-500 mt-0.5">Ingrese los antecedentes de identidad y geolocalización de residencia del alumno.</p>
-                  </div>
-                  <span className="text-xs font-bold bg-blue-100 text-blue-800 px-3 py-1 rounded-full">Paso 1 de 3</span>
-                </div>
-
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  <div>
-                    <label className="block text-xs font-bold text-gray-700 mb-1">RUN o IPE <span className="text-red-500">*</span></label>
-                    <input 
-                      required type="text" placeholder="Ej: 21123456-7" 
-                      value={nuevoEstudiante.run} 
-                      onChange={(e) => setNuevoEstudiante({...nuevoEstudiante, run: formatearRUT(e.target.value)})} 
-                      className="w-full border border-gray-300 rounded-lg p-2.5 focus:ring-2 focus:ring-blue-500 outline-none text-sm font-mono" 
-                      maxLength={12} 
-                    />
-                  </div>
-
-                  {esIpeEstudiante && (
-                    <div className="col-span-full bg-blue-50 border border-blue-200 p-4 rounded-xl grid grid-cols-1 md:grid-cols-2 gap-4 animate-in fade-in duration-200">
-                      <div>
-                        <label className="block text-xs font-bold text-blue-900 mb-1">País de Origen del Estudiante <span className="text-red-500">*</span></label>
-                        <input 
-                          required 
-                          type="text" 
-                          placeholder="Ej: Venezuela, Colombia, Perú, etc." 
-                          value={nuevoEstudiante.pais_origen_estudiante || ''} 
-                          onChange={(e) => setNuevoEstudiante({...nuevoEstudiante, pais_origen_estudiante: e.target.value})} 
-                          className="w-full border border-blue-300 rounded-lg p-2 text-sm bg-white outline-none focus:ring-2 focus:ring-blue-500" 
-                        />
-                      </div>
-                      <div>
-                        <label className="block text-xs font-bold text-blue-900 mb-1">Documento Nacional Extranjero <span className="text-red-500">*</span></label>
-                        <input 
-                          required type="text" placeholder="N° DNI o Pasaporte del Estudiante" 
-                          value={nuevoEstudiante.doc_extranjero_estudiante || ''} 
-                          onChange={(e) => setNuevoEstudiante({...nuevoEstudiante, doc_extranjero_estudiante: e.target.value})} 
-                          className="w-full border border-blue-300 rounded-lg p-2 text-sm bg-white" 
-                        />
-                      </div>
-                    </div>
-                  )}
-
-                  <div>
-                    <label className="block text-xs font-bold text-gray-700 mb-1">Nombres <span className="text-red-500">*</span></label>
-                    <input required type="text" value={nuevoEstudiante.nombres} onChange={(e) => setNuevoEstudiante({...nuevoEstudiante, nombres: e.target.value})} className="w-full border border-gray-300 rounded-lg p-2.5 text-sm" />
-                  </div>
-                  <div>
-                    <label className="block text-xs font-bold text-gray-700 mb-1">Apellido Paterno <span className="text-red-500">*</span></label>
-                    <input required type="text" value={nuevoEstudiante.apellido_paterno} onChange={(e) => setNuevoEstudiante({...nuevoEstudiante, apellido_paterno: e.target.value})} className="w-full border border-gray-300 rounded-lg p-2.5 text-sm" />
-                  </div>
-                  <div>
-                    <label className="block text-xs font-bold text-gray-700 mb-1">Apellido Materno <span className="text-red-500">*</span></label>
-                    <input required type="text" value={nuevoEstudiante.apellido_materno} onChange={(e) => setNuevoEstudiante({...nuevoEstudiante, apellido_materno: e.target.value})} className="w-full border border-gray-300 rounded-lg p-2.5 text-sm" />
-                  </div>
-                  <div>
-                    <label className="block text-xs font-bold text-gray-700 mb-1">Fecha de Nacimiento <span className="text-red-500">*</span></label>
-                    <input required type="date" value={nuevoEstudiante.fecha_nacimiento} onChange={(e) => setNuevoEstudiante({...nuevoEstudiante, fecha_nacimiento: e.target.value})} className="w-full border border-gray-300 rounded-lg p-2.5 text-sm" />
-                  </div>
-                  <div>
-                    <label className="block text-xs font-bold text-gray-700 mb-1">Sexo <span className="text-red-500">*</span></label>
-                    <select required value={nuevoEstudiante.sexo} onChange={(e) => setNuevoEstudiante({...nuevoEstudiante, sexo: e.target.value})} className="w-full border border-gray-300 rounded-lg p-2.5 text-sm bg-white">
-                      <option value="Masculino">Masculino</option>
-                      <option value="Femenino">Femenino</option>
-                      <option value="No Informado">No Informado</option>
-                    </select>
-                  </div>
-                </div>
-
-                {/* Geolocalización */}
-                <div className="relative pt-2 border-t">
-                  <label className="block text-xs font-bold text-gray-700 mb-1">Domicilio Actual del Estudiante <span className="text-red-500">*</span></label>
-                  <div className="flex gap-2">
-                    <input 
-                      required type="text" placeholder="Ej: Calle Prat 450, Valparaíso" 
-                      value={nuevoEstudiante.domicilio} 
-                      onChange={(e) => setNuevoEstudiante({...nuevoEstudiante, domicilio: e.target.value, latitud: '', longitud: ''})} 
-                      className="flex-1 border border-gray-300 rounded-lg p-2.5 text-sm" 
-                    />
-                    <button 
-                      type="button" onClick={buscarSugerencias} disabled={buscandoMapa} 
-                      className={`px-4 text-xs font-bold rounded-lg border transition-colors ${nuevoEstudiante.latitud ? 'bg-green-100 text-green-700 border-green-300' : 'bg-blue-600 text-white hover:bg-blue-700'}`}
-                    >
-                      {buscandoMapa ? 'Buscando...' : (nuevoEstudiante.latitud ? '✓ Validado' : '🔍 Validar Mapa')}
-                    </button>
-                  </div>
-                  {sugerenciasMapa.length > 0 && (
-                    <ul className="absolute z-20 w-full mt-1 bg-white border border-gray-200 rounded-lg shadow-xl max-h-48 overflow-y-auto">
-                      {sugerenciasMapa.map((lugar: any, idx: number) => (
-                        <li key={idx} onClick={() => seleccionarDireccion(lugar)} className="p-3 border-b hover:bg-blue-50 cursor-pointer text-sm">
-                          {lugar.display_name}
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-                </div>
-
-                <div className="flex justify-end pt-4 border-t">
-                  <button 
-                    type="button" onClick={irSiguientePasoCrear} 
-                    className="flex items-center gap-2 px-6 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl font-bold shadow-md transition-colors"
-                  >
-                    Siguiente: Apoderados <ChevronRight size={18} />
-                  </button>
-                </div>
-              </div>
-            )}
-
-            {/* PASO 2: APODERADO TITULAR Y SUPLENTE */}
-            {pasoCrear === 2 && (
-              <div className="bg-white p-6 sm:p-8 rounded-2xl shadow-sm border border-gray-200 space-y-8 animate-in fade-in slide-in-from-right-4 duration-200">
-                <div className="border-b pb-4 flex items-center justify-between">
-                  <div>
-                    <h3 className="text-lg font-black text-gray-800">Paso 2: Directorio de Apoderados</h3>
-                    <p className="text-xs text-gray-500 mt-0.5">Defina al Apoderado Titular responsable y, de forma opcional pero recomendada, a su suplente de contacto.</p>
-                  </div>
-                  <span className="text-xs font-bold bg-blue-100 text-blue-800 px-3 py-1 rounded-full">Paso 2 de 3</span>
-                </div>
-
-                {/* Apoderado Titular */}
-                <div className="space-y-4">
-                  <h4 className="text-sm font-black text-emerald-800 uppercase tracking-wider flex items-center gap-2">
-                    <span className="w-2.5 h-2.5 rounded-full bg-emerald-500"></span> 1. Apoderado Titular (Obligatorio)
-                  </h4>
-                  
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4 bg-emerald-50/50 p-5 rounded-xl border border-emerald-100">
-                    <div className="md:col-span-2">
-                      <label className="block text-xs font-bold text-gray-700 mb-1">Parentesco con el Estudiante <span className="text-red-500">*</span></label>
-                      <SelectParentesco
-                        required value={nuevoEstudiante.relacion_estudiante}
-                        onChange={(e) => setNuevoEstudiante({...nuevoEstudiante, relacion_estudiante: e.target.value})}
-                        className="w-full border border-gray-300 rounded-lg p-2.5 text-sm bg-white"
-                        placeholder="Seleccione parentesco..."
-                      />
-                    </div>
-
-                    {nuevoEstudiante.relacion_estudiante === PARENTESCO_REQUIERE_DOCUMENTO && (
-                      <div className="md:col-span-2 bg-orange-50 border border-orange-200 p-4 rounded-xl">
-                        <label className="block text-xs font-bold text-orange-900 mb-2">Adjuntar Resolución Judicial / Notarial de Tutoría (PDF) <span className="text-red-500">*</span></label>
-                        <SubirArchivo
-                          etiqueta="Resolución de tutoría" accept=".pdf" maxBytes={MAX_FILE_SIZE_BYTES}
-                          ayuda="Formato PDF. Máximo 5 MB."
-                          archivos={archivoTutor ? [{ archivo: archivoTutor }] : []}
-                          onAgregar={(a) => setArchivoTutor(a[0])}
-                          onQuitar={() => setArchivoTutor(null)} />
-                      </div>
-                    )}
-
-                    <div>
-                      <label className="block text-xs font-bold text-gray-700 mb-1">RUT o Pasaporte <span className="text-red-500">*</span></label>
-                      <input required type="text" placeholder="Ej: 12345678-9" value={nuevoEstudiante.run_apoderado} onChange={(e) => setNuevoEstudiante({...nuevoEstudiante, run_apoderado: formatearRUT(e.target.value)})} className="w-full border border-gray-300 rounded-lg p-2.5 text-sm font-mono" maxLength={15} />
-                    </div>
-
-                    {esIpaApoderado && (
-                      <div className="col-span-full bg-emerald-50 border border-emerald-200 p-4 rounded-xl grid grid-cols-1 md:grid-cols-2 gap-4 animate-in fade-in duration-200">
-                        <div>
-                          <label className="block text-xs font-bold text-emerald-900 mb-1">País de Origen del Apoderado Titular <span className="text-red-500">*</span></label>
-                          <input 
-                            required 
-                            type="text" 
-                            placeholder="Ej: Venezuela, Colombia, Perú, etc." 
-                            value={nuevoEstudiante.pais_origen_apoderado || ''} 
-                            onChange={(e) => setNuevoEstudiante({...nuevoEstudiante, pais_origen_apoderado: e.target.value})} 
-                            className="w-full border border-emerald-300 rounded-lg p-2 text-sm bg-white outline-none focus:ring-2 focus:ring-emerald-500" 
-                          />
-                        </div>
-                        <div>
-                          <label className="block text-xs font-bold text-emerald-900 mb-1">Documento Nacional Extranjero (DNI o Pasaporte) <span className="text-red-500">*</span></label>
-                          <input 
-                            required type="text" placeholder="N° DNI o Pasaporte del Apoderado" 
-                            value={nuevoEstudiante.doc_extranjero_apoderado || ''} 
-                            onChange={(e) => setNuevoEstudiante({...nuevoEstudiante, doc_extranjero_apoderado: e.target.value})} 
-                            className="w-full border border-emerald-300 rounded-lg p-2 text-sm bg-white" 
-                          />
-                        </div>
-                      </div>
-                    )}
-                    <div>
-                      <label className="block text-xs font-bold text-gray-700 mb-1">Nombres <span className="text-red-500">*</span></label>
-                      <input required type="text" value={nuevoEstudiante.nombres_apoderado} onChange={(e) => setNuevoEstudiante({...nuevoEstudiante, nombres_apoderado: e.target.value})} className="w-full border border-gray-300 rounded-lg p-2.5 text-sm" />
-                    </div>
-                    <div>
-                      <label className="block text-xs font-bold text-gray-700 mb-1">Apellido Paterno <span className="text-red-500">*</span></label>
-                      <input required type="text" value={nuevoEstudiante.apellido_paterno_apoderado} onChange={(e) => setNuevoEstudiante({...nuevoEstudiante, apellido_paterno_apoderado: e.target.value})} className="w-full border border-gray-300 rounded-lg p-2.5 text-sm" />
-                    </div>
-                    <div>
-                      <label className="block text-xs font-bold text-gray-700 mb-1">Apellido Materno</label>
-                      <input type="text" value={nuevoEstudiante.apellido_materno_apoderado} onChange={(e) => setNuevoEstudiante({...nuevoEstudiante, apellido_materno_apoderado: e.target.value})} className="w-full border border-gray-300 rounded-lg p-2.5 text-sm" />
-                    </div>
-                    <div>
-                      <label className="block text-xs font-bold text-gray-700 mb-1">Teléfono Móvil <span className="text-red-500">*</span></label>
-                      <input required type="text" placeholder="+569..." value={nuevoEstudiante.telefono_apoderado} onChange={(e) => setNuevoEstudiante({...nuevoEstudiante, telefono_apoderado: e.target.value})} className="w-full border border-gray-300 rounded-lg p-2.5 text-sm" />
-                    </div>
-                    <div>
-                      <label className="block text-xs font-bold text-gray-700 mb-1">Correo Electrónico <span className="text-red-500">*</span></label>
-                      <input required type="email" value={nuevoEstudiante.correo_apoderado} onChange={(e) => setNuevoEstudiante({...nuevoEstudiante, correo_apoderado: e.target.value})} className="w-full border border-gray-300 rounded-lg p-2.5 text-sm" />
-                    </div>
-                    <div className="md:col-span-2">
-                      <label className="block text-xs font-bold text-gray-700 mb-1">Domicilio del Apoderado <span className="text-red-500">*</span></label>
-                      <div className="flex gap-2">
-                        <input required type="text" value={nuevoEstudiante.domicilio_apoderado} onChange={(e) => setNuevoEstudiante({...nuevoEstudiante, domicilio_apoderado: e.target.value})} className="flex-1 border border-gray-300 rounded-lg p-2.5 text-sm" />
-                        <button type="button" onClick={() => setNuevoEstudiante({...nuevoEstudiante, domicilio_apoderado: nuevoEstudiante.domicilio})} className="px-3 bg-emerald-100 text-emerald-800 text-xs font-bold rounded-lg hover:bg-emerald-200 transition-colors">Copiar Estudiante</button>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-
-                {/* Apoderado Suplente */}
-                <div className="space-y-4 pt-4 border-t">
-                  <div className="flex items-center justify-between">
-                    <h4 className="text-sm font-black text-gray-700 uppercase tracking-wider flex items-center gap-2">
-                      <span className="w-2.5 h-2.5 rounded-full bg-gray-400"></span> 2. Apoderado Suplente (Opcional)
-                    </h4>
-                    <label className="flex items-center gap-2 cursor-pointer text-xs font-bold text-blue-700 bg-blue-50 px-3 py-1.5 rounded-lg border border-blue-200">
-                      <input 
-                        type="checkbox" checked={nuevoEstudiante.tiene_suplente} 
-                        onChange={(e) => setNuevoEstudiante({...nuevoEstudiante, tiene_suplente: e.target.checked})} 
-                        className="rounded text-blue-600 focus:ring-blue-500"
-                      />
-                      Habilitar registro de Suplente
-                    </label>
-                  </div>
-
-                  {nuevoEstudiante.tiene_suplente ? (
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4 bg-gray-50 p-5 rounded-xl border border-gray-200 animate-in fade-in duration-200">
-                      <div>
-                        <label className="block text-xs font-bold text-gray-700 mb-1">RUT Suplente <span className="text-red-500">*</span></label>
-                        <input required={nuevoEstudiante.tiene_suplente} type="text" placeholder="Ej: 15987654-3" value={nuevoEstudiante.run_suplente} onChange={(e) => setNuevoEstudiante({...nuevoEstudiante, run_suplente: formatearRUT(e.target.value)})} className="w-full border border-gray-300 rounded-lg p-2.5 text-sm font-mono" maxLength={12} />
-                      </div>
-                      <div>
-                        <label className="block text-xs font-bold text-gray-700 mb-1">Parentesco / Relación</label>
-                        <SelectParentesco value={nuevoEstudiante.relacion_suplente} onChange={(e) => setNuevoEstudiante({...nuevoEstudiante, relacion_suplente: e.target.value})} className="w-full border border-gray-300 rounded-lg p-2.5 text-sm bg-white" placeholder="Seleccione parentesco..." />
-                      </div>
-                      <div>
-                        <label className="block text-xs font-bold text-gray-700 mb-1">Nombres <span className="text-red-500">*</span></label>
-                        <input required={nuevoEstudiante.tiene_suplente} type="text" value={nuevoEstudiante.nombres_suplente} onChange={(e) => setNuevoEstudiante({...nuevoEstudiante, nombres_suplente: e.target.value})} className="w-full border border-gray-300 rounded-lg p-2.5 text-sm" />
-                      </div>
-                      <div>
-                        <label className="block text-xs font-bold text-gray-700 mb-1">Apellido Paterno <span className="text-red-500">*</span></label>
-                        <input required={nuevoEstudiante.tiene_suplente} type="text" value={nuevoEstudiante.apellido_paterno_suplente} onChange={(e) => setNuevoEstudiante({...nuevoEstudiante, apellido_paterno_suplente: e.target.value})} className="w-full border border-gray-300 rounded-lg p-2.5 text-sm" />
-                      </div>
-                      <div>
-                        <label className="block text-xs font-bold text-gray-700 mb-1">Apellido Materno</label>
-                        <input type="text" placeholder="Segundo apellido (opcional)" value={nuevoEstudiante.apellido_materno_suplente} onChange={(e) => setNuevoEstudiante({...nuevoEstudiante, apellido_materno_suplente: e.target.value})} className="w-full border border-gray-300 rounded-lg p-2.5 text-sm" />
-                      </div>
-                      <div>
-                        <label className="block text-xs font-bold text-gray-700 mb-1">Teléfono Móvil <span className="text-red-500">*</span></label>
-                        <input required={nuevoEstudiante.tiene_suplente} type="text" placeholder="+569..." value={nuevoEstudiante.telefono_suplente} onChange={(e) => setNuevoEstudiante({...nuevoEstudiante, telefono_suplente: e.target.value})} className="w-full border border-gray-300 rounded-lg p-2.5 text-sm" />
-                      </div>
-                      <div>
-                        <label className="block text-xs font-bold text-gray-700 mb-1">Correo Electrónico</label>
-                        <input type="email" value={nuevoEstudiante.correo_suplente} onChange={(e) => setNuevoEstudiante({...nuevoEstudiante, correo_suplente: e.target.value})} className="w-full border border-gray-300 rounded-lg p-2.5 text-sm" />
-                      </div>
-                    </div>
-                  ) : (
-                    <p className="text-xs text-gray-400 italic">No se registrará un apoderado suplente para este alumno.</p>
-                  )}
-                </div>
-
-                <div className="flex justify-between pt-4 border-t">
-                  <button type="button" onClick={irPasoAnteriorCrear} className="flex items-center gap-2 px-6 py-2.5 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-xl font-bold transition-colors">
-                    <ChevronLeft size={18} /> Volver
-                  </button>
-                  <button type="button" onClick={irSiguientePasoCrear} className="flex items-center gap-2 px-6 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl font-bold shadow-md transition-colors">
-                    Siguiente: Ficha Médica <ChevronRight size={18} />
-                  </button>
-                </div>
-              </div>
-            )}
-
-            {/* PASO 3: FICHA MÉDICA COMPLETA */}
-            {pasoCrear === 3 && (
-              <div className="bg-white p-6 sm:p-8 rounded-2xl shadow-sm border border-gray-200 space-y-6 animate-in fade-in slide-in-from-right-4 duration-200">
-                <div className="border-b pb-4 flex items-center justify-between">
-                  <div>
-                    <h3 className="text-lg font-black text-gray-800">Paso 3: Ficha Médica y Antecedentes Clínicos</h3>
-                    <p className="text-xs text-gray-500 mt-0.5">Toda la información de previsión, centros de atención y condiciones médicas declaradas.</p>
-                  </div>
-                  <span className="text-xs font-bold bg-blue-100 text-blue-800 px-3 py-1 rounded-full">Paso 3 de 3</span>
-                </div>
-
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-                  {/* Cobertura */}
-                  <div className="p-5 bg-gray-50 rounded-xl border border-gray-200 space-y-4">
-                    <h4 className="text-xs font-black text-gray-600 uppercase tracking-wider flex items-center gap-1.5 border-b pb-2">
-                      <Activity size={16} className="text-blue-600" /> Cobertura Asistencial
-                    </h4>
-                    <div>
-                      <label className="block text-xs font-bold text-gray-700 mb-1">Previsión / Sistema <span className="text-red-500">*</span></label>
-                      <select value={nuevoEstudiante.sistema_salud} onChange={(e) => setNuevoEstudiante({...nuevoEstudiante, sistema_salud: e.target.value})} className="w-full border rounded-lg p-2 text-sm bg-white">
-                        <option value="FONASA">FONASA</option>
-                        <option value="ISAPRE">ISAPRE</option>
-                        <option value="DIPRECA">DIPRECA</option>
-                        <option value="CAPREDENA">CAPREDENA</option>
-                        <option value="Particular">Particular</option>
-                        <option value="Sin Información">Sin Información</option>
-                      </select>
-                    </div>
-
-                    {nuevoEstudiante.sistema_salud === 'FONASA' && (
-                      <div>
-                        <label className="block text-xs font-bold text-gray-700 mb-1">Tramo FONASA</label>
-                        <select value={nuevoEstudiante.letra_fonasa} onChange={(e) => setNuevoEstudiante({...nuevoEstudiante, letra_fonasa: e.target.value})} className="w-full border rounded-lg p-2 text-sm bg-white">
-                          <option value="A">Tramo A</option>
-                          <option value="B">Tramo B</option>
-                          <option value="C">Tramo C</option>
-                          <option value="D">Tramo D</option>
-                        </select>
-                      </div>
-                    )}
-
-                    <div>
-                      <label className="block text-xs font-bold text-gray-700 mb-1">CESFAM Asignado <span className="text-red-500">*</span></label>
-                      <input required type="text" placeholder="Ej: CESFAM Jean y Marie Thierry" value={nuevoEstudiante.cesfam} onChange={(e) => setNuevoEstudiante({...nuevoEstudiante, cesfam: e.target.value})} className="w-full border rounded-lg p-2 text-sm" />
-                    </div>
-                    <div>
-                      <label className="block text-xs font-bold text-gray-700 mb-1">Centro en Caso de Emergencia <span className="text-red-500">*</span></label>
-                      <input required type="text" placeholder="Ej: Hospital Carlos Van Buren" value={nuevoEstudiante.centro_emergencia} onChange={(e) => setNuevoEstudiante({...nuevoEstudiante, centro_emergencia: e.target.value})} className="w-full border rounded-lg p-2 text-sm" />
-                    </div>
-                  </div>
-
-                  {/* Diagnóstico y Medicamentos */}
-                  <div className="p-5 bg-gray-50 rounded-xl border border-gray-200 space-y-4">
-                    <h4 className="text-xs font-black text-gray-600 uppercase tracking-wider flex items-center gap-1.5 border-b pb-2">
-                      <Stethoscope size={16} className="text-emerald-600" /> Diagnóstico y Fármacos
-                    </h4>
-                    <div>
-                      <label className="block text-xs font-bold text-gray-700 mb-1">¿Presenta Diagnóstico Médico? <span className="text-red-500">*</span></label>
-                      <select value={nuevoEstudiante.diagnostico_medico} onChange={(e) => setNuevoEstudiante({...nuevoEstudiante, diagnostico_medico: e.target.value})} className="w-full border rounded-lg p-2 text-sm bg-white">
-                        <option value="No">No</option>
-                        <option value="Sí">Sí</option>
-                      </select>
-                    </div>
-
-                    {nuevoEstudiante.diagnostico_medico === 'Sí' && (
-                      <div>
-                        <label className="block text-xs font-bold text-gray-700 mb-1">Nombre Médico Tratante</label>
-                        <input type="text" placeholder="Dr/a..." value={nuevoEstudiante.medico_tratante} onChange={(e) => setNuevoEstudiante({...nuevoEstudiante, medico_tratante: e.target.value})} className="w-full border rounded-lg p-2 text-sm" />
-                      </div>
-                    )}
-
-                    <div>
-                      <label className="block text-xs font-bold text-gray-700 mb-1">Medicamentos Frecuentes / Permanentes</label>
-                      <textarea rows={3} placeholder="Detalle medicamento y dosis, o deje vacío si no requiere..." value={nuevoEstudiante.medicamento} onChange={(e) => setNuevoEstudiante({...nuevoEstudiante, medicamento: e.target.value})} className="w-full border rounded-lg p-2 text-sm" />
-                    </div>
-                  </div>
-
-                  {/* Alergias e Inclusión */}
-                  <div className="p-5 bg-gray-50 rounded-xl border border-gray-200 space-y-4">
-                    <h4 className="text-xs font-black text-gray-600 uppercase tracking-wider flex items-center gap-1.5 border-b pb-2">
-                      <ShieldAlert size={16} className="text-rose-600" /> Alergias e Inclusión (NEE)
-                    </h4>
-                    <div>
-                      <label className="block text-xs font-bold text-gray-700 mb-1">Alergias Alimentarias o Medicamentosas</label>
-                      <textarea rows={2} placeholder="Ej: Alergia a la penicilina, maní, celiaquía..." value={nuevoEstudiante.alergias} onChange={(e) => setNuevoEstudiante({...nuevoEstudiante, alergias: e.target.value})} className="w-full border rounded-lg p-2 text-sm" />
-                    </div>
-
-                    <div>
-                      <label className="block text-xs font-bold text-gray-700 mb-1">Programa PIE / NEE <span className="text-red-500">*</span></label>
-                      <select value={nuevoEstudiante.nee} onChange={(e) => setNuevoEstudiante({...nuevoEstudiante, nee: e.target.value})} className="w-full border rounded-lg p-2 text-sm bg-white">
-                        <option value="No">No</option>
-                        <option value="Sí">Sí</option>
-                      </select>
-                    </div>
-
-                    {nuevoEstudiante.nee === 'Sí' && (
-                      <div>
-                        <label className="block text-xs font-bold text-gray-700 mb-1">Tipo de NEE Declarada</label>
-                        <input type="text" placeholder="Ej: TEA, TDAH, DIL, etc." value={nuevoEstudiante.nee_tipo} onChange={(e) => setNuevoEstudiante({...nuevoEstudiante, nee_tipo: e.target.value})} className="w-full border rounded-lg p-2 text-sm" />
-                      </div>
-                    )}
-                  </div>
-                </div>
-
-                <div className="flex justify-between pt-6 border-t">
-                  <button type="button" onClick={irPasoAnteriorCrear} className="flex items-center gap-2 px-6 py-2.5 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-xl font-bold transition-colors">
-                    <ChevronLeft size={18} /> Volver
-                  </button>
-                  <button 
-                    type="submit" disabled={creando} 
-                    className="flex items-center gap-2 px-8 py-2.5 bg-blue-700 hover:bg-blue-800 text-white rounded-xl font-bold shadow-lg transition-all disabled:opacity-50"
-                  >
-                    {creando ? 'Guardando Registro Completo...' : <><Check size={20} /> Finalizar y Crear Estudiante</>}
-                  </button>
-                </div>
-              </div>
-            )}
-
-          </form>
-        )
-      )}
-
       {/* =======================================================================
           VISTA 1: DIRECTORIO DE ESTUDIANTES
           ======================================================================= */}
-      {!vistaCrearEstudiante && !datosEstudiante && (
+      {!datosEstudiante && (
         esPerfilGlobal && !colegioSeleccionado && !busquedaGlobal ? (
           /* PANTALLA DE BLOQUEO / SELECCIÓN OBLIGATORIA (IDÉNTICA A MATRÍCULAS) */
           <div className="bg-white border border-blue-200 p-8 sm:p-12 rounded-2xl shadow-sm text-center flex flex-col items-center justify-center max-w-2xl mx-auto space-y-6 animate-in fade-in duration-200">
@@ -892,7 +451,7 @@ export default function Estudiantes() {
       {/* =======================================================================
           VISTA 2: FICHA DETALLADA DEL ESTUDIANTE (MODO VISTA / MODO EDICIÓN TOTAL)
           ======================================================================= */}
-      {!vistaCrearEstudiante && datosEstudiante && (() => {
+      {datosEstudiante && (() => {
         const historialOrdenado = [...(datosEstudiante.historial || [])].sort((a: any, b: any) => {
           const anioA = Number(a.anio) || 0;
           const anioB = Number(b.anio) || 0;
