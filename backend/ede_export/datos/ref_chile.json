@@ -1,0 +1,3259 @@
+{
+ "RefCountry": [
+  {
+   "id": 1,
+   "code": "AF",
+   "description": "AFGHANISTAN"
+  },
+  {
+   "id": 2,
+   "code": "AX",
+   "description": "?LAND ISLANDS"
+  },
+  {
+   "id": 3,
+   "code": "AL",
+   "description": "ALBANIA"
+  },
+  {
+   "id": 4,
+   "code": "DZ",
+   "description": "ALGERIA"
+  },
+  {
+   "id": 5,
+   "code": "AS",
+   "description": "AMERICAN SAMOA"
+  },
+  {
+   "id": 6,
+   "code": "AD",
+   "description": "ANDORRA"
+  },
+  {
+   "id": 7,
+   "code": "AO",
+   "description": "ANGOLA"
+  },
+  {
+   "id": 8,
+   "code": "AI",
+   "description": "ANGUILLA"
+  },
+  {
+   "id": 9,
+   "code": "AQ",
+   "description": "ANTARCTICA"
+  },
+  {
+   "id": 10,
+   "code": "AG",
+   "description": "ANTIGUA AND BARBUDA"
+  },
+  {
+   "id": 11,
+   "code": "AR",
+   "description": "ARGENTINA"
+  },
+  {
+   "id": 12,
+   "code": "AM",
+   "description": "ARMENIA"
+  },
+  {
+   "id": 13,
+   "code": "AW",
+   "description": "ARUBA"
+  },
+  {
+   "id": 14,
+   "code": "AU",
+   "description": "AUSTRALIA"
+  },
+  {
+   "id": 15,
+   "code": "AT",
+   "description": "AUSTRIA"
+  },
+  {
+   "id": 16,
+   "code": "AZ",
+   "description": "AZERBAIJAN"
+  },
+  {
+   "id": 17,
+   "code": "BS",
+   "description": "BAHAMAS"
+  },
+  {
+   "id": 18,
+   "code": "BH",
+   "description": "BAHRAIN"
+  },
+  {
+   "id": 19,
+   "code": "BD",
+   "description": "BANGLADESH"
+  },
+  {
+   "id": 20,
+   "code": "BB",
+   "description": "BARBADOS"
+  },
+  {
+   "id": 21,
+   "code": "BY",
+   "description": "BELARUS"
+  },
+  {
+   "id": 22,
+   "code": "BE",
+   "description": "BELGIUM"
+  },
+  {
+   "id": 23,
+   "code": "BZ",
+   "description": "BELIZE"
+  },
+  {
+   "id": 24,
+   "code": "BJ",
+   "description": "BENIN"
+  },
+  {
+   "id": 25,
+   "code": "BM",
+   "description": "BERMUDA"
+  },
+  {
+   "id": 26,
+   "code": "BT",
+   "description": "BHUTAN"
+  },
+  {
+   "id": 27,
+   "code": "BO",
+   "description": "BOLIVIA (PLURINATIONAL STATE OF)"
+  },
+  {
+   "id": 28,
+   "code": "BQ",
+   "description": "BONAIRE, SINT EUSTATIUS AND SABA"
+  },
+  {
+   "id": 29,
+   "code": "BA",
+   "description": "BOSNIA AND HERZEGOVINA"
+  },
+  {
+   "id": 30,
+   "code": "BW",
+   "description": "BOTSWANA"
+  },
+  {
+   "id": 31,
+   "code": "BV",
+   "description": "BOUVET ISLAND"
+  },
+  {
+   "id": 32,
+   "code": "BR",
+   "description": "BRAZIL"
+  },
+  {
+   "id": 33,
+   "code": "IO",
+   "description": "BRITISH INDIAN OCEAN TERRITORY"
+  },
+  {
+   "id": 34,
+   "code": "BN",
+   "description": "BRUNEI DARUSSALAM"
+  },
+  {
+   "id": 35,
+   "code": "BG",
+   "description": "BULGARIA"
+  },
+  {
+   "id": 36,
+   "code": "BF",
+   "description": "BURKINA FASO"
+  },
+  {
+   "id": 37,
+   "code": "BI",
+   "description": "BURUNDI"
+  },
+  {
+   "id": 38,
+   "code": "KH",
+   "description": "CAMBODIA"
+  },
+  {
+   "id": 39,
+   "code": "CM",
+   "description": "CAMEROON"
+  },
+  {
+   "id": 40,
+   "code": "CA",
+   "description": "CANADA"
+  },
+  {
+   "id": 41,
+   "code": "CV",
+   "description": "CABO VERDE"
+  },
+  {
+   "id": 42,
+   "code": "KY",
+   "description": "CAYMAN ISLANDS"
+  },
+  {
+   "id": 43,
+   "code": "CF",
+   "description": "CENTRAL AFRICAN REPUBLIC"
+  },
+  {
+   "id": 44,
+   "code": "TD",
+   "description": "CHAD"
+  },
+  {
+   "id": 45,
+   "code": "CL",
+   "description": "CHILE"
+  },
+  {
+   "id": 46,
+   "code": "CN",
+   "description": "CHINA"
+  },
+  {
+   "id": 47,
+   "code": "CX",
+   "description": "CHRISTMAS ISLAND"
+  },
+  {
+   "id": 48,
+   "code": "CC",
+   "description": "COCOS (KEELING) ISLANDS"
+  },
+  {
+   "id": 49,
+   "code": "CO",
+   "description": "COLOMBIA"
+  },
+  {
+   "id": 50,
+   "code": "KM",
+   "description": "COMOROS"
+  },
+  {
+   "id": 51,
+   "code": "CG",
+   "description": "CONGO"
+  },
+  {
+   "id": 52,
+   "code": "CD",
+   "description": "CONGO, DEMOCRATIC REPUBLIC OF THE"
+  },
+  {
+   "id": 53,
+   "code": "CK",
+   "description": "COOK ISLANDS"
+  },
+  {
+   "id": 54,
+   "code": "CR",
+   "description": "COSTA RICA"
+  },
+  {
+   "id": 55,
+   "code": "CI",
+   "description": "C?TE D'IVOIRE"
+  },
+  {
+   "id": 56,
+   "code": "HR",
+   "description": "CROATIA"
+  },
+  {
+   "id": 57,
+   "code": "CU",
+   "description": "CUBA"
+  },
+  {
+   "id": 58,
+   "code": "CW",
+   "description": "CURA?AO"
+  },
+  {
+   "id": 59,
+   "code": "CY",
+   "description": "CYPRUS"
+  },
+  {
+   "id": 60,
+   "code": "CZ",
+   "description": "CZECH REPUBLIC"
+  },
+  {
+   "id": 61,
+   "code": "CZ",
+   "description": "CZECHIA"
+  },
+  {
+   "id": 62,
+   "code": "DK",
+   "description": "DENMARK"
+  },
+  {
+   "id": 63,
+   "code": "DJ",
+   "description": "DJIBOUTI"
+  },
+  {
+   "id": 64,
+   "code": "DM",
+   "description": "DOMINICA"
+  },
+  {
+   "id": 65,
+   "code": "DO",
+   "description": "DOMINICAN REPUBLIC"
+  },
+  {
+   "id": 66,
+   "code": "EC",
+   "description": "ECUADOR"
+  },
+  {
+   "id": 67,
+   "code": "EG",
+   "description": "EGYPT"
+  },
+  {
+   "id": 68,
+   "code": "SV",
+   "description": "EL SALVADOR"
+  },
+  {
+   "id": 69,
+   "code": "GQ",
+   "description": "EQUATORIAL GUINEA"
+  },
+  {
+   "id": 70,
+   "code": "ER",
+   "description": "ERITREA"
+  },
+  {
+   "id": 71,
+   "code": "EE",
+   "description": "ESTONIA"
+  },
+  {
+   "id": 72,
+   "code": "ET",
+   "description": "ETHIOPIA"
+  },
+  {
+   "id": 73,
+   "code": "FK",
+   "description": "FALKLAND ISLANDS (MALVINAS)"
+  },
+  {
+   "id": 74,
+   "code": "FO",
+   "description": "FAROE ISLANDS"
+  },
+  {
+   "id": 75,
+   "code": "FJ",
+   "description": "FIJI"
+  },
+  {
+   "id": 76,
+   "code": "FI",
+   "description": "FINLAND"
+  },
+  {
+   "id": 77,
+   "code": "FR",
+   "description": "FRANCE"
+  },
+  {
+   "id": 78,
+   "code": "GF",
+   "description": "FRENCH GUIANA"
+  },
+  {
+   "id": 79,
+   "code": "PF",
+   "description": "FRENCH POLYNESIA"
+  },
+  {
+   "id": 80,
+   "code": "TF",
+   "description": "FRENCH SOUTHERN TERRITORIES"
+  },
+  {
+   "id": 81,
+   "code": "GA",
+   "description": "GABON"
+  },
+  {
+   "id": 82,
+   "code": "GM",
+   "description": "GAMBIA"
+  },
+  {
+   "id": 83,
+   "code": "GE",
+   "description": "GEORGIA"
+  },
+  {
+   "id": 84,
+   "code": "DE",
+   "description": "GERMANY"
+  },
+  {
+   "id": 85,
+   "code": "GH",
+   "description": "GHANA"
+  },
+  {
+   "id": 86,
+   "code": "GI",
+   "description": "GIBRALTAR"
+  },
+  {
+   "id": 87,
+   "code": "GR",
+   "description": "GREECE"
+  },
+  {
+   "id": 88,
+   "code": "GL",
+   "description": "GREENLAND"
+  },
+  {
+   "id": 89,
+   "code": "GD",
+   "description": "GRENADA"
+  },
+  {
+   "id": 90,
+   "code": "GP",
+   "description": "GUADELOUPE"
+  },
+  {
+   "id": 91,
+   "code": "GU",
+   "description": "GUAM"
+  },
+  {
+   "id": 92,
+   "code": "GT",
+   "description": "GUATEMALA"
+  },
+  {
+   "id": 93,
+   "code": "GG",
+   "description": "GUERNSEY"
+  },
+  {
+   "id": 94,
+   "code": "GN",
+   "description": "GUINEA"
+  },
+  {
+   "id": 95,
+   "code": "GW",
+   "description": "GUINEA-BISSAU"
+  },
+  {
+   "id": 96,
+   "code": "GY",
+   "description": "GUYANA"
+  },
+  {
+   "id": 97,
+   "code": "HT",
+   "description": "HAITI"
+  },
+  {
+   "id": 98,
+   "code": "HM",
+   "description": "HEARD ISLAND AND MCDONALD ISLANDS"
+  },
+  {
+   "id": 99,
+   "code": "VA",
+   "description": "HOLY SEE"
+  },
+  {
+   "id": 100,
+   "code": "HN",
+   "description": "HONDURAS"
+  },
+  {
+   "id": 101,
+   "code": "HK",
+   "description": "HONG KONG"
+  },
+  {
+   "id": 102,
+   "code": "HU",
+   "description": "HUNGARY"
+  },
+  {
+   "id": 103,
+   "code": "IS",
+   "description": "ICELAND"
+  },
+  {
+   "id": 104,
+   "code": "IN",
+   "description": "INDIA"
+  },
+  {
+   "id": 105,
+   "code": "ID",
+   "description": "INDONESIA"
+  },
+  {
+   "id": 106,
+   "code": "IR",
+   "description": "IRAN (ISLAMIC REPUBLIC OF)"
+  },
+  {
+   "id": 107,
+   "code": "IQ",
+   "description": "IRAQ"
+  },
+  {
+   "id": 108,
+   "code": "IE",
+   "description": "IRELAND"
+  },
+  {
+   "id": 109,
+   "code": "IM",
+   "description": "ISLE OF MAN"
+  },
+  {
+   "id": 110,
+   "code": "IL",
+   "description": "ISRAEL"
+  },
+  {
+   "id": 111,
+   "code": "IT",
+   "description": "ITALY"
+  },
+  {
+   "id": 112,
+   "code": "JM",
+   "description": "JAMAICA"
+  },
+  {
+   "id": 113,
+   "code": "JP",
+   "description": "JAPAN"
+  },
+  {
+   "id": 114,
+   "code": "JE",
+   "description": "JERSEY"
+  },
+  {
+   "id": 115,
+   "code": "JO",
+   "description": "JORDAN"
+  },
+  {
+   "id": 116,
+   "code": "KZ",
+   "description": "KAZAKHSTAN"
+  },
+  {
+   "id": 117,
+   "code": "KE",
+   "description": "KENYA"
+  },
+  {
+   "id": 118,
+   "code": "KI",
+   "description": "KIRIBATI"
+  },
+  {
+   "id": 119,
+   "code": "KP",
+   "description": "KOREA (DEMOCRATIC PEOPLE'S REPUBLIC OF)"
+  },
+  {
+   "id": 120,
+   "code": "KR",
+   "description": "KOREA, REPUBLIC OF"
+  },
+  {
+   "id": 121,
+   "code": "KW",
+   "description": "KUWAIT"
+  },
+  {
+   "id": 122,
+   "code": "KG",
+   "description": "KYRGYZSTAN"
+  },
+  {
+   "id": 123,
+   "code": "LA",
+   "description": "LAO PEOPLE'S DEMOCRATIC REPUBLIC"
+  },
+  {
+   "id": 124,
+   "code": "LV",
+   "description": "LATVIA"
+  },
+  {
+   "id": 125,
+   "code": "LB",
+   "description": "LEBANON"
+  },
+  {
+   "id": 126,
+   "code": "LS",
+   "description": "LESOTHO"
+  },
+  {
+   "id": 127,
+   "code": "LR",
+   "description": "LIBERIA"
+  },
+  {
+   "id": 128,
+   "code": "LY",
+   "description": "LIBYA"
+  },
+  {
+   "id": 129,
+   "code": "LI",
+   "description": "LIECHTENSTEIN"
+  },
+  {
+   "id": 130,
+   "code": "LT",
+   "description": "LITHUANIA"
+  },
+  {
+   "id": 131,
+   "code": "LU",
+   "description": "LUXEMBOURG"
+  },
+  {
+   "id": 132,
+   "code": "MO",
+   "description": "MACAO"
+  },
+  {
+   "id": 133,
+   "code": "MK",
+   "description": "MACEDONIA, THE FORMER YUGOSLAV REPUBLIC OF"
+  },
+  {
+   "id": 134,
+   "code": "MG",
+   "description": "MADAGASCAR"
+  },
+  {
+   "id": 135,
+   "code": "MW",
+   "description": "MALAWI"
+  },
+  {
+   "id": 136,
+   "code": "MY",
+   "description": "MALAYSIA"
+  },
+  {
+   "id": 137,
+   "code": "MV",
+   "description": "MALDIVES"
+  },
+  {
+   "id": 138,
+   "code": "ML",
+   "description": "MALI"
+  },
+  {
+   "id": 139,
+   "code": "MT",
+   "description": "MALTA"
+  },
+  {
+   "id": 140,
+   "code": "MH",
+   "description": "MARSHALL ISLANDS"
+  },
+  {
+   "id": 141,
+   "code": "MQ",
+   "description": "MARTINIQUE"
+  },
+  {
+   "id": 142,
+   "code": "MR",
+   "description": "MAURITANIA"
+  },
+  {
+   "id": 143,
+   "code": "MU",
+   "description": "MAURITIUS"
+  },
+  {
+   "id": 144,
+   "code": "YT",
+   "description": "MAYOTTE"
+  },
+  {
+   "id": 145,
+   "code": "MX",
+   "description": "MEXICO"
+  },
+  {
+   "id": 146,
+   "code": "FM",
+   "description": "MICRONESIA (FEDERATED STATES OF)"
+  },
+  {
+   "id": 147,
+   "code": "MD",
+   "description": "MOLDOVA, REPUBLIC OF"
+  },
+  {
+   "id": 148,
+   "code": "MC",
+   "description": "MONACO"
+  },
+  {
+   "id": 149,
+   "code": "MN",
+   "description": "MONGOLIA"
+  },
+  {
+   "id": 150,
+   "code": "ME",
+   "description": "MONTENEGRO"
+  },
+  {
+   "id": 151,
+   "code": "MS",
+   "description": "MONTSERRAT"
+  },
+  {
+   "id": 152,
+   "code": "MA",
+   "description": "MOROCCO"
+  },
+  {
+   "id": 153,
+   "code": "MZ",
+   "description": "MOZAMBIQUE"
+  },
+  {
+   "id": 154,
+   "code": "MM",
+   "description": "MYANMAR"
+  },
+  {
+   "id": 155,
+   "code": "NA",
+   "description": "NAMIBIA"
+  },
+  {
+   "id": 156,
+   "code": "NR",
+   "description": "NAURU"
+  },
+  {
+   "id": 157,
+   "code": "NP",
+   "description": "NEPAL"
+  },
+  {
+   "id": 158,
+   "code": "NL",
+   "description": "NETHERLANDS"
+  },
+  {
+   "id": 159,
+   "code": "NC",
+   "description": "NEW CALEDONIA"
+  },
+  {
+   "id": 160,
+   "code": "NZ",
+   "description": "NEW ZEALAND"
+  },
+  {
+   "id": 161,
+   "code": "NI",
+   "description": "NICARAGUA"
+  },
+  {
+   "id": 162,
+   "code": "NE",
+   "description": "NIGER"
+  },
+  {
+   "id": 163,
+   "code": "NG",
+   "description": "NIGERIA"
+  },
+  {
+   "id": 164,
+   "code": "NU",
+   "description": "NIUE"
+  },
+  {
+   "id": 165,
+   "code": "NF",
+   "description": "NORFOLK ISLAND"
+  },
+  {
+   "id": 166,
+   "code": "MP",
+   "description": "NORTHERN MARIANA ISLANDS"
+  },
+  {
+   "id": 167,
+   "code": "NO",
+   "description": "NORWAY"
+  },
+  {
+   "id": 168,
+   "code": "OM",
+   "description": "OMAN"
+  },
+  {
+   "id": 169,
+   "code": "PK",
+   "description": "PAKISTAN"
+  },
+  {
+   "id": 170,
+   "code": "PW",
+   "description": "PALAU"
+  },
+  {
+   "id": 171,
+   "code": "PS",
+   "description": "PALESTINE, STATE OF"
+  },
+  {
+   "id": 172,
+   "code": "PA",
+   "description": "PANAMA"
+  },
+  {
+   "id": 173,
+   "code": "PG",
+   "description": "PAPUA NEW GUINEA"
+  },
+  {
+   "id": 174,
+   "code": "PY",
+   "description": "PARAGUAY"
+  },
+  {
+   "id": 175,
+   "code": "PE",
+   "description": "PERU"
+  },
+  {
+   "id": 176,
+   "code": "PH",
+   "description": "PHILIPPINES"
+  },
+  {
+   "id": 177,
+   "code": "PN",
+   "description": "PITCAIRN"
+  },
+  {
+   "id": 178,
+   "code": "PL",
+   "description": "POLAND"
+  },
+  {
+   "id": 179,
+   "code": "PT",
+   "description": "PORTUGAL"
+  },
+  {
+   "id": 180,
+   "code": "PR",
+   "description": "PUERTO RICO"
+  },
+  {
+   "id": 181,
+   "code": "QA",
+   "description": "QATAR"
+  },
+  {
+   "id": 182,
+   "code": "RE",
+   "description": "R?UNION"
+  },
+  {
+   "id": 183,
+   "code": "RO",
+   "description": "ROMANIA"
+  },
+  {
+   "id": 184,
+   "code": "RU",
+   "description": "RUSSIAN FEDERATION"
+  },
+  {
+   "id": 185,
+   "code": "RW",
+   "description": "RWANDA"
+  },
+  {
+   "id": 186,
+   "code": "BL",
+   "description": "SAINT BARTH?LEMY"
+  },
+  {
+   "id": 187,
+   "code": "SH",
+   "description": "SAINT HELENA, ASCENSION AND TRISTAN DA CUNHA"
+  },
+  {
+   "id": 188,
+   "code": "KN",
+   "description": "SAINT KITTS AND NEVIS"
+  },
+  {
+   "id": 189,
+   "code": "LC",
+   "description": "SAINT LUCIA"
+  },
+  {
+   "id": 190,
+   "code": "MF",
+   "description": "SAINT MARTIN (FRENCH PART)"
+  },
+  {
+   "id": 191,
+   "code": "PM",
+   "description": "SAINT PIERRE AND MIQUELON"
+  },
+  {
+   "id": 192,
+   "code": "VC",
+   "description": "SAINT VINCENT AND THE GRENADINES"
+  },
+  {
+   "id": 193,
+   "code": "WS",
+   "description": "SAMOA"
+  },
+  {
+   "id": 194,
+   "code": "SM",
+   "description": "SAN MARINO"
+  },
+  {
+   "id": 195,
+   "code": "ST",
+   "description": "SAO TOME AND PRINCIPE"
+  },
+  {
+   "id": 196,
+   "code": "SA",
+   "description": "SAUDI ARABIA"
+  },
+  {
+   "id": 197,
+   "code": "SN",
+   "description": "SENEGAL"
+  },
+  {
+   "id": 198,
+   "code": "RS",
+   "description": "SERBIA"
+  },
+  {
+   "id": 199,
+   "code": "SC",
+   "description": "SEYCHELLES"
+  },
+  {
+   "id": 200,
+   "code": "SL",
+   "description": "SIERRA LEONE"
+  },
+  {
+   "id": 201,
+   "code": "SG",
+   "description": "SINGAPORE"
+  },
+  {
+   "id": 202,
+   "code": "SX",
+   "description": "SINT MAARTEN (DUTCH PART)"
+  },
+  {
+   "id": 203,
+   "code": "SK",
+   "description": "SLOVAKIA"
+  },
+  {
+   "id": 204,
+   "code": "SI",
+   "description": "SLOVENIA"
+  },
+  {
+   "id": 205,
+   "code": "SB",
+   "description": "SOLOMON ISLANDS"
+  },
+  {
+   "id": 206,
+   "code": "SO",
+   "description": "SOMALIA"
+  },
+  {
+   "id": 207,
+   "code": "ZA",
+   "description": "SOUTH AFRICA"
+  },
+  {
+   "id": 208,
+   "code": "GS",
+   "description": "SOUTH GEORGIA AND THE SOUTH SANDWICH ISLANDS"
+  },
+  {
+   "id": 209,
+   "code": "SS",
+   "description": "SOUTH SUDAN"
+  },
+  {
+   "id": 210,
+   "code": "ES",
+   "description": "SPAIN"
+  },
+  {
+   "id": 211,
+   "code": "LK",
+   "description": "SRI LANKA"
+  },
+  {
+   "id": 212,
+   "code": "SD",
+   "description": "SUDAN"
+  },
+  {
+   "id": 213,
+   "code": "SR",
+   "description": "SURINAME"
+  },
+  {
+   "id": 214,
+   "code": "SJ",
+   "description": "SVALBARD AND JAN MAYEN"
+  },
+  {
+   "id": 215,
+   "code": "SZ",
+   "description": "SWAZILAND"
+  },
+  {
+   "id": 216,
+   "code": "SE",
+   "description": "SWEDEN"
+  },
+  {
+   "id": 217,
+   "code": "CH",
+   "description": "SWITZERLAND"
+  },
+  {
+   "id": 218,
+   "code": "SY",
+   "description": "SYRIAN ARAB REPUBLIC"
+  },
+  {
+   "id": 219,
+   "code": "TW",
+   "description": "TAIWAN"
+  },
+  {
+   "id": 220,
+   "code": "TJ",
+   "description": "TAJIKISTAN"
+  },
+  {
+   "id": 221,
+   "code": "TZ",
+   "description": "TANZANIA, UNITED REPUBLIC OF"
+  },
+  {
+   "id": 222,
+   "code": "TH",
+   "description": "THAILAND"
+  },
+  {
+   "id": 223,
+   "code": "TL",
+   "description": "TIMOR-LESTE"
+  },
+  {
+   "id": 224,
+   "code": "TG",
+   "description": "TOGO"
+  },
+  {
+   "id": 225,
+   "code": "TK",
+   "description": "TOKELAU"
+  },
+  {
+   "id": 226,
+   "code": "TO",
+   "description": "TONGA"
+  },
+  {
+   "id": 227,
+   "code": "TT",
+   "description": "TRINIDAD AND TOBAGO"
+  },
+  {
+   "id": 228,
+   "code": "TN",
+   "description": "TUNISIA"
+  },
+  {
+   "id": 229,
+   "code": "TR",
+   "description": "TURKEY"
+  },
+  {
+   "id": 230,
+   "code": "TM",
+   "description": "TURKMENISTAN"
+  },
+  {
+   "id": 231,
+   "code": "TC",
+   "description": "TURKS AND CAICOS ISLANDS"
+  },
+  {
+   "id": 232,
+   "code": "TV",
+   "description": "TUVALU"
+  },
+  {
+   "id": 233,
+   "code": "UG",
+   "description": "UGANDA"
+  },
+  {
+   "id": 234,
+   "code": "UA",
+   "description": "UKRAINE"
+  },
+  {
+   "id": 235,
+   "code": "AE",
+   "description": "UNITED ARAB EMIRATES"
+  },
+  {
+   "id": 236,
+   "code": "GB",
+   "description": "UNITED KINGDOM OF GREAT BRITAIN AND NORTHERN IRELAND"
+  },
+  {
+   "id": 237,
+   "code": "US",
+   "description": "UNITED STATES OF AMERICA"
+  },
+  {
+   "id": 238,
+   "code": "UM",
+   "description": "UNITED STATES MINOR OUTLYING ISLANDS"
+  },
+  {
+   "id": 239,
+   "code": "UY",
+   "description": "URUGUAY"
+  },
+  {
+   "id": 240,
+   "code": "UZ",
+   "description": "UZBEKISTAN"
+  },
+  {
+   "id": 241,
+   "code": "VU",
+   "description": "VANUATU"
+  },
+  {
+   "id": 242,
+   "code": "VE",
+   "description": "VENEZUELA (BOLIVARIAN REPUBLIC OF)"
+  },
+  {
+   "id": 243,
+   "code": "VN",
+   "description": "VIET NAM"
+  },
+  {
+   "id": 244,
+   "code": "VG",
+   "description": "VIRGIN ISLANDS (BRITISH)"
+  },
+  {
+   "id": 245,
+   "code": "VI",
+   "description": "VIRGIN ISLANDS (U.S.)"
+  },
+  {
+   "id": 246,
+   "code": "WF",
+   "description": "WALLIS AND FUTUNA"
+  },
+  {
+   "id": 247,
+   "code": "EH",
+   "description": "WESTERN SAHARA"
+  },
+  {
+   "id": 248,
+   "code": "YE",
+   "description": "YEMEN"
+  },
+  {
+   "id": 249,
+   "code": "ZM",
+   "description": "ZAMBIA"
+  },
+  {
+   "id": 250,
+   "code": "ZW",
+   "description": "ZIMBABWE"
+  }
+ ],
+ "RefState": [
+  {
+   "id": 63,
+   "code": "01",
+   "description": "Región de Tarapacá"
+  },
+  {
+   "id": 64,
+   "code": "02",
+   "description": "Región de Antofagasta"
+  },
+  {
+   "id": 65,
+   "code": "03",
+   "description": "Región de Atacama"
+  },
+  {
+   "id": 66,
+   "code": "04",
+   "description": "Región de Coquimbo"
+  },
+  {
+   "id": 67,
+   "code": "05",
+   "description": "Región de Valparaíso"
+  },
+  {
+   "id": 68,
+   "code": "06",
+   "description": "Región del Libertador B. O´Higgins"
+  },
+  {
+   "id": 69,
+   "code": "07",
+   "description": "Región del Maule"
+  },
+  {
+   "id": 70,
+   "code": "08",
+   "description": "Región del Bíobío"
+  },
+  {
+   "id": 71,
+   "code": "09",
+   "description": "Región de La Araucanía"
+  },
+  {
+   "id": 72,
+   "code": "10",
+   "description": "Región de Los Lagos"
+  },
+  {
+   "id": 73,
+   "code": "11",
+   "description": "Región de Aisén del Gral. C. Ibáñez del Campo"
+  },
+  {
+   "id": 74,
+   "code": "12",
+   "description": "Región de Magallanes y de La Antártica Chilena"
+  },
+  {
+   "id": 75,
+   "code": "13",
+   "description": "Región Metropolitana de Santiago"
+  },
+  {
+   "id": 76,
+   "code": "14",
+   "description": "Región de Los Ríos"
+  },
+  {
+   "id": 77,
+   "code": "15",
+   "description": "Región de Arica y Parinacota"
+  },
+  {
+   "id": 78,
+   "code": "16",
+   "description": "Región del Ñuble"
+  }
+ ],
+ "RefCounty": [
+  {
+   "id": 1,
+   "code": "15101",
+   "description": "Arica"
+  },
+  {
+   "id": 2,
+   "code": "15102",
+   "description": "Camarones"
+  },
+  {
+   "id": 3,
+   "code": "15201",
+   "description": "Putre"
+  },
+  {
+   "id": 4,
+   "code": "15202",
+   "description": "General Lagos"
+  },
+  {
+   "id": 5,
+   "code": "01101",
+   "description": "Iquique"
+  },
+  {
+   "id": 6,
+   "code": "01402",
+   "description": "Camiña"
+  },
+  {
+   "id": 7,
+   "code": "01403",
+   "description": "Colchane"
+  },
+  {
+   "id": 8,
+   "code": "01404",
+   "description": "Huara"
+  },
+  {
+   "id": 9,
+   "code": "01405",
+   "description": "Pica"
+  },
+  {
+   "id": 10,
+   "code": "01401",
+   "description": "Pozo Almonte"
+  },
+  {
+   "id": 11,
+   "code": "01107",
+   "description": "Alto Hospicio"
+  },
+  {
+   "id": 12,
+   "code": "02101",
+   "description": "Antofagasta"
+  },
+  {
+   "id": 13,
+   "code": "02102",
+   "description": "Mejillones"
+  },
+  {
+   "id": 14,
+   "code": "02103",
+   "description": "Sierra Gorda"
+  },
+  {
+   "id": 15,
+   "code": "02104",
+   "description": "Taltal"
+  },
+  {
+   "id": 16,
+   "code": "02201",
+   "description": "Calama"
+  },
+  {
+   "id": 17,
+   "code": "02202",
+   "description": "Ollagüe"
+  },
+  {
+   "id": 18,
+   "code": "02203",
+   "description": "San Pedro de Atacama"
+  },
+  {
+   "id": 19,
+   "code": "02301",
+   "description": "Tocopilla"
+  },
+  {
+   "id": 20,
+   "code": "02302",
+   "description": "María Elena"
+  },
+  {
+   "id": 21,
+   "code": "03101",
+   "description": "Copiapó"
+  },
+  {
+   "id": 22,
+   "code": "03102",
+   "description": "Caldera"
+  },
+  {
+   "id": 23,
+   "code": "03103",
+   "description": "Tierra Amarilla"
+  },
+  {
+   "id": 24,
+   "code": "03201",
+   "description": "Chañaral"
+  },
+  {
+   "id": 25,
+   "code": "03202",
+   "description": "Diego de Almagro"
+  },
+  {
+   "id": 26,
+   "code": "03301",
+   "description": "Vallenar"
+  },
+  {
+   "id": 27,
+   "code": "03302",
+   "description": "Alto del Carmen"
+  },
+  {
+   "id": 28,
+   "code": "03303",
+   "description": "Freirina"
+  },
+  {
+   "id": 29,
+   "code": "03304",
+   "description": "Huasco"
+  },
+  {
+   "id": 30,
+   "code": "04101",
+   "description": "La Serena"
+  },
+  {
+   "id": 31,
+   "code": "04102",
+   "description": "Coquimbo"
+  },
+  {
+   "id": 32,
+   "code": "04103",
+   "description": "Andacollo"
+  },
+  {
+   "id": 33,
+   "code": "04104",
+   "description": "La Higuera"
+  },
+  {
+   "id": 34,
+   "code": "04105",
+   "description": "Paiguano"
+  },
+  {
+   "id": 35,
+   "code": "04106",
+   "description": "Vicuña"
+  },
+  {
+   "id": 36,
+   "code": "04201",
+   "description": "Illapel"
+  },
+  {
+   "id": 37,
+   "code": "04202",
+   "description": "Canela"
+  },
+  {
+   "id": 38,
+   "code": "04203",
+   "description": "Los Vilos"
+  },
+  {
+   "id": 39,
+   "code": "04204",
+   "description": "Salamanca"
+  },
+  {
+   "id": 40,
+   "code": "04301",
+   "description": "Ovalle"
+  },
+  {
+   "id": 41,
+   "code": "04302",
+   "description": "Combarbalá"
+  },
+  {
+   "id": 42,
+   "code": "04303",
+   "description": "Monte Patria"
+  },
+  {
+   "id": 43,
+   "code": "04304",
+   "description": "Punitaqui"
+  },
+  {
+   "id": 44,
+   "code": "04305",
+   "description": "Río Hurtado"
+  },
+  {
+   "id": 45,
+   "code": "05101",
+   "description": "Valparaíso"
+  },
+  {
+   "id": 46,
+   "code": "05102",
+   "description": "Casablanca"
+  },
+  {
+   "id": 47,
+   "code": "05103",
+   "description": "Concón"
+  },
+  {
+   "id": 48,
+   "code": "05104",
+   "description": "Juan Fernández"
+  },
+  {
+   "id": 49,
+   "code": "05105",
+   "description": "Puchuncaví"
+  },
+  {
+   "id": 50,
+   "code": "05801",
+   "description": "Quilpué"
+  },
+  {
+   "id": 51,
+   "code": "05107",
+   "description": "Quintero"
+  },
+  {
+   "id": 52,
+   "code": "05804",
+   "description": "Villa Alemana"
+  },
+  {
+   "id": 53,
+   "code": "05109",
+   "description": "Viña del Mar"
+  },
+  {
+   "id": 54,
+   "code": "05201",
+   "description": "Isla  de Pascua"
+  },
+  {
+   "id": 55,
+   "code": "05301",
+   "description": "Los Andes"
+  },
+  {
+   "id": 56,
+   "code": "05302",
+   "description": "Calle Larga"
+  },
+  {
+   "id": 57,
+   "code": "05303",
+   "description": "Rinconada"
+  },
+  {
+   "id": 58,
+   "code": "05304",
+   "description": "San Esteban"
+  },
+  {
+   "id": 59,
+   "code": "05401",
+   "description": "La Ligua"
+  },
+  {
+   "id": 60,
+   "code": "05402",
+   "description": "Cabildo"
+  },
+  {
+   "id": 61,
+   "code": "05403",
+   "description": "Papudo"
+  },
+  {
+   "id": 62,
+   "code": "05404",
+   "description": "Petorca"
+  },
+  {
+   "id": 63,
+   "code": "05405",
+   "description": "Zapallar"
+  },
+  {
+   "id": 64,
+   "code": "05501",
+   "description": "Quillota"
+  },
+  {
+   "id": 65,
+   "code": "05502",
+   "description": "Calera"
+  },
+  {
+   "id": 66,
+   "code": "05503",
+   "description": "Hijuelas"
+  },
+  {
+   "id": 67,
+   "code": "05504",
+   "description": "La Cruz"
+  },
+  {
+   "id": 68,
+   "code": "05802",
+   "description": "Limache"
+  },
+  {
+   "id": 69,
+   "code": "05506",
+   "description": "Nogales"
+  },
+  {
+   "id": 70,
+   "code": "05803",
+   "description": "Olmué"
+  },
+  {
+   "id": 71,
+   "code": "05601",
+   "description": "San Antonio"
+  },
+  {
+   "id": 72,
+   "code": "05602",
+   "description": "Algarrobo"
+  },
+  {
+   "id": 73,
+   "code": "05603",
+   "description": "Cartagena"
+  },
+  {
+   "id": 74,
+   "code": "05604",
+   "description": "El Quisco"
+  },
+  {
+   "id": 75,
+   "code": "05605",
+   "description": "El Tabo"
+  },
+  {
+   "id": 76,
+   "code": "05606",
+   "description": "Santo Domingo"
+  },
+  {
+   "id": 77,
+   "code": "05701",
+   "description": "San Felipe"
+  },
+  {
+   "id": 78,
+   "code": "05702",
+   "description": "Catemu"
+  },
+  {
+   "id": 79,
+   "code": "05703",
+   "description": "Llaillay"
+  },
+  {
+   "id": 80,
+   "code": "05704",
+   "description": "Panquehue"
+  },
+  {
+   "id": 81,
+   "code": "05705",
+   "description": "Putaendo"
+  },
+  {
+   "id": 82,
+   "code": "05706",
+   "description": "Santa María"
+  },
+  {
+   "id": 83,
+   "code": "06101",
+   "description": "Rancagua"
+  },
+  {
+   "id": 84,
+   "code": "06102",
+   "description": "Codegua"
+  },
+  {
+   "id": 85,
+   "code": "06103",
+   "description": "Coinco"
+  },
+  {
+   "id": 86,
+   "code": "06104",
+   "description": "Coltauco"
+  },
+  {
+   "id": 87,
+   "code": "06105",
+   "description": "Doñihue"
+  },
+  {
+   "id": 88,
+   "code": "06106",
+   "description": "Graneros"
+  },
+  {
+   "id": 89,
+   "code": "06107",
+   "description": "Las Cabras"
+  },
+  {
+   "id": 90,
+   "code": "06108",
+   "description": "Machalí"
+  },
+  {
+   "id": 91,
+   "code": "06109",
+   "description": "Malloa"
+  },
+  {
+   "id": 92,
+   "code": "06110",
+   "description": "Mostazal"
+  },
+  {
+   "id": 93,
+   "code": "06111",
+   "description": "Olivar"
+  },
+  {
+   "id": 94,
+   "code": "06112",
+   "description": "Peumo"
+  },
+  {
+   "id": 95,
+   "code": "06113",
+   "description": "Pichidegua"
+  },
+  {
+   "id": 96,
+   "code": "06114",
+   "description": "Quinta de Tilcoco"
+  },
+  {
+   "id": 97,
+   "code": "06115",
+   "description": "Rengo"
+  },
+  {
+   "id": 98,
+   "code": "06116",
+   "description": "Requínoa"
+  },
+  {
+   "id": 99,
+   "code": "06117",
+   "description": "San Vicente"
+  },
+  {
+   "id": 100,
+   "code": "06201",
+   "description": "Pichilemu"
+  },
+  {
+   "id": 101,
+   "code": "06202",
+   "description": "La Estrella"
+  },
+  {
+   "id": 102,
+   "code": "06203",
+   "description": "Litueche"
+  },
+  {
+   "id": 103,
+   "code": "06204",
+   "description": "Marchihue"
+  },
+  {
+   "id": 104,
+   "code": "06205",
+   "description": "Navidad"
+  },
+  {
+   "id": 105,
+   "code": "06206",
+   "description": "Paredones"
+  },
+  {
+   "id": 106,
+   "code": "06301",
+   "description": "San Fernando"
+  },
+  {
+   "id": 107,
+   "code": "06302",
+   "description": "Chépica"
+  },
+  {
+   "id": 108,
+   "code": "06303",
+   "description": "Chimbarongo"
+  },
+  {
+   "id": 109,
+   "code": "06304",
+   "description": "Lolol"
+  },
+  {
+   "id": 110,
+   "code": "06305",
+   "description": "Nancagua"
+  },
+  {
+   "id": 111,
+   "code": "06306",
+   "description": "Palmilla"
+  },
+  {
+   "id": 112,
+   "code": "06307",
+   "description": "Peralillo"
+  },
+  {
+   "id": 113,
+   "code": "06308",
+   "description": "Placilla"
+  },
+  {
+   "id": 114,
+   "code": "06309",
+   "description": "Pumanque"
+  },
+  {
+   "id": 115,
+   "code": "06310",
+   "description": "Santa Cruz"
+  },
+  {
+   "id": 116,
+   "code": "07101",
+   "description": "Talca"
+  },
+  {
+   "id": 117,
+   "code": "07102",
+   "description": "Constitución"
+  },
+  {
+   "id": 118,
+   "code": "07103",
+   "description": "Curepto"
+  },
+  {
+   "id": 119,
+   "code": "07104",
+   "description": "Empedrado"
+  },
+  {
+   "id": 120,
+   "code": "07105",
+   "description": "Maule"
+  },
+  {
+   "id": 121,
+   "code": "07106",
+   "description": "Pelarco"
+  },
+  {
+   "id": 122,
+   "code": "07107",
+   "description": "Pencahue"
+  },
+  {
+   "id": 123,
+   "code": "07108",
+   "description": "Río Claro"
+  },
+  {
+   "id": 124,
+   "code": "07109",
+   "description": "San Clemente"
+  },
+  {
+   "id": 125,
+   "code": "07110",
+   "description": "San Rafael"
+  },
+  {
+   "id": 126,
+   "code": "07201",
+   "description": "Cauquenes"
+  },
+  {
+   "id": 127,
+   "code": "07202",
+   "description": "Chanco"
+  },
+  {
+   "id": 128,
+   "code": "07203",
+   "description": "Pelluhue"
+  },
+  {
+   "id": 129,
+   "code": "07301",
+   "description": "Curicó"
+  },
+  {
+   "id": 130,
+   "code": "07302",
+   "description": "Hualañé"
+  },
+  {
+   "id": 131,
+   "code": "07303",
+   "description": "Licantén"
+  },
+  {
+   "id": 132,
+   "code": "07304",
+   "description": "Molina"
+  },
+  {
+   "id": 133,
+   "code": "07305",
+   "description": "Rauco"
+  },
+  {
+   "id": 134,
+   "code": "07306",
+   "description": "Romeral"
+  },
+  {
+   "id": 135,
+   "code": "07307",
+   "description": "Sagrada Familia"
+  },
+  {
+   "id": 136,
+   "code": "07308",
+   "description": "Teno"
+  },
+  {
+   "id": 137,
+   "code": "07309",
+   "description": "Vichuquén"
+  },
+  {
+   "id": 138,
+   "code": "07401",
+   "description": "Linares"
+  },
+  {
+   "id": 139,
+   "code": "07402",
+   "description": "Colbún"
+  },
+  {
+   "id": 140,
+   "code": "07403",
+   "description": "Longaví"
+  },
+  {
+   "id": 141,
+   "code": "07404",
+   "description": "Parral"
+  },
+  {
+   "id": 142,
+   "code": "07405",
+   "description": "Retiro"
+  },
+  {
+   "id": 143,
+   "code": "07406",
+   "description": "San Javier"
+  },
+  {
+   "id": 144,
+   "code": "07407",
+   "description": "Villa Alegre"
+  },
+  {
+   "id": 145,
+   "code": "07408",
+   "description": "Yerbas Buenas"
+  },
+  {
+   "id": 146,
+   "code": "08101",
+   "description": "Concepción"
+  },
+  {
+   "id": 147,
+   "code": "08102",
+   "description": "Coronel"
+  },
+  {
+   "id": 148,
+   "code": "08103",
+   "description": "Chiguayante"
+  },
+  {
+   "id": 149,
+   "code": "08104",
+   "description": "Florida"
+  },
+  {
+   "id": 150,
+   "code": "08105",
+   "description": "Hualqui"
+  },
+  {
+   "id": 151,
+   "code": "08106",
+   "description": "Lota"
+  },
+  {
+   "id": 152,
+   "code": "08107",
+   "description": "Penco"
+  },
+  {
+   "id": 153,
+   "code": "08108",
+   "description": "San Pedro de la Paz"
+  },
+  {
+   "id": 154,
+   "code": "08109",
+   "description": "Santa Juana"
+  },
+  {
+   "id": 155,
+   "code": "08110",
+   "description": "Talcahuano"
+  },
+  {
+   "id": 156,
+   "code": "08111",
+   "description": "Tomé"
+  },
+  {
+   "id": 157,
+   "code": "08112",
+   "description": "Hualpén"
+  },
+  {
+   "id": 158,
+   "code": "08201",
+   "description": "Lebu"
+  },
+  {
+   "id": 159,
+   "code": "08202",
+   "description": "Arauco"
+  },
+  {
+   "id": 160,
+   "code": "08203",
+   "description": "Cañete"
+  },
+  {
+   "id": 161,
+   "code": "08204",
+   "description": "Contulmo"
+  },
+  {
+   "id": 162,
+   "code": "08205",
+   "description": "Curanilahue"
+  },
+  {
+   "id": 163,
+   "code": "08206",
+   "description": "Los Álamos"
+  },
+  {
+   "id": 164,
+   "code": "08207",
+   "description": "Tirúa"
+  },
+  {
+   "id": 165,
+   "code": "08301",
+   "description": "Los Ángeles"
+  },
+  {
+   "id": 166,
+   "code": "08302",
+   "description": "Antuco"
+  },
+  {
+   "id": 167,
+   "code": "08303",
+   "description": "Cabrero"
+  },
+  {
+   "id": 168,
+   "code": "08304",
+   "description": "Laja"
+  },
+  {
+   "id": 169,
+   "code": "08305",
+   "description": "Mulchén"
+  },
+  {
+   "id": 170,
+   "code": "08306",
+   "description": "Nacimiento"
+  },
+  {
+   "id": 171,
+   "code": "08307",
+   "description": "Negrete"
+  },
+  {
+   "id": 172,
+   "code": "08308",
+   "description": "Quilaco"
+  },
+  {
+   "id": 173,
+   "code": "08309",
+   "description": "Quilleco"
+  },
+  {
+   "id": 174,
+   "code": "08310",
+   "description": "San Rosendo"
+  },
+  {
+   "id": 175,
+   "code": "08311",
+   "description": "Santa Bárbara"
+  },
+  {
+   "id": 176,
+   "code": "08312",
+   "description": "Tucapel"
+  },
+  {
+   "id": 177,
+   "code": "08313",
+   "description": "Yumbel"
+  },
+  {
+   "id": 178,
+   "code": "08314",
+   "description": "Alto Biobío"
+  },
+  {
+   "id": 179,
+   "code": "08401",
+   "description": "Chillán"
+  },
+  {
+   "id": 180,
+   "code": "08402",
+   "description": "Bulnes"
+  },
+  {
+   "id": 181,
+   "code": "08403",
+   "description": "Cobquecura"
+  },
+  {
+   "id": 182,
+   "code": "08404",
+   "description": "Coelemu"
+  },
+  {
+   "id": 183,
+   "code": "08405",
+   "description": "Coihueco"
+  },
+  {
+   "id": 184,
+   "code": "08406",
+   "description": "Chillán Viejo"
+  },
+  {
+   "id": 185,
+   "code": "08407",
+   "description": "El Carmen"
+  },
+  {
+   "id": 186,
+   "code": "08408",
+   "description": "Ninhue"
+  },
+  {
+   "id": 187,
+   "code": "08409",
+   "description": "Ñiquén"
+  },
+  {
+   "id": 188,
+   "code": "08410",
+   "description": "Pemuco"
+  },
+  {
+   "id": 189,
+   "code": "08411",
+   "description": "Pinto"
+  },
+  {
+   "id": 190,
+   "code": "08412",
+   "description": "Portezuelo"
+  },
+  {
+   "id": 191,
+   "code": "08413",
+   "description": "Quillón"
+  },
+  {
+   "id": 192,
+   "code": "08414",
+   "description": "Quirihue"
+  },
+  {
+   "id": 193,
+   "code": "08415",
+   "description": "Ránquil"
+  },
+  {
+   "id": 194,
+   "code": "08416",
+   "description": "San Carlos"
+  },
+  {
+   "id": 195,
+   "code": "08417",
+   "description": "San Fabián"
+  },
+  {
+   "id": 196,
+   "code": "08418",
+   "description": "San Ignacio"
+  },
+  {
+   "id": 197,
+   "code": "08419",
+   "description": "San Nicolás"
+  },
+  {
+   "id": 198,
+   "code": "08420",
+   "description": "Treguaco"
+  },
+  {
+   "id": 199,
+   "code": "08421",
+   "description": "Yungay"
+  },
+  {
+   "id": 200,
+   "code": "09101",
+   "description": "Temuco"
+  },
+  {
+   "id": 201,
+   "code": "09102",
+   "description": "Carahue"
+  },
+  {
+   "id": 202,
+   "code": "09103",
+   "description": "Cunco"
+  },
+  {
+   "id": 203,
+   "code": "09104",
+   "description": "Curarrehue"
+  },
+  {
+   "id": 204,
+   "code": "09105",
+   "description": "Freire"
+  },
+  {
+   "id": 205,
+   "code": "09106",
+   "description": "Galvarino"
+  },
+  {
+   "id": 206,
+   "code": "09107",
+   "description": "Gorbea"
+  },
+  {
+   "id": 207,
+   "code": "09108",
+   "description": "Lautaro"
+  },
+  {
+   "id": 208,
+   "code": "09109",
+   "description": "Loncoche"
+  },
+  {
+   "id": 209,
+   "code": "09110",
+   "description": "Melipeuco"
+  },
+  {
+   "id": 210,
+   "code": "09111",
+   "description": "Nueva Imperial"
+  },
+  {
+   "id": 211,
+   "code": "09112",
+   "description": "Padre Las Casas"
+  },
+  {
+   "id": 212,
+   "code": "09113",
+   "description": "Perquenco"
+  },
+  {
+   "id": 213,
+   "code": "09114",
+   "description": "Pitrufquén"
+  },
+  {
+   "id": 214,
+   "code": "09115",
+   "description": "Pucón"
+  },
+  {
+   "id": 215,
+   "code": "09116",
+   "description": "Saavedra"
+  },
+  {
+   "id": 216,
+   "code": "09117",
+   "description": "Teodoro Schmidt"
+  },
+  {
+   "id": 217,
+   "code": "09118",
+   "description": "Toltén"
+  },
+  {
+   "id": 218,
+   "code": "09119",
+   "description": "Vilcún"
+  },
+  {
+   "id": 219,
+   "code": "09120",
+   "description": "Villarrica"
+  },
+  {
+   "id": 220,
+   "code": "09121",
+   "description": "Cholchol"
+  },
+  {
+   "id": 221,
+   "code": "09201",
+   "description": "Angol"
+  },
+  {
+   "id": 222,
+   "code": "09202",
+   "description": "Collipulli"
+  },
+  {
+   "id": 223,
+   "code": "09203",
+   "description": "Curacautín"
+  },
+  {
+   "id": 224,
+   "code": "09204",
+   "description": "Ercilla"
+  },
+  {
+   "id": 225,
+   "code": "09205",
+   "description": "Lonquimay"
+  },
+  {
+   "id": 226,
+   "code": "09206",
+   "description": "Los Sauces"
+  },
+  {
+   "id": 227,
+   "code": "09207",
+   "description": "Lumaco"
+  },
+  {
+   "id": 228,
+   "code": "09208",
+   "description": "Purén"
+  },
+  {
+   "id": 229,
+   "code": "09209",
+   "description": "Renaico"
+  },
+  {
+   "id": 230,
+   "code": "09210",
+   "description": "Traiguén"
+  },
+  {
+   "id": 231,
+   "code": "09211",
+   "description": "Victoria"
+  },
+  {
+   "id": 232,
+   "code": "14101",
+   "description": "Valdivia"
+  },
+  {
+   "id": 233,
+   "code": "14102",
+   "description": "Corral"
+  },
+  {
+   "id": 234,
+   "code": "14202",
+   "description": "Futrono"
+  },
+  {
+   "id": 235,
+   "code": "14201",
+   "description": "La Unión"
+  },
+  {
+   "id": 236,
+   "code": "14203",
+   "description": "Lago Ranco"
+  },
+  {
+   "id": 237,
+   "code": "14103",
+   "description": "Lanco"
+  },
+  {
+   "id": 238,
+   "code": "14104",
+   "description": "Los Lagos"
+  },
+  {
+   "id": 239,
+   "code": "14105",
+   "description": "Máfil"
+  },
+  {
+   "id": 240,
+   "code": "14106",
+   "description": "Mariquina"
+  },
+  {
+   "id": 241,
+   "code": "14107",
+   "description": "Paillaco"
+  },
+  {
+   "id": 242,
+   "code": "14108",
+   "description": "Panguipulli"
+  },
+  {
+   "id": 243,
+   "code": "14204",
+   "description": "Río Bueno"
+  },
+  {
+   "id": 244,
+   "code": "10101",
+   "description": "Puerto Montt"
+  },
+  {
+   "id": 245,
+   "code": "10102",
+   "description": "Calbuco"
+  },
+  {
+   "id": 246,
+   "code": "10103",
+   "description": "Cochamó"
+  },
+  {
+   "id": 247,
+   "code": "10104",
+   "description": "Fresia"
+  },
+  {
+   "id": 248,
+   "code": "10105",
+   "description": "Frutillar"
+  },
+  {
+   "id": 249,
+   "code": "10106",
+   "description": "Los Muermos"
+  },
+  {
+   "id": 250,
+   "code": "10107",
+   "description": "Llanquihue"
+  },
+  {
+   "id": 251,
+   "code": "10108",
+   "description": "Maullín"
+  },
+  {
+   "id": 252,
+   "code": "10109",
+   "description": "Puerto Varas"
+  },
+  {
+   "id": 253,
+   "code": "10201",
+   "description": "Castro"
+  },
+  {
+   "id": 254,
+   "code": "10202",
+   "description": "Ancud"
+  },
+  {
+   "id": 255,
+   "code": "10203",
+   "description": "Chonchi"
+  },
+  {
+   "id": 256,
+   "code": "10204",
+   "description": "Curaco de Vélez"
+  },
+  {
+   "id": 257,
+   "code": "10205",
+   "description": "Dalcahue"
+  },
+  {
+   "id": 258,
+   "code": "10206",
+   "description": "Puqueldón"
+  },
+  {
+   "id": 259,
+   "code": "10207",
+   "description": "Queilén"
+  },
+  {
+   "id": 260,
+   "code": "10208",
+   "description": "Quellón"
+  },
+  {
+   "id": 261,
+   "code": "10209",
+   "description": "Quemchi"
+  },
+  {
+   "id": 262,
+   "code": "10210",
+   "description": "Quinchao"
+  },
+  {
+   "id": 263,
+   "code": "10301",
+   "description": "Osorno"
+  },
+  {
+   "id": 264,
+   "code": "10302",
+   "description": "Puerto Octay"
+  },
+  {
+   "id": 265,
+   "code": "10303",
+   "description": "Purranque"
+  },
+  {
+   "id": 266,
+   "code": "10304",
+   "description": "Puyehue"
+  },
+  {
+   "id": 267,
+   "code": "10305",
+   "description": "Río Negro"
+  },
+  {
+   "id": 268,
+   "code": "10306",
+   "description": "San Juan de la Costa"
+  },
+  {
+   "id": 269,
+   "code": "10307",
+   "description": "San Pablo"
+  },
+  {
+   "id": 270,
+   "code": "10401",
+   "description": "Chaitén"
+  },
+  {
+   "id": 271,
+   "code": "10402",
+   "description": "Futaleufú"
+  },
+  {
+   "id": 272,
+   "code": "10403",
+   "description": "Hualaihué"
+  },
+  {
+   "id": 273,
+   "code": "10404",
+   "description": "Palena"
+  },
+  {
+   "id": 274,
+   "code": "11101",
+   "description": "Coihaique"
+  },
+  {
+   "id": 275,
+   "code": "11102",
+   "description": "Lago Verde"
+  },
+  {
+   "id": 276,
+   "code": "11201",
+   "description": "Aisén"
+  },
+  {
+   "id": 277,
+   "code": "11202",
+   "description": "Cisnes"
+  },
+  {
+   "id": 278,
+   "code": "11203",
+   "description": "Guaitecas"
+  },
+  {
+   "id": 279,
+   "code": "11301",
+   "description": "Cochrane"
+  },
+  {
+   "id": 280,
+   "code": "11302",
+   "description": "O´Higgins"
+  },
+  {
+   "id": 281,
+   "code": "11303",
+   "description": "Tortel"
+  },
+  {
+   "id": 282,
+   "code": "11401",
+   "description": "Chile Chico"
+  },
+  {
+   "id": 283,
+   "code": "11402",
+   "description": "Río Ibáñez"
+  },
+  {
+   "id": 284,
+   "code": "12101",
+   "description": "Punta Arenas"
+  },
+  {
+   "id": 285,
+   "code": "12102",
+   "description": "Laguna Blanca"
+  },
+  {
+   "id": 286,
+   "code": "12103",
+   "description": "Río Verde"
+  },
+  {
+   "id": 287,
+   "code": "12104",
+   "description": "San Gregorio"
+  },
+  {
+   "id": 288,
+   "code": "12201",
+   "description": "Cabo de Hornos"
+  },
+  {
+   "id": 289,
+   "code": "12202",
+   "description": "Antártica"
+  },
+  {
+   "id": 290,
+   "code": "12301",
+   "description": "Porvenir"
+  },
+  {
+   "id": 291,
+   "code": "12302",
+   "description": "Primavera"
+  },
+  {
+   "id": 292,
+   "code": "12303",
+   "description": "Timaukel"
+  },
+  {
+   "id": 293,
+   "code": "12401",
+   "description": "Natales"
+  },
+  {
+   "id": 294,
+   "code": "12402",
+   "description": "Torres del Paine"
+  },
+  {
+   "id": 295,
+   "code": "13101",
+   "description": "Santiago"
+  },
+  {
+   "id": 296,
+   "code": "13102",
+   "description": "Cerrillos"
+  },
+  {
+   "id": 297,
+   "code": "13103",
+   "description": "Cerro Navia"
+  },
+  {
+   "id": 298,
+   "code": "13104",
+   "description": "Conchalí"
+  },
+  {
+   "id": 299,
+   "code": "13105",
+   "description": "El Bosque"
+  },
+  {
+   "id": 300,
+   "code": "13106",
+   "description": "Estación Central"
+  },
+  {
+   "id": 301,
+   "code": "13107",
+   "description": "Huechuraba"
+  },
+  {
+   "id": 302,
+   "code": "13108",
+   "description": "Independencia"
+  },
+  {
+   "id": 303,
+   "code": "13109",
+   "description": "La Cisterna"
+  },
+  {
+   "id": 304,
+   "code": "13110",
+   "description": "La Florida"
+  },
+  {
+   "id": 305,
+   "code": "13111",
+   "description": "La Granja"
+  },
+  {
+   "id": 306,
+   "code": "13112",
+   "description": "La Pintana"
+  },
+  {
+   "id": 307,
+   "code": "13113",
+   "description": "La Reina"
+  },
+  {
+   "id": 308,
+   "code": "13114",
+   "description": "Las Condes"
+  },
+  {
+   "id": 309,
+   "code": "13115",
+   "description": "Lo Barnechea"
+  },
+  {
+   "id": 310,
+   "code": "13116",
+   "description": "Lo Espejo"
+  },
+  {
+   "id": 311,
+   "code": "13117",
+   "description": "Lo Prado"
+  },
+  {
+   "id": 312,
+   "code": "13118",
+   "description": "Macul"
+  },
+  {
+   "id": 313,
+   "code": "13119",
+   "description": "Maipú"
+  },
+  {
+   "id": 314,
+   "code": "13120",
+   "description": "Ñuñoa"
+  },
+  {
+   "id": 315,
+   "code": "13121",
+   "description": "Pedro Aguirre Cerda"
+  },
+  {
+   "id": 316,
+   "code": "13122",
+   "description": "Peñalolén"
+  },
+  {
+   "id": 317,
+   "code": "13123",
+   "description": "Providencia"
+  },
+  {
+   "id": 318,
+   "code": "13124",
+   "description": "Pudahuel"
+  },
+  {
+   "id": 319,
+   "code": "13125",
+   "description": "Quilicura"
+  },
+  {
+   "id": 320,
+   "code": "13126",
+   "description": "Quinta Normal"
+  },
+  {
+   "id": 321,
+   "code": "13127",
+   "description": "Recoleta"
+  },
+  {
+   "id": 322,
+   "code": "13128",
+   "description": "Renca"
+  },
+  {
+   "id": 323,
+   "code": "13129",
+   "description": "San Joaquín"
+  },
+  {
+   "id": 324,
+   "code": "13130",
+   "description": "San Miguel"
+  },
+  {
+   "id": 325,
+   "code": "13131",
+   "description": "San Ramón"
+  },
+  {
+   "id": 326,
+   "code": "13132",
+   "description": "Vitacura"
+  },
+  {
+   "id": 327,
+   "code": "13201",
+   "description": "Puente Alto"
+  },
+  {
+   "id": 328,
+   "code": "13202",
+   "description": "Pirque"
+  },
+  {
+   "id": 329,
+   "code": "13203",
+   "description": "San José de Maipo"
+  },
+  {
+   "id": 330,
+   "code": "13301",
+   "description": "Colina"
+  },
+  {
+   "id": 331,
+   "code": "13302",
+   "description": "Lampa"
+  },
+  {
+   "id": 332,
+   "code": "13303",
+   "description": "Tiltil"
+  },
+  {
+   "id": 333,
+   "code": "13401",
+   "description": "San Bernardo"
+  },
+  {
+   "id": 334,
+   "code": "13402",
+   "description": "Buin"
+  },
+  {
+   "id": 335,
+   "code": "13403",
+   "description": "Calera de Tango"
+  },
+  {
+   "id": 336,
+   "code": "13404",
+   "description": "Paine"
+  },
+  {
+   "id": 337,
+   "code": "13501",
+   "description": "Melipilla"
+  },
+  {
+   "id": 338,
+   "code": "13502",
+   "description": "Alhué"
+  },
+  {
+   "id": 339,
+   "code": "13503",
+   "description": "Curacaví"
+  },
+  {
+   "id": 340,
+   "code": "13504",
+   "description": "María Pinto"
+  },
+  {
+   "id": 341,
+   "code": "13505",
+   "description": "San Pedro"
+  },
+  {
+   "id": 342,
+   "code": "13601",
+   "description": "Talagante"
+  },
+  {
+   "id": 343,
+   "code": "13602",
+   "description": "El Monte"
+  },
+  {
+   "id": 344,
+   "code": "13603",
+   "description": "Isla de Maipo"
+  },
+  {
+   "id": 345,
+   "code": "13604",
+   "description": "Padre Hurtado"
+  },
+  {
+   "id": 346,
+   "code": "13605",
+   "description": "Peñaflor"
+  },
+  {
+   "id": 347,
+   "code": "99999",
+   "description": "Ignorada"
+  }
+ ],
+ "RefTribalAffiliation": [
+  {
+   "id": 578,
+   "code": "Diaguita",
+   "description": "Diaguita"
+  },
+  {
+   "id": 579,
+   "code": "Yagán",
+   "description": "Yámana o Yagán"
+  },
+  {
+   "id": 580,
+   "code": "Alacalufe",
+   "description": "Alacalufe"
+  },
+  {
+   "id": 581,
+   "code": "Coya",
+   "description": "Coya"
+  },
+  {
+   "id": 582,
+   "code": "Atacameño",
+   "description": "Atacameño"
+  },
+  {
+   "id": 583,
+   "code": "Mapuche",
+   "description": "Mapuche"
+  },
+  {
+   "id": 584,
+   "code": "Quechua",
+   "description": "Quechua"
+  },
+  {
+   "id": 585,
+   "code": "Pascuense",
+   "description": "Rapa-Nui o Pascuense"
+  },
+  {
+   "id": 586,
+   "code": "Aimara",
+   "description": "Aimara"
+  }
+ ],
+ "RefDegreeOrCertificateType": [
+  {
+   "id": 15,
+   "code": "09999",
+   "description": "Other"
+  },
+  {
+   "id": 16,
+   "code": null,
+   "description": "Educación básica incompleta"
+  },
+  {
+   "id": 17,
+   "code": null,
+   "description": "Educación básica completa"
+  },
+  {
+   "id": 18,
+   "code": null,
+   "description": "Educación media HC incompleta"
+  },
+  {
+   "id": 19,
+   "code": null,
+   "description": "Educación media HC completa"
+  },
+  {
+   "id": 20,
+   "code": null,
+   "description": "Educación media TP incompleta"
+  },
+  {
+   "id": 21,
+   "code": null,
+   "description": "Educación media TP completa"
+  },
+  {
+   "id": 22,
+   "code": null,
+   "description": "Educación Técnico Profesional incompleta"
+  },
+  {
+   "id": 23,
+   "code": null,
+   "description": "Educación Técnico Profesional completa"
+  },
+  {
+   "id": 24,
+   "code": null,
+   "description": "Educación Universitaria incompleta"
+  },
+  {
+   "id": 25,
+   "code": null,
+   "description": "Educación Universitaria completa"
+  }
+ ],
+ "Role": [
+  {
+   "id": 1,
+   "description": "Director(a)"
+  },
+  {
+   "id": 2,
+   "description": "Jefe(a) UTP"
+  },
+  {
+   "id": 3,
+   "description": "Inspector(a)"
+  },
+  {
+   "id": 4,
+   "description": "Profesor(a) Jefe"
+  },
+  {
+   "id": 5,
+   "description": "Docente"
+  },
+  {
+   "id": 6,
+   "description": "Estudiante"
+  },
+  {
+   "id": 7,
+   "description": "Asistente de la Educación"
+  },
+  {
+   "id": 8,
+   "description": "Voluntario(a) no contratado(a)"
+  },
+  {
+   "id": 9,
+   "description": "Técnica(o) de párvulo"
+  },
+  {
+   "id": 10,
+   "description": "Paradocente"
+  },
+  {
+   "id": 11,
+   "description": "Personal administrativo"
+  },
+  {
+   "id": 12,
+   "description": "Estudiante de apoyo al docente"
+  },
+  {
+   "id": 13,
+   "description": "Otro"
+  },
+  {
+   "id": 14,
+   "description": "Asesor o consultor externo al establecimiento"
+  },
+  {
+   "id": 15,
+   "description": "Padre, madre o apoderado"
+  },
+  {
+   "id": 16,
+   "description": "Transportista"
+  },
+  {
+   "id": 17,
+   "description": "Tutor(a) práctica profesional"
+  },
+  {
+   "id": 18,
+   "description": "Persona que retira al estudiante"
+  },
+  {
+   "id": 19,
+   "description": "Encargado de la asistencia"
+  },
+  {
+   "id": 20,
+   "description": "Profesor(a) de reemplazo"
+  }
+ ]
+}

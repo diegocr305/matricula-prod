@@ -1,0 +1,19 @@
+{
+  "sostenedor": "SLEP Valparaíso",
+  "jornada": "Mañana",
+  "direccion": {
+    "calle": "NOMBRE DE LA CALLE",
+    "numero": "123",
+    "depto": "S/N",
+    "edificio": "S/N",
+    "ciudad": "Valparaíso",
+    "comuna": "Valparaíso",
+    "codigo_postal": "0000000",
+    "latitud": "-33.0000",
+    "longitud": "-71.0000"
+  },
+  "telefono_principal": "+56320000000",
+  "telefono_administrativo": "+56320000001",
+  "correo": "contacto@ejemplo.invalid",
+  "sitio_web": "https://www.ejemplo.invalid"
+}
