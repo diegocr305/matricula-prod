@@ -4,6 +4,7 @@ Documentos: certificado de promoción (alta, fn2DA), declaración de baja (fn2CA
 de migrantes (fn28A), certificado de traslado, resolución, informe de ausencia. Archivos en storage_service.
 """
 import os
+import re
 import uuid
 from datetime import date, datetime, timezone
 
@@ -18,12 +19,59 @@ TIPOS_DOCUMENTO = {
     "certificado_promocion": "Certificado de promoción / estudios (alta)",
     "declaracion_baja": "Declaración de baja firmada por el apoderado",
     "convalidacion_estudios": "Convalidación / reconocimiento de estudios (migrante)",
-    "certificado_traslado": "Certificado de traslado",
+    "certificado_traslado": "Certificado de traslado / alumno regular",
     "resolucion": "Resolución (excedente, intercambio, otra)",
     "informe_ausencia": "Informe de ausencia prolongada ratificado por la dirección",
     "otro": "Otro respaldo",
 }
+# Etiqueta corta de cada tipo para el nombre visible del archivo ("<Tipo> - <RUN> - <fecha>.<ext>").
+ETIQUETAS_CORTAS = {
+    "certificado_promocion": "Certificado de promoción",
+    "declaracion_baja": "Declaración de baja",
+    "convalidacion_estudios": "Convalidación de estudios",
+    "certificado_traslado": "Certificado de traslado",
+    "resolucion": "Resolución",
+    "informe_ausencia": "Informe de ausencia",
+    "otro": "Otro respaldo",
+}
+MARCADOR_DOCUMENTO_PENDIENTE = "[Documento pendiente]"
+MOTIVO_PENDIENTE_MIN = 5
+
 EXTENSIONES = {".pdf": "application/pdf", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".png": "image/png"}
+
+
+def _sin_caracteres_de_ruta(texto) -> str:
+    """Quita caracteres no permitidos en nombres de archivo y colapsa espacios."""
+    return " ".join(re.sub(r'[\\/:*?"<>|\x00-\x1f]', "", str(texto or "")).split())
+
+
+def nombre_documento(tipo, run, fecha, ext) -> str:
+    """Nombre visible del archivo: '<Tipo> - <RUN> - <YYYY-MM-DD><.ext>'. Función pura."""
+    etiqueta = ETIQUETAS_CORTAS.get(tipo) or _sin_caracteres_de_ruta(tipo) or "Documento"
+    if hasattr(fecha, "isoformat"):
+        fecha_txt = fecha.date().isoformat() if isinstance(fecha, datetime) else fecha.isoformat()
+    else:
+        fecha_txt = str(fecha or "")[:10]
+    ext = str(ext or "").lower()
+    if ext and not ext.startswith("."):
+        ext = "." + ext
+    ext = _sin_caracteres_de_ruta(ext)
+    run_txt = _sin_caracteres_de_ruta(run) or "sin RUN"
+    return f"{etiqueta} - {run_txt} - {_sin_caracteres_de_ruta(fecha_txt)}{ext}"[:255]
+
+
+def observacion_documento_pendiente(tipo, motivo):
+    """Texto para matricula.observaciones cuando el documento de respaldo no se presentó, o None si no aplica.
+    Lanza 422 si el tipo no existe o el motivo tiene menos de 5 caracteres. Función pura."""
+    tipo = (tipo or "").strip()
+    motivo_limpio = " ".join(str(motivo or "").split())
+    if not tipo and not motivo_limpio:
+        return None
+    if tipo not in TIPOS_DOCUMENTO:
+        raise HTTPException(status_code=422, detail="Tipo de documento pendiente no válido.")
+    if len(motivo_limpio) < MOTIVO_PENDIENTE_MIN:
+        raise HTTPException(status_code=422, detail="Indique el motivo por el que no se presentó el documento (mínimo 5 caracteres).")
+    return f"{MARCADOR_DOCUMENTO_PENDIENTE} {ETIQUETAS_CORTAS.get(tipo, tipo)}: {motivo_limpio}"
 
 
 def _matricula(cur, id_matricula, usuario):
@@ -59,7 +107,7 @@ def listar_documentos(id_matricula, usuario):
         conn.close()
 
 
-def _guardar_doc(cur, id_matricula, tipo, contenido, filename, usuario, fecha_documento=None, observacion=None):
+def _guardar_doc(cur, id_matricula, tipo, contenido, filename, usuario, fecha_documento=None, observacion=None, run=None):
     if tipo not in TIPOS_DOCUMENTO:
         raise HTTPException(status_code=422, detail="Tipo de documento no válido.")
     ext = os.path.splitext(filename or "")[1].lower()
@@ -67,9 +115,12 @@ def _guardar_doc(cur, id_matricula, tipo, contenido, filename, usuario, fecha_do
         raise HTTPException(status_code=422, detail="Formato no permitido: use PDF, JPG o PNG.")
     clave = f"respaldos/{tipo}/mat_{id_matricula}_{uuid.uuid4().hex[:10]}{ext}"
     storage_service.guardar_archivo(contenido, clave, content_type=EXTENSIONES[ext])
+    # Nombre visible generado; el nombre original queda como metadata en la observación.
+    nombre = nombre_documento(tipo, run, fecha_documento or date.today(), ext)
+    obs_final = " | ".join(x for x in (observacion, f"Archivo original: {_sin_caracteres_de_ruta(filename)[:150]}") if x)
     cur.execute("""INSERT INTO matriculas.documento_matricula (id_matricula, tipo, nombre_archivo, ruta, fecha_documento,
                        observacion, id_usuario, correo) VALUES (%s, %s, %s, %s, %s, %s, %s, %s) RETURNING id_documento""",
-                (id_matricula, tipo, (filename or "")[:255], clave, fecha_documento, (observacion or None),
+                (id_matricula, tipo, nombre, clave, fecha_documento, obs_final,
                  usuario.get("id_usuario"), usuario.get("sub")))
     return cur.fetchone()[0]
 
@@ -78,8 +129,9 @@ def subir_documento(id_matricula, tipo, contenido, filename, usuario, fecha_docu
     conn = get_db_connection()
     cur = conn.cursor()
     try:
-        _matricula(cur, id_matricula, usuario)
-        id_doc = _guardar_doc(cur, id_matricula, tipo, contenido, filename, usuario, fecha_documento, observacion)
+        fila_mat = _matricula(cur, id_matricula, usuario)
+        id_doc = _guardar_doc(cur, id_matricula, tipo, contenido, filename, usuario, fecha_documento, observacion,
+                              run=fila_mat[3])
         conn.commit()
         return {"ok": True, "id_documento": id_doc}
     except HTTPException:
@@ -209,13 +261,14 @@ def registrar_gestion(id_matricula, tipo, fecha_hora, medio, contacto_logrado, d
     conn = get_db_connection()
     cur = conn.cursor()
     try:
-        _matricula(cur, id_matricula, usuario)
+        fila_mat = _matricula(cur, id_matricula, usuario)
         id_seg, _ = _seg_abierto(cur, id_matricula)
         id_doc = None
         if archivo:
             contenido, filename = archivo
             id_doc = _guardar_doc(cur, id_matricula, "informe_ausencia" if tipo == "informe_direccion" else "otro",
-                                  contenido, filename, usuario, fecha_hora.date(), f"Respaldo gestión: {tipo}")
+                                  contenido, filename, usuario, fecha_hora.date(), f"Respaldo gestión: {tipo}",
+                                  run=fila_mat[3])
         cur.execute("""INSERT INTO matriculas.gestion_ausencia (id_seguimiento, tipo, fecha_hora, medio, contacto_logrado,
                            detalle, id_documento, id_usuario) VALUES (%s, %s, %s, %s, %s, %s, %s, %s)""",
                     (id_seg, tipo, fecha_hora, (medio or None), bool(contacto_logrado), (detalle or None), id_doc,

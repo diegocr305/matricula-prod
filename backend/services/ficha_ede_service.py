@@ -13,7 +13,7 @@ from fastapi import HTTPException
 
 from catalogos_ede import (IDENTIDADES_GENERO, NIVELES_EDUCACIONALES, PUEBLOS_ORIGINARIOS, SIN_PUEBLO,
                            VIVE_CON)
-from services.utils import normalizar_rut
+from services.utils import normalizar_rut, exigir_run_valido
 
 CAMPOS_ESTUDIANTE = ("nombre_social", "identidad_genero", "nacionalidad", "pueblo_originario",
                      "region_nacimiento", "ciudad_nacimiento", "vive_con")
@@ -100,6 +100,9 @@ def _guardar_persona(cur, id_actual, p: dict, run_alumno: str, sufijo: str):
         fila = cur.fetchone()
         if fila:
             id_persona = fila[0]
+        else:
+            # Solo RUT nuevos: los ya existentes (históricos) no se rechazan.
+            exigir_run_valido(rut, 'del padre' if sufijo == 'P' else 'de la madre')
     valores = {
         "nombres": _txt(p.get("nombres"), 100), "apellido_paterno": _txt(p.get("apellido_paterno"), 100),
         "apellido_materno": _txt(p.get("apellido_materno"), 100), "domicilio": _txt(p.get("domicilio"), 255),

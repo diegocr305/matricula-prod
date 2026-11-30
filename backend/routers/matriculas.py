@@ -46,6 +46,11 @@ def obtener_matriculas(
         estado=estado,
     )
 
+@router.get("/anios-permitidos")
+def anios_permitidos(usuario_actual: dict = Depends(obtener_usuario_actual)):
+    """Años escolares en que hoy se puede crear una matrícula (actual y, si el período está abierto, el siguiente)."""
+    return matricula_service.info_anios_matricula()
+
 @router.get("/anios-disponibles")
 def anios_disponibles(establecimiento_id: Optional[int] = None, usuario_actual: dict = Depends(obtener_usuario_actual)):
     if not roles.es_slep(usuario_actual.get("rol")):

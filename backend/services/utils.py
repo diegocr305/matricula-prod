@@ -20,6 +20,44 @@ def determinar_nivel_backend(curso_str: str, cod_tipo: int) -> str:
 
 
 import re
+from fastapi import HTTPException
+from etl.rut import dv_rut, es_ipe, RUN_MIN, RUN_MAX
+
+
+def calcular_dv(cuerpo) -> str:
+    """Dígito verificador (módulo 11) del cuerpo de un RUN. Devuelve "" si el cuerpo no es numérico."""
+    cuerpo = str(cuerpo or "").strip()
+    if not cuerpo.isdigit():
+        return ""
+    return dv_rut(cuerpo)
+
+
+def validar_rut(valor) -> bool:
+    """True si el valor es un RUN con dígito verificador correcto o un IPE.
+    - IPE: solo dígitos, sin guion, 9 o más dígitos y parte con 100 (se acepta sin DV).
+    - RUN: cuerpo de 1.000.000 a 99.999.999 más DV válido (con o sin guion y puntos; K en mayúscula o minúscula).
+    Un valor con guion se valida siempre como RUN."""
+    s = re.sub(r"[.\s]", "", str(valor or "")).upper()
+    if not s:
+        return False
+    if "-" in s:
+        cuerpo, _, dv = s.rpartition("-")
+    else:
+        if es_ipe(s):
+            return True
+        cuerpo, dv = s[:-1], s[-1:]
+    if not cuerpo.isdigit() or len(dv) != 1:
+        return False
+    if not (RUN_MIN <= int(cuerpo) <= RUN_MAX):
+        return False
+    return dv == dv_rut(cuerpo)
+
+
+def exigir_run_valido(valor, etiqueta: str = "de la persona"):
+    """Lanza 422 si el RUN/IPE no es válido. Solo para datos NUEVOS que se escriben; nunca en lecturas
+    (la base histórica tiene RUN con DV inconsistente que no se debe rechazar)."""
+    if not validar_rut(valor):
+        raise HTTPException(status_code=422, detail=f"El RUN {etiqueta} no es válido.")
 
 
 def normalizar_rut(rut) -> str:

@@ -4,7 +4,8 @@ import os
 import uuid
 import pandas as pd
 import hashlib
-from datetime import datetime
+from datetime import datetime, date as _fecha
+import config as _config
 import openpyxl
 from fastapi import HTTPException
 from database import get_db_connection
@@ -256,7 +257,8 @@ def obtener_todas_matriculas_db(
                    m.es_excedente, m.numero_resolucion_excedente, m.fecha_resolucion_excedente, m.ruta_documento_resolucion,
                    m.motivo_cambio_curso, m.estado_renovacion,
                    asup.rut_pasaporte, asup.nombres, asup.apellido_paterno,
-                   m.ruta_documento_traslado, m.motivo_retiro, m.fecha_retiro, m.observaciones
+                   m.ruta_documento_traslado, m.motivo_retiro, m.fecha_retiro, m.observaciones,
+                   m.estado_firma, m.metodo_firma
             {base_where}
             ORDER BY m.id_matricula DESC
             LIMIT %s OFFSET %s
@@ -280,7 +282,9 @@ def obtener_todas_matriculas_db(
             "ruta_documento_traslado": f[26],
             "motivo_retiro": f[27],
             "fecha_retiro": str(f[28]) if f[28] else None,
-            "observaciones": f[29]
+            "observaciones": f[29],
+            "estado_firma": f[30],
+            "metodo_firma": f[31]
         } for f in cur.fetchall()]
 
         import math
@@ -496,7 +500,48 @@ def obtener_ruta_documento_traslado_db(id_matricula: int, usuario_actual: dict) 
         conn.close()
 
 
+def anios_matricula_permitidos(hoy=None, siguiente_abierto=None) -> list:
+    """Años escolares en que hoy se puede crear una matrícula: el año actual (año calendario) y, si el período
+    de admisión siguiente está abierto (config.ANIO_MATRICULA_SIGUIENTE_ABIERTO), también el siguiente.
+    Función pura: 'hoy' y 'siguiente_abierto' se pueden inyectar en las pruebas."""
+    hoy = hoy or _fecha.today()
+    if siguiente_abierto is None:
+        siguiente_abierto = _config.ANIO_MATRICULA_SIGUIENTE_ABIERTO
+    return [hoy.year, hoy.year + 1] if siguiente_abierto else [hoy.year]
+
+
+def validar_anio_matricula(anio, hoy=None, siguiente_abierto=None) -> int:
+    """Devuelve el año como entero o lanza 422 si no está entre los permitidos."""
+    permitidos = anios_matricula_permitidos(hoy, siguiente_abierto)
+    try:
+        anio_int = int(anio)
+    except (TypeError, ValueError):
+        anio_int = None
+    if anio_int not in permitidos:
+        actual = permitidos[0]
+        if len(permitidos) == 1:
+            detalle = f"Solo se puede matricular en el año escolar {actual}. El período de admisión {actual + 1} aún no está abierto."
+        else:
+            detalle = f"Solo se puede matricular en los años escolares {actual} y {actual + 1}."
+        raise HTTPException(status_code=422, detail=detalle)
+    return anio_int
+
+
+def info_anios_matricula(hoy=None, siguiente_abierto=None) -> dict:
+    """Respuesta de GET /matriculas/anios-permitidos."""
+    hoy = hoy or _fecha.today()
+    permitidos = anios_matricula_permitidos(hoy, siguiente_abierto)
+    return {"anio_actual": hoy.year, "anios_permitidos": permitidos, "siguiente_abierto": len(permitidos) > 1}
+
+
 def crear_nueva_matricula_db(matricula):
+    # Reglas que no necesitan la BD: se validan antes de abrir conexión.
+    validar_anio_matricula(matricula.anio_escolar)
+    from services.respaldo_service import observacion_documento_pendiente  # import diferido (evita ciclo)
+    obs_documento_pendiente = observacion_documento_pendiente(
+        getattr(matricula, 'documento_pendiente_tipo', None),
+        getattr(matricula, 'documento_pendiente_motivo', None),
+    )
     conn = get_db_connection()
     try:
         cursor = conn.cursor()
@@ -568,6 +613,8 @@ def crear_nueva_matricula_db(matricula):
         obs_acumuladas_nueva = []
         if getattr(matricula, 'observaciones', None):
             obs_acumuladas_nueva.append(matricula.observaciones.strip())
+        if obs_documento_pendiente:
+            obs_acumuladas_nueva.append(obs_documento_pendiente)
 
         # 2. Procesamiento de matrículas previas:
         # A) Mismo año escolar (Intra-anual)

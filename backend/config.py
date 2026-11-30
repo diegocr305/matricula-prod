@@ -43,6 +43,13 @@ DB_POOL_MAX = int(os.getenv("DB_POOL_MAX", "20"))
 DB_POOL_TIMEOUT = float(os.getenv("DB_POOL_TIMEOUT", "10.0"))
 
 # ==============================================================================
+# MATRÍCULA: PERÍODO ABIERTO
+# ==============================================================================
+# Año escolar actual = año calendario. Con "true" también se puede matricular en el año siguiente
+# (período de admisión abierto). Cerrado por defecto; se cambia en backend/.env y se reinicia el backend.
+ANIO_MATRICULA_SIGUIENTE_ABIERTO = os.getenv("ANIO_MATRICULA_SIGUIENTE_ABIERTO", "false").strip().lower() in ("1", "true", "si", "sí", "yes")
+
+# ==============================================================================
 # SEGURIDAD JWT
 # ==============================================================================
 # Acepta JWT_SECRET_KEY (nombre usado en el .env de producción) o SECRET_KEY.

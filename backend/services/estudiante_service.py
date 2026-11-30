@@ -5,7 +5,8 @@ from fastapi import HTTPException
 from database import get_db_connection
 import json
 from services import storage_service
-from services.utils import normalizar_rut
+from services.utils import normalizar_rut, exigir_run_valido
+from telefonos import validar_telefono_cl, normalizar_telefono_cl
 from services import ficha_ede_service
 from parentescos import validar_parentesco
 from reglas_estudiante import correo_personal_es_obligatorio, validar_formato_correo
@@ -113,6 +114,65 @@ def componer_domicilio(calle, numero, sector, comuna):
     if comuna and str(comuna).strip():
         partes.append(str(comuna).strip())
     return ", ".join(partes) if partes else None
+
+def _limpiar_texto(valor):
+    """Colapsa espacios; devuelve None si queda vacío."""
+    return " ".join(str(valor).split()) or None if valor is not None else None
+
+
+def direccion_estudiante_desde_payload(payload: dict) -> dict:
+    """Dirección estructurada del estudiante a persistir al crearlo. Calle, número y comuna son obligatorios
+    (sector/cerro opcional; sin número se indica 'S/N'). Devuelve calle, numero, sector, comuna y domicilio compuesto."""
+    calle = _limpiar_texto(payload.get("calle"))
+    numero = normalizar_numero_domicilio(payload.get("numero"))
+    sector = _limpiar_texto(payload.get("sector"))
+    comuna = _limpiar_texto(payload.get("comuna"))
+    if not (calle and numero and comuna):
+        raise HTTPException(
+            status_code=422,
+            detail="Domicilio del estudiante incompleto: calle, número y comuna son obligatorios "
+                   "(use 'S/N' si el domicilio no tiene número).",
+        )
+    return {"calle": calle, "numero": numero, "sector": sector, "comuna": comuna,
+            "domicilio": componer_domicilio(calle, numero, sector, comuna)}
+
+
+def direccion_apoderado_desde_payload(payload: dict, sufijo: str, etiqueta: str) -> dict:
+    """Dirección de un apoderado (sufijo 'apoderado' o 'suplente'). Si llegan campos estructurados se exigen
+    calle, número y comuna y se compone el domicilio; si no llegan, se conserva el texto enviado y las
+    columnas quedan en None (no se pisan las ya guardadas)."""
+    calle = _limpiar_texto(payload.get(f"calle_{sufijo}"))
+    numero = normalizar_numero_domicilio(payload.get(f"numero_{sufijo}"))
+    sector = _limpiar_texto(payload.get(f"sector_{sufijo}"))
+    comuna = _limpiar_texto(payload.get(f"comuna_{sufijo}"))
+    texto = _limpiar_texto(payload.get(f"domicilio_{sufijo}"))
+    if not (calle or numero or sector or comuna):
+        return {"calle": None, "numero": None, "sector": None, "comuna": None, "domicilio": texto}
+    if not (calle and numero and comuna):
+        raise HTTPException(
+            status_code=422,
+            detail=f"Domicilio {etiqueta} incompleto: calle, número y comuna son obligatorios "
+                   "(use 'S/N' si el domicilio no tiene número).",
+        )
+    return {"calle": calle, "numero": numero, "sector": sector, "comuna": comuna,
+            "domicilio": componer_domicilio(calle, numero, sector, comuna)}
+
+
+def _persistir_direccion_apoderado(cur, id_apoderado, req, sufijo):
+    """Guarda calle/numero/sector/comuna del apoderado cuando la ficha los envía desglosados."""
+    if not id_apoderado:
+        return
+    calle = _limpiar_texto(getattr(req, f"calle_{sufijo}", None))
+    numero = normalizar_numero_domicilio(getattr(req, f"numero_{sufijo}", None))
+    sector = _limpiar_texto(getattr(req, f"sector_{sufijo}", None))
+    comuna = _limpiar_texto(getattr(req, f"comuna_{sufijo}", None))
+    if not (calle or numero or sector or comuna):
+        return
+    cur.execute(
+        "UPDATE apoderado SET calle = %s, numero = %s, sector = %s, comuna = %s WHERE id_apoderado = %s",
+        (calle, numero, sector, comuna, id_apoderado),
+    )
+
 
 def verificar_acceso_estudiante_db(rut: str, usuario_actual: dict, cur):
     if not usuario_actual:
@@ -425,7 +485,8 @@ def obtener_ficha_estudiante_db(rut: str, usuario_actual: dict = None):
         cur.execute("""
             SELECT m.id_matricula, m.anio_escolar, m.nivel_ensenanza, m.curso, m.estado, m.fecha_matricula, m.observaciones,
                    est.rbd, est.nombre, m.motivo_retiro, m.fecha_retiro, m.ruta_documento_traslado, m.motivo_cambio_curso,
-                   m.estado_renovacion, m.cod_tipo_ensenanza, m.id_establecimiento
+                   m.estado_renovacion, m.cod_tipo_ensenanza, m.id_establecimiento,
+                   m.estado_firma, m.metodo_firma
             FROM matricula m
             INNER JOIN establecimiento est ON m.id_establecimiento = est.id_establecimiento
             WHERE m.id_estudiante = %s 
@@ -518,7 +579,9 @@ def obtener_ficha_estudiante_db(rut: str, usuario_actual: dict = None):
                     "nivel_ensenanza": f[2],
                     "estado_renovacion": f[13],
                     "cod_tipo_ensenanza": f[14],
-                    "id_establecimiento": f[15]
+                    "id_establecimiento": f[15],
+                    "estado_firma": f[16],
+                    "metodo_firma": f[17]
                 } 
                 for f in historial_db
             ]
@@ -593,6 +656,29 @@ def crear_estudiante_db(payload: dict):
     conn = get_db_connection()
     cur = conn.cursor()
     try:
+        # Validaciones de datos NUEVOS antes de escribir nada (422 si fallan).
+        exigir_run_valido(payload.get("run"), "del estudiante")
+        exigir_run_valido(payload.get("run_apoderado"), "del apoderado titular")
+        tiene_sup = bool(payload.get("tiene_suplente") and payload.get("run_suplente"))
+        if tiene_sup:
+            exigir_run_valido(payload.get("run_suplente"), "del apoderado suplente")
+        tel_titular = validar_telefono_cl(payload.get("telefono_apoderado"), "el teléfono del apoderado titular", "movil")
+        tel_suplente = None
+        if tiene_sup and (payload.get("telefono_suplente") or "").strip():
+            tipo_sup = "movil" if normalizar_telefono_cl(payload.get("telefono_suplente")).startswith("9") else "fijo"
+            tel_suplente = validar_telefono_cl(payload.get("telefono_suplente"), "el teléfono del apoderado suplente", tipo_sup)
+        dir_est = direccion_estudiante_desde_payload(payload)
+        dir_ap = direccion_apoderado_desde_payload(payload, "apoderado", "del apoderado titular")
+        dir_sup = (direccion_apoderado_desde_payload(payload, "suplente", "del apoderado suplente")
+                   if tiene_sup else {"calle": None, "numero": None, "sector": None, "comuna": None, "domicilio": None})
+        # Se trabaja sobre una copia con los valores ya normalizados (9 dígitos, domicilio compuesto).
+        payload = dict(payload)
+        payload["domicilio"] = dir_est["domicilio"]
+        payload["domicilio_apoderado"] = dir_ap["domicilio"] or payload.get("domicilio_apoderado")
+        payload["telefono_apoderado"] = tel_titular
+        payload["domicilio_suplente"] = dir_sup["domicilio"] or payload.get("domicilio_suplente")
+        payload["telefono_suplente"] = tel_suplente
+
         # 1. Procesar Apoderado Principal
         run_apod = normalizar_rut(payload.get("run_apoderado"))
 
@@ -624,26 +710,33 @@ def crear_estudiante_db(payload: dict):
                     correo_electronico = COALESCE(NULLIF(%s, ''), correo_electronico),
                     relacion_estudiante = COALESCE(NULLIF(%s, ''), relacion_estudiante),
                     pais_origen = COALESCE(NULLIF(%s, ''), pais_origen),
-                    documento_extranjero = COALESCE(NULLIF(%s, ''), documento_extranjero)
+                    documento_extranjero = COALESCE(NULLIF(%s, ''), documento_extranjero),
+                    calle = COALESCE(NULLIF(%s, ''), calle),
+                    numero = COALESCE(NULLIF(%s, ''), numero),
+                    sector = COALESCE(NULLIF(%s, ''), sector),
+                    comuna = COALESCE(NULLIF(%s, ''), comuna)
                 WHERE id_apoderado = %s
             """, (payload.get("nombres_apoderado"), payload.get("apellido_paterno_apoderado"), 
                   payload.get("apellido_materno_apoderado"), payload.get("domicilio_apoderado"), 
                   payload.get("telefono_apoderado"), payload.get("correo_apoderado"),
                   payload.get("relacion_estudiante"), payload.get("pais_origen_apoderado"),
-                  payload.get("doc_extranjero_apoderado"), id_apoderado))
+                  payload.get("doc_extranjero_apoderado"),
+                  dir_ap["calle"], dir_ap["numero"], dir_ap["sector"], dir_ap["comuna"], id_apoderado))
         else:
             cur.execute("""
                 INSERT INTO apoderado (
                     rut_pasaporte, nombres, apellido_paterno, apellido_materno, 
                     domicilio, telefono, correo_electronico, pais_origen, 
-                    documento_extranjero, relacion_estudiante, ruta_documento_tutor
+                    documento_extranjero, relacion_estudiante, ruta_documento_tutor,
+                    calle, numero, sector, comuna
                 )
-                VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s) RETURNING id_apoderado
+                VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s) RETURNING id_apoderado
             """, (run_apod, payload.get("nombres_apoderado"), payload.get("apellido_paterno_apoderado"), 
                   payload.get("apellido_materno_apoderado"), payload.get("domicilio_apoderado"), 
                   payload.get("telefono_apoderado"), payload.get("correo_apoderado"),
                   payload.get("pais_origen_apoderado", "Chile"), payload.get("doc_extranjero_apoderado", None),
-                  payload.get("relacion_estudiante", "No Informado"), payload.get("ruta_documento_tutor", None)))
+                  payload.get("relacion_estudiante", "No Informado"), payload.get("ruta_documento_tutor", None),
+                  dir_ap["calle"], dir_ap["numero"], dir_ap["sector"], dir_ap["comuna"]))
             id_apoderado = cur.fetchone()[0]
 
         # 2. Procesar Apoderado Suplente (si aplica)
@@ -662,23 +755,30 @@ def crear_estudiante_db(payload: dict):
                         domicilio = COALESCE(NULLIF(%s, ''), domicilio),
                         telefono = COALESCE(NULLIF(%s, ''), telefono),
                         correo_electronico = COALESCE(NULLIF(%s, ''), correo_electronico),
-                        relacion_estudiante = COALESCE(NULLIF(%s, ''), relacion_estudiante)
+                        relacion_estudiante = COALESCE(NULLIF(%s, ''), relacion_estudiante),
+                        calle = COALESCE(NULLIF(%s, ''), calle),
+                        numero = COALESCE(NULLIF(%s, ''), numero),
+                        sector = COALESCE(NULLIF(%s, ''), sector),
+                        comuna = COALESCE(NULLIF(%s, ''), comuna)
                     WHERE id_apoderado = %s
                 """, (payload.get("nombres_suplente"), payload.get("apellido_paterno_suplente"),
                       payload.get("apellido_materno_suplente"), payload.get("domicilio_suplente") or payload.get("domicilio_apoderado"),
                       payload.get("telefono_suplente"), payload.get("correo_suplente"),
-                      payload.get("relacion_suplente"), id_suplente))
+                      payload.get("relacion_suplente"),
+                      dir_sup["calle"], dir_sup["numero"], dir_sup["sector"], dir_sup["comuna"], id_suplente))
             else:
                 cur.execute("""
                     INSERT INTO apoderado (
                         rut_pasaporte, nombres, apellido_paterno, apellido_materno, 
-                        domicilio, telefono, correo_electronico, relacion_estudiante
+                        domicilio, telefono, correo_electronico, relacion_estudiante,
+                        calle, numero, sector, comuna
                     )
-                    VALUES (%s, %s, %s, %s, %s, %s, %s, %s) RETURNING id_apoderado
+                    VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s) RETURNING id_apoderado
                 """, (run_sup, payload.get("nombres_suplente"), payload.get("apellido_paterno_suplente"),
                       payload.get("apellido_materno_suplente"), payload.get("domicilio_suplente") or payload.get("domicilio_apoderado"),
                       payload.get("telefono_suplente"), payload.get("correo_suplente"),
-                      payload.get("relacion_suplente") or "Suplente"))
+                      payload.get("relacion_suplente") or "Suplente",
+                      dir_sup["calle"], dir_sup["numero"], dir_sup["sector"], dir_sup["comuna"]))
                 id_suplente = cur.fetchone()[0]
 
         # 3. Insertar Estudiante con ambas referencias y fecha de actualización vigente
@@ -686,13 +786,15 @@ def crear_estudiante_db(payload: dict):
             INSERT INTO estudiante (
                 run_ipe, nombres, apellido_paterno, apellido_materno, fecha_nacimiento, sexo, 
                 domicilio, latitud, longitud, id_apoderado_principal, id_apoderado_suplente, 
-                pais_origen, documento_extranjero, fecha_actualizacion
+                pais_origen, documento_extranjero, fecha_actualizacion,
+                calle, numero, sector, comuna
             )
-            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, CURRENT_TIMESTAMP) RETURNING id_estudiante
+            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, CURRENT_TIMESTAMP, %s, %s, %s, %s) RETURNING id_estudiante
         """, (payload.get("run"), payload.get("nombres"), payload.get("apellido_paterno"), payload.get("apellido_materno"), 
               payload.get("fecha_nacimiento"), payload.get("sexo"), payload.get("domicilio"), 
               payload.get("latitud"), payload.get("longitud"), id_apoderado, id_suplente,
-              payload.get("pais_origen_estudiante", "Chile"), payload.get("doc_extranjero_estudiante", None)))
+              payload.get("pais_origen_estudiante", "Chile"), payload.get("doc_extranjero_estudiante", None),
+              dir_est["calle"], dir_est["numero"], dir_est["sector"], dir_est["comuna"]))
         
         nuevo_id_est = cur.fetchone()[0]
 
@@ -1098,6 +1200,7 @@ def actualizar_datos_estudiante_db(rut: str, req, id_usuario: int, usuario_actua
                             domicilio = %s, telefono = %s, correo_electronico = %s, relacion_estudiante = %s
                         WHERE id_apoderado = %s
                     """, (nom_a, pat_a, mat_a, dom_a, tel_a, cor_a, rel_a, id_apod_princ))
+                    _persistir_direccion_apoderado(cur, id_apod_princ, req, "apoderado")
                 else:
                     # Opción 1: el RUT pertenece a otro apoderado -> solo vinculamos sin pisar datos
                     cur.execute("UPDATE estudiante SET id_apoderado_principal = %s WHERE id_estudiante = %s", (id_apod_existente, id_estudiante))
@@ -1109,12 +1212,14 @@ def actualizar_datos_estudiante_db(rut: str, req, id_usuario: int, usuario_actua
                             domicilio = %s, telefono = %s, correo_electronico = %s, relacion_estudiante = %s
                         WHERE id_apoderado = %s
                     """, (rut_nuevo, nom_a, pat_a, mat_a, dom_a, tel_a, cor_a, rel_a, id_apod_princ))
+                    _persistir_direccion_apoderado(cur, id_apod_princ, req, "apoderado")
                 else:
                     cur.execute("""
                         INSERT INTO apoderado (rut_pasaporte, nombres, apellido_paterno, apellido_materno, domicilio, telefono, correo_electronico, relacion_estudiante)
                         VALUES (%s, %s, %s, %s, %s, %s, %s, %s) RETURNING id_apoderado
                     """, (rut_nuevo, nom_a, pat_a, mat_a, dom_a, tel_a, cor_a, rel_a))
                     nuevo_id = cur.fetchone()[0]
+                    _persistir_direccion_apoderado(cur, nuevo_id, req, "apoderado")
                     cur.execute("UPDATE estudiante SET id_apoderado_principal = %s WHERE id_estudiante = %s", (nuevo_id, id_estudiante))
 
         # 4. Procesar Apoderado Suplente
@@ -1161,6 +1266,7 @@ def actualizar_datos_estudiante_db(rut: str, req, id_usuario: int, usuario_actua
                         domicilio = %s, telefono = %s, correo_electronico = %s, relacion_estudiante = %s
                     WHERE id_apoderado = %s
                 """, (rut_supl_norm, nom_s, pat_s, mat_s, dom_s, tel_s, cor_s, rel_s, id_apod_supl))
+                _persistir_direccion_apoderado(cur, id_apod_supl, req, "suplente")
             else:
                 cur.execute("SELECT id_apoderado, relacion_estudiante FROM apoderado WHERE rut_pasaporte = %s", (rut_supl_norm,))
                 sup_exist = cur.fetchone()
@@ -1181,6 +1287,7 @@ def actualizar_datos_estudiante_db(rut: str, req, id_usuario: int, usuario_actua
                     """, (rut_supl_norm, nom_s, pat_s, mat_s, dom_s, tel_s, cor_s, rel_s))
                     id_apod_supl = cur.fetchone()[0]
 
+                _persistir_direccion_apoderado(cur, id_apod_supl, req, "suplente")
                 cur.execute("UPDATE estudiante SET id_apoderado_suplente = %s WHERE id_estudiante = %s", (id_apod_supl, id_estudiante))
         elif modificar_supl and (getattr(req, "tiene_suplente", None) is False):
             cur.execute("UPDATE estudiante SET id_apoderado_suplente = NULL WHERE id_estudiante = %s", (id_estudiante,))

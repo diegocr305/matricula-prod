@@ -25,6 +25,10 @@ class MatriculaCreate(BaseModel):
     metodo_firma: str
     # Circular 0030: matrícula Definitiva o Provisoria (ej. migrante con documentos pendientes)
     tipo_matricula: Literal["Definitiva", "Provisoria"] = "Definitiva"
+    # Si el documento de respaldo no se presentó: tipo (clave de TIPOS_DOCUMENTO) y motivo (mín. 5 caracteres).
+    # Se deja constancia en las observaciones de la matrícula; no crea fila de documento.
+    documento_pendiente_tipo: Optional[str] = None
+    documento_pendiente_motivo: Optional[str] = None
 
 class MatriculaUpdate(BaseModel):
     estado: str

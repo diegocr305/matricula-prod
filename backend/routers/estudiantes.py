@@ -19,6 +19,11 @@ class CrearEstudianteRequest(BaseModel):
     fecha_nacimiento: str
     sexo: str
     domicilio: str
+    # Dirección estructurada del estudiante (calle, número y comuna obligatorios; sector/cerro opcional)
+    calle: Optional[str] = None
+    numero: Optional[str] = None
+    sector: Optional[str] = None
+    comuna: Optional[str] = None
     latitud: Optional[str] = ""
     longitud: Optional[str] = ""
     pais_origen_estudiante: Optional[str] = "Chile"
@@ -30,6 +35,10 @@ class CrearEstudianteRequest(BaseModel):
     apellido_paterno_apoderado: str
     apellido_materno_apoderado: str
     domicilio_apoderado: str
+    calle_apoderado: Optional[str] = None
+    numero_apoderado: Optional[str] = None
+    sector_apoderado: Optional[str] = None
+    comuna_apoderado: Optional[str] = None
     telefono_apoderado: str
     correo_apoderado: str
     relacion_estudiante: str
@@ -44,6 +53,10 @@ class CrearEstudianteRequest(BaseModel):
     apellido_paterno_suplente: Optional[str] = None
     apellido_materno_suplente: Optional[str] = None
     domicilio_suplente: Optional[str] = None
+    calle_suplente: Optional[str] = None
+    numero_suplente: Optional[str] = None
+    sector_suplente: Optional[str] = None
+    comuna_suplente: Optional[str] = None
     telefono_suplente: Optional[str] = None
     correo_suplente: Optional[str] = None
     relacion_suplente: Optional[str] = None
