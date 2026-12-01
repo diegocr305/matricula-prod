@@ -38,6 +38,11 @@ EST_MATRICULA_DEFINITIVA = 27
 EST_PROMOVIDO = 28
 EST_PROVISORIA = 29
 EST_RETIRADO_DEFINITIVO = 30
+EST_CONVALIDACION_ESTUDIOS = 34
+# --- Incidentes (entrega de documentos de retiro, fn2CB/fn1FC) ---
+INCIDENTE_ENTREGA_DOCS_RETIRO = 33   # RefIncidentBehavior "Entrega de documentos retiro de un estudiante"
+INCIDENTE_PERSONA_APODERADO = 43     # RefIncidentPersonType "Apoderado"
+INCIDENTE_ROL_ENTREVISTADO = 5       # RefIncidentPersonRoleType "Entrevistado" (el apoderado)
 
 # --- Relaciones entre personas ---
 REL_PADRE = 8
@@ -92,11 +97,16 @@ COLUMNAS = {
                            "CustodialRelationshipIndicator", "ContactPriorityNumber", "LivesWithIndicator",
                            "PrimaryContactIndicator"],
     "PersonStatus": ["PersonStatusId", "PersonId", "RefPersonStatusTypeId", "StatusValue", "StatusStartDate",
-                     "StatusEndDate", "docNumber", "Description"],
+                     "StatusEndDate", "docNumber", "Description", "fileScanBase64"],
     "PersonDegreeOrCertificate": ["PersonDegreeOrCertificateId", "PersonId", "DegreeOrCertificateTitleOrSubject",
                                   "RefDegreeOrCertificateTypeId"],
     "PersonHealth": ["PersonHealthId", "PersonId", "description"],
     "K12StudentEnrollment": ["OrganizationPersonRoleId", "RefEnrollmentStatusId", "FirstEntryDateIntoUSSchool"],
+    # Documentos de respaldo (base64). PersonStatus.fileScanBase64 e IncidentPerson.fileScanBase64 apuntan a Document.documentId
+    "Document": ["documentId", "fileScanBase64"],
+    "Incident": ["IncidentId", "IncidentIdentifier", "IncidentDate", "RefIncidentBehaviorId", "OrganizationId"],
+    "IncidentPerson": ["IncidentId", "PersonId", "RefIncidentPersonRoleTypeId", "RefIncidentPersonTypeId", "Date",
+                       "fileScanBase64"],
 }
 
 # Orden de escritura (padres antes que hijos, solo por legibilidad: el contenedor lee todos los CSV a la vez)
@@ -123,4 +133,7 @@ FK_REF = {
     "RefPersonStatusTypeId": "RefPersonStatusType",
     "RefDegreeOrCertificateTypeId": "RefDegreeOrCertificateType",
     "RefEnrollmentStatusId": "RefEnrollmentStatus",
+    "RefIncidentBehaviorId": "RefIncidentBehavior",
+    "RefIncidentPersonRoleTypeId": "RefIncidentPersonRoleType",
+    "RefIncidentPersonTypeId": "RefIncidentPersonType",
 }

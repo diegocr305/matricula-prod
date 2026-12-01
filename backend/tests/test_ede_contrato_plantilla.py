@@ -53,7 +53,7 @@ def test_columnas_existen_en_la_tabla_de_la_plantilla(plantilla):
 
 
 def test_no_se_exportan_tablas_ref_ni_role():
-    assert not any(t.startswith("Ref") or t in ("Role", "Document") for t in K.COLUMNAS)
+    assert not any(t.startswith("Ref") or t == "Role" for t in K.COLUMNAS)
 
 
 def test_fk_de_catalogo_existen_en_su_ref(plantilla):

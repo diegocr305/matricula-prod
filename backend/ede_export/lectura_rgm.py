@@ -5,6 +5,8 @@ La URL de conexión nunca se imprime ni se registra."""
 import os
 import re
 
+from .documentos import documentos_legacy
+
 _SOLO_LECTURA = re.compile(r"^\s*(select|with)\b", re.IGNORECASE)
 _PROHIBIDAS = re.compile(r"\b(insert|update|delete|drop|alter|create|truncate|grant|revoke|copy|call|do|merge|vacuum)\b",
                          re.IGNORECASE)
@@ -58,7 +60,7 @@ def _columnas(cur, tabla):
     return {f["column_name"] for f in filas}
 
 
-def leer(conn, rbd, anio, *, incluir_salud=False, incluir_prematricula=False):
+def leer(conn, rbd, anio, *, incluir_salud=False, incluir_prematricula=False, incluir_documentos=True):
     """Devuelve la estructura que consume construccion.construir_tablas, o None si el RBD no existe."""
     cur = conn.cursor()
     try:
@@ -71,7 +73,7 @@ def leer(conn, rbd, anio, *, incluir_salud=False, incluir_prematricula=False):
         cols_m = ["id_matricula", "numero_correlativo", "id_estudiante", "fecha_matricula", "estado", "fecha_retiro",
                   "motivo_retiro", "cod_tipo_ensenanza", "cod_grado", "letra_curso", "es_excedente",
                   "numero_resolucion_excedente", "fecha_resolucion_excedente", "es_alumno_practica", "tipo_matricula",
-                  "estado_renovacion"]
+                  "estado_renovacion", "ruta_documento_traslado", "ruta_documento_resolucion"]
         cols_e = ["run_ipe", "nombres", "apellido_paterno", "apellido_materno", "sexo", "fecha_nacimiento", "domicilio",
                   "calle", "numero", "sector", "comuna", "pais_origen", "documento_extranjero", "nacionalidad",
                   "pueblo_originario", "ciudad_nacimiento", "vive_con", "id_apoderado_principal", "id_apoderado_suplente",
@@ -109,8 +111,20 @@ def leer(conn, rbd, anio, *, incluir_salud=False, incluir_prematricula=False):
                 cur, "SELECT DISTINCT id_estudiante FROM matriculas.matricula WHERE id_estudiante = ANY(%s) "
                      "AND anio_escolar = %s AND estado <> 'Anulada'", (ids_est, int(anio) - 1))
             con_previa = {f["id_estudiante"] for f in filas}
+        docs = []
+        if incluir_documentos and matriculas:
+            # solo metadatos y ruta (los bytes se descargan después, solo lectura); se ignoran los anulados
+            cd = _columnas(cur, "documento_matricula")
+            if cd:
+                docs = ejecutar_select(
+                    cur, "SELECT d.id_documento, d.id_matricula, m.id_estudiante, d.tipo, d.ruta, d.fecha_documento, "
+                         "d.observacion, d.fecha_carga FROM matriculas.documento_matricula d "
+                         "JOIN matriculas.matricula m ON m.id_matricula = d.id_matricula "
+                         "WHERE d.id_matricula = ANY(%s) AND COALESCE(d.anulado, false) = false ORDER BY d.id_documento",
+                    ([m["id_matricula"] for m in matriculas],))
+            docs += documentos_legacy(matriculas, {d["ruta"] for d in docs})
         return {"rbd": str(rbd), "nombre_colegio": est[0]["nombre"], "anio": int(anio), "matriculas": matriculas,
-                "apoderados": apoderados, "salud": salud, "con_previa": con_previa}
+                "apoderados": apoderados, "salud": salud, "con_previa": con_previa, "documentos": docs}
     finally:
         cur.close()
         conn.rollback()

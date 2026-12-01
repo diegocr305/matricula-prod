@@ -19,6 +19,8 @@ param(
     [switch]$DiagnosticoSoloCompletos,
     [switch]$IncluirPrematricula,
     [switch]$IncluirSalud,
+    # No descarga ni incrusta documentos de respaldo (corrida rapida)
+    [switch]$SinDocumentos,
     # Punto abierto: probar el check sin OrganizationCalendar.csv
     [switch]$SinCalendario,
     # Sufijo de carpeta para corridas alternativas (ej. "_diag", "_sincal")
@@ -51,6 +53,7 @@ if ($RellenoValidador) { $args_cli += "--relleno-validador" }
 if ($DiagnosticoSoloCompletos) { $args_cli += "--diagnostico-solo-completos" }
 if ($IncluirPrematricula) { $args_cli += "--incluir-prematricula" }
 if ($IncluirSalud) { $args_cli += "--incluir-salud" }
+if ($SinDocumentos) { $args_cli += "--sin-documentos" }
 Push-Location $backend
 try {
     python @args_cli

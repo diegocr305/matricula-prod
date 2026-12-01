@@ -9,6 +9,7 @@ import re
 from collections import Counter
 
 from . import constantes as K
+from . import documentos as D
 from .jerarquia import Ids, construir as construir_jerarquia
 from .referencias import normalizar_texto
 from .transformaciones import (comuna_a_ref, es_retirada, estado_matricula_ede, id_pais_chile, nivel_educacional_a_grado,
@@ -154,6 +155,18 @@ def construir_tablas(lectura, datos_local, *, incluir_salud=False, relleno=False
                                                          cursos, datos_local)
     cont.update(omit)
 
+    # documentos de respaldo por alumno (ya descargados en base64 por documentos.cargar_contenidos); sin ellos no hay tablas
+    docs_por_alumno = {}
+    for d in lectura.get("documentos") or []:
+        docs_por_alumno.setdefault(d["id_estudiante"], []).append(d)
+    ids_document = {}  # id(doc) -> documentId (un Document por archivo aunque lo referencien varias filas)
+
+    def id_document(d):
+        if id(d) not in ids_document:
+            ids_document[id(d)] = ids.sig("Document")
+            _anexar(tablas, "Document", {"documentId": ids_document[id(d)], "fileScanBase64": d["base64"]})
+        return ids_document[id(d)]
+
     adultos = {}  # clave de identidad -> PersonId (un adulto = una persona aunque tenga varios alumnos)
 
     def crear_adulto(a, tipo_loc, fecha_ingreso):
@@ -282,21 +295,47 @@ def construir_tablas(lectura, datos_local, *, incluir_salud=False, relleno=False
                 "OrganizationPersonRoleId": id_opr, "RefEnrollmentStatusId": K.INSCRIPCION_VIGENTE,
                 "FirstEntryDateIntoUSSchool": f_larga})
 
-        def estado(tipo, ini, fin, doc=None, desc=None):
+        def estado(tipo, ini, fin, doc=None, desc=None, archivo=None):
             _anexar(tablas, "PersonStatus", {
                 "PersonStatusId": ids.sig("PersonStatus"), "PersonId": pid, "RefPersonStatusTypeId": tipo, "StatusValue": 1,
-                "StatusStartDate": fecha_corta(ini), "StatusEndDate": fecha_corta(fin), "docNumber": doc, "Description": desc})
+                "StatusStartDate": fecha_corta(ini), "StatusEndDate": fecha_corta(fin), "docNumber": doc, "Description": desc,
+                "fileScanBase64": id_document(archivo) if archivo else None})
+
+        elegidos, c_doc = D.planificar(docs_por_alumno.get(m["id_estudiante"], []))
+        cont.update(c_doc)
+        usados = set()  # destinos de documento efectivamente incrustados para este alumno
 
         est = estado_matricula_ede(m.get("tipo_matricula"), m["id_estudiante"] in con_previa)
-        estado(est, m["fecha_matricula"], m.get("fecha_retiro"))
+        # el certificado de promoción/traslado respalda el alta: solo se cuelga del estado 27 (matrícula definitiva)
+        arch_alta = elegidos.get(D.DESTINO_ALTA) if est == K.EST_MATRICULA_DEFINITIVA else None
+        if arch_alta:
+            usados.add(D.DESTINO_ALTA)
+        estado(est, m["fecha_matricula"], m.get("fecha_retiro"), archivo=arch_alta)
+        arch_baja = elegidos.get(D.DESTINO_BAJA) if retirada else None
         if retirada:
-            estado(K.EST_RETIRADO_DEFINITIVO, m.get("fecha_retiro"), m.get("fecha_retiro"), desc=_txt(m.get("motivo_retiro")))
+            if arch_baja:
+                usados.add(D.DESTINO_BAJA)
+            estado(K.EST_RETIRADO_DEFINITIVO, m.get("fecha_retiro"), m.get("fecha_retiro"), desc=_txt(m.get("motivo_retiro")),
+                   archivo=arch_baja)
         if m.get("es_excedente"):
             num = re.sub(r"\D", "", str(m.get("numero_resolucion_excedente") or ""))
+            arch_res = elegidos.get(D.DESTINO_RESOLUCION)
+            if arch_res:
+                usados.add(D.DESTINO_RESOLUCION)
             estado(K.EST_EXCEDENTE_SIN_SUBV, m.get("fecha_resolucion_excedente") or m["fecha_matricula"], None,
                    doc=int(num) if num and len(num) <= 9 else None,
-                   desc=None if num and len(num) <= 9 else _txt(m.get("numero_resolucion_excedente")))
+                   desc=None if num and len(num) <= 9 else _txt(m.get("numero_resolucion_excedente")), archivo=arch_res)
             cont["alumno_excedente_sin_distincion_subvencion"] += 1
+        arch_conv = elegidos.get(D.DESTINO_CONVALIDACION)
+        if arch_conv:
+            usados.add(D.DESTINO_CONVALIDACION)
+            # fn28B exige docNumber (entero) y Description no vacíos: docNumber = id del documento en el RGM (o correlativo
+            # de la matrícula si viene de una columna legacy sin id); Description = observación o texto fijo
+            estado(K.EST_CONVALIDACION_ESTUDIOS, arch_conv.get("fecha_documento") or m["fecha_matricula"], None,
+                   doc=arch_conv.get("id_documento") or m["id_matricula"],
+                   desc=_txt(arch_conv.get("observacion"), 200) or "Convalidación de estudios", archivo=arch_conv)
+        for destino in elegidos.keys() - usados:
+            cont[f"documento_{destino}_no_incrustado_sin_estado_destino"] += 1
         if m.get("es_alumno_practica"):
             estado(K.EST_EN_PRACTICA, m["fecha_matricula"], m.get("fecha_retiro"))
 
@@ -315,6 +354,7 @@ def construir_tablas(lectura, datos_local, *, incluir_salud=False, relleno=False
         if m.get("id_apoderado_suplente") and m["id_apoderado_suplente"] != id_tit:
             roles.append((m["id_apoderado_suplente"], K.REL_OTRO, K.LOC_PERSONA_APODERADO, 2))
         tiene_31 = False
+        pid_titular = None
         vistos = set()
         for id_ap, rel, loc, prioridad in roles:
             a = apoderados.get(id_ap) if id_ap else None
@@ -334,10 +374,29 @@ def construir_tablas(lectura, datos_local, *, incluir_salud=False, relleno=False
                                                 rel == K.REL_APODERADO),
                 "PrimaryContactIndicator": 1 if rel == K.REL_APODERADO else 0})
             tiene_31 = tiene_31 or rel == K.REL_APODERADO
+            if rel == K.REL_APODERADO:
+                pid_titular = pa
         if not tiene_31:
             cont["alumno_sin_relacion_apoderado_31"] += 1
+        if arch_baja:
+            # fn2CB/fn1FC: el apoderado titular debe figurar en un incidente de entrega de documentos de retiro con fecha y
+            # documento. Se usa la declaración de baja firmada (la que presenta el requirente) como ese documento.
+            if pid_titular is None:
+                cont["documento_baja_sin_apoderado_titular_para_incidente"] += 1
+            else:
+                id_inc = ids.sig("Incident")
+                f_inc = fecha_larga_zona(arch_baja.get("fecha_documento") or m.get("fecha_retiro") or m["fecha_matricula"])
+                _anexar(tablas, "Incident", {
+                    "IncidentId": id_inc, "IncidentIdentifier": f"RETIRO-{id_inc}", "IncidentDate": f_inc,
+                    "RefIncidentBehaviorId": K.INCIDENTE_ENTREGA_DOCS_RETIRO, "OrganizationId": id_colegio})
+                _anexar(tablas, "IncidentPerson", {
+                    "IncidentId": id_inc, "PersonId": pid_titular, "RefIncidentPersonRoleTypeId": K.INCIDENTE_ROL_ENTREVISTADO,
+                    "RefIncidentPersonTypeId": K.INCIDENTE_PERSONA_APODERADO, "Date": f_inc,
+                    "fileScanBase64": id_document(arch_baja)})
         cont["alumnos_exportados"] += 1
 
+    if ids_document:
+        cont["documentos_incrustados"] = len(ids_document)
     informe = {
         "rbd": lectura["rbd"], "anio": anio,
         "filas_por_tabla": {t: len(f) for t, f in tablas.items()},
