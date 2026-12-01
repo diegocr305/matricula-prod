@@ -49,6 +49,12 @@ def main(argv=None) -> int:
               file=sys.stderr)
         return 2
 
+    if a.env_file and not a.sin_documentos:
+        # Storage (S3_*, STORAGE_PROVIDER) se configura con el mismo .env; sin esto un worktree sin backend/.env
+        # cae a disco local y todas las descargas fallan con FileNotFoundError. Se carga antes de importar `config`.
+        from dotenv import load_dotenv
+        load_dotenv(a.env_file, override=True)
+
     # importaciones perezosas: el camino de rechazo anterior no necesita BD ni catálogos
     from . import construccion, documentos, escritura_csv, informe_exportacion, lectura_rgm
     try:

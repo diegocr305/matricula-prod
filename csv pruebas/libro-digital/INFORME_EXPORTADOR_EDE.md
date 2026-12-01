@@ -62,7 +62,18 @@ Requisitos: Docker Desktop en marcha y `docker pull edemineduc/etl`. Si el RBD e
 | `PersonHealth` | `ficha_salud` (solo `--incluir-salud`) | Apagado por defecto (dato sensible de menores). |
 | `K12StudentEnrollment` | `matricula` activa | Una fila por matrícula activa (`RefEnrollmentStatusId`=2, `FirstEntryDateIntoUSSchool`) para fn2FA. |
 
-No se exportan `Role`, `Ref*` ni `Document` (ya vienen en la plantilla o no aplican). Se excluyen matrículas `Anulada`, el RBD `1234-5` y los jardines VTF 33425..33442. Si el código de enseñanza no está en la lista oficial (p. ej. 218) la matrícula se omite y se cuenta.
+**Documentos de respaldo (tabla `Document`, `fileScanBase64` en base64).** Se leen de `documento_matricula` (más las columnas legacy `ruta_documento_traslado` y `ruta_documento_resolucion`), se descargan de Storage en solo lectura (máx. 5 MB) y se incrustan así:
+
+| Tipo RGM | Destino en el EDE | Regla del validador que lo usa |
+|---|---|---|
+| `certificado_promocion`, `certificado_traslado` | `PersonStatus` 27 (matrícula definitiva) con `fileScanBase64` = `documentId` | fn2DA |
+| `convalidacion_estudios` | `PersonStatus` 34 con documento, `docNumber` (id del documento en el RGM) y `Description` (observación o texto fijo) | fn28A, fn28B |
+| `declaracion_baja` | `PersonStatus` 30 con documento + `Incident` (`RefIncidentBehaviorId` 33) + `IncidentPerson` del apoderado titular (tipo 43, rol 5, con fecha) | fn2CA, fn2CB |
+| `resolucion` | `PersonStatus` 24 con documento | ninguna (no hay regla; se incrusta por trazabilidad) |
+| `informe_ausencia`, `otro` | no se incrustan | sin contraparte en el validador |
+| `apoderado.ruta_documento_tutor` | no se incrusta (conteo `documentos_tutor_sin_destino_ede`) | ninguna |
+
+Si un alumno tiene varios documentos para el mismo destino se elige uno (promoción antes que traslado, luego el más reciente) y el resto se cuenta como `documentos_sobrantes_mismo_destino`. No se exportan `Role` ni `Ref*` (ya vienen en la plantilla). Se excluyen matrículas `Anulada`, el RBD `1234-5` y los jardines VTF 33425..33442. Si el código de enseñanza no está en la lista oficial (p. ej. 218) la matrícula se omite y se cuenta.
 
 ## 4. Corridas del contenedor (RBD 1520)
 
@@ -347,7 +358,13 @@ Además hay 39 matrículas con código de enseñanza fuera de la lista oficial (
 7. **Excedente con/sin subvención.** El RGM solo tiene `es_excedente`; se reporta como estado 24 (sin derecho a subvención). Falta el dato para distinguir el 31.
 8. **Nivel educacional HC vs TP.** El RGM no distingue enseñanza media humanístico-científica de técnico-profesional: se usa un único tipo de grado.
 9. **Ciudad = comuna.** El RGM no tiene ciudad; `City` se llena con la comuna.
-10. **Documentos escaneados** (fn2DA, fn2CA, fn28A/B, fn2CB): el V1 no incrusta PDFs (privacidad y tamaño). Decidir si se envían en V2 y desde qué almacenamiento.
+10. **Documentos escaneados** (fn2DA, fn2CA, fn28A/B, fn2CB, fn1FC): ya se incrustan (§3 y §12). Quedan abiertos, sin decidir:
+    - **Campos del documento que el RGM no guarda.** `documento_matricula` solo tiene tipo, ruta, `fecha_documento`, observación y fecha de carga. No existe número ni fecha de resolución. Hoy `docNumber` (fn28B) se rellena con el id interno del documento y `Description` con la observación o un texto fijo; si el SEREMI espera el número real del documento de convalidación, hay que capturarlo en la subida.
+    - **Catálogo de tipo de documento.** Ninguna de las seis reglas lee un tipo de documento: se identifican por `RefPersonStatusTypeId` (27, 34, 30) y, en retiro, por `RefIncidentBehavior` / `RefIncidentPersonType`. No hace falta un valor de catálogo de tipo de documento; confirmar con el SEREMI si la carga oficial lo exige.
+    - **fn1FC** busca un incidente «Entrega de información para continuidad de estudios», distinto del de retiro (33) que hoy emite el exportador. El RGM no registra esa entrega: decidir si se captura.
+    - **fn2CA es vacuamente verdadera hoy.** Su consulta de «cumplen» se usa como exclusión y aprueba cuando ningún retirado cumple (64 retirados sin documento: aprobada). Si se incrustan documentos solo para una parte de los retirados, puede pasar a rechazada. Revisar con el EDE antes de subir declaraciones de baja de forma parcial.
+    - **fn2DA** exige documento a todos los alumnos con estado 27 (matrícula definitiva = alumno nuevo), salvo parvularia y TEL.
+    - **fn28A/B** solo miran alumnos con IPE (sistema 52). Un extranjero con RUN no entra en la regla aunque tenga documento de convalidación.
 11. **Correlativo 2026 duplicado por curso** (38 grupos en el 1520): fn3F8 solo valida el formato, pero el registro no cumple 5.1; la regla por nivel rige desde 2027.
 
 ## 11. Verificación
@@ -355,3 +372,24 @@ Además hay 39 matrículas con código de enseñanza fuera de la lista oficial (
 - `cd backend; python -m pytest -q -p no:cacheprovider` → 344 passed (256 previos + 84 de FEAT-001 + 4 de `test_ede_resumen_check.py`).
 - `docker run --rm edemineduc/etl echo ok` → `ok`.
 - Corridas 1 a 4 de la sección 4 (script `ede_export/ejecutar_contenedor.ps1`).
+
+## 12. Corrida con documentos incrustados (RBD 1520, 2026, `-Etiqueta _docs`)
+
+Mismo comando de la corrida 1 (`-Rbd 1520 -Anio 2026 -RellenoValidador`). Resultado: **72 aprobadas / 14 rechazadas / 13 sin datos**, igual que la corrida 1. Comparación función por función contra la corrida base: 0 diferencias (sin regresiones en las 72 aprobadas).
+
+Descarga: 8 documentos leídos de Storage; 6 incrustados en `Document`; 1 documento de alta no incrustado (el alumno no tiene estado 27 que lo reciba) y 1 sobrante del mismo destino. `PersonStatus` pasa de 736 a 740 filas.
+
+Hallazgo corregido: con `--env-file` el CLI solo leía `DATABASE_URL`. En un worktree sin `backend/.env` la configuración de Storage (`S3_*`) no se cargaba, el servicio caía a disco local y las 8 descargas fallaban con `FileNotFoundError` (la corrida terminaba igual, sin documentos). Ahora el CLI carga el mismo `--env-file` antes de leer Storage.
+
+Datos del 1520 en el CSV exportado: 672 alumnos; 142 con estado 27, 2 con documento; 5 con IPE; 4 filas de estado 34 (2 de alumnos con IPE y 2 de alumnos con RUN); 64 retirados con estado 30, ninguno con documento ni incidente.
+
+| Regla | Resultado | Motivo |
+|---|---|---|
+| fn2DA | Rechazada | Exige documento en los 142 alumnos con estado 27; solo 2 lo tienen. |
+| fn28A | Rechazada | Cuenta solo alumnos con IPE: 5; solo 2 tienen estado 34 con documento. Los alumnos de prueba con convalidación tienen RUN (sistema 51), no entran en la regla. |
+| fn28B | Rechazada | Mismos 5 alumnos con IPE; `docNumber` y `Description` completos solo en 2. |
+| fn2CB | Rechazada | 64 retirados sin documento ni `Incident`/`IncidentPerson`. |
+| fn1FC | Rechazada | 64 retirados sin incidente de entrega de información para continuidad de estudios. |
+| fn2CA | Aprobada | Vacuamente: ningún retirado cumple y la regla compara contra ese conjunto (punto abierto 10). |
+
+Para aprobar fn28A/B faltan 3 alumnos con IPE sin convalidación; para fn2DA, 140 alumnos nuevos sin certificado; para fn2CB, la declaración de baja de los 64 retirados.
