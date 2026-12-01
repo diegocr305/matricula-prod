@@ -69,7 +69,18 @@ export default function ModalRespaldos({ isOpen, onClose, idMatricula, estudiant
       setDocs(d.documentos); setTipos(d.tipos); setSeg(s.seguimiento);
     } catch (e: any) { toast.error(e.message); } finally { setCargando(false); }
   };
-  useEffect(() => { if (isOpen) { setPestana(pestanaInicial); cargar(); } /* eslint-disable-next-line */ }, [isOpen, idMatricula]);
+  // Cada apertura (o cambio de alumno) parte con el formulario limpio: no arrastrar el archivo ni los datos
+  // del alumno anterior, para evitar adjuntar un documento a la matrícula equivocada.
+  useEffect(() => {
+    if (!isOpen) return;
+    setPestana(pestanaInicial);
+    setDocs([]); setSeg(null);
+    setNuevoDoc({ tipo: 'certificado_promocion', fecha: '', obs: '', archivo: null });
+    setSubidaDoc(null); setSubidaGestion(null); setInicio('');
+    setGestion({ tipo: 'llamada', fecha_hora: '', medio: '', contacto: false, detalle: '', archivo: null });
+    cargar();
+    /* eslint-disable-next-line */
+  }, [isOpen, idMatricula]);
 
   if (!isOpen || !idMatricula) return null;
 
@@ -87,8 +98,9 @@ export default function ModalRespaldos({ isOpen, onClose, idMatricula, estudiant
     setSubidaDoc({ estado: 'subiendo', progreso: 0 });
     try { await llamar(`${base}/documentos`, { method: 'POST', body: f }, (p) => setSubidaDoc({ estado: 'subiendo', progreso: p })); }
     catch (e) { setSubidaDoc({ estado: 'error', progreso: 100 }); throw e; }
-    setSubidaDoc({ estado: 'completado', progreso: 100 });
-    setNuevoDoc({ ...nuevoDoc, fecha: '', obs: '' });
+    // Subido: queda en la lista de documentos de arriba; el formulario vuelve a quedar vacío.
+    setSubidaDoc(null);
+    setNuevoDoc({ ...nuevoDoc, fecha: '', obs: '', archivo: null });
   }, 'Documento adjuntado.');
 
   const verDoc = async (id: number) => {
