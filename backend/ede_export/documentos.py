@@ -54,6 +54,18 @@ def documentos_legacy(matriculas, rutas_existentes):
     return salida
 
 
+def contar_tutor_sin_destino(matriculas, apoderados):
+    """Cuenta los alumnos cuyo apoderado titular tiene documento de tutor (apoderado.ruta_documento_tutor).
+    El validador oficial no tiene regla que lo use (fn1FB/fn1FC/fn2CB solo piden el vínculo Apoderado(a)/Tutor(a)),
+    así que NO se descarga ni se incrusta; se informa el conteo para que el operador sepa que no salió en el EDE."""
+    n = 0
+    for m in matriculas:
+        a = apoderados.get(m.get("id_apoderado_principal")) or {}
+        if a.get("ruta_documento_tutor"):
+            n += 1
+    return n
+
+
 def cargar_contenidos(documentos, obtener, max_bytes=MAX_BYTES_DEFECTO):
     """Descarga y codifica en base64 (clave 'base64') los documentos de tipo mapeado. `obtener(ruta)` devuelve bytes
     (o una tupla cuyo primer elemento son los bytes). Devuelve Counter con conteos; nunca registra rutas ni nombres."""

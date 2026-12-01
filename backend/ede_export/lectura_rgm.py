@@ -93,7 +93,7 @@ def leer(conn, rbd, anio, *, incluir_salud=False, incluir_prematricula=False, in
             ca = _columnas(cur, "apoderado")
             cols_a = ["id_apoderado", "rut_pasaporte", "nombres", "apellido_paterno", "apellido_materno", "domicilio",
                       "telefono", "correo_electronico", "documento_extranjero", "relacion_estudiante", "calle", "numero",
-                      "sector", "comuna", "nivel_educacional", "telefono_fijo"]
+                      "sector", "comuna", "nivel_educacional", "telefono_fijo", "ruta_documento_tutor"]
             filas = ejecutar_select(cur, "SELECT " + ", ".join(_expr("a", ca, c) for c in cols_a) +
                                     " FROM matriculas.apoderado a WHERE a.id_apoderado = ANY(%s)", (ids_ap,))
             apoderados = {f["id_apoderado"]: f for f in filas}

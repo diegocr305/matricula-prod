@@ -397,6 +397,9 @@ def construir_tablas(lectura, datos_local, *, incluir_salud=False, relleno=False
 
     if ids_document:
         cont["documentos_incrustados"] = len(ids_document)
+    n_tutor = D.contar_tutor_sin_destino(matriculas, apoderados)
+    if n_tutor:
+        cont["documentos_tutor_sin_destino_ede"] = n_tutor  # el validador no tiene regla para él: no se incrusta
     informe = {
         "rbd": lectura["rbd"], "anio": anio,
         "filas_por_tabla": {t: len(f) for t, f in tablas.items()},

@@ -222,3 +222,17 @@ def test_lectura_rgm_solo_select_con_la_consulta_de_documentos():
         def fetchall(self):
             return []
     assert lectura_rgm.ejecutar_select(Cur(), sql, ([1],)) == []
+
+
+# ---------- documento de tutor (sin destino en el validador) ----------
+def test_documento_tutor_se_cuenta_como_sin_destino():
+    ms = [_mat(1), _mat(2)]
+    apos = {ms[0]['id_apoderado_principal']: {'ruta_documento_tutor': 'x/t.pdf'}, ms[1]['id_apoderado_principal']: {'ruta_documento_tutor': None}}
+    assert D.contar_tutor_sin_destino(ms, apos) == 1
+
+
+def test_construir_informa_tutor_sin_destino_y_no_lo_incrusta():
+    m = _mat(1)
+    t = construir_tablas(_lectura([m], [_apo(m['id_apoderado_principal'], ruta_documento_tutor='x/t.pdf')], documentos=[]), _datos(), relleno=True)
+    assert 'Document' not in t or not t['Document']
+
