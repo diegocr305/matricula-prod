@@ -19,7 +19,8 @@ VISUALIZADOR_SLEP = "Visualizador_SLEP"
 COLEGIO = "Colegio"
 MATRICULADOR = "Matriculador"
 VISUALIZADOR_COLEGIO = "Visualizador_Colegio"
-DOCENTE_JEFE = "Docente_Jefe"  # futuro: acceso acotado a su curso (requiere id_curso)
+DOCENTE_JEFE = "Docente_Jefe"  # acceso acotado a sus cursos (tabla acceso_curso)
+UATP = "UATP"  # Unidad de Apoyo Técnico Pedagógico: ve todo el SLEP, no escribe, administra accesos de colegio
 
 # --- Pestañas/paneles del sistema (deben calzar con las rutas del frontend) ---
 TAB_INICIO = "inicio"
@@ -28,6 +29,11 @@ TAB_ESTUDIANTES = "estudiantes"
 TAB_PANEL = "panel"          # /inicio -> Panel de Control (dashboard)
 TAB_ASISTENCIA = "asistencia"
 TAB_AUDITORIA = "auditoria"  # Trazabilidad & Auditoría
+TAB_USUARIOS = "usuarios"    # Usuarios y perfiles (administración de accesos)
+
+# UATP ve Auditoría en solo lectura (punto abierto 3 del plan). Poner False para apagarlo.
+# Espejo: UATP_VE_AUDITORIA en frontend-matriculas/src/config/roles.ts
+UATP_VE_AUDITORIA = True
 
 TODAS_LAS_PESTANAS = [
     TAB_INICIO, TAB_MATRICULAS, TAB_ESTUDIANTES,
@@ -51,8 +57,16 @@ ROLES = {
         "canonico": ADMIN_SLEP,
         "alcance": "slep",
         "escribe": True,
-        "pestanas": set(TODAS_LAS_PESTANAS),
+        "pestanas": set(TODAS_LAS_PESTANAS) | {TAB_USUARIOS},
         "alias": {"slep", "admin"},
+    },
+    _norm(UATP): {
+        "canonico": UATP,
+        "alcance": "slep",
+        "escribe": False,
+        "pestanas": {TAB_INICIO, TAB_MATRICULAS, TAB_ESTUDIANTES, TAB_PANEL, TAB_ASISTENCIA, TAB_USUARIOS}
+        | ({TAB_AUDITORIA} if UATP_VE_AUDITORIA else set()),
+        "alias": {"uatp"},
     },
     _norm(VISUALIZADOR_SLEP): {
         "canonico": VISUALIZADOR_SLEP,
@@ -139,3 +153,54 @@ def pestanas_de(rol) -> list:
 def canonico(rol) -> str | None:
     d = _resolver(rol)
     return d["canonico"] if d else None
+
+
+# ---------------------------------------------------------------------------
+# Administración de accesos (módulo "Usuarios y perfiles")
+# Espejo: puedeGestionarAccesosColegio / puedeGestionarUsuariosSlep en roles.ts
+# ---------------------------------------------------------------------------
+# Roles de colegio que UATP / TI pueden asignar en acceso_establecimiento.
+ROLES_COLEGIO_ASIGNABLES = [COLEGIO, MATRICULADOR, VISUALIZADOR_COLEGIO, DOCENTE_JEFE]
+# Roles de nivel central que solo TI (admin_slep) asigna en la tabla usuario.
+ROLES_SLEP_ASIGNABLES = [ADMIN_SLEP, UATP, VISUALIZADOR_SLEP]
+# Roles que aceptan alcance por curso (tabla acceso_curso).
+ROLES_CON_ALCANCE_CURSO = [MATRICULADOR, DOCENTE_JEFE]
+
+
+def puede_gestionar_accesos_colegio(rol) -> bool:
+    """TI (admin_slep) y UATP crean/editan/desactivan accesos de colegio."""
+    return canonico(rol) in (ADMIN_SLEP, UATP)
+
+
+def puede_gestionar_usuarios_slep(rol) -> bool:
+    """Solo TI (admin_slep) gestiona usuarios de nivel central."""
+    return canonico(rol) == ADMIN_SLEP
+
+
+def roles_asignables_por(rol_actor) -> list:
+    """Roles canónicos que el actor puede asignar. UATP: solo roles de colegio."""
+    if canonico(rol_actor) == ADMIN_SLEP:
+        return list(ROLES_COLEGIO_ASIGNABLES) + list(ROLES_SLEP_ASIGNABLES)
+    if canonico(rol_actor) == UATP:
+        return list(ROLES_COLEGIO_ASIGNABLES)
+    return []
+
+
+def acepta_alcance_curso(rol) -> bool:
+    return canonico(rol) in ROLES_CON_ALCANCE_CURSO
+
+
+_DESCRIPCIONES = {
+    ADMIN_SLEP: "Informática (TI). Ve y modifica todo el SLEP, gestiona usuarios del nivel central y accesos de colegio.",
+    UATP: "UATP. Ve todos los establecimientos en modo lectura (no matricula) y administra los accesos de los colegios.",
+    VISUALIZADOR_SLEP: "Nivel central, solo lectura. Ve todos los establecimientos y no puede modificar.",
+    COLEGIO: "Director o directivo. Matricula y edita todo lo de su establecimiento; ve Panel y Asistencia.",
+    MATRICULADOR: "Encargado de matrícula. Matricula y edita fichas de su establecimiento, o solo de los cursos asignados.",
+    VISUALIZADOR_COLEGIO: "Consulta todo lo de su establecimiento, sin modificar.",
+    DOCENTE_JEFE: "Profesor jefe. Ve y matricula únicamente los cursos que se le asignaron.",
+}
+
+
+def descripcion_rol(rol) -> str:
+    """Texto en español para el panel «qué puede hacer cada perfil»."""
+    return _DESCRIPCIONES.get(canonico(rol) or "", "")

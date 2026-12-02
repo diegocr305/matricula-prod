@@ -20,7 +20,10 @@ def test_token_del_login_no_sirve_sin_pin():
     assert obtener_usuario_pre_pin(t, None)["sub"] == "a@slepvalparaiso.cl"
 
 
-def test_token_tras_pin_es_aceptado_y_conserva_datos():
+def test_token_tras_pin_es_aceptado_y_conserva_datos(monkeypatch):
+    # El rol de colegio consulta vigencia/alcance en BD: se simula para que el test no toque la base.
+    monkeypatch.setattr("security.cargar_alcance", lambda *a, **k: {
+        "existe": True, "activo": True, "rol": "Colegio", "alcance": None})
     pre = obtener_usuario_pre_pin(crear_token_acceso({"sub": "a@slepvalparaiso.cl", "rol": "Colegio",
                                                       "id_establecimiento": 17, "id_usuario": 5}), None)
     completo = obtener_usuario_actual(_token_completo(pre), None)

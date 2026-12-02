@@ -14,7 +14,11 @@ export type Pestana =
   | 'estudiantes'
   | 'panel'       // /inicio -> Panel de Control
   | 'asistencia'
-  | 'auditoria';
+  | 'auditoria'
+  | 'usuarios';   // Usuarios y perfiles (administración de accesos)
+
+/** UATP ve Auditoría en solo lectura. Espejo de UATP_VE_AUDITORIA en backend/roles.py. */
+export const UATP_VE_AUDITORIA = true;
 
 interface DefinicionRol {
   canonico: string;
@@ -33,8 +37,18 @@ const ROLES: DefinicionRol[] = [
     canonico: 'admin_slep',
     esSlep: true,
     escribe: true,
-    pestanas: TODAS,
+    pestanas: [...TODAS, 'usuarios'],
     alias: ['admin_slep', 'slep', 'admin'],
+  },
+  {
+    canonico: 'UATP',
+    esSlep: true,
+    escribe: false,
+    pestanas: [
+      'inicio', 'matriculas', 'estudiantes', 'panel', 'asistencia', 'usuarios',
+      ...(UATP_VE_AUDITORIA ? (['auditoria'] as Pestana[]) : []),
+    ],
+    alias: ['uatp'],
   },
   {
     canonico: 'Visualizador_SLEP',
@@ -87,6 +101,26 @@ export const esSlep = (rol?: string | null): boolean => !!resolver(rol)?.esSlep;
 export const puedeEscribir = (rol?: string | null): boolean => !!resolver(rol)?.escribe;
 export const puedeVerPestana = (rol: string | null | undefined, pestana: Pestana): boolean =>
   !!resolver(rol)?.pestanas.includes(pestana);
+
+const canonicoDe = (rol?: string | null): string | undefined => resolver(rol)?.canonico;
+
+/** TI (admin_slep) y UATP crean/editan/desactivan accesos de colegio. */
+export const puedeGestionarAccesosColegio = (rol?: string | null): boolean =>
+  canonicoDe(rol) === 'admin_slep' || canonicoDe(rol) === 'UATP';
+
+/** Solo TI (admin_slep) gestiona usuarios de nivel central. */
+export const puedeGestionarUsuariosSlep = (rol?: string | null): boolean =>
+  canonicoDe(rol) === 'admin_slep';
+
+/** Roles de colegio asignables desde el módulo de usuarios (espejo de ROLES_COLEGIO_ASIGNABLES). */
+export const ROLES_COLEGIO_ASIGNABLES = ['Colegio', 'Matriculador', 'Visualizador_Colegio', 'Docente_Jefe'] as const;
+/** Roles de nivel central que solo TI asigna (espejo de ROLES_SLEP_ASIGNABLES). */
+export const ROLES_SLEP_ASIGNABLES = ['admin_slep', 'UATP', 'Visualizador_SLEP'] as const;
+/** Roles que aceptan alcance por curso (espejo de ROLES_CON_ALCANCE_CURSO). */
+export const ROLES_CON_ALCANCE_CURSO = ['Matriculador', 'Docente_Jefe'] as const;
+
+export const aceptaAlcanceCurso = (rol?: string | null): boolean =>
+  (ROLES_CON_ALCANCE_CURSO as readonly string[]).includes(canonicoDe(rol) ?? '');
 
 /** Lee el usuario guardado en localStorage y devuelve su rol (o null). */
 export const rolActual = (): string | null => {

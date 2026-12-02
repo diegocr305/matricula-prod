@@ -1,7 +1,8 @@
 # routers/reportes.py
 from fastapi import APIRouter, Depends
 from typing import Optional
-from security import obtener_usuario_actual
+from security import requiere_pestana
+import roles
 
 # Importamos la capa de servicio
 from services import reporte_service
@@ -14,7 +15,7 @@ def obtener_auditoria_matriculas(
     tipo_movimiento: Optional[str] = None,
     fecha_inicio: Optional[str] = None,
     fecha_fin: Optional[str] = None,
-    usuario_actual: dict = Depends(obtener_usuario_actual)
+    usuario_actual: dict = Depends(requiere_pestana(roles.TAB_AUDITORIA))
 ):
     # Delegamos toda la validación y ejecución SQL al servicio
     return reporte_service.obtener_auditoria_matriculas_db(

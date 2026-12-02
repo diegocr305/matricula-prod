@@ -6,6 +6,7 @@ from fastapi import Depends, HTTPException, Query, status
 from fastapi.security import OAuth2PasswordBearer
 from config import SECRET_KEY, ALGORITHM, ACCESS_TOKEN_EXPIRE_MINUTES
 import roles as roles_catalogo
+from alcance_cursos import cargar_alcance
 
 pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="login", auto_error=False)
@@ -42,7 +43,50 @@ def obtener_usuario_actual(
             detail="PIN_REQUERIDO: acepte el aviso de privacidad y verifique su PIN.",
             headers={"WWW-Authenticate": "Bearer"},
         )
+    return _aplicar_vigencia_y_alcance(payload)
+
+
+def _aplicar_vigencia_y_alcance(payload: dict) -> dict:
+    """Para roles de colegio lee de la BD (caché 30 s) si el acceso sigue vigente y su alcance por curso.
+
+    - Acceso existente e inactivo -> 403 (desactivar surte efecto sin esperar a que expire el JWT).
+    - Sin fila en acceso_establecimiento (usuarios legados) -> sin restricción.
+    - El resultado queda en payload["alcance_cursos"]: None (todo el colegio) o frozenset((anio, clave)).
+    Los roles SLEP no consultan nada. El alcance nunca viene del cliente ni del JWT."""
+    payload.pop("alcance_cursos", None)  # nunca confiar en un valor que venga en el token
+    rol = payload.get("rol")
+    id_est = payload.get("id_establecimiento")
+    if roles_catalogo.es_slep(rol) or not id_est:
+        payload["alcance_cursos"] = None
+        return payload
+    estado = cargar_alcance(payload.get("sub"), id_est, rol_token=rol)
+    if estado["existe"] and not estado["activo"]:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Tu acceso fue desactivado. Solicítalo a UATP.",
+        )
+    payload["alcance_cursos"] = estado["alcance"]
     return payload
+
+
+def requiere_gestion_accesos(usuario_actual: dict = Depends(obtener_usuario_actual)):
+    """Solo TI (admin_slep) y UATP administran accesos de colegio."""
+    if not roles_catalogo.puede_gestionar_accesos_colegio(usuario_actual.get("rol")):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Su perfil no puede administrar accesos de usuarios.",
+        )
+    return usuario_actual
+
+
+def requiere_ti(usuario_actual: dict = Depends(obtener_usuario_actual)):
+    """Solo Informática (admin_slep)."""
+    if not roles_catalogo.puede_gestionar_usuarios_slep(usuario_actual.get("rol")):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Esta acción es exclusiva de Informática.",
+        )
+    return usuario_actual
 
 
 def _decodificar_token(token, excepcion):

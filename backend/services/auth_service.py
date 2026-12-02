@@ -61,6 +61,31 @@ def _rol_valido_para_portal(rol_solicitado, rol_db):
     return roles.canonico(rol_sol) is not None and roles.canonico(rol_sol) == roles.canonico(rol_db)
 
 
+def resolver_origen_acceso(usuario_fila, accesos):
+    """Decide rol y colegio de un usuario con fila activa en `usuario`.
+
+    usuario_fila: (id_usuario, email, nombre, rol, id_establecimiento, activo).
+    accesos: filas (id, rol, id_establecimiento, activo) de acceso_establecimiento del correo,
+             ya ordenadas por es_principal DESC, id.
+
+    - Rol SLEP: manda la fila usuario (no se mira acceso_establecimiento).
+    - Colegio sin filas de acceso (usuarios legados): se mantiene lo de la fila usuario.
+    - Colegio con filas pero ninguna activa: 403 (acceso desactivado).
+    - Colegio con acceso activo: manda el primer acceso activo; 'sincronizar' indica que la fila
+      usuario difiere y debe actualizarse.
+    """
+    rol_usuario, id_est_usuario = usuario_fila[3], usuario_fila[4]
+    base = {"rol": rol_usuario, "id_establecimiento": id_est_usuario, "sincronizar": False}
+    if roles.es_slep(rol_usuario) or not accesos:
+        return base
+    activos = [a for a in accesos if a[3]]
+    if not activos:
+        raise HTTPException(status_code=403, detail="Tu acceso fue desactivado. Solicítalo a UATP.")
+    _id, rol_acceso, id_est_acceso, _activo = activos[0][:4]
+    sincronizar = str(rol_acceso) != str(rol_usuario) or id_est_acceso != id_est_usuario
+    return {"rol": rol_acceso, "id_establecimiento": id_est_acceso, "sincronizar": sincronizar}
+
+
 def login_google_service(credenciales):
     # 1. Validar el token con Google
     try:
@@ -98,15 +123,33 @@ def login_google_service(credenciales):
         if usuario_db and usuario_db[5]:
             # El rol lo determina el correo (no un portal elegido en el frontend):
             # el login con Google entra directo con el rol real del usuario.
-            rol_db = usuario_db[3]
+            # Para funcionarios de colegio la fuente de verdad es acceso_establecimiento
+            # (la fila usuario es solo un espejo creado en el primer ingreso).
+            accesos = []
+            if not roles.es_slep(usuario_db[3]):
+                cur.execute(
+                    "SELECT id, rol, id_establecimiento, activo FROM acceso_establecimiento "
+                    "WHERE lower(correo) = %s ORDER BY es_principal DESC, id",
+                    (email_google,),
+                )
+                accesos = cur.fetchall()
+            origen = resolver_origen_acceso(usuario_db, accesos)
+            rol_db = origen["rol"]
+            id_est_db = origen["id_establecimiento"]
+            if origen["sincronizar"]:
+                cur.execute(
+                    "UPDATE usuario SET rol = %s, id_establecimiento = %s WHERE id_usuario = %s",
+                    (rol_db, id_est_db, usuario_db[0]),
+                )
+                conn.commit()
             token = crear_token_acceso(
-                {"sub": usuario_db[1], "id_usuario": usuario_db[0], "rol": rol_db, "id_establecimiento": usuario_db[4]},
+                {"sub": usuario_db[1], "id_usuario": usuario_db[0], "rol": rol_db, "id_establecimiento": id_est_db},
                 timedelta(minutes=ACCESS_TOKEN_EXPIRE_MINUTES),
             )
             return {
                 "access_token": token,
                 "token_type": "bearer",
-                "usuario": {"nombre": usuario_db[2], "rol": rol_db, "id_establecimiento": usuario_db[4]},
+                "usuario": {"nombre": usuario_db[2], "rol": rol_db, "id_establecimiento": id_est_db},
             }
 
         # 3b. Buscar en acceso_establecimiento (directores / funcionarios de colegio)

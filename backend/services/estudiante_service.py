@@ -11,6 +11,7 @@ from services import ficha_ede_service
 from parentescos import validar_parentesco
 from reglas_estudiante import correo_personal_es_obligatorio, validar_formato_correo
 import re
+import roles
 
 
 def normalizar_numero_domicilio(numero):
@@ -177,8 +178,7 @@ def _persistir_direccion_apoderado(cur, id_apoderado, req, sufijo):
 def verificar_acceso_estudiante_db(rut: str, usuario_actual: dict, cur):
     if not usuario_actual:
         return
-    rol = str(usuario_actual.get("rol", "")).strip()
-    es_global = rol.lower() in ["slep", "admin_slep", "visualizador_slep", "admin"]
+    es_global = roles.es_slep(usuario_actual.get("rol"))
     if es_global:
         return
     id_est = usuario_actual.get("id_establecimiento")
