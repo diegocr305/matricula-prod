@@ -200,3 +200,51 @@ def enviar_correo_confirmacion_cambio_curso(correo_destino: str, id_matricula: i
 
 # Alias de compatibilidad
 enviar_correo_cambio_curso = enviar_correo_solicitud_cambio_curso
+
+
+# --- 8. FUNCIÓN: Confirmación de matrícula al apoderado (no bloqueante, nunca lanza) ---
+def enviar_correo_confirmacion_matricula(correo_destino: str, nombre_alumno: str, colegio: str, curso: str, anio) -> tuple[bool, str]:
+    """Aviso institucional de que la matrícula quedó registrada. Texto plano, sin RUN, domicilio ni datos de salud."""
+    try:
+        if not correo_destino:
+            return False, "Sin correo de destino."
+        if not EMAIL_REMITENTE or not PASSWORD_APP:
+            print("[EMAIL] Credenciales de correo no configuradas. Confirmación de matrícula omitida.")
+            return False, "Credenciales SMTP no configuradas."
+        msg = EmailMessage()
+        msg['Subject'] = f"Confirmación de matrícula {anio} - {nombre_alumno}"
+        msg['From'] = EMAIL_REMITENTE
+        msg['To'] = correo_destino
+        msg.set_content(
+            f"Estimado(a) Apoderado(a),\n\n"
+            f"Le informamos que la matrícula del estudiante {nombre_alumno} quedó registrada para el año escolar {anio}.\n\n"
+            f"Establecimiento: {colegio}\n"
+            f"Curso: {curso}\n\n"
+            f"Si algún dato no corresponde, comuníquese con el establecimiento.\n\n"
+            f"Atentamente,\nSistema RGM - SLEP Valparaíso"
+        )
+        with smtplib.SMTP_SSL(SMTP_SERVER, SMTP_PORT) as smtp:
+            smtp.login(EMAIL_REMITENTE, PASSWORD_APP)
+            smtp.send_message(msg)
+        return True, "Confirmación de matrícula enviada."
+    except Exception as e:
+        print(f"Error al enviar confirmación de matrícula: {e}")
+        return False, str(e)
+
+
+# --- 9. FUNCIÓN: Correo de prueba (diagnóstico de TI) ---
+def enviar_correo_prueba(correo_destino: str) -> tuple[bool, str]:
+    try:
+        if not EMAIL_REMITENTE or not PASSWORD_APP:
+            return False, "Credenciales SMTP no configuradas."
+        msg = EmailMessage()
+        msg['Subject'] = "Prueba de correo - Sistema RGM"
+        msg['From'] = EMAIL_REMITENTE
+        msg['To'] = correo_destino
+        msg.set_content("Este es un correo de prueba del Sistema RGM - SLEP Valparaíso. Si lo recibió, el envío de correos funciona.")
+        with smtplib.SMTP_SSL(SMTP_SERVER, SMTP_PORT) as smtp:
+            smtp.login(EMAIL_REMITENTE, PASSWORD_APP)
+            smtp.send_message(msg)
+        return True, "Correo de prueba enviado."
+    except Exception as e:
+        return False, str(e)

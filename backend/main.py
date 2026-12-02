@@ -1,3 +1,4 @@
+import logging
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
@@ -8,12 +9,23 @@ from contexto_auditoria import MiddlewareContextoAuditoria
 
 # Importamos los enrutadores que acabamos de crear
 from routers import auth, dashboard, estudiantes, matriculas, reportes, documentos
-from routers import establecimientos, asistencia, carga_sige, seguridad, respaldos
+from routers import establecimientos, asistencia, carga_sige, seguridad, respaldos, admin_usuarios
+
+def _advertir_configuracion_correo():
+    """Deja en el log (journalctl) los problemas de configuración de correo; nunca impide arrancar."""
+    try:
+        from services.estado_correo import estado_correo_actual
+        for aviso in estado_correo_actual()["advertencias"]:
+            logging.getLogger("uvicorn.error").warning("[CORREO] %s", aviso)
+    except Exception:
+        pass
+
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     # Startup: Inicializar pool de conexiones
     get_db_pool()
+    _advertir_configuracion_correo()
     yield
     # Shutdown: Cerrar conexiones del pool de manera limpia
     close_db_pool()
@@ -42,6 +54,7 @@ app.include_router(reportes.router)
 app.include_router(documentos.router)
 app.include_router(asistencia.router)
 app.include_router(carga_sige.router)
+app.include_router(admin_usuarios.router)
 
 @app.get("/")
 def estado_servidor():

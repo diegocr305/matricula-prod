@@ -764,6 +764,36 @@ def crear_nueva_matricula_db(matricula):
         cursor.close()
         conn.close()
 
+def enviar_confirmacion_matricula_bg(id_matricula: int):
+    """Tarea en segundo plano: avisa al apoderado titular que su matrícula quedó registrada.
+    Nunca lanza: un fallo de correo o de BD no puede afectar la matrícula ya creada."""
+    try:
+        from services.email_service import enviar_correo_confirmacion_matricula  # import diferido
+        conn = get_db_connection()
+        try:
+            cur = conn.cursor()
+            cur.execute("""
+                SELECT a.correo_electronico, e.nombres, e.apellido_paterno, e.apellido_materno,
+                       est.nombre, m.curso, m.anio_escolar
+                FROM matricula m
+                INNER JOIN estudiante e ON m.id_estudiante = e.id_estudiante
+                INNER JOIN establecimiento est ON m.id_establecimiento = est.id_establecimiento
+                LEFT JOIN apoderado a ON e.id_apoderado_principal = a.id_apoderado
+                WHERE m.id_matricula = %s
+            """, (id_matricula,))
+            fila = cur.fetchone()
+            cur.close()
+        finally:
+            conn.close()
+        if not fila or not (fila[0] or "").strip():
+            return False, "El apoderado titular no tiene correo registrado."
+        nombre = " ".join(p for p in (fila[1], fila[2], fila[3]) if p)
+        return enviar_correo_confirmacion_matricula(fila[0].strip(), nombre, fila[4], fila[5], fila[6])
+    except Exception as e:
+        print(f"[EMAIL] No se pudo enviar la confirmación de la matrícula {id_matricula}: {e}")
+        return False, str(e)
+
+
 def actualizar_estado_matricula_db(id_matricula: int, matricula, usuario_actual: dict = None, background_tasks = None):
     conn = get_db_connection()
     cursor = conn.cursor()

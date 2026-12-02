@@ -68,7 +68,9 @@ SMTP_PORT = int(os.getenv("SMTP_PORT", "465"))
 # ==============================================================================
 # FRONTEND Y CORS
 # ==============================================================================
-FRONTEND_URL = os.getenv("FRONTEND_URL", "http://localhost:5173")
+FRONTEND_URL = os.getenv("FRONTEND_URL", "http://localhost:5173").strip().rstrip("/")  # sin barra final: los enlaces se arman con f"{FRONTEND_URL}/..."
+# Interruptor del correo de confirmacion al apoderado al crear una matricula (apagar con false en .env).
+CORREO_CONFIRMACION_MATRICULA = os.getenv("CORREO_CONFIRMACION_MATRICULA", "true").strip().lower() in ("1", "true", "si", "yes")
 _cors_raw = os.getenv("CORS_ORIGINS", "http://localhost:5173,http://127.0.0.1:5173")
 CORS_ORIGINS = [origin.strip() for origin in _cors_raw.split(",") if origin.strip()]
 

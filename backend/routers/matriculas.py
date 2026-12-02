@@ -6,6 +6,7 @@ from pydantic import BaseModel
 from schemas import MatriculaCreate, MatriculaUpdate, CuestionarioRetiro
 from security import obtener_usuario_actual, verificar_escritura, validar_acceso_colegio
 import roles
+from config import CORREO_CONFIRMACION_MATRICULA
 from alcance_cursos import exigir_curso_en_alcance
 from services import matricula_service
 from services.matricula_service import exportar_matriculas_excel_service
@@ -69,7 +70,7 @@ def anios_disponibles(establecimiento_id: Optional[int] = None, usuario_actual: 
     return matricula_service.obtener_anios_disponibles_db(establecimiento_id)
 
 @router.post("")
-def crear_matricula(matricula: MatriculaCreate, usuario_actual: dict = Depends(verificar_escritura)):
+def crear_matricula(matricula: MatriculaCreate, background_tasks: BackgroundTasks, usuario_actual: dict = Depends(verificar_escritura)):
     id_est_usuario = usuario_actual.get("id_establecimiento")
     if not roles.es_slep(usuario_actual.get("rol")):
         if id_est_usuario and matricula.id_establecimiento != id_est_usuario:
@@ -86,7 +87,11 @@ def crear_matricula(matricula: MatriculaCreate, usuario_actual: dict = Depends(v
     # confía en este valor y un cliente podría falsear quién hizo el cambio.
     if usuario_actual.get("id_usuario"):
         matricula.id_usuario_ejecutor = usuario_actual.get("id_usuario")
-    return matricula_service.crear_nueva_matricula_db(matricula)
+    resultado = matricula_service.crear_nueva_matricula_db(matricula)
+    # Correo de confirmación al apoderado titular: en segundo plano; un fallo no afecta la respuesta.
+    if CORREO_CONFIRMACION_MATRICULA and isinstance(resultado, dict) and resultado.get("id_matricula"):
+        background_tasks.add_task(matricula_service.enviar_confirmacion_matricula_bg, resultado["id_matricula"])
+    return resultado
 
 @router.put("/{id_matricula}")
 def actualizar_matricula(
