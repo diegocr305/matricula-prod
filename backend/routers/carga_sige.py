@@ -6,13 +6,14 @@ from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
 from fastapi.responses import FileResponse
 from pydantic import BaseModel
 
-from security import obtener_usuario_actual
+from security import obtener_usuario_actual, rechazar_si_acotado
 from services import carga_sige_service as svc
 
 router = APIRouter(prefix="/carga-sige", tags=["Carga SIGE (TI)"])
 
 
 def solo_ti(usuario_actual: dict = Depends(obtener_usuario_actual)):
+    rechazar_si_acotado(usuario_actual)
     if not svc.permitido(usuario_actual):
         raise HTTPException(status_code=403, detail="Este módulo es exclusivo del equipo de TI autorizado.")
     return usuario_actual

@@ -382,8 +382,12 @@ def actualizar_acceso(actor: dict, id_acceso: int, datos: dict) -> dict:
             cur.execute(f"UPDATE acceso_establecimiento SET {', '.join(sets)} WHERE id = %s", params + [id_acceso])
         if rol_nuevo != rol_actual and not roles.acepta_alcance_curso(rol_nuevo) and _tabla_cursos_existe(cur):
             cur.execute("DELETE FROM acceso_curso WHERE id_acceso = %s", (id_acceso,))  # el nuevo perfil no se acota por curso
+        tenia_cursos = _total_cursos(cur, id_acceso) > 0 if (anios_vaciar and rol_nuevo == rol_actual) else False
         if cursos or anios_vaciar:
             _reemplazar_cursos(cur, id_acceso, acceso["id_establecimiento"], cursos or [], anios_vaciar)
+        if tenia_cursos and _total_cursos(cur, id_acceso) == 0:
+            # quitar todos los cursos ampliaría el acceso a todo el colegio: no se permite en silencio
+            raise HTTPException(status_code=422, detail="Quitar todos los cursos dejaría el acceso abierto a todo el colegio. Cambie el perfil o desactive el acceso.")
         if rol_nuevo == roles.DOCENTE_JEFE and _total_cursos(cur, id_acceso) == 0:
             raise HTTPException(status_code=422, detail="El profesor jefe debe tener al menos un curso asignado.")
         return {"id": id_acceso, "correo": acceso["correo"], "rol": rol_nuevo,

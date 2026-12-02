@@ -65,12 +65,24 @@ def _aplicar_vigencia_y_alcance(payload: dict) -> dict:
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Tu acceso fue desactivado. Solicítalo a UATP.",
         )
+    if estado["existe"] and estado.get("rol"):
+        payload["rol"] = estado["rol"]  # el rol vigente en la BD manda sobre el del JWT (las bajas de rol rigen al instante)
     payload["alcance_cursos"] = estado["alcance"]
     return payload
 
 
+def rechazar_si_acotado(usuario_actual: dict) -> None:
+    """403 para perfiles limitados por curso: no acceden a agregados globales, auditoría, carga SIGE ni administración."""
+    if usuario_actual.get("alcance_cursos") is not None:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Su perfil está limitado a sus cursos y no puede acceder a este módulo.",
+        )
+
+
 def requiere_gestion_accesos(usuario_actual: dict = Depends(obtener_usuario_actual)):
     """Solo TI (admin_slep) y UATP administran accesos de colegio."""
+    rechazar_si_acotado(usuario_actual)
     if not roles_catalogo.puede_gestionar_accesos_colegio(usuario_actual.get("rol")):
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
@@ -81,6 +93,7 @@ def requiere_gestion_accesos(usuario_actual: dict = Depends(obtener_usuario_actu
 
 def requiere_ti(usuario_actual: dict = Depends(obtener_usuario_actual)):
     """Solo Informática (admin_slep)."""
+    rechazar_si_acotado(usuario_actual)
     if not roles_catalogo.puede_gestionar_usuarios_slep(usuario_actual.get("rol")):
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
@@ -181,6 +194,12 @@ def verificar_acceso_estudiante_db(rut: str, usuario_actual: dict, cur) -> bool:
     return True
 
 
+PESTANAS_SIN_ALCANCE = frozenset({
+    roles_catalogo.TAB_PANEL, roles_catalogo.TAB_ASISTENCIA,
+    roles_catalogo.TAB_AUDITORIA, roles_catalogo.TAB_USUARIOS,
+})
+
+
 def requiere_pestana(pestana: str):
     """
     Fábrica de dependencias FastAPI que bloquea el acceso a un endpoint si el rol
@@ -191,6 +210,8 @@ def requiere_pestana(pestana: str):
         def ...(usuario_actual: dict = Depends(requiere_pestana(roles.TAB_PANEL))):
     """
     def _dep(usuario_actual: dict = Depends(obtener_usuario_actual)):
+        if pestana in PESTANAS_SIN_ALCANCE:
+            rechazar_si_acotado(usuario_actual)
         if not roles_catalogo.puede_ver_pestana(usuario_actual.get("rol"), pestana):
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,

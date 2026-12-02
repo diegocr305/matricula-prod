@@ -74,3 +74,11 @@ plano, apagable con `CORREO_CONFIRMACION_MATRICULA=false`.
 9. Correo de confirmación activo por defecto si hay correo del titular y SMTP.
 10. Se desconoce si existe un CHECK sobre `rol`: revisar la salida del DRY-RUN de la migración.
 - Cupos/vacantes y activar el correo obligatorio de 3° medio siguen pendientes (steering 18).
+
+## Decisiones del review (CHANGES_REQUESTED)
+- El rol y el alcance se releen de la BD en cada request (cache 30 s); bajar de rol o desactivar rige de inmediato.
+- Perfiles con alcance por curso reciben 403 en Panel, Asistencia, Auditoria, Carga SIGE, /admin y exportaciones globales.
+- CORREO_CONFIRMACION_MATRICULA viene en false; activar solo en el .env de produccion.
+- Quitar todos los cursos a un acceso acotado se rechaza (422).
+- Decision del dueno pendiente: fichas de estudiantes sin matricula en el colegio siguen visibles para perfiles acotados (comportamiento previo, necesario para traslados).
+- /matriculas/procedencia/{rut} solo devuelve colegio, estado, anio y curso previos (necesario para el wizard de traslado); no se acota por curso.
