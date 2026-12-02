@@ -1,0 +1,76 @@
+# Usuarios y perfiles (UATP) + alcance por curso
+
+Estado: IMPLEMENTADO en la rama `uatp-usuarios`. La migración NO está aplicada y el cambio de
+los 7 usuarios UATP NO está ejecutado (pendiente del dueño). Guía de pruebas:
+`docs/GUIA_PRUEBAS_USUARIOS_PERFILES.md`.
+
+## Qué resuelve
+- UATP (rol nuevo `UATP`) ve todo el SLEP en solo lectura y administra los accesos de colegio
+  (alta, rol, cursos, activar/desactivar). No matricula y no gestiona usuarios SLEP.
+- TI (`admin_slep`) hace todo, incluido gestionar usuarios SLEP, estado del correo y correo de prueba.
+- Un acceso de colegio puede acotarse a uno o varios cursos (profesor jefe o encargado de matrícula).
+
+## Pantalla y API
+- Frontend: `/usuarios` ("Usuarios y perfiles", pestaña `usuarios`) y `/presentacion`.
+- API `/admin/*` (guards `requiere_gestion_accesos` = TI+UATP, `requiere_ti` = solo TI):
+  `catalogo`, `accesos` (GET/POST/PUT, `/{id}/estado`), `cursos`, `historial`,
+  `usuarios-slep` (solo TI), `estado-correo` y `correo-prueba` (solo TI). `GET /auth/alcance` para el wizard.
+
+## Almacenamiento del alcance: tabla `matriculas.acceso_curso`
+```
+acceso_curso(id_acceso_curso PK, id_acceso FK acceso_establecimiento(id) ON DELETE CASCADE,
+             anio_escolar, curso_clave, curso_etiqueta, cod_tipo_ensenanza, creado_en,
+             UNIQUE(id_acceso, anio_escolar, curso_clave))
+```
+- Se cuelga de `acceso_establecimiento.id` (la unicidad es `(correo, id_establecimiento)`).
+- **`curso_clave`**: `alcance_cursos.clave_curso` = normalizar texto, quitar tildes, minúsculas,
+  quitar `°`/`º`, colapsar espacios ("8° Básico A" → `8 basico a`). Es lo que se compara. No se usa
+  `cod_grado` porque el catálogo es incoherente (steering 11).
+- **Año**: la concesión es por `anio_escolar`; vence sola al cambiar de año. No hay copia
+  automática (8°→1° medio no es 1:1). UATP concede el curso 2027 mirando `GET /admin/cursos?anio=2027`.
+- Auditoría: triggers `fn_auditoria_registro` en `acceso_curso`, `acceso_establecimiento` y `usuario`
+  (esta última con 'ocultar' por `password_hash`). Migración: `backend/apply_acceso_curso_migration.py`.
+
+## Semántica (fail-closed)
+- Sin filas de curso y rol Matriculador/Colegio/Visualizador_Colegio → todo el colegio (alcance `None`).
+- `Docente_Jefe` exige ≥1 curso al crear; si luego no le quedan vigentes, el alcance es vacío y no ve nada.
+- Cursos solo para `Matriculador` y `Docente_Jefe`; `Colegio` y `Visualizador_Colegio` con cursos → 422.
+- El alcance se lee de la BD en cada request (caché 30 s, invalidada en cada cambio de admin); nunca del cliente ni solo del JWT.
+- Con alcance: 403 en libro, Excel y carga masiva; 403 en matrícula/ficha fuera de curso (también por URL directa).
+- Tabla `acceso_curso` ausente (sin migración): alcance `None` y la API responde 503 al asignar cursos.
+
+## Matriz resumida
+| Capacidad | TI | UATP | Visualizador_SLEP | Colegio | Matriculador | Docente_Jefe | Visualizador_Colegio |
+|---|---|---|---|---|---|---|---|
+| Escribe | Sí | No | No | Sí | Sí | Sí (sus cursos) | No |
+| Accesos de colegio | Sí | Sí | No | No | No | No | No |
+| Usuarios SLEP | Sí | No | No | No | No | No | No |
+| Estado/prueba de correo | Sí | No | No | No | No | No | No |
+
+## Reglas de la API
+Correo `@slepvalparaiso.cl`; UATP solo asigna roles de colegio; nadie se desactiva ni cambia su
+propio rol; no se puede dejar el sistema sin `admin_slep` activo; un correo con perfil SLEP no
+puede ser acceso de colegio (409); los cursos deben existir en `matricula` de ese colegio/año.
+
+## Correo
+`FRONTEND_URL` debe ser el dominio de producción (los enlaces de retiro y cambio de curso lo usan);
+el arranque loguea advertencias `[CORREO]`. Confirmación de matrícula al apoderado titular en segundo
+plano, apagable con `CORREO_CONFIRMACION_MATRICULA=false`.
+
+## Orden de despliegue
+`git pull` → `apply_acceso_curso_migration.py` (DRY-RUN, revisar el CHECK de `rol`, luego `--apply`)
+→ `produccion/cambiar_usuarios_uatp.py` (DRY-RUN, luego `--apply`) → definir `FRONTEND_URL` en
+`backend/.env` → `sudo systemctl restart matriculas-backend` → `npm ci && npm run build`.
+
+## Puntos abiertos (valor por defecto implementado)
+1. Alcance en `Matriculador` y `Docente_Jefe` (ambos).
+2. Alumno sin matrícula del año: solo buscable por RUN para matricularlo en un curso permitido.
+3. UATP ve Auditoría (solo lectura); se apaga con `UATP_VE_AUDITORIA=False` en `roles.py` y `roles.ts`.
+4. Alcance por año, sin copia automática.
+5. Libro/Excel/carga masiva: 403 con alcance por curso.
+6. `Visualizador_Colegio` con cursos: no permitido.
+7. Desactivar acceso: la fila `usuario` queda inactiva solo si no quedan otros accesos activos.
+8. Un correo con varios colegios: el login toma `es_principal DESC, id`; sin selector de colegio.
+9. Correo de confirmación activo por defecto si hay correo del titular y SMTP.
+10. Se desconoce si existe un CHECK sobre `rol`: revisar la salida del DRY-RUN de la migración.
+- Cupos/vacantes y activar el correo obligatorio de 3° medio siguen pendientes (steering 18).

@@ -17,9 +17,16 @@ El sistema tiene DOS vías de login, ambas emiten un **JWT propio** del backend
 1. Valida el ID token con Google.
 2. Valida el dominio: el correo debe terminar en `@GOOGLE_HOSTED_DOMAIN` (`slepvalparaiso.cl`).
 3. Busca el correo primero en `matriculas.usuario` (roles SLEP / admin / visualizadores).
+   Si la fila es de rol de colegio, la **fuente de verdad** es `acceso_establecimiento`
+   (`auth_service.resolver_origen_acceso`): rol, colegio y vigencia se resuelven desde ahí
+   (orden `es_principal DESC, id`); si hay accesos y ninguno activo → 403 "Tu acceso fue
+   desactivado"; si no hay ninguna fila de acceso se mantiene el comportamiento legado.
 4. Si no está, busca en `matriculas.acceso_establecimiento` (directores/funcionarios de colegio).
    Al entrar por esta vía, hace UPSERT en `usuario` para tener `id_usuario` real
    (necesario por la FK `matricula.id_usuario_ejecutor`).
+   En cada request, `security.obtener_usuario_actual` vuelve a leer la vigencia y el alcance
+   por curso desde la BD (caché de 30 s), así que desactivar un acceso surte efecto sin esperar
+   a que expire el JWT. Ver steering 20.
 5. Emite JWT con: `sub` (email), `id_usuario`, `rol`, `id_establecimiento`.
 
 ## Roles
@@ -35,11 +42,12 @@ sueltas en routers/hooks; usar los helpers (`es_slep`, `puede_escribir`,
 | Rol | Alcance | Escribe | Pestañas que ve |
 |---|---|---|---|
 | `admin_slep` (Super Admin) | SLEP (todos) | Sí | Todas (incl. Auditoría, carga SIGE) |
+| `UATP` | SLEP (todos) | No | Inicio, Admisión Escolar, Estudiantes, Panel, Asistencia, Auditoría (`UATP_VE_AUDITORIA`) y **Usuarios y perfiles** (solo accesos de colegio; no usuarios SLEP) |
 | `Visualizador_SLEP` | SLEP (todos) | No | Todas, solo lectura |
 | `Colegio` (Director/directivo) | Su establecimiento | Sí | Inicio, Matrículas, Estudiantes, Panel, Asistencia |
 | `Matriculador` | Su establecimiento | Sí | Inicio, Matrículas, Estudiantes (NO Panel ni Asistencia) |
 | `Visualizador_Colegio` | Su establecimiento | No | Inicio, Matrículas, Estudiantes, Panel, Asistencia (lectura) |
-| `Docente_Jefe` (futuro) | Su curso | Sí | Inicio, Matrículas, Estudiantes — requiere `id_curso` en `acceso_establecimiento` (steering 08) |
+| `Docente_Jefe` | Solo sus cursos (obligatorio ≥1, por año) | Sí | Inicio, Matrículas, Estudiantes — alcance en tabla `acceso_curso` (steering 20) |
 
 - Alias legacy reconocidos: `SLEP`/`admin` → admin_slep; `Director`/`establecimiento` → Colegio.
 - `admin_slep` sin `id_establecimiento` (NULL) = ve todo el SLEP.
