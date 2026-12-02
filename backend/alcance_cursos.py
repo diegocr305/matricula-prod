@@ -110,6 +110,48 @@ def condicion_alcance_sql(alcance: Alcance, anio, cursos_existentes: Iterable, a
     return f"({alias}.anio_escolar, {alias}.curso) IN %s", [tuple(dict.fromkeys(pares))]
 
 
+# ---------------------------------------------------------------- aplicación en consultas
+def _cursos_existentes(cur, id_establecimiento=None, anio=None) -> list:
+    """Pares distintos (anio_escolar, curso) de matricula, para resolver el alcance por curso."""
+    sql = "SELECT DISTINCT anio_escolar, curso FROM matricula WHERE curso IS NOT NULL"
+    params = []
+    if id_establecimiento is not None:
+        sql += " AND id_establecimiento = %s"
+        params.append(id_establecimiento)
+    if anio is not None:
+        sql += " AND anio_escolar = %s"
+        params.append(anio)
+    cur.execute(sql, tuple(params))
+    return [(r[0], r[1]) for r in cur.fetchall()]
+
+
+def condicion_alcance_matriculas(cur, alcance: Alcance, id_establecimiento=None, anio=None, alias: str = "m"):
+    """(sql, params) para acotar una consulta sobre matricula al alcance por curso del usuario.
+    alcance None -> ('', []). Sin cursos permitidos -> ('1 = 0', []). Lee los cursos existentes
+    (DISTINCT) y compara en Python por clave normalizada; la consulta final usa el texto real
+    del curso, así que aprovecha los índices existentes."""
+    if alcance is None:
+        return "", []
+    existentes = _cursos_existentes(cur, id_establecimiento, anio)
+    if anio is not None:
+        return condicion_alcance_sql(alcance, anio, [c for _, c in existentes], alias)
+    return condicion_alcance_sql(alcance, None, existentes, alias)
+
+
+def estudiante_en_alcance(matriculas: Iterable, alcance: Alcance, id_establecimiento) -> bool:
+    """Regla de acceso a la ficha de un estudiante para un usuario con alcance por curso.
+
+    `matriculas`: filas (id_establecimiento, anio, curso) del estudiante. Se permite si no tiene
+    matrícula en este colegio (postulante o traslado) o si alguna de sus matrículas en este
+    colegio está en los cursos asignados. alcance None: siempre permitido."""
+    if alcance is None:
+        return True
+    propias = [m for m in (matriculas or []) if m[0] == id_establecimiento]
+    if not propias:
+        return True
+    return any(curso_en_alcance(alcance, a, c) for _, a, c in propias)
+
+
 # ---------------------------------------------------------------- carga con caché
 class EstadoAcceso(dict):
     """Resultado de cargar_alcance: {'existe': bool, 'activo': bool, 'rol': str|None, 'alcance': Alcance}."""

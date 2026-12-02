@@ -6,6 +6,7 @@ from pydantic import BaseModel
 from schemas import MatriculaCreate, MatriculaUpdate, CuestionarioRetiro
 from security import obtener_usuario_actual, verificar_escritura, validar_acceso_colegio
 import roles
+from alcance_cursos import exigir_curso_en_alcance
 from services import matricula_service
 from services.matricula_service import exportar_matriculas_excel_service
 from services.storage_service import validar_tamano_archivo
@@ -20,6 +21,15 @@ class CambioCursoRequest(BaseModel):
     nuevo_curso: str
     motivo_cambio_curso: Optional[str] = None 
     correo_destino: Optional[str] = None
+
+def _exigir_sin_alcance_por_curso(usuario_actual: dict, que: str) -> None:
+    """403 para usuarios con alcance por curso: esas salidas abarcan el colegio completo."""
+    if usuario_actual.get("alcance_cursos") is not None:
+        raise HTTPException(
+            status_code=403,
+            detail=f"{que} abarca todo el establecimiento y no está disponible para perfiles acotados a cursos.",
+        )
+
 
 @router.get("")
 def obtener_matriculas(
@@ -44,6 +54,7 @@ def obtener_matriculas(
         curso=curso,
         codigo=codigo,
         estado=estado,
+        alcance=usuario_actual.get("alcance_cursos"),
     )
 
 @router.get("/anios-permitidos")
@@ -67,6 +78,9 @@ def crear_matricula(matricula: MatriculaCreate, usuario_actual: dict = Depends(v
                 detail="No tiene permisos para crear matrículas en otro establecimiento."
             )
         matricula.id_establecimiento = id_est_usuario
+
+    # Alcance por curso: un profesor jefe / encargado acotado solo matricula en sus cursos.
+    exigir_curso_en_alcance(usuario_actual, matricula.anio_escolar, matricula.curso)
 
     # El ejecutor SIEMPRE se toma de la sesión (JWT), nunca del cliente: la auditoría
     # confía en este valor y un cliente podría falsear quién hizo el cambio.
@@ -132,6 +146,7 @@ async def carga_masiva_sige(
     archivos: List[UploadFile] = File(...), 
     usuario_actual: dict = Depends(verificar_escritura)
 ):
+    _exigir_sin_alcance_por_curso(usuario_actual, "La carga masiva")
     if not roles.es_slep(usuario_actual.get("rol")):
         raise HTTPException(
             status_code=403, 
@@ -161,7 +176,9 @@ def obtener_opciones_filtro(
     para poblar los selects del modal de descarga Excel.
     """
     establecimiento_id = validar_acceso_colegio(establecimiento_id, usuario_actual)
-    return matricula_service.obtener_opciones_filtro_excel(establecimiento_id)
+    return matricula_service.obtener_opciones_filtro_excel(
+        establecimiento_id, alcance=usuario_actual.get("alcance_cursos")
+    )
 
 @router.get("/conteo-cursos")
 def obtener_conteo_cursos(
@@ -174,7 +191,9 @@ def obtener_conteo_cursos(
     junto con el RBD institucional.
     """
     establecimiento_id = validar_acceso_colegio(establecimiento_id, usuario_actual)
-    return matricula_service.obtener_conteo_alumnos_por_curso_db(establecimiento_id, anio)
+    return matricula_service.obtener_conteo_alumnos_por_curso_db(
+        establecimiento_id, anio, alcance=usuario_actual.get("alcance_cursos")
+    )
 
 @router.get("/estudiantes-curso")
 def obtener_estudiantes_curso(
@@ -187,7 +206,9 @@ def obtener_estudiantes_curso(
     Devuelve la nómina de estudiantes activos inscritos en un curso específico.
     """
     establecimiento_id = validar_acceso_colegio(establecimiento_id, usuario_actual)
-    return matricula_service.obtener_estudiantes_curso_db(establecimiento_id, anio, curso)
+    return matricula_service.obtener_estudiantes_curso_db(
+        establecimiento_id, anio, curso, alcance=usuario_actual.get("alcance_cursos")
+    )
 
 @router.get("/libro")
 def exportar_libro_matricula(
@@ -206,6 +227,7 @@ def exportar_libro_matricula(
     un usuario de colegio queda forzado a su establecimiento; el nivel central puede elegir
     uno o exportar toda la red. Cada exportación queda registrada en auditoría.
     """
+    _exigir_sin_alcance_por_curso(usuario_actual, "El Libro de Matrícula")
     establecimiento_id = validar_acceso_colegio(establecimiento_id, usuario_actual)
 
     filas = libro_matricula_service.obtener_filas_libro(
@@ -255,6 +277,7 @@ async def exportar_matriculas_excel(
     Endpoint para descargar el registro general de matrículas en formato .xlsx.
     Los administradores SLEP pueden descargar sin filtrar por colegio.
     """
+    _exigir_sin_alcance_por_curso(usuario_actual, "La exportación a Excel")
     establecimiento_id = validar_acceso_colegio(establecimiento_id, usuario_actual)
 
     # Delegamos toda la lógica al servicio

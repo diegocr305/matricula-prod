@@ -178,8 +178,10 @@ def buscar_estudiantes(
         establecimiento_id = usuario_actual.get("id_establecimiento")
     elif buscar_global:
         establecimiento_id = None
-        
-    return estudiante_service.buscar_estudiantes_db(q, establecimiento_id)
+
+    return estudiante_service.buscar_estudiantes_db(
+        q, establecimiento_id, alcance=usuario_actual.get("alcance_cursos")
+    )
 
 @router.get("")
 def obtener_estudiantes(
@@ -194,7 +196,11 @@ def obtener_estudiantes(
     estado: Optional[str] = None,
     usuario_actual: dict = Depends(obtener_usuario_actual)
 ):
-    if not es_usuario_slep(usuario_actual) and not buscar_global:
+    alcance = usuario_actual.get("alcance_cursos")
+    if alcance is not None:
+        # Con alcance por curso no hay listado global: siempre su colegio y solo sus cursos.
+        establecimiento_id = usuario_actual.get("id_establecimiento")
+    elif not es_usuario_slep(usuario_actual) and not buscar_global:
         establecimiento_id = usuario_actual.get("id_establecimiento")
     elif not buscar_global and establecimiento_id is not None:
         establecimiento_id = establecimiento_id
@@ -209,7 +215,8 @@ def obtener_estudiantes(
         anio=anio,
         codigo=codigo,
         curso=curso,
-        estado=estado
+        estado=estado,
+        alcance=alcance,
     )
 
 @router.get("/apoderado/buscar/{rut_apoderado}")

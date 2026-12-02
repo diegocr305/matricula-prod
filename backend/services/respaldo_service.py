@@ -14,6 +14,7 @@ import reglas_ausencia as ra
 from database import get_db_connection
 from services import storage_service
 from services.matricula_service import _es_usuario_acotado
+from alcance_cursos import exigir_curso_en_alcance, curso_en_alcance
 
 TIPOS_DOCUMENTO = {
     "certificado_promocion": "Certificado de promoción / estudios (alta)",
@@ -75,7 +76,7 @@ def observacion_documento_pendiente(tipo, motivo):
 
 
 def _matricula(cur, id_matricula, usuario):
-    cur.execute("SELECT m.id_establecimiento, m.estado, m.anio_escolar, e.run_ipe FROM matriculas.matricula m "
+    cur.execute("SELECT m.id_establecimiento, m.estado, m.anio_escolar, e.run_ipe, m.curso FROM matriculas.matricula m "
                 "JOIN matriculas.estudiante e ON e.id_estudiante = m.id_estudiante WHERE m.id_matricula = %s",
                 (id_matricula,))
     fila = cur.fetchone()
@@ -84,6 +85,8 @@ def _matricula(cur, id_matricula, usuario):
     if _es_usuario_acotado(usuario):
         if not usuario.get("id_establecimiento") or fila[0] != usuario.get("id_establecimiento"):
             raise HTTPException(status_code=403, detail="No tiene permisos sobre esta matrícula.")
+        # Alcance por curso (None = todo el colegio).
+        exigir_curso_en_alcance(usuario, fila[2], fila[4])
     return fila
 
 
@@ -342,7 +345,8 @@ def alertas_ausencia(id_establecimiento, usuario):
                 ORDER BY a.id_estudiante, a.id_establecimiento, a.anio_academico DESC, a.mes_codigo DESC)
             SELECT m.id_matricula, e.run_ipe, e.nombres, e.apellido_paterno, m.curso, ult.mes_glosa, est.rbd,
                    (SELECT s.id_seguimiento FROM matriculas.seguimiento_ausencia s
-                     WHERE s.id_matricula = m.id_matricula AND s.estado = 'abierto') AS seg
+                     WHERE s.id_matricula = m.id_matricula AND s.estado = 'abierto') AS seg,
+                   m.anio_escolar
             FROM ult
             JOIN matriculas.matricula m ON m.id_estudiante = ult.id_estudiante AND m.id_establecimiento = ult.id_establecimiento
                  AND m.anio_escolar = ult.anio_academico AND m.estado IN ('Activa', 'Promovido', 'Repitente')
@@ -351,7 +355,9 @@ def alertas_ausencia(id_establecimiento, usuario):
             WHERE ult.pct_asist = 0 {filtro}
             ORDER BY est.rbd, m.curso, e.apellido_paterno""", params)
         return {"alertas": [{"id_matricula": r[0], "run": r[1], "estudiante": f"{r[2]} {r[3]}", "curso": r[4],
-                             "ultimo_mes": r[5], "rbd": r[6], "con_seguimiento": bool(r[7])} for r in cur.fetchall()]}
+                             "ultimo_mes": r[5], "rbd": r[6], "con_seguimiento": bool(r[7])}
+                            for r in cur.fetchall()
+                            if curso_en_alcance(usuario.get("alcance_cursos"), r[8], r[4])]}
     finally:
         cur.close()
         conn.close()

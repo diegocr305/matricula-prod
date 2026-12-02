@@ -12,6 +12,7 @@ from parentescos import validar_parentesco
 from reglas_estudiante import correo_personal_es_obligatorio, validar_formato_correo
 import re
 import roles
+from alcance_cursos import condicion_alcance_matriculas, estudiante_en_alcance
 
 
 def normalizar_numero_domicilio(numero):
@@ -188,7 +189,28 @@ def verificar_acceso_estudiante_db(rut: str, usuario_actual: dict, cur):
     # En la red SLEP, los funcionarios autenticados con un colegio asignado
     # tienen autorización para consultar la ficha, actualizar antecedentes de contacto
     # e iniciar matrícula/traslado de postulantes sin matrícula o transferencias de otros colegios.
+    exigir_estudiante_en_alcance(rut, usuario_actual, cur)
     return True
+
+
+def exigir_estudiante_en_alcance(rut: str, usuario_actual: dict, cur) -> None:
+    """403 si el usuario tiene alcance por curso y el estudiante tiene matrícula en su colegio
+    pero fuera de los cursos asignados. Sin alcance (None) no consulta nada."""
+    alcance = (usuario_actual or {}).get("alcance_cursos")
+    if alcance is None:
+        return
+    cur.execute("""
+        SELECT m.id_establecimiento, m.anio_escolar, m.curso
+        FROM matricula m
+        JOIN estudiante e ON e.id_estudiante = m.id_estudiante
+        WHERE (REPLACE(REPLACE(REPLACE(UPPER(e.run_ipe), '.', ''), '-', ''), ' ', '') =
+               REPLACE(REPLACE(REPLACE(UPPER(%s), '.', ''), '-', ''), ' ', '')
+               OR e.run_ipe = %s)
+          AND m.estado != 'Anulada'
+    """, (rut, rut))
+    filas = [(r[0], r[1], r[2]) for r in cur.fetchall()]
+    if not estudiante_en_alcance(filas, alcance, usuario_actual.get("id_establecimiento")):
+        raise HTTPException(status_code=403, detail="Acceso denegado: el estudiante pertenece a un curso fuera de los asignados a su perfil.")
 
 def obtener_estudiantes_db(
     establecimiento_id: int = None,
@@ -198,7 +220,8 @@ def obtener_estudiantes_db(
     anio: int = None,
     codigo: int = None,
     curso: str = None,
-    estado: str = None
+    estado: str = None,
+    alcance=None
 ):
     page = max(1, int(page or 1))
     page_size = min(max(1, int(page_size or 50)), 200)
@@ -229,6 +252,13 @@ def obtener_estudiantes_db(
         if estado:
             where_clauses.append("m.estado = %s")
             params.append(estado)
+
+        # Alcance por curso: solo alumnos cuya última matrícula está en los cursos asignados.
+        if alcance is not None:
+            sql_alc, params_alc = condicion_alcance_matriculas(cur, alcance, establecimiento_id, anio)
+            if sql_alc:
+                where_clauses.append(sql_alc)
+                params.extend(params_alc)
 
         if q and q.strip():
             termino = q.strip()
@@ -322,13 +352,20 @@ def obtener_estudiantes_db(
         cur.close()
         conn.close()
 
-def buscar_estudiantes_db(termino: str, establecimiento_id: int = None, limite: int = 20):
+def buscar_estudiantes_db(termino: str, establecimiento_id: int = None, limite: int = 20, alcance=None):
     if not termino or len(termino.strip()) < 2:
         return []
 
     conn = get_db_connection()
     cur = conn.cursor()
     try:
+        # Alcance por curso (solo con filtro de colegio): las matrículas del colegio fuera de los
+        # cursos asignados no se ven; un alumno sin matrícula (postulante) sigue siendo buscable.
+        sql_alc, params_alc = "", []
+        if alcance is not None and establecimiento_id is not None:
+            sql_alc, params_alc = condicion_alcance_matriculas(cur, alcance, establecimiento_id, None)
+        filtro_alcance = f" AND (m.id_matricula IS NULL OR {sql_alc})" if sql_alc else ""
+
         t_limpio = termino.replace('.', '').replace('-', '').strip()
         t_clean_pattern = f"%{t_limpio}%" if len(t_limpio) >= 2 else "%___NO_RUT___%"
         t_pattern = f"%{termino.strip()}%"
@@ -346,8 +383,9 @@ def buscar_estudiantes_db(termino: str, establecimiento_id: int = None, limite: 
 
         est_filter = ""
         if establecimiento_id is not None:
-            est_filter = " AND (m.id_establecimiento = %s OR m.id_matricula IS NULL)"
+            est_filter = " AND (m.id_establecimiento = %s OR m.id_matricula IS NULL)" + filtro_alcance
             params_unaccent.append(establecimiento_id)
+            params_unaccent.extend(params_alc)
 
         # Priorizar coincidencias directas en el nombre
         primera_palabra = palabras[0] if palabras else termino.strip()
@@ -391,8 +429,9 @@ def buscar_estudiantes_db(termino: str, establecimiento_id: int = None, limite: 
             name_clause_fb = " AND ".join(name_conds_fb) if name_conds_fb else "1=0"
 
             if establecimiento_id is not None:
-                est_filter_fb = " AND (m.id_establecimiento = %s OR m.id_matricula IS NULL)"
+                est_filter_fb = " AND (m.id_establecimiento = %s OR m.id_matricula IS NULL)" + filtro_alcance
                 params_fallback.append(establecimiento_id)
+                params_fallback.extend(params_alc)
             else:
                 est_filter_fb = ""
 
@@ -610,6 +649,7 @@ def guardar_documento_tutor_db(rut: str, archivo_bytes: bytes, filename: str, us
         if not est:
             raise HTTPException(status_code=404, detail="Estudiante no encontrado.")
 
+        exigir_estudiante_en_alcance(rut, usuario_actual, cur)
         id_estudiante, id_apoderado = est
         if not id_apoderado:
             raise HTTPException(status_code=400, detail="El estudiante no tiene un apoderado registrado para adjuntar la tutoría.")
@@ -649,6 +689,7 @@ def obtener_ruta_documento_tutor_db(rut: str, usuario_actual: dict) -> str:
         if not row:
             raise HTTPException(status_code=404, detail="Estudiante o apoderado no encontrado.")
 
+        exigir_estudiante_en_alcance(rut, usuario_actual, cur)
         if not row[0]:
             raise HTTPException(status_code=404, detail="Este apoderado no tiene un documento de tutoría legal adjunto.")
 

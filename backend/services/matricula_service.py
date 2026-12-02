@@ -39,6 +39,7 @@ import unicodedata
 import re
 
 import roles as roles_catalogo
+from alcance_cursos import exigir_curso_en_alcance, condicion_alcance_matriculas, filtrar_cursos_permitidos
 
 
 def _es_usuario_acotado(usuario_actual) -> bool:
@@ -81,13 +82,18 @@ def verificar_acceso_matricula_db(id_matricula: int, usuario_actual) -> None:
     conn = get_db_connection()
     cur = conn.cursor()
     try:
-        cur.execute("SELECT id_establecimiento FROM matricula WHERE id_matricula = %s", (id_matricula,))
+        cur.execute(
+            "SELECT id_establecimiento, anio_escolar, curso FROM matricula WHERE id_matricula = %s",
+            (id_matricula,),
+        )
         fila = cur.fetchone()
         if not fila:
             raise HTTPException(status_code=404, detail="Matrícula no encontrada.")
         id_est_user = usuario_actual.get("id_establecimiento")
         if not id_est_user or fila[0] != id_est_user:
             raise HTTPException(status_code=403, detail="No tiene permisos sobre matrículas de otro establecimiento.")
+        # Alcance por curso (profesor jefe / encargado acotado): None = todo el colegio.
+        exigir_curso_en_alcance(usuario_actual, fila[1], fila[2])
     finally:
         cur.close()
         conn.close()
@@ -182,6 +188,7 @@ def obtener_todas_matriculas_db(
     curso: str = None,
     codigo: int = None,
     estado: str = None,
+    alcance=None,
 ):
     conn = get_db_connection()
     cur = conn.cursor()
@@ -212,6 +219,13 @@ def obtener_todas_matriculas_db(
         if curso:
             base_where += " AND m.curso = %s"
             parametros.append(curso)
+
+        # Alcance por curso (profesor jefe / encargado acotado). None = sin restricción.
+        if alcance is not None:
+            sql_alc, params_alc = condicion_alcance_matriculas(cur, alcance, establecimiento_id, anio)
+            if sql_alc:
+                base_where += f" AND {sql_alc}"
+                parametros.extend(params_alc)
 
         if estado and estado.strip():
             est_clean = estado.strip().lower()
@@ -316,7 +330,7 @@ def confirmar_renovacion_db(id_matricula: int, usuario_actual: dict):
     try:
         cur.execute("""
             SELECT m.id_establecimiento, m.estado_renovacion, m.anio_escolar,
-                   e.run_ipe, e.id_apoderado_principal, e.id_apoderado_suplente
+                   e.run_ipe, e.id_apoderado_principal, e.id_apoderado_suplente, m.curso
             FROM matricula m
             JOIN estudiante e ON e.id_estudiante = m.id_estudiante
             WHERE m.id_matricula = %s
@@ -325,13 +339,14 @@ def confirmar_renovacion_db(id_matricula: int, usuario_actual: dict):
         if not fila:
             raise HTTPException(status_code=404, detail="Matrícula no encontrada.")
 
-        id_est, estado_renov, anio, run_ipe, id_apod_ppal, id_apod_supl = fila
+        id_est, estado_renov, anio, run_ipe, id_apod_ppal, id_apod_supl, curso_mat = fila
 
         # Permisos: un colegio solo confirma matriculas de su establecimiento.
         if _es_usuario_acotado(usuario_actual):
             id_est_user = usuario_actual.get("id_establecimiento")
             if not id_est_user or id_est != id_est_user:
                 raise HTTPException(status_code=403, detail="No tiene permisos para confirmar esta matrícula.")
+            exigir_curso_en_alcance(usuario_actual, anio, curso_mat)
 
         # Idempotencia: si ya esta en 'Pendiente firma' o 'Firmada', no re-procesa.
         if estado_renov in ("Pendiente firma", "Firmada"):
@@ -389,7 +404,7 @@ def guardar_documento_resolucion_db(id_matricula: int, archivo_bytes: bytes, fil
     conn = get_db_connection()
     cur = conn.cursor()
     try:
-        cur.execute("SELECT id_establecimiento, es_excedente FROM matricula WHERE id_matricula = %s", (id_matricula,))
+        cur.execute("SELECT id_establecimiento, es_excedente, anio_escolar, curso FROM matricula WHERE id_matricula = %s", (id_matricula,))
         mat = cur.fetchone()
         if not mat:
             raise HTTPException(status_code=404, detail="Matrícula no encontrada.")
@@ -399,6 +414,7 @@ def guardar_documento_resolucion_db(id_matricula: int, archivo_bytes: bytes, fil
             id_est_user = usuario_actual.get("id_establecimiento")
             if not id_est_user or mat[0] != id_est_user:
                 raise HTTPException(status_code=403, detail="No tiene permisos para modificar esta matrícula.")
+            exigir_curso_en_alcance(usuario_actual, mat[2], mat[3])
 
         ext = os.path.splitext(filename)[1].lower() if filename else ".pdf"
         if ext not in [".pdf", ".jpg", ".jpeg", ".png"]:
@@ -424,7 +440,7 @@ def obtener_ruta_documento_resolucion_db(id_matricula: int, usuario_actual: dict
     conn = get_db_connection()
     cur = conn.cursor()
     try:
-        cur.execute("SELECT id_establecimiento, ruta_documento_resolucion FROM matricula WHERE id_matricula = %s", (id_matricula,))
+        cur.execute("SELECT id_establecimiento, ruta_documento_resolucion, anio_escolar, curso FROM matricula WHERE id_matricula = %s", (id_matricula,))
         mat = cur.fetchone()
         if not mat:
             raise HTTPException(status_code=404, detail="Matrícula no encontrada.")
@@ -433,6 +449,7 @@ def obtener_ruta_documento_resolucion_db(id_matricula: int, usuario_actual: dict
             id_est_user = usuario_actual.get("id_establecimiento")
             if not id_est_user or mat[0] != id_est_user:
                 raise HTTPException(status_code=403, detail="No tiene permisos para consultar esta matrícula.")
+            exigir_curso_en_alcance(usuario_actual, mat[2], mat[3])
 
         if not mat[1]:
             raise HTTPException(status_code=404, detail="Esta matrícula no tiene un documento de resolución adjunto.")
@@ -446,7 +463,7 @@ def guardar_documento_traslado_db(id_matricula: int, archivo_bytes: bytes, filen
     conn = get_db_connection()
     cur = conn.cursor()
     try:
-        cur.execute("SELECT id_establecimiento FROM matricula WHERE id_matricula = %s", (id_matricula,))
+        cur.execute("SELECT id_establecimiento, anio_escolar, curso FROM matricula WHERE id_matricula = %s", (id_matricula,))
         mat = cur.fetchone()
         if not mat:
             raise HTTPException(status_code=404, detail="Matrícula no encontrada.")
@@ -456,6 +473,7 @@ def guardar_documento_traslado_db(id_matricula: int, archivo_bytes: bytes, filen
             id_est_user = usuario_actual.get("id_establecimiento")
             if not id_est_user or mat[0] != id_est_user:
                 raise HTTPException(status_code=403, detail="No tiene permisos para modificar esta matrícula.")
+            exigir_curso_en_alcance(usuario_actual, mat[1], mat[2])
 
         ext = os.path.splitext(filename)[1].lower() if filename else ".pdf"
         if ext not in [".pdf", ".jpg", ".jpeg", ".png"]:
@@ -481,7 +499,7 @@ def obtener_ruta_documento_traslado_db(id_matricula: int, usuario_actual: dict) 
     conn = get_db_connection()
     cur = conn.cursor()
     try:
-        cur.execute("SELECT id_establecimiento, ruta_documento_traslado FROM matricula WHERE id_matricula = %s", (id_matricula,))
+        cur.execute("SELECT id_establecimiento, ruta_documento_traslado, anio_escolar, curso FROM matricula WHERE id_matricula = %s", (id_matricula,))
         mat = cur.fetchone()
         if not mat:
             raise HTTPException(status_code=404, detail="Matrícula no encontrada.")
@@ -490,6 +508,7 @@ def obtener_ruta_documento_traslado_db(id_matricula: int, usuario_actual: dict) 
             id_est_user = usuario_actual.get("id_establecimiento")
             if not id_est_user or mat[0] != id_est_user:
                 raise HTTPException(status_code=403, detail="No tiene permisos para consultar esta matrícula.")
+            exigir_curso_en_alcance(usuario_actual, mat[2], mat[3])
 
         if not mat[1]:
             raise HTTPException(status_code=404, detail="Esta matrícula no tiene un certificado de traslado adjunto.")
@@ -749,7 +768,7 @@ def actualizar_estado_matricula_db(id_matricula: int, matricula, usuario_actual:
     conn = get_db_connection()
     cursor = conn.cursor()
     try:
-        cursor.execute("SELECT id_establecimiento FROM matricula WHERE id_matricula = %s", (id_matricula,))
+        cursor.execute("SELECT id_establecimiento, anio_escolar, curso FROM matricula WHERE id_matricula = %s", (id_matricula,))
         mat_row = cursor.fetchone()
         if not mat_row:
             raise HTTPException(status_code=404, detail="Matrícula no encontrada")
@@ -758,6 +777,7 @@ def actualizar_estado_matricula_db(id_matricula: int, matricula, usuario_actual:
             id_est_user = usuario_actual.get("id_establecimiento")
             if not id_est_user or mat_row[0] != id_est_user:
                 raise HTTPException(status_code=403, detail="No tiene permisos para modificar matrículas de otro establecimiento.")
+            exigir_curso_en_alcance(usuario_actual, mat_row[1], mat_row[2])
 
         mensaje_alerta = ""
         estado_a_guardar = matricula.estado
@@ -806,6 +826,10 @@ def actualizar_estado_matricula_db(id_matricula: int, matricula, usuario_actual:
         conn.commit()
         msg_exito = "Solicitud de retiro registrada exitosamente. Se ha enviado el cuestionario obligatorio al apoderado. El retiro se oficializará de forma automática cuando el apoderado complete y envíe la encuesta."
         return {"mensaje": mensaje_alerta if mensaje_alerta else msg_exito}
+    except HTTPException:
+        # Conserva 403/404 (permisos, alcance por curso) en lugar de convertirlos en 400.
+        conn.rollback()
+        raise
     except Exception as e:
         conn.rollback()
         raise HTTPException(status_code=400, detail=str(e))
@@ -1088,6 +1112,9 @@ def registrar_cambio_curso_db(id_matricula: int, req, usuario_actual: dict = Non
             id_est_user = usuario_actual.get("id_establecimiento")
             if not id_est_user or id_establecimiento != id_est_user:
                 raise HTTPException(status_code=403, detail="No tiene permisos para cambiar curso a estudiantes de otro establecimiento.")
+            # Alcance por curso: tanto el curso de origen como el de destino deben estar asignados.
+            exigir_curso_en_alcance(usuario_actual, datos[0], curso_actual)
+            exigir_curso_en_alcance(usuario_actual, datos[0], req.nuevo_curso)
 
         # VALIDAR CAPACIDAD DE SALA ANTES DE REGISTRAR SOLICITUD
         cur.execute("""
@@ -1190,6 +1217,7 @@ def generar_pdf_certificado_db(id_matricula: int, tipo: str, usuario_actual: dic
             id_est_user = usuario_actual.get("id_establecimiento")
             if not id_est_user or datos[20] != id_est_user:
                 raise HTTPException(status_code=403, detail="No tiene permisos para descargar certificados de otro establecimiento.")
+            exigir_curso_en_alcance(usuario_actual, datos[1], datos[3])
 
         # Candado: no se puede emitir el documento de una matrícula en renovación
         # que aún no ha sido firmada por el apoderado en SIMPLE.
@@ -1501,16 +1529,53 @@ def obtener_colegio_procedencia_db(rut_estudiante: str):
         cursor.close()
         conn.close()
         
-def obtener_opciones_filtro_excel(id_establecimiento: int = None):
+def _opciones_filtro_con_alcance(cur, id_establecimiento, alcance) -> dict:
+    """Variante de obtener_opciones_filtro_excel para usuarios con alcance por curso: solo
+    años/cursos/planes/niveles de los cursos asignados."""
+    sql = ("SELECT DISTINCT m.anio_escolar, m.curso, m.cod_tipo_ensenanza, m.nivel_ensenanza, "
+           "COALESCE(c.descripcion, 'Sin descripción') FROM matricula m "
+           "LEFT JOIN catalogo_tipo_ensenanza c ON m.cod_tipo_ensenanza = c.codigo WHERE m.curso IS NOT NULL")
+    params = []
+    if id_establecimiento:
+        sql += " AND m.id_establecimiento = %s"
+        params.append(id_establecimiento)
+    cur.execute(sql, tuple(params))
+    anios, cursos, niveles, planes, cursos_por_plan = set(), set(), set(), {}, {}
+    for anio, curso, cod, nivel, desc in cur.fetchall():
+        if not filtrar_cursos_permitidos(alcance, anio, [curso]):
+            continue
+        if anio:
+            anios.add(anio)
+        cursos.add(curso)
+        if nivel:
+            niveles.add(nivel)
+        if cod is not None:
+            planes[cod] = desc
+            lista = cursos_por_plan.setdefault(str(cod), [])
+            if curso not in lista:
+                lista.append(curso)
+    return {
+        "anios": sorted(anios, reverse=True),
+        "cursos": sorted(cursos),
+        "planes": [{"codigo": k, "descripcion": v} for k, v in sorted(planes.items())],
+        "cursos_por_plan": {k: sorted(v) for k, v in cursos_por_plan.items()},
+        "niveles": sorted(niveles),
+    }
+
+
+def obtener_opciones_filtro_excel(id_establecimiento: int = None, alcance=None):
     """
     Devuelve los años escolares, cursos, planes de estudio y el mapa
     cursos_por_plan (dict: codigo_plan -> [cursos]) disponibles en la BD.
     Respeta el filtro de establecimiento si se provee.
     Usado para poblar los selects del modal de descarga Excel.
+    `alcance` (alcance por curso del usuario; None = sin restricción) acota las opciones.
     """
     conn = get_db_connection()
     cur = conn.cursor()
     try:
+        if alcance is not None:
+            return _opciones_filtro_con_alcance(cur, id_establecimiento, alcance)
         filtro_est = "WHERE id_establecimiento = %s" if id_establecimiento else ""
         params = (id_establecimiento,) if id_establecimiento else ()
 
@@ -1574,7 +1639,7 @@ def obtener_opciones_filtro_excel(id_establecimiento: int = None):
         conn.close()
 
 
-def obtener_conteo_alumnos_por_curso_db(id_establecimiento: int, anio: int = None) -> dict:
+def obtener_conteo_alumnos_por_curso_db(id_establecimiento: int, anio: int = None, alcance=None) -> dict:
     """
     Devuelve la cantidad de estudiantes activos por curso en un establecimiento y año escolar,
     así como el RBD institucional.
@@ -1602,6 +1667,9 @@ def obtener_conteo_alumnos_por_curso_db(id_establecimiento: int, anio: int = Non
         """, (id_establecimiento, anio))
         filas = cur.fetchall()
         conteo = {r[0]: r[1] for r in filas if r[0]}
+        if alcance is not None:
+            permitidos = set(filtrar_cursos_permitidos(alcance, anio, list(conteo)))
+            conteo = {k: v for k, v in conteo.items() if k in permitidos}
 
         return {
             "rbd": rbd,
@@ -1613,10 +1681,13 @@ def obtener_conteo_alumnos_por_curso_db(id_establecimiento: int, anio: int = Non
         conn.close()
 
 
-def obtener_estudiantes_curso_db(id_establecimiento: int, anio: int, curso: str) -> list:
+def obtener_estudiantes_curso_db(id_establecimiento: int, anio: int, curso: str, alcance=None) -> list:
     """
     Devuelve la nómina de estudiantes activos inscritos en un curso específico.
+    Con alcance por curso, un curso fuera de los asignados devuelve la lista vacía.
     """
+    if alcance is not None and not filtrar_cursos_permitidos(alcance, anio, [(curso or "").strip()]):
+        return []
     conn = get_db_connection()
     cur = conn.cursor()
     try:
@@ -1992,6 +2063,7 @@ def obtener_detalle_motivo_matricula_db(id_matricula: int, usuario_actual: dict 
             id_est_user = usuario_actual.get("id_establecimiento")
             if not id_est_user or id_establecimiento != id_est_user:
                 raise HTTPException(status_code=403, detail="No tiene permisos para ver detalles de matrículas de otro establecimiento.")
+            exigir_curso_en_alcance(usuario_actual, row[2], row[4])
 
         # Consultar encuesta de retiro si existe
         encuesta_row = None
