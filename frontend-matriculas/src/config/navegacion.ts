@@ -1,6 +1,6 @@
 import { Home, FolderOpen, Users, PieChart, CalendarCheck, Activity, UploadCloud, UserCog, BookOpen } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
-import { puedeVerPestana } from './roles';
+import { puedeVerPestana, puedeVerPanelDeControl } from './roles';
 import type { Pestana } from './roles';
 
 export interface ItemNavegacion {
@@ -53,6 +53,7 @@ export function gruposVisibles(rol: string | null | undefined, puedeVerCargaSige
       ...g,
       items: g.items.filter(i => {
         if (i.requierePermisoSige) return puedeVerCargaSige;
+        if (i.ruta === '/inicio') return puedeVerPanelDeControl(rol);
         if (i.pestana) return puedeVerPestana(rol, i.pestana);
         return true;
       }),

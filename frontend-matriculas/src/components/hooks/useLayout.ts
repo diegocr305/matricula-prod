@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { API_BASE_URL } from '../../config/api';
 import { etiquetaColegio } from '../../utils/colegio';
-import { esSlep, puedeVerPestana } from '../../config/roles';
+import { esSlep, puedeVerPestana, puedeVerPanelDeControl } from '../../config/roles';
 
 import { rutaActiva } from '../../config/navegacion';
 
@@ -23,7 +23,7 @@ export const useLayout = () => {
 
   const esPerfilGlobal = esSlep(usuario?.rol);
   // Qué pestañas ve este rol (catálogo central en config/roles.ts)
-  const puedeVerPanel = puedeVerPestana(usuario?.rol, 'panel');
+  const puedeVerPanel = puedeVerPanelDeControl(usuario?.rol);
   const puedeVerAsistencia = puedeVerPestana(usuario?.rol, 'asistencia');
   const puedeVerAuditoria = puedeVerPestana(usuario?.rol, 'auditoria');
   const [colegioSeleccionado, setColegioSeleccionado] = useState<string>(

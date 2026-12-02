@@ -27,6 +27,7 @@ TAB_INICIO = "inicio"
 TAB_MATRICULAS = "matriculas"
 TAB_ESTUDIANTES = "estudiantes"
 TAB_PANEL = "panel"          # /inicio -> Panel de Control (dashboard)
+TAB_PANEL_REDUCIDO = "panel_reducido"  # /inicio reducido: solo Renovación + Semáforo por curso (Matriculador / Docente_Jefe)
 TAB_ASISTENCIA = "asistencia"
 TAB_AUDITORIA = "auditoria"  # Trazabilidad & Auditoría
 TAB_USUARIOS = "usuarios"    # Usuarios y perfiles (administración de accesos)
@@ -88,7 +89,7 @@ ROLES = {
         "alcance": "colegio",
         "escribe": True,
         # Solo el trabajo de matrícula: NO ve Panel ni Asistencia
-        "pestanas": {TAB_INICIO, TAB_MATRICULAS, TAB_ESTUDIANTES},
+        "pestanas": {TAB_INICIO, TAB_MATRICULAS, TAB_ESTUDIANTES, TAB_PANEL_REDUCIDO},
         "alias": {"matriculador"},
     },
     _norm(VISUALIZADOR_COLEGIO): {
@@ -102,7 +103,7 @@ ROLES = {
         "canonico": DOCENTE_JEFE,
         "alcance": "colegio",  # a futuro: acotado a curso vía id_curso
         "escribe": True,
-        "pestanas": {TAB_INICIO, TAB_MATRICULAS, TAB_ESTUDIANTES},
+        "pestanas": {TAB_INICIO, TAB_MATRICULAS, TAB_ESTUDIANTES, TAB_PANEL_REDUCIDO},
         "alias": {"docente_jefe", "profesor_jefe", "profesor jefe", "profesora jefe", "docente jefe"},
     },
 }

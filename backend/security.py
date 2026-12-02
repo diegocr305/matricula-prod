@@ -200,6 +200,19 @@ PESTANAS_SIN_ALCANCE = frozenset({
 })
 
 
+def requiere_panel_reducido(usuario_actual: dict = Depends(obtener_usuario_actual)):
+    """Datos del Panel REDUCIDO (renovación y semáforo por curso). Los ven los perfiles con Panel
+    completo y los que solo tienen el panel reducido (Matriculador / Docente_Jefe). A diferencia de
+    requiere_pestana(TAB_PANEL), NO rechaza a los acotados por curso: los endpoints que lo usan
+    deben filtrar SIEMPRE por usuario_actual["alcance_cursos"]."""
+    rol = usuario_actual.get("rol")
+    if not (roles_catalogo.puede_ver_pestana(rol, roles_catalogo.TAB_PANEL)
+            or roles_catalogo.puede_ver_pestana(rol, roles_catalogo.TAB_PANEL_REDUCIDO)):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Su perfil no tiene acceso a este módulo del sistema."
+        )
+    return usuario_actual
 def requiere_pestana(pestana: str):
     """
     Fábrica de dependencias FastAPI que bloquea el acceso a un endpoint si el rol

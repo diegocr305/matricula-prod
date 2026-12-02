@@ -37,8 +37,8 @@ def test_matriz_de_gestion(rol, accesos, usuarios_slep):
     ("UATP", {"inicio", "matriculas", "estudiantes", "panel", "asistencia", "auditoria", "usuarios"}),
     ("Visualizador_SLEP", {"inicio", "matriculas", "estudiantes", "panel", "asistencia", "auditoria"}),
     ("Colegio", {"inicio", "matriculas", "estudiantes", "panel", "asistencia"}),
-    ("Matriculador", {"inicio", "matriculas", "estudiantes"}),
-    ("Docente_Jefe", {"inicio", "matriculas", "estudiantes"}),
+    ("Matriculador", {"inicio", "matriculas", "estudiantes", "panel_reducido"}),
+    ("Docente_Jefe", {"inicio", "matriculas", "estudiantes", "panel_reducido"}),
     ("Visualizador_Colegio", {"inicio", "matriculas", "estudiantes", "panel", "asistencia"}),
 ])
 def test_pestanas_por_rol(rol, pestanas):

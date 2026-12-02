@@ -1,7 +1,7 @@
 # routers/dashboard.py
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, HTTPException
 from typing import Optional
-from security import obtener_usuario_actual, validar_acceso_colegio, requiere_pestana
+from security import obtener_usuario_actual, validar_acceso_colegio, requiere_pestana, requiere_panel_reducido
 import roles
 
 # Importamos la capa de servicio
@@ -59,3 +59,19 @@ def obtener_puntos_geo(
     if not roles.es_slep(usuario_actual.get("rol")):
         establecimiento_id = usuario_actual.get("id_establecimiento")
     return dashboard_service.obtener_puntos_geo_db(establecimiento_id, anio)
+
+@router.get("/panel-reducido")
+def obtener_panel_reducido(
+    establecimiento_id: Optional[int] = None,
+    anio: Optional[int] = None,
+    usuario_actual: dict = Depends(requiere_panel_reducido)
+):
+    """Panel reducido (Matriculador / Docente_Jefe): avance de renovación y semáforo de calidad
+    del dato por curso. El establecimiento sale del usuario y los cursos de su alcance (releído de
+    la BD en cada request); nunca del cliente."""
+    establecimiento_id = validar_acceso_colegio(establecimiento_id, usuario_actual)
+    if establecimiento_id is None:
+        raise HTTPException(status_code=400, detail="Indique el establecimiento a consultar.")
+    return dashboard_service.obtener_panel_reducido_db(
+        establecimiento_id, usuario_actual.get("alcance_cursos"), anio
+    )

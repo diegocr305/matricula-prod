@@ -96,3 +96,8 @@ plano, apagable con `CORREO_CONFIRMACION_MATRICULA=false`.
   compartida con otro estudiante crea una persona nueva en vez de renombrar la fila. Aplica a titular, suplente,
   padre y madre (ficha EDE).
 - RUN del estudiante se guarda normalizado al crear (antes quedaba sin guion).
+
+## Panel de Control reducido (Matriculador y Profesor jefe)
+- Pestaña nueva panel_reducido (oles.TAB_PANEL_REDUCIDO / 'panel_reducido' en roles.ts) para Matriculador y Docente_Jefe; /inicio muestra solo "Proceso de Renovación de Matrícula" y "Semáforo de Calidad del Dato" **por curso**. No ven estructura académica, comparativa anual, mapa, KPIs generales ni Asistencia. Visualizador_Colegio, Colegio (Director/a), UATP, TI y Visualizador_SLEP siguen con el Panel completo.
+- Servidor: GET /dashboard/panel-reducido (guard security.requiere_panel_reducido, que NO rechaza a los acotados por curso). El colegio sale del usuario y los cursos de lcance_cursos (releído de la BD) vía condicion_alcance_matriculas; alcance vacío (Profesor jefe sin cursos vigentes) = nada; Matriculador sin cursos = todo su colegio. Año por defecto: el más reciente con proceso de renovación. El semáforo cuenta matrículas Activa y Pendiente Firma.
+- Los demás endpoints (/dashboard/estadisticas, calidad-dato, puntos-geo, muestra-geo) siguen con equiere_pestana(TAB_PANEL): 403 para estos perfiles aunque llamen por URL directa. Tests: ackend/tests/test_panel_reducido.py.

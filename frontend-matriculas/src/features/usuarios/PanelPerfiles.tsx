@@ -7,6 +7,7 @@ const ETIQUETA_PESTANA: Record<string, string> = {
   matriculas: 'Admisión Escolar',
   estudiantes: 'Estudiantes',
   panel: 'Panel de Control',
+  panel_reducido: 'Panel de Control (reducido: renovación y semáforo)',
   asistencia: 'Asistencia',
   auditoria: 'Auditoría',
   usuarios: 'Usuarios y perfiles',

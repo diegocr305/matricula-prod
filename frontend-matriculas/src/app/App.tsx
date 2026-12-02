@@ -2,7 +2,7 @@ import React, { useEffect } from 'react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import Login from '../features/auth/Login';
 import HomeMenu from '../features/home/NuevoInicio';
-import Estadisticas from '../features/dashboard/Inicio';
+import Estadisticas from '../features/dashboard/PanelSegunRol';
 import Estudiantes from '../features/estudiantes/Estudiantes';
 import Matriculas from '../features/matriculas/Matriculas';
 import NuevaMatricula from '../features/matriculas/NuevaMatricula';
@@ -20,7 +20,7 @@ import EncuestaCambioCurso from '../features/matriculas/CuestionarioCambio';
 import PortalFirmaApoderado from '../features/matriculas/PortalFirmaAPoderado';
 import { ToastProvider } from '../components/Toast';
 import { esTokenExpirado, obtenerTiempoRestanteMs, cerrarSesionPorExpiracion, descodificarToken } from '../utils/auth';
-import { puedeVerPestana, rolActual, type Pestana } from '../config/roles';
+import { puedeVerPestana, puedeVerPanelDeControl, rolActual, type Pestana } from '../config/roles';
 
 // ============================================================================
 // GUARDIÁN POR ROL: bloquea el acceso por URL directa a una pestaña que el
@@ -28,7 +28,8 @@ import { puedeVerPestana, rolActual, type Pestana } from '../config/roles';
 // La protección real de datos la hace el backend; esto evita la pantalla vacía.
 // ============================================================================
 const RutaPorRol = ({ pestana, children }: { pestana: Pestana; children: React.ReactNode }) => {
-  if (!puedeVerPestana(rolActual(), pestana)) {
+  const permitido = pestana === 'panel' ? puedeVerPanelDeControl(rolActual()) : puedeVerPestana(rolActual(), pestana);
+  if (!permitido) {
     return <Navigate to="/" replace />;
   }
   return <>{children}</>;

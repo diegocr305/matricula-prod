@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useOutletContext } from 'react-router-dom';
 import { API_BASE_URL } from '../../../config/api';
-import { puedeVerPestana, puedeEscribir } from '../../../config/roles';
+import { puedeVerPestana, puedeVerPanelDeControl, puedeEscribir } from '../../../config/roles';
 
 export interface Indicador {
   clave: string;
@@ -33,7 +33,7 @@ export const useInicio = () => {
   }, []);
 
   // Visibilidad de accesos según el catálogo central de roles (config/roles.ts).
-  const puedeVerPanel = puedeVerPestana(usuario?.rol, 'panel');
+  const puedeVerPanel = puedeVerPanelDeControl(usuario?.rol);
   const puedeVerAsistencia = puedeVerPestana(usuario?.rol, 'asistencia');
   const puedeVerAuditoria = puedeVerPestana(usuario?.rol, 'auditoria');
   const puedeVerUsuarios = puedeVerPestana(usuario?.rol, 'usuarios');

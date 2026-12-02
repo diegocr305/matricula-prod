@@ -13,6 +13,7 @@ export type Pestana =
   | 'matriculas'
   | 'estudiantes'
   | 'panel'       // /inicio -> Panel de Control
+  | 'panel_reducido' // /inicio reducido: solo Renovación + Semáforo por curso (Matriculador / Docente_Jefe)
   | 'asistencia'
   | 'auditoria'
   | 'usuarios';   // Usuarios y perfiles (administración de accesos)
@@ -69,8 +70,8 @@ const ROLES: DefinicionRol[] = [
     canonico: 'Matriculador',
     esSlep: false,
     escribe: true,
-    // Solo el trabajo de matrícula: NO ve Panel ni Asistencia
-    pestanas: ['inicio', 'matriculas', 'estudiantes'],
+    // Trabajo de matrícula + Panel REDUCIDO (renovación y semáforo por curso). NO ve Panel completo ni Asistencia
+    pestanas: ['inicio', 'matriculas', 'estudiantes', 'panel_reducido'],
     alias: ['matriculador'],
   },
   {
@@ -84,7 +85,7 @@ const ROLES: DefinicionRol[] = [
     canonico: 'Docente_Jefe',
     esSlep: false,
     escribe: true,
-    pestanas: ['inicio', 'matriculas', 'estudiantes'],
+    pestanas: ['inicio', 'matriculas', 'estudiantes', 'panel_reducido'],
     alias: ['docente_jefe', 'profesor_jefe'],
   },
 ];
@@ -101,6 +102,13 @@ export const esSlep = (rol?: string | null): boolean => !!resolver(rol)?.esSlep;
 export const puedeEscribir = (rol?: string | null): boolean => !!resolver(rol)?.escribe;
 export const puedeVerPestana = (rol: string | null | undefined, pestana: Pestana): boolean =>
   !!resolver(rol)?.pestanas.includes(pestana);
+
+/** ¿Ve el Panel de Control, completo o reducido? (menú, Home y guardia de ruta). */
+export const puedeVerPanelDeControl = (rol?: string | null): boolean =>
+  puedeVerPestana(rol, 'panel') || puedeVerPestana(rol, 'panel_reducido');
+/** Solo la vista reducida (renovación + semáforo por curso): Matriculador / Docente_Jefe. */
+export const esPanelReducido = (rol?: string | null): boolean =>
+  !puedeVerPestana(rol, 'panel') && puedeVerPestana(rol, 'panel_reducido');
 
 const canonicoDe = (rol?: string | null): string | undefined => resolver(rol)?.canonico;
 /** Nombre canónico del rol (espejo de roles.canonico), o undefined si no es un rol conocido. */

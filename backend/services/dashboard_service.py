@@ -2,6 +2,7 @@
 import re
 from fastapi import HTTPException
 from database import get_db_connection
+from alcance_cursos import condicion_alcance_matriculas
 
 # Comunas conocidas de la región (para detectar/normalizar en direcciones informales).
 _COMUNAS_GEO = [
@@ -67,6 +68,27 @@ def limpiar_direccion_geo(calle, numero, sector, comuna) -> str:
     partes.append("Chile")
     return ", ".join(p for p in partes if p)
 
+
+def _armar_renovacion(renov_raw: dict) -> dict:
+    """KPIs del proceso de renovación a partir del conteo por estado_renovacion."""
+    # Universo "a renovar" = las que siguen en el flujo (excluye Egresado y No renueva).
+    por_renovar = renov_raw.get("Por renovar", 0)
+    pendiente_firma = renov_raw.get("Pendiente firma", 0)
+    firmada = renov_raw.get("Firmada", 0)
+    no_renueva = renov_raw.get("No renueva", 0)
+    egresado = renov_raw.get("Egresado", 0)
+    total_a_renovar = por_renovar + pendiente_firma + firmada
+    avance_pct = round((firmada / total_a_renovar) * 100, 1) if total_a_renovar > 0 else 0.0
+    return {
+        "activa": total_a_renovar > 0 or egresado > 0 or no_renueva > 0,
+        "por_renovar": por_renovar,
+        "pendiente_firma": pendiente_firma,
+        "firmada": firmada,
+        "no_renueva": no_renueva,
+        "egresado": egresado,
+        "total_a_renovar": total_a_renovar,
+        "avance_pct": avance_pct,
+    }
 
 def obtener_estadisticas_dashboard_db(establecimiento_id: int = None, anio: int = None, nivel: str = None):
     conn = get_db_connection()
@@ -273,26 +295,7 @@ def obtener_estadisticas_dashboard_db(establecimiento_id: int = None, anio: int 
         """, tuple(parametros))
         renov_raw = {row[0]: row[1] for row in cur.fetchall()}
 
-        # Universo "a renovar" = las que siguen en el flujo (excluye Egresado y No renueva).
-        por_renovar = renov_raw.get("Por renovar", 0)
-        pendiente_firma = renov_raw.get("Pendiente firma", 0)
-        firmada = renov_raw.get("Firmada", 0)
-        no_renueva = renov_raw.get("No renueva", 0)
-        egresado = renov_raw.get("Egresado", 0)
-        total_a_renovar = por_renovar + pendiente_firma + firmada
-        avance_pct = round((firmada / total_a_renovar) * 100, 1) if total_a_renovar > 0 else 0.0
-
-        renovacion = {
-            "activa": total_a_renovar > 0 or egresado > 0 or no_renueva > 0,
-            "por_renovar": por_renovar,
-            "pendiente_firma": pendiente_firma,
-            "firmada": firmada,
-            "no_renueva": no_renueva,
-            "egresado": egresado,
-            "total_a_renovar": total_a_renovar,
-            "avance_pct": avance_pct,
-        }
-
+        renovacion = _armar_renovacion(renov_raw)
         # --- CALIDAD DEL DATO ---
         # % de estudiantes (de los activos del filtro) con apoderado principal cargado.
         cur.execute(f"""
@@ -402,6 +405,78 @@ def obtener_calidad_dato_por_establecimiento_db(establecimiento_id: int = None, 
         cur.close()
         conn.close()
 
+
+def obtener_panel_reducido_db(establecimiento_id: int, alcance, anio: int = None):
+    """Panel REDUCIDO (Matriculador / Docente_Jefe): avance de renovación y semáforo de calidad
+    del dato POR CURSO, siempre dentro de un establecimiento y de los cursos del alcance.
+    `alcance`: None = todo el establecimiento; frozenset = solo esos cursos (vacío = nada, fail-closed).
+    Nunca devuelve datos de otro colegio ni de cursos fuera del alcance."""
+    conn = get_db_connection()
+    cur = conn.cursor()
+    try:
+        # Años con matrícula en el colegio (dentro del alcance) y año por defecto: el más reciente
+        # con proceso de renovación; si no hay, el más reciente.
+        cond_todos, p_todos = condicion_alcance_matriculas(cur, alcance, establecimiento_id, None)
+        where_base = "m.id_establecimiento = %s" + (f" AND {cond_todos}" if cond_todos else "")
+        cur.execute(
+            f"SELECT m.anio_escolar, BOOL_OR(m.estado_renovacion IS NOT NULL) FROM matricula m "
+            f"WHERE {where_base} GROUP BY m.anio_escolar ORDER BY m.anio_escolar",
+            tuple([establecimiento_id] + p_todos),
+        )
+        filas = cur.fetchall()
+        anios = [r[0] for r in filas]
+        if anio is None and filas:
+            con_renov = [r[0] for r in filas if r[1]]
+            anio = max(con_renov) if con_renov else max(anios)
+
+        vacio_renov = _armar_renovacion({})
+        if anio is None or anio not in anios:
+            return {"anio": anio, "anios_disponibles": anios, "renovacion": vacio_renov, "calidad_por_curso": []}
+
+        cond, p_cond = condicion_alcance_matriculas(cur, alcance, establecimiento_id, anio)
+        where = "m.id_establecimiento = %s AND m.anio_escolar = %s" + (f" AND {cond}" if cond else "")
+        params = [establecimiento_id, anio] + p_cond
+
+        cur.execute(
+            f"SELECT m.estado_renovacion, COUNT(*) FROM matricula m "
+            f"WHERE m.estado_renovacion IS NOT NULL AND {where} GROUP BY m.estado_renovacion",
+            tuple(params),
+        )
+        renovacion = _armar_renovacion({r[0]: r[1] for r in cur.fetchall()})
+
+        cur.execute(f"""
+            SELECT m.curso,
+                   COUNT(*) AS total,
+                   COUNT(*) FILTER (
+                       WHERE e.domicilio IS NOT NULL
+                         AND length(trim(e.domicilio)) > 8
+                         AND e.domicilio ~ '[0-9]'
+                   ) AS con_direccion,
+                   COUNT(*) FILTER (WHERE e.id_apoderado_principal IS NOT NULL) AS con_apoderado
+            FROM matricula m
+            JOIN estudiante e ON e.id_estudiante = m.id_estudiante
+            WHERE m.estado IN ('Activa', 'Pendiente Firma') AND m.curso IS NOT NULL AND {where}
+            GROUP BY m.curso
+            ORDER BY m.curso
+        """, tuple(params))
+        cursos = []
+        for curso, total, con_dir, con_apod in cur.fetchall():
+            cursos.append({
+                "curso": curso,
+                "total": total,
+                "con_direccion": con_dir,
+                "con_apoderado": con_apod,
+                "pct_direccion": round(con_dir / total * 100, 1) if total else 0.0,
+                "pct_apoderado": round(con_apod / total * 100, 1) if total else 0.0,
+            })
+        return {"anio": anio, "anios_disponibles": anios, "renovacion": renovacion, "calidad_por_curso": cursos}
+    except HTTPException:
+        raise
+    except Exception as e:
+        raise HTTPException(status_code=500, detail="Error al generar el panel reducido: " + str(e))
+    finally:
+        cur.close()
+        conn.close()
 
 def obtener_puntos_geo_db(establecimiento_id: int = None, anio: int = None):
     """Devuelve los alumnos que YA tienen coordenadas guardadas (latitud/longitud),
