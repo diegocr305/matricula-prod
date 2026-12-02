@@ -7,11 +7,12 @@ El actor sale siempre de la sesión (JWT); nunca del cuerpo de la petición.
 """
 from typing import List, Optional
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, File, HTTPException, Query, Response, UploadFile
 from pydantic import BaseModel, Field
 
 from security import requiere_gestion_accesos, requiere_ti
 from services import admin_usuarios_service as svc
+from services import carga_accesos_service as carga_accesos
 from services import email_service
 from services.estado_correo import estado_correo_actual
 
@@ -83,6 +84,29 @@ def listar_accesos(
 @router.post("/accesos")
 def crear_acceso(payload: AccesoCrear, usuario_actual: dict = Depends(requiere_gestion_accesos)):
     return svc.crear_acceso(usuario_actual, _dump(payload))
+
+
+@router.get("/accesos/plantilla")
+def plantilla_accesos(usuario_actual: dict = Depends(requiere_gestion_accesos)):
+    """Plantilla Excel para la carga masiva (incluye instrucciones, perfiles y RBD válidos)."""
+    contenido = carga_accesos.generar_plantilla(usuario_actual)
+    return Response(
+        content=contenido,
+        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        headers={"Content-Disposition": 'attachment; filename="plantilla_accesos_colegio.xlsx"'},
+    )
+
+
+@router.post("/accesos/carga-masiva")
+async def carga_masiva_accesos(
+    archivo: UploadFile = File(...),
+    aplicar: bool = Query(False, description="false = solo vista previa (no escribe)"),
+    usuario_actual: dict = Depends(requiere_gestion_accesos),
+):
+    contenido = await archivo.read()
+    if len(contenido) > 2 * 1024 * 1024:
+        raise HTTPException(status_code=413, detail="El archivo supera 2 MB.")
+    return carga_accesos.procesar(usuario_actual, contenido, archivo.filename, aplicar)
 
 
 @router.put("/accesos/{id_acceso}")

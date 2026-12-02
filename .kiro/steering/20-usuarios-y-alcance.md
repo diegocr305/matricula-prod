@@ -82,3 +82,17 @@ plano, apagable con `CORREO_CONFIRMACION_MATRICULA=false`.
 - Quitar todos los cursos a un acceso acotado se rechaza (422).
 - Decision del dueno pendiente: fichas de estudiantes sin matricula en el colegio siguen visibles para perfiles acotados (comportamiento previo, necesario para traslados).
 - /matriculas/procedencia/{rut} solo devuelve colegio, estado, anio y curso previos (necesario para el wizard de traslado); no se acota por curso.
+
+## Carga masiva de accesos (dic 2026)
+- `GET /admin/accesos/plantilla` (Excel con hojas Accesos e Instrucciones) y `POST /admin/accesos/carga-masiva?aplicar=false|true`
+  (TI+UATP). `services/carga_accesos_service.py`: valida sin escribir (vista previa) y al aplicar usa por fila
+  `crear_acceso` / `actualizar_acceso` / `cambiar_estado_acceso` (mismas reglas). Filas con error no se aplican. Max 500 filas.
+- Frontend: boton "Carga masiva" en Accesos de colegio (`components/ModalCargaMasiva.tsx`).
+- Manual UATP en PDF: `docs/manual_uatp/generar_manual_uatp.py` -> `Manual_UATP_Accesos_RGM.pdf`.
+
+## Identidad de apoderados (caso "Diego Amones")
+- `services/identidad_persona.py`: el nombre de una persona existente no se sobrescribe desde otro estudiante (solo
+  se completa si era relleno); 409 si el nombre tipeado no calza con el RUN registrado. Cambiar el RUN de una persona
+  compartida con otro estudiante crea una persona nueva en vez de renombrar la fila. Aplica a titular, suplente,
+  padre y madre (ficha EDE).
+- RUN del estudiante se guarda normalizado al crear (antes quedaba sin guion).

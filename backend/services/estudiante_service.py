@@ -8,6 +8,7 @@ from services import storage_service
 from services.utils import normalizar_rut, exigir_run_valido
 from telefonos import validar_telefono_cl, normalizar_telefono_cl
 from services import ficha_ede_service
+from services import identidad_persona as identidad
 from parentescos import validar_parentesco
 from reglas_estudiante import correo_personal_es_obligatorio, validar_formato_correo
 import re
@@ -752,11 +753,13 @@ def crear_estudiante_db(payload: dict):
         
         if apod_db:
             id_apoderado = apod_db[0]
-            cur.execute("""
+            # Persona ya registrada: no se renombra (caso "Diego Amones"); 409 si el nombre no calza.
+            identidad.verificar_identidad(cur, id_apoderado, payload.get("nombres_apoderado"),
+                                          payload.get("apellido_paterno_apoderado"),
+                                          payload.get("apellido_materno_apoderado"), "del apoderado titular")
+            cur.execute(f"""
                 UPDATE apoderado SET
-                    nombres = COALESCE(NULLIF(%s, ''), nombres),
-                    apellido_paterno = COALESCE(NULLIF(%s, ''), apellido_paterno),
-                    apellido_materno = COALESCE(NULLIF(%s, ''), apellido_materno),
+                    {identidad.sql_completar_identidad()},
                     domicilio = COALESCE(NULLIF(%s, ''), domicilio),
                     telefono = COALESCE(NULLIF(%s, ''), telefono),
                     correo_electronico = COALESCE(NULLIF(%s, ''), correo_electronico),
@@ -801,11 +804,12 @@ def crear_estudiante_db(payload: dict):
             sup_db = cur.fetchone()
             if sup_db:
                 id_suplente = sup_db[0]
-                cur.execute("""
+                identidad.verificar_identidad(cur, id_suplente, payload.get("nombres_suplente"),
+                                              payload.get("apellido_paterno_suplente"),
+                                              payload.get("apellido_materno_suplente"), "del apoderado suplente")
+                cur.execute(f"""
                     UPDATE apoderado SET
-                        nombres = COALESCE(NULLIF(%s, ''), nombres),
-                        apellido_paterno = COALESCE(NULLIF(%s, ''), apellido_paterno),
-                        apellido_materno = COALESCE(NULLIF(%s, ''), apellido_materno),
+                        {identidad.sql_completar_identidad()},
                         domicilio = COALESCE(NULLIF(%s, ''), domicilio),
                         telefono = COALESCE(NULLIF(%s, ''), telefono),
                         correo_electronico = COALESCE(NULLIF(%s, ''), correo_electronico),
@@ -844,7 +848,7 @@ def crear_estudiante_db(payload: dict):
                 calle, numero, sector, comuna
             )
             VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, CURRENT_TIMESTAMP, %s, %s, %s, %s) RETURNING id_estudiante
-        """, (payload.get("run"), payload.get("nombres"), payload.get("apellido_paterno"), payload.get("apellido_materno"), 
+        """, (normalizar_rut(payload.get("run")), payload.get("nombres"), payload.get("apellido_paterno"), payload.get("apellido_materno"), 
               payload.get("fecha_nacimiento"), payload.get("sexo"), payload.get("domicilio"), 
               payload.get("latitud"), payload.get("longitud"), id_apoderado, id_suplente,
               payload.get("pais_origen_estudiante", "Chile"), payload.get("doc_extranjero_estudiante", None),
@@ -887,7 +891,7 @@ def crear_estudiante_db(payload: dict):
         ))
 
         conn.commit()
-        return {"mensaje": "Estudiante guardado exitosamente", "id_estudiante": nuevo_id_est, "run": payload.get("run")}
+        return {"mensaje": "Estudiante guardado exitosamente", "id_estudiante": nuevo_id_est, "run": normalizar_rut(payload.get("run"))}
     except HTTPException:
         # Errores de validación (422, etc.) se devuelven tal cual, no como 500.
         conn.rollback()
@@ -1256,10 +1260,18 @@ def actualizar_datos_estudiante_db(rut: str, req, id_usuario: int, usuario_actua
                     """, (nom_a, pat_a, mat_a, dom_a, tel_a, cor_a, rel_a, id_apod_princ))
                     _persistir_direccion_apoderado(cur, id_apod_princ, req, "apoderado")
                 else:
-                    # Opción 1: el RUT pertenece a otro apoderado -> solo vinculamos sin pisar datos
+                    # Opción 1: el RUT pertenece a otro apoderado -> solo vinculamos sin pisar datos,
+                    # previa verificación de que el nombre corresponde (evita vincular por un RUN mal digitado).
+                    identidad.verificar_identidad(cur, id_apod_existente, req.nombres_apoderado,
+                                                  req.apellido_paterno_apoderado, req.apellido_materno_apoderado,
+                                                  "del apoderado titular")
                     cur.execute("UPDATE estudiante SET id_apoderado_principal = %s WHERE id_estudiante = %s", (id_apod_existente, id_estudiante))
             else:
-                if id_apod_princ:
+                # RUN nuevo. Se corrige en la misma fila solo si es la misma persona (mismo RUN
+                # normalizado o RUN de relleno) o si nadie más la usa (corrección de un RUN mal
+                # digitado). Si otro estudiante la comparte, se crea una persona nueva.
+                if id_apod_princ and (identidad.mismo_rut(cur, id_apod_princ, rut_nuevo)
+                                      or not identidad.persona_compartida(cur, id_apod_princ, id_estudiante)):
                     cur.execute("""
                         UPDATE apoderado 
                         SET rut_pasaporte = %s, nombres = %s, apellido_paterno = %s, apellido_materno = %s, 
@@ -1313,7 +1325,16 @@ def actualizar_datos_estudiante_db(rut: str, req, id_usuario: int, usuario_actua
             if not rel_s:
                 rel_s = "Suplente"
 
-            if id_apod_supl:
+            cur.execute("SELECT id_apoderado, relacion_estudiante FROM apoderado WHERE rut_pasaporte = %s", (rut_supl_norm,))
+            sup_por_rut = cur.fetchone()
+            # Se edita en la misma fila solo si es la misma persona ya vinculada, o si el RUN es nuevo
+            # y la fila actual no la comparte otro estudiante (corrección de RUN mal digitado).
+            editar_en_fila = bool(id_apod_supl) and (
+                (sup_por_rut and sup_por_rut[0] == id_apod_supl)
+                or (not sup_por_rut and (identidad.mismo_rut(cur, id_apod_supl, rut_supl_norm)
+                                         or not identidad.persona_compartida(cur, id_apod_supl, id_estudiante)))
+            )
+            if editar_en_fila:
                 cur.execute("""
                     UPDATE apoderado 
                     SET rut_pasaporte = %s, nombres = %s, apellido_paterno = %s, apellido_materno = %s, 
@@ -1322,16 +1343,21 @@ def actualizar_datos_estudiante_db(rut: str, req, id_usuario: int, usuario_actua
                 """, (rut_supl_norm, nom_s, pat_s, mat_s, dom_s, tel_s, cor_s, rel_s, id_apod_supl))
                 _persistir_direccion_apoderado(cur, id_apod_supl, req, "suplente")
             else:
-                cur.execute("SELECT id_apoderado, relacion_estudiante FROM apoderado WHERE rut_pasaporte = %s", (rut_supl_norm,))
-                sup_exist = cur.fetchone()
+                sup_exist = sup_por_rut
                 if sup_exist:
+                    # Persona ya registrada con ese RUN: se vincula sin renombrarla.
+                    identidad.verificar_identidad(cur, sup_exist[0], req.nombres_suplente,
+                                                  req.apellido_paterno_suplente, req.apellido_materno_suplente,
+                                                  "del apoderado suplente")
                     id_apod_supl = sup_exist[0]
                     if not getattr(req, "relacion_suplente", None) and sup_exist[1]:
                         rel_s = sup_exist[1]
-                    cur.execute("""
+                    cur.execute(f"""
                         UPDATE apoderado 
-                        SET nombres = %s, apellido_paterno = %s, apellido_materno = %s, 
-                            domicilio = %s, telefono = %s, correo_electronico = %s, relacion_estudiante = %s
+                        SET {identidad.sql_completar_identidad()},
+                            domicilio = COALESCE(NULLIF(%s, ''), domicilio), telefono = COALESCE(NULLIF(%s, ''), telefono),
+                            correo_electronico = COALESCE(NULLIF(%s, ''), correo_electronico),
+                            relacion_estudiante = COALESCE(NULLIF(%s, ''), relacion_estudiante)
                         WHERE id_apoderado = %s
                     """, (nom_s, pat_s, mat_s, dom_s, tel_s, cor_s, rel_s, id_apod_supl))
                 else:

@@ -10,6 +10,7 @@ La auditoría la hace el trigger de la BD (auditoria_registro).
 import re
 
 from fastapi import HTTPException
+from services import identidad_persona as identidad
 
 from catalogos_ede import (IDENTIDADES_GENERO, NIVELES_EDUCACIONALES, PUEBLOS_ORIGINARIOS, SIN_PUEBLO,
                            VIVE_CON)
@@ -91,7 +92,7 @@ def leer(cur, id_estudiante) -> dict:
             "padre": _persona(cur, id_padre), "madre": _persona(cur, id_madre)}
 
 
-def _guardar_persona(cur, id_actual, p: dict, run_alumno: str, sufijo: str):
+def _guardar_persona(cur, id_actual, p: dict, run_alumno: str, sufijo: str, id_estudiante=None):
     """Crea o actualiza la persona (padre/madre). Solo escribe los campos que vienen con valor."""
     rut = normalizar_rut(p.get("rut")) if _txt(p.get("rut")) else None
     id_persona = id_actual
@@ -109,8 +110,20 @@ def _guardar_persona(cur, id_actual, p: dict, run_alumno: str, sufijo: str):
         "telefono": _txt(p.get("telefono"), 20), "correo_electronico": _txt(p.get("correo"), 100),
         "nivel_educacional": _txt(p.get("nivel_educacional"), 40),
     }
+    # RUN nuevo distinto del de la persona vinculada: si esa fila la comparte otro
+    # estudiante (o es el apoderado titular/suplente), se crea una persona nueva en vez de
+    # cambiarle el RUN y el nombre a la fila compartida.
+    if (id_persona and id_persona == id_actual and rut and not identidad.mismo_rut(cur, id_persona, rut)
+            and (id_estudiante is None or identidad.persona_compartida(cur, id_persona, id_estudiante))):
+        id_persona = None
     if id_persona:
         cambios = {k: v for k, v in valores.items() if v}
+        if id_persona != id_actual:
+            # Persona ya registrada con ese RUN (de otro estudiante): no se renombra.
+            identidad.verificar_identidad(cur, id_persona, valores["nombres"], valores["apellido_paterno"],
+                                          valores["apellido_materno"], 'del padre' if sufijo == 'P' else 'de la madre')
+            for k in ("nombres", "apellido_paterno", "apellido_materno"):
+                cambios.pop(k, None)
         if rut:
             cambios["rut_pasaporte"] = rut
         if cambios:
@@ -150,7 +163,9 @@ def guardar(cur, id_estudiante, run_alumno, f: dict):
                 raise HTTPException(status_code=422, detail=f"No hay apoderado {vinculo} registrado para vincular como {rol}.")
             nuevos[f"id_{rol}"] = id_vinc
         elif f.get(rol):
-            nuevos[f"id_{rol}"] = _guardar_persona(cur, id_actual, f[rol], run_alumno, sufijo)
+            # "Otra persona": nunca se escribe sobre la fila del titular o del suplente.
+            base = None if id_actual in (id_ap, id_as) else id_actual
+            nuevos[f"id_{rol}"] = _guardar_persona(cur, base, f[rol], run_alumno, sufijo, id_estudiante)
         if f"sin_datos_{rol}" in f:
             nuevos[f"sin_datos_{rol}"] = bool(f[f"sin_datos_{rol}"])
     for c in CAMPOS_ESTUDIANTE:   # solo los campos que vienen en la petición

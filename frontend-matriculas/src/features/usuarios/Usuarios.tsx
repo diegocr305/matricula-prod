@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { UserPlus, Pencil, History, Power, ChevronLeft, ChevronRight, AlertTriangle } from 'lucide-react';
+import { UserPlus, Pencil, History, Power, ChevronLeft, ChevronRight, AlertTriangle, FileSpreadsheet } from 'lucide-react';
+import ModalCargaMasiva from './components/ModalCargaMasiva';
 import Badge from '../../components/Badge';
 import MenuAcciones from '../../components/MenuAcciones';
 import { useUsuarios } from './hooks/useUsuarios';
@@ -26,6 +27,7 @@ export default function Usuarios() {
   const [modalAcceso, setModalAcceso] = useState<{ acceso: Acceso | null } | null>(null);
   const [modalSlep, setModalSlep] = useState<{ usuario: UsuarioSlep | null } | null>(null);
   const [confirmacion, setConfirmacion] = useState<Confirmacion | null>(null);
+  const [modalCarga, setModalCarga] = useState(false);
 
   const anioActual = h.catalogo?.anios.anio_actual ?? new Date().getFullYear();
 
@@ -58,9 +60,14 @@ export default function Usuarios() {
           <p className="text-sm text-gray-500">Administre quién accede a cada establecimiento, con qué perfil y a qué cursos.</p>
         </div>
         {h.pestana === 'accesos' && h.catalogo && (
-          <button type="button" onClick={() => setModalAcceso({ acceso: null })} className={CLASE_PRIMARIO}>
-            <UserPlus size={16} aria-hidden="true" /> Nuevo acceso
-          </button>
+          <div className="flex flex-wrap gap-2">
+            <button type="button" onClick={() => setModalCarga(true)} className={CLASE_SECUNDARIO}>
+              <FileSpreadsheet size={16} aria-hidden="true" /> Carga masiva
+            </button>
+            <button type="button" onClick={() => setModalAcceso({ acceso: null })} className={CLASE_PRIMARIO}>
+              <UserPlus size={16} aria-hidden="true" /> Nuevo acceso
+            </button>
+          </div>
         )}
         {h.pestana === 'slep' && h.catalogo && (
           <button type="button" onClick={() => setModalSlep({ usuario: null })} className={CLASE_PRIMARIO}>
@@ -261,6 +268,8 @@ export default function Usuarios() {
           onCerrar={() => setModalAcceso(null)}
         />
       )}
+
+      {modalCarga && <ModalCargaMasiva onCerrar={() => setModalCarga(false)} onAplicado={h.cargarAccesos} />}
 
       {modalSlep && h.catalogo && (
         <ModalUsuarioSlep

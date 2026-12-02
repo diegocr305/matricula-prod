@@ -234,7 +234,7 @@ export const useUsuarios = () => {
   return {
     esTi, pestana, setPestana, catalogo, errorCatalogo,
     filtros, cambiarFiltros, page, setPage, totalPaginas, total, accesos, cargando,
-    cursosDisponibles, crearAcceso, actualizarAcceso, cambiarEstadoAcceso,
+    cursosDisponibles, crearAcceso, actualizarAcceso, cambiarEstadoAcceso, cargarAccesos,
     usuariosSlep, cargandoSlep, crearUsuarioSlep, actualizarUsuarioSlep, cambiarEstadoUsuarioSlep,
     historial, correoHistorial, cargandoHistorial, verHistorial, cerrarHistorial,
     estadoCorreo, cargarEstadoCorreo, enviandoPrueba, enviarCorreoPrueba,
