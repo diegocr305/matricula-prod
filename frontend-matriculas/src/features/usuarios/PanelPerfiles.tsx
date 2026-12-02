@@ -1,3 +1,4 @@
+import { etiquetaRol } from '../../config/roles';
 import Badge from '../../components/Badge';
 import type { Catalogo } from './api';
 
@@ -23,7 +24,7 @@ export default function PanelPerfiles({ catalogo }: { catalogo: Catalogo }) {
       {catalogo.perfiles.map(p => (
         <article key={p.rol} className="bg-white rounded-lg border border-gray-200 shadow-sm p-4 space-y-2">
           <div className="flex flex-wrap items-center gap-2">
-            <h3 className="text-sm font-bold text-[#25306B]">{p.rol.replace(/_/g, ' ')}</h3>
+            <h3 className="text-sm font-bold text-[#25306B]">{etiquetaRol(p.rol)}</h3>
             <Badge tono={p.escribe ? 'exito' : 'neutro'}>{p.escribe ? 'Puede matricular y editar' : 'Solo lectura'}</Badge>
             <Badge tono="info">{ETIQUETA_ALCANCE[p.alcance] ?? p.alcance}</Badge>
           </div>

@@ -49,6 +49,14 @@ def test_lee_xlsx_de_la_plantilla(monkeypatch):
     assert ca._cursos_de(filas[0]) == [{"anio": 2027, "curso": "8° Básico A"}, {"anio": 2027, "curso": "8° Básico B"}]
 
 
+@pytest.mark.parametrize("texto,canonico", [("Director/a", "Colegio"), ("directora", "Colegio"), ("Colegio", "Colegio"),
+                                             ("Profesor jefe", "Docente_Jefe"), ("Visualizador colegio", "Visualizador_Colegio")])
+def test_nombres_visibles_se_aceptan_en_la_planilla(texto, canonico):
+    import roles
+    assert roles.canonico(texto) == canonico
+    assert roles.etiqueta_rol("Colegio") == "Director/a" and roles.etiqueta_rol("Docente_Jefe") == "Profesor jefe"
+
+
 def test_cursos_sin_anio_es_error():
     with pytest.raises(ValueError):
         ca._cursos_de({"cursos": "8° Básico A", "anio": ""})

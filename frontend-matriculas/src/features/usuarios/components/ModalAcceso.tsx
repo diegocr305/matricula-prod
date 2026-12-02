@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { AlertTriangle } from 'lucide-react';
 import ModalBase, { CLASE_INPUT, CLASE_PRIMARIO, CLASE_SECUNDARIO } from './ModalBase';
-import { aceptaAlcanceCurso } from '../../../config/roles';
+import { aceptaAlcanceCurso, etiquetaRol } from '../../../config/roles';
 import { claveCurso } from '../../../utils/alcanceCursos';
 import type { Acceso, Catalogo, CursoAnio, CursoDisponible } from '../api';
 import type { DatosAcceso } from '../hooks/useUsuarios';
@@ -147,7 +147,7 @@ export default function ModalAcceso({ catalogo, acceso, cursosDisponibles, onCre
             <option value="">Seleccione…</option>
             {catalogo.roles_asignables
               .filter(r => catalogo.roles_colegio.includes(r.rol))
-              .map(r => <option key={r.rol} value={r.rol}>{r.rol.replace(/_/g, ' ')}</option>)}
+              .map(r => <option key={r.rol} value={r.rol}>{etiquetaRol(r.rol)}</option>)}
           </select>
           {definicionRol && <p className="text-xs text-gray-500 mt-1">{definicionRol.descripcion}</p>}
         </div>

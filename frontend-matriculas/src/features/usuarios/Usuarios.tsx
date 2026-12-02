@@ -14,13 +14,13 @@ import HistorialAcceso from './HistorialAcceso';
 import EstadoCorreo from './EstadoCorreo';
 import { formatearFecha } from './api';
 import type { Acceso, UsuarioSlep } from './api';
-import { aceptaAlcanceCurso } from '../../config/roles';
+import { aceptaAlcanceCurso, etiquetaRol } from '../../config/roles';
 
 type Confirmacion =
   | { tipo: 'acceso'; acceso: Acceso; activo: boolean }
   | { tipo: 'slep'; usuario: UsuarioSlep; activo: boolean };
 
-const nombreRol = (rol: string) => rol.replace(/_/g, ' ');
+const nombreRol = (rol: string) => etiquetaRol(rol);
 
 export default function Usuarios() {
   const h = useUsuarios();

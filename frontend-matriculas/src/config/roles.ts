@@ -115,6 +115,18 @@ export const puedeGestionarUsuariosSlep = (rol?: string | null): boolean =>
   canonicoDe(rol) === 'admin_slep';
 
 /** Roles de colegio asignables desde el módulo de usuarios (espejo de ROLES_COLEGIO_ASIGNABLES). */
+/** Nombre visible de cada perfil. El valor guardado no cambia (ej. 'Colegio' se muestra como 'Director/a'). */
+const ETIQUETAS_ROL: Record<string, string> = {
+  admin_slep: 'TI (admin SLEP)', UATP: 'UATP', Visualizador_SLEP: 'Visualizador SLEP',
+  Colegio: 'Director/a', Matriculador: 'Matriculador', Visualizador_Colegio: 'Visualizador colegio',
+  Docente_Jefe: 'Profesor jefe',
+};
+export const etiquetaRol = (rol?: string | null): string => {
+  if (!rol) return '';
+  const c = canonicoDe(rol) ?? rol;
+  return ETIQUETAS_ROL[c] ?? c.replace(/_/g, ' ');
+};
+
 export const ROLES_COLEGIO_ASIGNABLES = ['Colegio', 'Matriculador', 'Visualizador_Colegio', 'Docente_Jefe'] as const;
 /** Roles de nivel central que solo TI asigna (espejo de ROLES_SLEP_ASIGNABLES). */
 export const ROLES_SLEP_ASIGNABLES = ['admin_slep', 'UATP', 'Visualizador_SLEP'] as const;

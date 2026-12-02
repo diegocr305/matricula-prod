@@ -81,7 +81,7 @@ ROLES = {
         "escribe": True,
         # Director / directivo: todo lo de su colegio (incluye Panel y Asistencia)
         "pestanas": {TAB_INICIO, TAB_MATRICULAS, TAB_ESTUDIANTES, TAB_PANEL, TAB_ASISTENCIA},
-        "alias": {"colegio", "director", "establecimiento"},
+        "alias": {"colegio", "director", "establecimiento", "director/a", "directora", "director(a)"},
     },
     _norm(MATRICULADOR): {
         "canonico": MATRICULADOR,
@@ -96,14 +96,14 @@ ROLES = {
         "alcance": "colegio",
         "escribe": False,
         "pestanas": {TAB_INICIO, TAB_MATRICULAS, TAB_ESTUDIANTES, TAB_PANEL, TAB_ASISTENCIA},
-        "alias": {"visualizador_colegio"},
+        "alias": {"visualizador_colegio", "visualizador colegio"},
     },
     _norm(DOCENTE_JEFE): {
         "canonico": DOCENTE_JEFE,
         "alcance": "colegio",  # a futuro: acotado a curso vía id_curso
         "escribe": True,
         "pestanas": {TAB_INICIO, TAB_MATRICULAS, TAB_ESTUDIANTES},
-        "alias": {"docente_jefe", "profesor_jefe"},
+        "alias": {"docente_jefe", "profesor_jefe", "profesor jefe", "profesora jefe", "docente jefe"},
     },
 }
 
@@ -159,6 +159,20 @@ def canonico(rol) -> str | None:
 # Administración de accesos (módulo "Usuarios y perfiles")
 # Espejo: puedeGestionarAccesosColegio / puedeGestionarUsuariosSlep en roles.ts
 # ---------------------------------------------------------------------------
+# Nombre visible de cada perfil (espejo de etiquetaRol en roles.ts). El valor guardado no cambia:
+# 'Colegio' se muestra como 'Director/a' (decisión del dueño, dic 2026).
+ETIQUETAS_ROL = {
+    ADMIN_SLEP: "TI (admin SLEP)", UATP: "UATP", VISUALIZADOR_SLEP: "Visualizador SLEP",
+    COLEGIO: "Director/a", MATRICULADOR: "Matriculador", VISUALIZADOR_COLEGIO: "Visualizador colegio",
+    DOCENTE_JEFE: "Profesor jefe",
+}
+
+
+def etiqueta_rol(rol) -> str:
+    c = canonico(rol) or str(rol or "")
+    return ETIQUETAS_ROL.get(c, c.replace("_", " "))
+
+
 # Roles de colegio que UATP / TI pueden asignar en acceso_establecimiento.
 ROLES_COLEGIO_ASIGNABLES = [COLEGIO, MATRICULADOR, VISUALIZADOR_COLEGIO, DOCENTE_JEFE]
 # Roles de nivel central que solo TI (admin_slep) asigna en la tabla usuario.
@@ -194,7 +208,7 @@ _DESCRIPCIONES = {
     ADMIN_SLEP: "Informática (TI). Ve y modifica todo el SLEP, gestiona usuarios del nivel central y accesos de colegio.",
     UATP: "UATP. Ve todos los establecimientos en modo lectura (no matricula) y administra los accesos de los colegios.",
     VISUALIZADOR_SLEP: "Nivel central, solo lectura. Ve todos los establecimientos y no puede modificar.",
-    COLEGIO: "Director o directivo. Matricula y edita todo lo de su establecimiento; ve Panel y Asistencia.",
+    COLEGIO: "Director/a (titular o subrogante). Matricula y edita todo lo de su establecimiento; ve Panel y Asistencia.",
     MATRICULADOR: "Encargado de matrícula. Matricula y edita fichas de su establecimiento, o solo de los cursos asignados.",
     VISUALIZADOR_COLEGIO: "Consulta todo lo de su establecimiento, sin modificar.",
     DOCENTE_JEFE: "Profesor jefe. Ve y matricula únicamente los cursos que se le asignaron.",

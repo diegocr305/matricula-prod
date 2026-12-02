@@ -9,7 +9,8 @@ Las filas con error se informan y no se aplican; las demás sí.
 Columnas (la fila 1 es el encabezado; el orden no importa):
   correo     correo institucional @slepvalparaiso.cl (obligatorio)
   rbd        RBD del establecimiento, ej. 1520 (obligatorio)
-  rol        Colegio | Matriculador | Visualizador_Colegio | Docente_Jefe (obligatorio)
+  rol        Director/a | Matriculador | Visualizador colegio | Profesor jefe (obligatorio; también
+             se aceptan los valores internos Colegio / Visualizador_Colegio / Docente_Jefe)
   cursos     opcional; varios separados por ';' (ej. "8° Básico A; 8° Básico B").
              Solo Matriculador y Docente_Jefe. Docente_Jefe exige al menos uno.
   anio       año de los cursos (obligatorio si hay cursos)
@@ -244,9 +245,9 @@ def generar_plantilla(actor: dict) -> bytes:
         celda.font = Font(bold=True, color="FFFFFF")
         celda.fill = PatternFill("solid", fgColor="25306B")
     ejemplos = [
+        ["directora@slepvalparaiso.cl", "1520", "Director/a", "", "", "SI", "SI"],
         ["nombre.apellido@slepvalparaiso.cl", "1520", "Matriculador", "", "", "NO", "SI"],
-        ["profesor.jefe@slepvalparaiso.cl", "1520", "Docente_Jefe", "8° Básico A", "2027", "NO", "SI"],
-        ["inspector@slepvalparaiso.cl", "1520", "Visualizador_Colegio", "", "", "NO", "SI"],
+        ["profesor.jefe@slepvalparaiso.cl", "1520", "Profesor jefe", "8° Básico A", "2027", "NO", "SI"],
     ]
     for e in ejemplos:
         hoja.append(e)
@@ -270,8 +271,9 @@ def generar_plantilla(actor: dict) -> bytes:
     ]
     for l in lineas:
         ins.append(l)
+    ins.append(["(en la columna rol puede escribir el nombre visible o el valor interno; ambos sirven)"])
     for r in roles.ROLES_COLEGIO_ASIGNABLES:
-        ins.append([r, roles.descripcion_rol(r)])
+        ins.append([f"{roles.etiqueta_rol(r)}  ({r})", roles.descripcion_rol(r)])
     ins.append([""])
     ins.append(["RBD", "Establecimiento"])
     for rbd, nombre in colegios:

@@ -124,15 +124,15 @@ def contenido():
           P("Todos los perfiles de colegio quedan <b>limitados a su establecimiento</b>. Nunca ven datos de otro colegio."),
           tabla([
               ["Perfil", "Para quién", "Qué puede hacer", "¿Se limita a cursos?"],
-              ["Colegio", "Director/a o directivo (subdirector, inspector general, jefe UTP)",
+              ["Director/a", "Director/a titular o subrogante. Marque «principal» a quien dirige el establecimiento.",
                "Matricula y edita todo lo de su establecimiento. Ve Panel y Asistencia.", "No"],
-              ["Matriculador", "Encargado/a de matrícula, secretaría",
+              ["Matriculador", "Encargado/a de matrícula, secretaría, directivos que apoyan la matrícula",
                "Matricula y edita fichas de su establecimiento. No ve Panel ni Asistencia.",
                "Opcional: sin cursos ve todo el colegio; con cursos, solo esos"],
-              ["Docente_Jefe (Profesor jefe)", "Profesor/a jefe que apoya la renovación de su curso",
+              ["Profesor jefe", "Profesor/a jefe que apoya la renovación de su curso",
                "Ve y matricula únicamente los cursos asignados. No ve Panel ni Asistencia.",
                "Obligatorio: al menos 1 curso"],
-              ["Visualizador_Colegio", "Quien solo necesita consultar",
+              ["Visualizador colegio", "Quien solo necesita consultar",
                "Consulta todo lo de su establecimiento, sin modificar.", "No"],
           ], [3.3 * cm, 4 * cm, 5.7 * cm, 3 * cm]),
           Spacer(1, 4),
@@ -143,7 +143,7 @@ def contenido():
           vinetas(["<b>Correo institucional</b> de la persona (termina en <b>@slepvalparaiso.cl</b>). "
                    "Correos personales (Gmail, Hotmail) no se aceptan.",
                    "<b>Establecimiento</b> (RBD y nombre).",
-                   "<b>Perfil</b> (Colegio, Matriculador, Docente_Jefe o Visualizador_Colegio).",
+                   "<b>Perfil</b> (Director/a, Matriculador, Profesor jefe o Visualizador colegio).",
                    "Si es profesor jefe o un matriculador acotado: <b>curso(s) y año</b> (ej. «1° Medio A, 2027»)."]),
           nota("Si la persona no tiene correo institucional, debe pedirlo primero a Informática "
                "(tecnologia@slepvalparaiso.cl). Sin correo @slepvalparaiso.cl no puede ingresar, porque el "
@@ -169,7 +169,7 @@ def contenido():
     h += [P("5. Profesor jefe y accesos por curso", "h1"),
           P("El profesor jefe solo ve y matricula a los estudiantes de los cursos que se le asignan. "
             "Un matriculador también puede limitarse a cursos, si el director lo pide."),
-          pasos(["En el alta o edición del acceso, elija el perfil <b>Docente_Jefe</b> (o Matriculador).",
+          pasos(["En el alta o edición del acceso, elija el perfil <b>Profesor jefe</b> (o Matriculador).",
                  "En <b>Cursos permitidos por año</b>, elija el <b>año</b> en las pestañas (ej. 2027).",
                  "Marque el o los cursos. La lista muestra solo los cursos que existen en ese colegio y año.",
                  "Guarde."]),
@@ -220,7 +220,7 @@ def contenido():
               ["Columna", "Qué escribir", "Obligatoria"],
               ["correo", "Correo @slepvalparaiso.cl", "Sí"],
               ["rbd", "RBD del establecimiento, ej. 1520", "Sí"],
-              ["rol", "Colegio, Matriculador, Docente_Jefe o Visualizador_Colegio", "Sí"],
+              ["rol", "Director/a, Matriculador, Profesor jefe o Visualizador colegio", "Sí"],
               ["cursos", "Uno o varios separados por punto y coma: <i>1° Medio A; 1° Medio B</i>", "Solo profesor jefe"],
               ["anio", "Año de los cursos, ej. 2027", "Si hay cursos"],
               ["principal", "SI solo para el director/a", "No"],

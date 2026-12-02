@@ -1,3 +1,4 @@
+import { etiquetaRol } from '../../../config/roles';
 import { useState } from 'react';
 import { Download, Upload, CheckCircle2, AlertTriangle } from 'lucide-react';
 import ModalBase, { CLASE_PRIMARIO, CLASE_SECUNDARIO } from './ModalBase';
@@ -141,7 +142,7 @@ export default function ModalCargaMasiva({ onCerrar, onAplicado }: Props) {
                     <td className="px-2 py-1.5">{f.fila}</td>
                     <td className="px-2 py-1.5">{f.correo}</td>
                     <td className="px-2 py-1.5">{f.establecimiento ?? f.rbd}</td>
-                    <td className="px-2 py-1.5">{f.rol.replace(/_/g, ' ')}</td>
+                    <td className="px-2 py-1.5">{etiquetaRol(f.rol)}</td>
                     <td className="px-2 py-1.5">{f.cursos || '—'}</td>
                     <td className={`px-2 py-1.5 font-semibold ${tonoAccion(f.accion)}`}>
                       {f.accion === 'error' && <AlertTriangle size={12} className="inline mr-1" aria-hidden="true" />}
