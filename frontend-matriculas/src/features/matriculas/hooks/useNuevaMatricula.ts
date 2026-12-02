@@ -10,6 +10,7 @@ import { esCorreoValido } from '../../../config/reglasEstudiante';
 import { enviarConProgreso } from '../../../utils/subirArchivo';
 import { clasificarSituacion, type ProcedenciaMatricula } from '../utils/situacionMatricula';
 import { aniosPermitidos } from '../../../utils/anioMatricula';
+import { useAlcanceCursos, filtrarCursosPorAlcance } from '../../../utils/alcanceCursos';
 
 export type TipoRespaldo = 'certificado_promocion' | 'certificado_traslado' | 'convalidacion_estudios';
 export const ETIQUETAS_RESPALDO: Record<TipoRespaldo, string> = {
@@ -547,7 +548,7 @@ export const useNuevaMatricula = () => {
     return Array.from(mapaCodigos.entries()).map(([codigo, nombre]) => ({ codigo, nombre }));
   }, [opcionesColegio.planes, formulario.id_establecimiento, todasLasMatriculas]);
 
-  const cursosDisponibles = useMemo(() => {
+  const cursosBase = useMemo(() => {
     const codStr = String(formulario.cod_tipo_ensenanza || '');
     if (codStr && opcionesColegio.cursos_por_plan && opcionesColegio.cursos_por_plan[codStr] && opcionesColegio.cursos_por_plan[codStr].length > 0) {
       return opcionesColegio.cursos_por_plan[codStr];
@@ -567,6 +568,10 @@ export const useNuevaMatricula = () => {
     });
     return Array.from(cursosSet).sort();
   }, [opcionesColegio, formulario.id_establecimiento, formulario.cod_tipo_ensenanza, todasLasMatriculas]);
+
+  // Alcance por curso (profesor jefe / encargado de matrícula): solo se ofrecen los cursos concedidos para el año elegido.
+  const alcanceCursos = useAlcanceCursos();
+  const cursosDisponibles = useMemo(() => filtrarCursosPorAlcance(cursosBase, alcanceCursos, formulario.anio_escolar), [cursosBase, alcanceCursos, formulario.anio_escolar]);
 
   useEffect(() => {
     if (codigosDisponibles.length > 0) {

@@ -1,4 +1,4 @@
-import { Home, FolderOpen, Users, PieChart, CalendarCheck, Activity, UploadCloud } from 'lucide-react';
+import { Home, FolderOpen, Users, PieChart, CalendarCheck, Activity, UploadCloud, UserCog, BookOpen } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { puedeVerPestana } from './roles';
 import type { Pestana } from './roles';
@@ -26,6 +26,7 @@ export const GRUPOS_NAVEGACION: GrupoNavegacion[] = [
       { ruta: '/', texto: 'Inicio', icono: Home },
       { ruta: '/matriculas', texto: 'Admisión Escolar', icono: FolderOpen },
       { ruta: '/estudiantes', texto: 'Estudiantes', icono: Users },
+      { ruta: '/presentacion', texto: 'Presentación del sistema', icono: BookOpen },
     ],
   },
   {
@@ -39,6 +40,7 @@ export const GRUPOS_NAVEGACION: GrupoNavegacion[] = [
     titulo: 'Administración',
     items: [
       { ruta: '/auditoria', texto: 'Trazabilidad y Auditoría', icono: Activity, pestana: 'auditoria' },
+      { ruta: '/usuarios', texto: 'Usuarios y perfiles', icono: UserCog, pestana: 'usuarios' },
       { ruta: '/carga-sige', texto: 'Carga SIGE', icono: UploadCloud, requierePermisoSige: true },
     ],
   },

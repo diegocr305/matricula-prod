@@ -3,7 +3,7 @@ import { useOutletContext, useNavigate } from 'react-router-dom';
 import { API_BASE_URL } from '../../../config/api';
 import { rutParaEditar } from '../../../utils/rutPendiente';
 import { coincideBusqueda } from '../../../utils/search';
-import { puedeEscribir } from '../../../config/roles';
+import { puedeEscribir, esSlep } from '../../../config/roles';
 import { useToast } from '../../../components/Toast';
 import { PARENTESCO_REQUIERE_DOCUMENTO, validarParentesco } from '../../../config/parentescos';
 import { validarCorreoInstitucional, validarCorreoPersonal } from '../../../config/reglasEstudiante';
@@ -25,7 +25,7 @@ export const useEstudiantes = () => {
 
   const usuarioString = localStorage.getItem('usuario');
   const usuario = usuarioString ? JSON.parse(usuarioString) : null;
-  const esPerfilGlobal = context.esPerfilGlobal ?? ['SLEP', 'admin_slep', 'Visualizador_SLEP'].includes(usuario?.rol);
+  const esPerfilGlobal = context.esPerfilGlobal ?? esSlep(usuario?.rol);
   const puedeEditar = puedeEscribir(usuario?.rol);
 
   // Modo Búsqueda Global (Red SLEP sin filtro de colegio)

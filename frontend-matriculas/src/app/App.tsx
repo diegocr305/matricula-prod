@@ -12,6 +12,8 @@ import Verificador from '../features/documentos/Verificador';
 import Auditoria from '../features/auditoria/Auditoria';
 import PanelAsistencia from '../features/asistencia/PanelAsistencia';
 import CargaSige from '../features/cargaSige/CargaSige';
+import Usuarios from '../features/usuarios/Usuarios';
+import Presentacion from '../features/presentacion/Presentacion';
 import VerificacionSeguridad from '../features/auth/VerificacionSeguridad';
 import Layout from '../components/Layout';
 import EncuestaCambioCurso from '../features/matriculas/CuestionarioCambio';
@@ -105,6 +107,8 @@ export default function App() {
           <Route path="matriculas/confirmar-renovacion/:idMatricula" element={<ConfirmarRenovacion />} />
           <Route path="estudiantes" element={<Estudiantes />} />
           <Route path="asistencia" element={<RutaPorRol pestana="asistencia"><PanelAsistencia /></RutaPorRol>} />
+          <Route path="usuarios" element={<RutaPorRol pestana="usuarios"><Usuarios /></RutaPorRol>} />
+          <Route path="presentacion" element={<Presentacion />} />
           <Route path="auditoria" element={<RutaPorRol pestana="auditoria"><Auditoria /></RutaPorRol>} />
           {/* Módulo exclusivo de TI: el servidor valida el permiso (lista de correos autorizados) */}
           <Route path="carga-sige" element={<CargaSige />} />

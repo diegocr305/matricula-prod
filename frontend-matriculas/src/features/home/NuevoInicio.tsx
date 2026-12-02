@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { FolderOpen, Users, Activity, PieChart, CalendarCheck, UserPlus, ClipboardCheck } from 'lucide-react';
+import { FolderOpen, Users, Activity, PieChart, CalendarCheck, UserPlus, ClipboardCheck, UserCog, BookOpen } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { useInicio } from './hooks/useInicio';
 import { etiquetaColegio } from '../../utils/colegio';
@@ -14,7 +14,7 @@ interface Acceso {
 export default function Inicio() {
   const {
     usuario, colegioSeleccionado, colegioActual, anio, indicadores,
-    puedeMatricular, puedeVerPanel, puedeVerAsistencia, puedeVerAuditoria,
+    puedeMatricular, puedeVerPanel, puedeVerAsistencia, puedeVerAuditoria, puedeVerUsuarios,
   } = useInicio();
 
   // Accesos rápidos: mismas reglas de visibilidad que las tarjetas anteriores
@@ -27,6 +27,8 @@ export default function Inicio() {
     ...(puedeVerPanel ? [{ ruta: '/inicio', texto: 'Panel de Control', icono: PieChart }] : []),
     ...(puedeVerAsistencia ? [{ ruta: '/asistencia', texto: 'Asistencia', icono: CalendarCheck }] : []),
     ...(puedeVerAuditoria ? [{ ruta: '/auditoria', texto: 'Trazabilidad y Auditoría', icono: Activity }] : []),
+    ...(puedeVerUsuarios ? [{ ruta: '/usuarios', texto: 'Usuarios y perfiles', icono: UserCog }] : []),
+    { ruta: '/presentacion', texto: 'Presentación del sistema', icono: BookOpen },
   ];
 
   return (

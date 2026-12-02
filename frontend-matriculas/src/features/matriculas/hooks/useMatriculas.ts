@@ -4,6 +4,7 @@ import { API_BASE_URL } from '../../../config/api';
 import { validarListaArchivos } from '../../../utils/fileValidation';
 import { useToast } from '../../../components/Toast';
 import { obtenerRangoCurso } from '../../../utils/gradeHierarchy';
+import { puedeEscribir, esSlep } from '../../../config/roles';
 
 export interface Matricula {
   id_matricula: number;
@@ -61,8 +62,8 @@ export const useMatriculas = () => {
   // --- LÓGICA DE ROLES ---
   const usuarioString = localStorage.getItem('usuario');
   const usuario = usuarioString ? JSON.parse(usuarioString) : null;
-  const puedeEditar = !['Visualizador_SLEP', 'Visualizador_Colegio'].includes(usuario?.rol);
-  const esAdminOSlep = ['admin_slep', 'slep', 'admin'].includes(String(usuario?.rol || '').toLowerCase());
+  const puedeEditar = puedeEscribir(usuario?.rol);
+  const esAdminOSlep = esSlep(usuario?.rol);
   const esPerfilGlobal = context.esPerfilGlobal ?? esAdminOSlep;
   const puedeCargarSIGE = esAdminOSlep && puedeEditar;
 

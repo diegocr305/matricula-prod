@@ -103,6 +103,8 @@ export const puedeVerPestana = (rol: string | null | undefined, pestana: Pestana
   !!resolver(rol)?.pestanas.includes(pestana);
 
 const canonicoDe = (rol?: string | null): string | undefined => resolver(rol)?.canonico;
+/** Nombre canónico del rol (espejo de roles.canonico), o undefined si no es un rol conocido. */
+export const rolCanonico = canonicoDe;
 
 /** TI (admin_slep) y UATP crean/editan/desactivan accesos de colegio. */
 export const puedeGestionarAccesosColegio = (rol?: string | null): boolean =>
