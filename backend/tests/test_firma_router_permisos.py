@@ -191,7 +191,7 @@ def test_codigo_invalido_no_guarda_nada(guardado, monkeypatch):
     estado["disponible"] = True
 
     def rechaza(u, via, codigo):
-        raise HTTPException(401, "El código no es válido.")
+        raise HTTPException(422, "El código no es válido.")
     monkeypatch.setattr(ads.firma_service, "verificar_firma", rechaza)
     with pytest.raises(HTTPException):
         ads.guardar_asistencia(CURSO, HOY, LISTA, USUARIO, HOY, firma={"via": "mineduc", "codigo": "000000"})

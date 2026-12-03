@@ -134,7 +134,7 @@ def test_invalido_de_mineduc_no_habilita_respaldo(monkeypatch):
     m.mineduc = mineduc.ResultadoMineduc("invalido", 200, "{}", 5)
     with pytest.raises(HTTPException) as e:
         svc.verificar_firma(USUARIO, "mineduc", OTP, AHORA)
-    assert e.value.status_code == 401 and m.perfil["intentos_fallidos"] == 1
+    assert e.value.status_code == 422 and m.perfil["intentos_fallidos"] == 1
     m.logs[-1] = ("mineduc", "invalido", AHORA - timedelta(minutes=1))
     m.logs.insert(0, ("mineduc", "error_red", AHORA - timedelta(minutes=3)))
     with pytest.raises(HTTPException) as e2:
@@ -160,7 +160,7 @@ def test_totp_reutilizado_se_rechaza(monkeypatch):
     svc.verificar_firma(USUARIO, "totp_rgm", codigo, AHORA)
     with pytest.raises(HTTPException) as e:
         svc.verificar_firma(USUARIO, "totp_rgm", codigo, AHORA + timedelta(seconds=5))
-    assert e.value.status_code == 401
+    assert e.value.status_code == 422
     assert any(l[1] == "reutilizado" for l in m.logs)
 
 
@@ -172,7 +172,7 @@ def test_bloqueo_tras_cinco_fallos_y_429_posterior(monkeypatch):
         with pytest.raises(HTTPException) as e:
             svc.verificar_firma(USUARIO, "mineduc", OTP, AHORA)
         codigos.append(e.value.status_code)
-    assert codigos == [401, 401, 401, 401, 429]
+    assert codigos == [422, 422, 422, 422, 429]
     with pytest.raises(HTTPException) as e:
         svc.verificar_firma(USUARIO, "mineduc", OTP, AHORA + timedelta(minutes=1))
     assert e.value.status_code == 429 and "minuto" in e.value.detail
@@ -331,7 +331,7 @@ def test_totp_reutilizado_por_carrera_se_rechaza_si_el_update_condicional_no_afe
     monkeypatch.setattr(svc, "_escribir", lambda sql, params: 0)
     with pytest.raises(HTTPException) as e:
         svc.verificar_firma(USUARIO, "totp_rgm", _codigo_totp(), AHORA)
-    assert e.value.status_code == 401
+    assert e.value.status_code == 422
     assert m.logs[-1][:2] == ("totp_rgm", "reutilizado")
 
 
@@ -419,7 +419,7 @@ def test_ratificar_rechaza_contenido_cambiado_otro_firmante_y_mineduc_invalido(m
     m.mineduc = mineduc.ResultadoMineduc("invalido", 200, "{}", 5)
     with pytest.raises(HTTPException) as e:
         svc.ratificar_firma(USUARIO, 10, OTP, AHORA)
-    assert e.value.status_code == 401 and not any("ratificada_en" in q for q, _ in m.escrituras)
+    assert e.value.status_code == 422 and not any("ratificada_en" in q for q, _ in m.escrituras)
 
 
 def test_ratificar_firma_inexistente_o_ya_ratificada_responde_404(monkeypatch):
@@ -469,7 +469,7 @@ def test_reserva_atomica_bloquea_la_rafaga_sin_pasar_de_cinco_intentos(monkeypat
         except HTTPException as e:
             estados.append(e.value.status_code if hasattr(e, "value") else e.status_code)
     assert len(consultas) == 5
-    assert estados[:5] == [401, 401, 401, 401, 429] and estados[5:] == [429, 429, 429]
+    assert estados[:5] == [422, 422, 422, 422, 429] and estados[5:] == [429, 429, 429]
 
 
 def test_error_red_devuelve_el_intento_reservado(monkeypatch):

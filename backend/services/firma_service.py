@@ -353,7 +353,7 @@ def enrolar_totp_confirmar(usuario: dict, codigo: str, ahora: Optional[datetime]
     resultado, contador = totp.estado(totp.descifrar(p["totp_secreto_cifrado"]), codigo, ahora.timestamp(), None,
                                       reglas.TOTP_VENTANA_PASOS)
     if resultado != "ok":
-        raise HTTPException(status_code=401, detail="El código no coincide. Revise la hora de su celular y reintente.")
+        raise HTTPException(status_code=422, detail="El código no coincide. Revise la hora de su celular y reintente.")
     _escribir(
         "UPDATE matriculas.firma_docente_perfil SET totp_confirmado_en = now(), totp_ultimo_contador = %s, "
         "intentos_fallidos = 0, bloqueado_hasta = NULL, actualizado_en = now() WHERE id_usuario = %s",
@@ -415,7 +415,7 @@ def verificar_firma(usuario: dict, via: str, codigo: str, ahora: Optional[dateti
         if bloqueo_puesto:
             raise HTTPException(status_code=429, detail=f"Demasiados intentos fallidos. Firma bloqueada {reglas.FIRMA_BLOQUEO_MINUTOS} minutos.")
         if r.resultado == "invalido":
-            raise HTTPException(status_code=401, detail="El código no es válido. Revíselo y reintente.")
+            raise HTTPException(status_code=422, detail="El código no es válido. Revíselo y reintente.")
         raise HTTPException(status_code=422, detail="No se pudo validar el código con Mineduc. Reintente o contacte a TI.")
 
     # via == 'totp_rgm': solo como respaldo ante caída de Mineduc
@@ -443,7 +443,7 @@ def verificar_firma(usuario: dict, via: str, codigo: str, ahora: Optional[dateti
     _log(id_usuario, p["run"], "totp_rgm", "reutilizado" if resultado == "reutilizado" else "invalido")
     if bloqueo_puesto:
         raise HTTPException(status_code=429, detail=f"Demasiados intentos fallidos. Firma bloqueada {reglas.FIRMA_BLOQUEO_MINUTOS} minutos.")
-    raise HTTPException(status_code=401, detail="El código no es válido. Revíselo y reintente.")
+    raise HTTPException(status_code=422, detail="El código no es válido. Revíselo y reintente.")
 
 
 # ---------------------------------------------------------------- firma de la asistencia (misma transacción)

@@ -29,6 +29,46 @@ def alcance(usuario_actual: dict = Depends(obtener_usuario_actual)):
     return admin_usuarios_service.obtener_cursos_alcance(usuario_actual)
 
 
+@router.get("/auth/mi-perfil")
+def mi_perfil(usuario_actual: dict = Depends(obtener_usuario_actual)):
+    """Datos del propio usuario para «Mi cuenta»: perfil vigente, establecimiento, cursos y qué puede hacer.
+    El rol y el alcance salen de la sesión ya validada contra la BD (security.obtener_usuario_actual)."""
+    import roles
+    from database import get_db_connection
+    from services.seguridad_service import pin_ingreso_obligatorio
+
+    rol = usuario_actual.get("rol")
+    nombre, establecimiento = None, None
+    conn = get_db_connection()
+    cur = conn.cursor()
+    try:
+        cur.execute("SELECT nombre FROM usuario WHERE lower(email_institucional) = lower(%s)", (usuario_actual.get("sub"),))
+        fila = cur.fetchone()
+        nombre = fila[0] if fila else None
+        if usuario_actual.get("id_establecimiento"):
+            cur.execute("SELECT rbd, nombre FROM establecimiento WHERE id_establecimiento = %s",
+                        (usuario_actual.get("id_establecimiento"),))
+            e = cur.fetchone()
+            establecimiento = {"rbd": e[0], "nombre": e[1]} if e else None
+    finally:
+        cur.close()
+        conn.close()
+    cursos = admin_usuarios_service.obtener_cursos_alcance(usuario_actual).get("cursos")
+    return {
+        "nombre": nombre,
+        "correo": usuario_actual.get("sub"),
+        "rol": roles.canonico(rol) or rol,
+        "perfil": roles.etiqueta_rol(rol),
+        "descripcion": roles.descripcion_rol(rol),
+        "alcance": "Todo el SLEP" if roles.es_slep(rol) else ("Sus cursos asignados" if cursos else "Todo su establecimiento"),
+        "establecimiento": establecimiento,
+        "cursos": cursos,
+        "escribe": roles.puede_escribir(rol),
+        "pestanas": roles.pestanas_de(rol),
+        "pin_requerido": pin_ingreso_obligatorio(),
+    }
+
+
 @router.post("/login/google")
 def login_google(credenciales: GoogleLoginRequest):
     return auth_service.login_google_service(credenciales)

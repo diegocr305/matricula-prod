@@ -184,7 +184,7 @@ def _comprobar_pin(cur, conn, correo: str, pin: str, ingreso: bool) -> None:
                 "WHERE correo = %s", (0 if hasta else intentos, hasta, correo))
     conn.commit()
     restantes = PIN_MAX_INTENTOS - intentos
-    raise HTTPException(status_code=401 if not hasta else 423,
+    raise HTTPException(status_code=422 if not hasta else 423,
                         detail=("PIN incorrecto. " + (f"Le quedan {restantes} intentos." if not hasta
                                 else f"PIN bloqueado por {PIN_BLOQUEO_MINUTOS} minutos.")))
 def verificar_pin(usuario: dict, pin: str) -> dict:

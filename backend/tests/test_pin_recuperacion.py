@@ -206,7 +206,7 @@ def test_comprobar_pin_cuenta_intentos_y_bloquea_como_el_ingreso():
     for restantes in (4, 3, 2, 1):
         with pytest.raises(HTTPException) as e:
             seg._comprobar_pin(cur, _Conn(), CORREO, "000001", ingreso=False)
-        assert e.value.status_code == 401 and f"{restantes} intentos" in e.value.detail
+        assert e.value.status_code == 422 and f"{restantes} intentos" in e.value.detail
     with pytest.raises(HTTPException) as e:
         seg._comprobar_pin(cur, _Conn(), CORREO, "000001", ingreso=False)
     assert e.value.status_code == 423
