@@ -58,6 +58,23 @@ Escribir exige `roles.puede_registrar_oferta` (Colegio, admin_slep). La pestaña
 (campo `vistaOferta`: `colegio` para perfiles de colegio y TI, `central` para el nivel central); TI ve ambas vistas. Aviso en el paso 3 de
 `NuevaMatricula.tsx` (`alertasOferta`). El selector de colegio del monitoreo es un campo numérico de `id_establecimiento`.
 
+## Ocupación de sala = Oferta educativa (fix-ux-oferta-pin)
+- La grilla de Admisión Escolar (filtrada por año, tipo y curso) y el paso 3 del wizard usan **la misma fuente**: `GET /oferta/curso-destino`. La capacidad es la
+  `capacidad_autorizada` registrada en `oferta_educativa` para ese curso y año (campo `capacidad_registrada`); matriculados y en proceso usan las definiciones de
+  arriba. La grilla muestra «Ocupación en sala: matriculados / capacidad», «En proceso (pre-matrículas)» y la fuente. Sin capacidad registrada muestra el
+  valor referencial heredado (`capacidad_oferta` o 45) con la indicación «Capacidad no registrada en Oferta educativa» (nunca presenta el 45 como autorizado).
+- Wizard: el aviso, «Vacantes» y la marca de excedente comparan **matriculados + en proceso** con la capacidad de la oferta (igual que `avisos_wizard`).
+- Los conteos unen matrícula y curso por `curso_textos` **o** por clave normalizada (`filtros_curso.sql_clave`), así las variantes de texto no se pierden.
+
+## Cursos sin duplicados en los filtros (fix-ux-oferta-pin)
+- `matricula.curso` es texto libre. Los desplegables de curso (Estudiantes, Admisión Escolar, Libro de Matrícula y descarga Excel) listan solo cursos del **año y tipo
+  de enseñanza elegidos** (`opciones-filtro` devuelve `cursos_por_anio_plan`) y deduplican por clave (`filtros_curso.py`, igual a `alcance_cursos.clave_curso`);
+  filtrar por un curso compara por esa clave, así «3° Medio A» trae todas sus variantes. El conteo por curso suma variantes bajo la etiqueta canónica.
+- `produccion/17_normalizar_texto_curso.py` (DRY-RUN por defecto): informa por año y colegio los textos no canónicos de todo el sistema y con `--apply` escribe
+  **solo 2027 del RBD 1520** (también agrega el texto canónico a `curso.curso_textos`). Decisión: el histórico 2022-2026 NO se reescribe salvo orden del dueño
+  (`--anios`, `--rbd` o `--todos-los-colegios`, con `--confirmo-respaldo` para años anteriores a 2027); como los filtros ya deduplican por clave, no hace falta para
+  que la pantalla funcione. `apply_prematricula_2027.py` ahora genera el texto canónico.
+
 ## Relación con otros documentos
 Perfil `Planificacion_SLEP` y matriz de permisos: steering 20. Suspensión de clases en trámite (mismo despliegue): steering 21.
 

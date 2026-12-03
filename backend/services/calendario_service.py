@@ -8,6 +8,7 @@ from fastapi import HTTPException
 
 import calendario_escolar as cal
 from database import get_db_connection
+from services.alcance_calendario import validar_y_normalizar
 from services.modulo_academico import exigir_tablas, existe_tabla
 
 REGION_DEFECTO = "valparaiso"
@@ -264,14 +265,13 @@ def agregar_modificacion(id_establecimiento: int, datos: dict, id_usuario) -> di
     rex = str(datos.get("rex_numero") or "").strip()
     if not rex:
         raise HTTPException(status_code=422, detail="Toda modificación del calendario exige el número de REX u oficio que la autoriza.")
-    if datos["fecha"].year != datos["anio"]:
-        raise HTTPException(status_code=422, detail="La fecha no pertenece al año indicado.")
-    letra = (str(datos.get("letra") or "").strip().upper() or None)
     conn = get_db_connection()
     cur = conn.cursor()
     try:
         exigir_tablas(cur, "calendario_modificacion")
         _exigir_establecimiento(cur, id_establecimiento)
+        tipo, grado, letra = validar_y_normalizar(cur, id_establecimiento, datos)
+        datos = {**datos, "cod_tipo_ensenanza": tipo, "cod_grado": grado, "letra": letra}
         cur.execute(
             """INSERT INTO matriculas.calendario_modificacion
                    (id_establecimiento, anio, fecha, cod_tipo_ensenanza, cod_grado, letra, trabajado, motivo,

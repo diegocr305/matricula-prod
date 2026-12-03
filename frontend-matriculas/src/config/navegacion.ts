@@ -1,6 +1,6 @@
-import { Home, FolderOpen, Users, PieChart, CalendarCheck, Activity, UploadCloud, UserCog, BookOpen, CalendarDays, ClipboardCheck, Table2, CalendarX, School, Gauge } from 'lucide-react';
+import { Home, FolderOpen, Users, PieChart, CalendarCheck, Activity, UploadCloud, UserCog, BookOpen, CalendarDays, ClipboardCheck, Table2, CalendarX, School, Gauge, ShieldCheck, PenLine } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
-import { puedeVerPestana, puedeVerPanelDeControl, esSlep, puedeRegistrarOferta } from './roles';
+import { puedeVerPestana, puedeVerPanelDeControl, esSlep, puedeRegistrarOferta, puedeTomarAsistencia } from './roles';
 import type { Pestana } from './roles';
 
 export interface ItemNavegacion {
@@ -13,6 +13,8 @@ export interface ItemNavegacion {
   requierePermisoSige?: boolean;
   /** Oferta educativa: 'colegio' = grilla del colegio (perfiles de colegio y TI); 'central' = monitoreo (nivel central). */
   vistaOferta?: 'colegio' | 'central';
+  /** Solo perfiles que firman la asistencia (Mi firma). */
+  soloFirmantes?: boolean;
 }
 
 export interface GrupoNavegacion {
@@ -47,6 +49,13 @@ export const GRUPOS_NAVEGACION: GrupoNavegacion[] = [
       { ruta: '/academico/asistencia', texto: 'Asistencia del día', icono: ClipboardCheck, pestana: 'academico' },
       { ruta: '/academico/grilla', texto: 'Grilla de asistencia', icono: Table2, pestana: 'academico' },
       { ruta: '/academico/calendario', texto: 'Calendario y cursos', icono: CalendarDays, pestana: 'academico' },
+      { ruta: '/academico/mi-firma', texto: 'Mi firma', icono: PenLine, pestana: 'academico', soloFirmantes: true },
+    ],
+  },
+  {
+    titulo: 'Mi cuenta',
+    items: [
+      { ruta: '/mi-cuenta', texto: 'Mi cuenta / Seguridad', icono: ShieldCheck },
     ],
   },
   {
@@ -66,6 +75,7 @@ export function gruposVisibles(rol: string | null | undefined, puedeVerCargaSige
       ...g,
       items: g.items.filter(i => {
         if (i.requierePermisoSige) return puedeVerCargaSige;
+        if (i.soloFirmantes && !puedeTomarAsistencia(rol)) return false;
         if (i.ruta === '/inicio') return puedeVerPanelDeControl(rol);
         if (i.vistaOferta === 'colegio') return puedeVerPestana(rol, 'oferta') && (!esSlep(rol) || puedeRegistrarOferta(rol));
         if (i.vistaOferta === 'central') return puedeVerPestana(rol, 'oferta') && esSlep(rol);

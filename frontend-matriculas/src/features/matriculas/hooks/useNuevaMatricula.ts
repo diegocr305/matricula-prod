@@ -11,6 +11,7 @@ import { enviarConProgreso } from '../../../utils/subirArchivo';
 import { clasificarSituacion, type ProcedenciaMatricula } from '../utils/situacionMatricula';
 import { aniosPermitidos } from '../../../utils/anioMatricula';
 import { useAlcanceCursos, filtrarCursosPorAlcance } from '../../../utils/alcanceCursos';
+import { ocupacionDesdeApi, resolverOcupacion, type OcupacionOferta } from '../../../utils/ocupacionCurso';
 
 export type TipoRespaldo = 'certificado_promocion' | 'certificado_traslado' | 'convalidacion_estudios';
 export const ETIQUETAS_RESPALDO: Record<TipoRespaldo, string> = {
@@ -313,7 +314,7 @@ export const useNuevaMatricula = () => {
   };
   const respaldoCompleto = noPresento ? motivoPendiente.trim().length >= MOTIVO_PENDIENTE_MIN : !!archivoRespaldo;
 
-  const [limiteCupos, setLimiteCupos] = useState<number>(45);
+  const [limiteReferencial, setLimiteCupos] = useState<number>(45);
 
   const formatearNivelExcel = (cursoStr: string) => {
     const texto = (cursoStr || '').toUpperCase();
@@ -361,9 +362,11 @@ export const useNuevaMatricula = () => {
 
   // Aviso NO bloqueante de oferta educativa (reconocimiento oficial y capacidad) del curso destino.
   const [alertasOferta, setAlertasOferta] = useState<{ codigo: string; nivel: 'amarillo' | 'rojo'; texto: string }[]>([]);
+  const [ocupacionOferta, setOcupacionOferta] = useState<OcupacionOferta | null>(null);
   useEffect(() => {
     if (!formulario.id_establecimiento || !formulario.cursoSeleccionado) {
       setAlertasOferta([]);
+      setOcupacionOferta(null);
       return;
     }
     let vigente = true;
@@ -376,12 +379,16 @@ export const useNuevaMatricula = () => {
       headers: { 'Authorization': `Bearer ${localStorage.getItem('token')}` },
     })
       .then(res => (res.ok ? res.json() : { avisos: [] }))
-      .then(data => { if (vigente) setAlertasOferta(Array.isArray(data?.avisos) ? data.avisos : []); })
-      .catch(() => { if (vigente) setAlertasOferta([]); });
+      .then(data => {
+        if (!vigente) return;
+        setAlertasOferta(Array.isArray(data?.avisos) ? data.avisos : []);
+        setOcupacionOferta(ocupacionDesdeApi(data));
+      })
+      .catch(() => { if (vigente) { setAlertasOferta([]); setOcupacionOferta(null); } });
     return () => { vigente = false; };
   }, [formulario.id_establecimiento, formulario.anio_escolar, formulario.cursoSeleccionado]);
 
-  const [cuposOcupados, setCuposOcupados] = useState<number>(0);
+  const [cuposReferenciales, setCuposOcupados] = useState<number>(0);
 
   useEffect(() => {
     const consultarCuposOcupados = async () => {
@@ -415,6 +422,12 @@ export const useNuevaMatricula = () => {
     consultarCuposOcupados();
   }, [formulario.id_establecimiento, formulario.anio_escolar, formulario.cursoSeleccionado]);
 
+  // Misma fuente que el aviso y que la grilla de Admisión Escolar: capacidad autorizada de la Oferta educativa del curso
+  // (si existe) y ocupación = matriculados + en proceso (steering 23). Sin dato, el valor referencial heredado.
+  const ocupacionCurso = resolverOcupacion(ocupacionOferta, limiteReferencial, cuposReferenciales);
+  const limiteCupos = ocupacionCurso.capacidad;
+  const cuposOcupados = ocupacionCurso.enProceso !== null ? ocupacionCurso.matriculados + ocupacionCurso.enProceso : ocupacionCurso.matriculados;
+  const capacidadDeOferta = ocupacionCurso.capacidadRegistrada;
   useEffect(() => {
     if (cuposOcupados >= limiteCupos) {
       setFormulario(prev => ({ ...prev, es_excedente: true }));
@@ -1337,7 +1350,7 @@ export const useNuevaMatricula = () => {
     archivoTraslado, setArchivoTraslado,
     pasoActual, irSiguientePaso, irPasoAnterior,
     seleccionarCurso, handleEscribirBuscador, seleccionarEstudiante, guardarDatosFaltantes, copiarDomicilio, handleChange, generarComprobantePDF, handleSubmit, setCursoPrevio, setCodigoPrevio, setIdEstablecimientoPrevio,
-    esColegioEMTP, cuposOcupados, limiteCupos, estudianteCompleto,
+    esColegioEMTP, cuposOcupados, limiteCupos, capacidadDeOferta, estudianteCompleto,
     modalSalidaAbierto, confirmarSalida, cancelarSalida,
     // Estados de antigüedad y barrera
     fichaConfirmada, setFichaConfirmada, estadoActualizacion, mensajeAntiguedad, fechaUltimaActualizacion,

@@ -5,6 +5,8 @@ import { validarListaArchivos } from '../../../utils/fileValidation';
 import { useToast } from '../../../components/Toast';
 import { obtenerRangoCurso } from '../../../utils/gradeHierarchy';
 import { puedeEscribir, esSlep } from '../../../config/roles';
+import { cursosParaFiltro, sinDuplicados } from '../../../utils/cursosFiltro';
+import { ocupacionDesdeApi, resolverOcupacion, type OcupacionOferta } from '../../../utils/ocupacionCurso';
 
 export interface Matricula {
   id_matricula: number;
@@ -117,7 +119,7 @@ export const useMatriculas = () => {
 
   // Reset página cuando cambian filtros
   useEffect(() => { setPage(1); }, [filtroAnio, filtroCodigo, filtroCurso, filtroEstado, colegioSeleccionado]);
-  useEffect(() => { setFiltroCurso(''); }, [filtroCodigo]);
+  useEffect(() => { setFiltroCurso(''); }, [filtroCodigo, filtroAnio]);
 
   // --- CARGA PRINCIPAL CON PAGINACIÓN ---
   const cargarMatriculas = useCallback(() => {
@@ -210,6 +212,8 @@ export const useMatriculas = () => {
     cursos: string[];
     planes: { codigo: number; descripcion: string }[];
     cursos_por_plan: Record<string, string[]>;
+    cursos_por_anio?: Record<string, string[]>;
+    cursos_por_anio_plan?: Record<string, string[]>;
   }>({
     anios: [],
     cursos: [],
@@ -239,6 +243,8 @@ export const useMatriculas = () => {
           cursos_por_plan: (data?.cursos_por_plan && typeof data.cursos_por_plan === 'object')
             ? data.cursos_por_plan
             : {},
+          cursos_por_anio: (data?.cursos_por_anio && typeof data.cursos_por_anio === 'object') ? data.cursos_por_anio : undefined,
+          cursos_por_anio_plan: (data?.cursos_por_anio_plan && typeof data.cursos_por_anio_plan === 'object') ? data.cursos_por_anio_plan : undefined,
         };
         setOpcionesFiltro(normalizado);
         if (normalizado.anios.length > 0) {
@@ -278,18 +284,13 @@ export const useMatriculas = () => {
     return Array.from(new Set(codigos)).sort();
   }, [opcionesFiltro.planes, matriculas]);
 
-  // Cursos disponibles (filtrados por plan si se seleccionó uno)
+  // Cursos del año y del tipo de enseñanza elegidos, sin duplicados por mayúsculas/tildes/espacios
   const cursosUnicos = useMemo(() => {
-    if (filtroCodigo && Array.isArray(opcionesFiltro.cursos_por_plan?.[filtroCodigo])) {
-      return opcionesFiltro.cursos_por_plan[filtroCodigo];
-    }
-    if (Array.isArray(opcionesFiltro.cursos) && opcionesFiltro.cursos.length > 0) {
-      return opcionesFiltro.cursos;
-    }
+    const lista = cursosParaFiltro(opcionesFiltro, filtroAnio, filtroCodigo);
+    if (lista.length > 0 || filtroAnio || filtroCodigo) return lista;
     const base = Array.isArray(matriculas) ? matriculas : [];
-    const cursos = base.map(m => m.curso).filter(Boolean);
-    return Array.from(new Set(cursos)).sort();
-  }, [opcionesFiltro, filtroCodigo, matriculas]);
+    return sinDuplicados(base.map(m => m.curso).filter(Boolean) as string[]);
+  }, [opcionesFiltro, filtroAnio, filtroCodigo, matriculas]);
 
   // --- ESTRUCTURA COLEGIO (para modal cambio de curso) ---
   const estructuraColegio = useMemo(() => {
@@ -297,7 +298,7 @@ export const useMatriculas = () => {
     if (opcionesFiltro.planes && opcionesFiltro.planes.length > 0) {
       opcionesFiltro.planes.forEach(p => {
         const codStr = String(p.codigo);
-        const cursosList = opcionesFiltro.cursos_por_plan?.[codStr] || [];
+        const cursosList = cursosParaFiltro(opcionesFiltro, anioObjetivo, codStr);
         estructura[codStr] = {
           nombrePlan: p.descripcion,
           cursos: new Set(cursosList)
@@ -317,7 +318,7 @@ export const useMatriculas = () => {
       }
     });
     return estructura;
-  }, [opcionesFiltro, matriculas]);
+  }, [opcionesFiltro, matriculas, anioObjetivo]);
 
   // --- MATRICULADOS EN CURSO DESTINO Y MODALES ---
   const [modalCursoAbierto, setModalCursoAbierto] = useState(false);
@@ -409,6 +410,24 @@ export const useMatriculas = () => {
     obtenerCapacidad();
   }, [colegioSeleccionado, filtroAnio, filtroCurso, matriculas]);
 
+  // Ocupación según la Oferta educativa registrada por el Director/a (fuente de la capacidad del curso/año).
+  // Cuenta con la misma definición de steering 23: matriculados (activos) y en proceso (pre-matrículas).
+  const [ocupacionOferta, setOcupacionOferta] = useState<OcupacionOferta | null>(null);
+  useEffect(() => {
+    if (!colegioSeleccionado || !filtroAnio || !filtroCurso) {
+      setOcupacionOferta(null);
+      return;
+    }
+    let vigente = true;
+    const params = new URLSearchParams({ anio: filtroAnio, curso: filtroCurso, establecimiento_id: String(colegioSeleccionado) });
+    fetch(`${API_BASE_URL}/oferta/curso-destino?${params.toString()}`, {
+      headers: { Authorization: `Bearer ${localStorage.getItem('token')}` },
+    })
+      .then(res => (res.ok ? res.json() : null))
+      .then(data => { if (vigente) setOcupacionOferta(data ? ocupacionDesdeApi(data) : null); })
+      .catch(() => { if (vigente) setOcupacionOferta(null); });
+    return () => { vigente = false; };
+  }, [colegioSeleccionado, filtroAnio, filtroCurso]);
   useEffect(() => {
     const obtenerCapacidadDestino = async () => {
       if (!modalCursoAbierto || !cursoDestino) {
@@ -472,6 +491,11 @@ export const useMatriculas = () => {
     return matriculas.filter(m => m.estado === 'Activa').length;
   }, [cuposPorCurso, filtroCurso, matriculas, mostrarCupos]);
 
+  // Ocupación mostrada en la grilla: capacidad de la Oferta educativa (si el Director/a la registró) o valor referencial.
+  const ocupacionSala = useMemo(
+    () => resolverOcupacion(ocupacionOferta, capacidadSala, cuposOcupados),
+    [ocupacionOferta, capacidadSala, cuposOcupados],
+  );
   // --- matriculasProcesadas: ordenar los resultados de la página actual ---
   const matriculasProcesadas = useMemo(() => {
     const resultado = [...matriculas];
@@ -785,7 +809,7 @@ export const useMatriculas = () => {
     matriculaSeleccionada,
     cargarMatriculas, aniosUnicos, codigosUnicos, cursosUnicos, estructuraColegio, matriculasProcesadas,
     manejarSubidaCSV, abrirModalEmision, iniciarRetiro, confirmarRetiro, iniciarCambioCurso, confirmarCambioCurso,
-    mostrarCupos, cuposOcupados, descargandoExcel, exportarAExcel, capacidadSala,
+    mostrarCupos, cuposOcupados, descargandoExcel, exportarAExcel, capacidadSala, ocupacionSala,
     capacidadCursoDestino, cargandoCapacidadDestino, matriculadosCursoDestino, cursoDestinoLleno, cuposPorCurso,
     cursoActual, estudiantesCursoDestino, cargandoEstudiantesDestino, esMismoCurso, rbdEstablecimiento,
     modalExcelAbierto, setModalExcelAbierto,

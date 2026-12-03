@@ -2,12 +2,15 @@ import { useEffect, useState } from 'react';
 import { etiquetaPlan } from '../../../config/ensenanza';
 import { BookOpen, Download, Loader2, X } from 'lucide-react';
 import { API_BASE_URL } from '../../../config/api';
+import { cursosParaFiltro } from '../../../utils/cursosFiltro';
 
 interface OpcionesFiltro {
   anios: number[];
   cursos: string[];
   planes: { codigo: number; descripcion: string }[];
   cursos_por_plan: Record<string, string[]>;
+  cursos_por_anio?: Record<string, string[]>;
+  cursos_por_anio_plan?: Record<string, string[]>;
   niveles?: string[];
 }
 
@@ -50,7 +53,7 @@ export default function ModalLibroMatricula({ abierto, onCerrar, colegioSeleccio
       .finally(() => setCargandoOpciones(false));
   }, [abierto, colegioSeleccionado]);
 
-  const cursosDisponibles = modalidad ? (opciones.cursos_por_plan[modalidad] ?? []) : opciones.cursos;
+  const cursosDisponibles = cursosParaFiltro(opciones, anio, modalidad);
 
   const descargar = async () => {
     setDescargando(true);

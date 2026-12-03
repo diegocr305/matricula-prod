@@ -1,6 +1,10 @@
 import { useState } from 'react';
 import { AlertTriangle, CheckCircle2, Clock, Plus, Trash2, XCircle } from 'lucide-react';
 import type { EstadoSuspension, NuevaSuspension, Suspension, useConfiguracionCalendario } from '../hooks/useConfiguracionCalendario';
+import SelectorAlcance from './SelectorAlcance';
+import {
+  claveAlcance, errorFechaDocumento, errorFechaEnAnio, textoAlcance, validarAlcance, type ModoAlcance,
+} from '../../../config/alcanceCalendario';
 
 type Props = {
   h: ReturnType<typeof useConfiguracionCalendario>;
@@ -21,13 +25,53 @@ export const ESTADOS_SUSPENSION: Record<EstadoSuspension, { texto: string; clase
   rechazada: { texto: 'Rechazada', clase: 'bg-red-100 text-red-800 border-red-300' },
 };
 
-export const alcanceSuspension = (s: Pick<Suspension, 'cod_tipo_ensenanza' | 'cod_grado' | 'letra'>) =>
-  [s.cod_tipo_ensenanza && `tipo ${s.cod_tipo_ensenanza}`, s.cod_grado && `grado ${s.cod_grado}`, s.letra && `letra ${s.letra}`]
-    .filter(Boolean).join(', ') || 'Todo el colegio';
+export const alcanceSuspension = (
+  s: Pick<Suspension, 'cod_tipo_ensenanza' | 'cod_grado' | 'letra'>, etiquetas?: Map<string, string>,
+) => textoAlcance(s, etiquetas);
+
+/** Valida la suspensión antes de enviarla. Lista vacía = correcta. */
+export const erroresSuspension = (s: NuevaSuspension, modo: ModoAlcance, anio: number): string[] => {
+  const errores: string[] = [];
+  const errFecha = errorFechaEnAnio(s.fecha, anio, 'El día suspendido');
+  if (errFecha) errores.push(errFecha);
+  if (!s.oficio_numero.trim()) errores.push('Indique el N° de oficio o solicitud.');
+  if (!s.oficio_fecha) errores.push('Indique la fecha del oficio.');
+  else {
+    const errDoc = errorFechaDocumento(s.oficio_fecha, 'La fecha del oficio');
+    if (errDoc) errores.push(errDoc);
+  }
+  if (!s.motivo.trim()) errores.push('Indique el motivo de la suspensión.');
+  errores.push(...validarAlcance(modo, s));
+  return errores;
+};
 
 export default function SuspensionesClases({ h, puedeEditar, ejecutar }: Props) {
   const [nueva, setNueva] = useState<NuevaSuspension>(VACIA);
+  const [modo, setModo] = useState<ModoAlcance>('colegio');
+  const [errores, setErrores] = useState<string[]>([]);
   const suspensiones = h.calendario?.suspensiones ?? [];
+  const etiquetas = new Map(h.cursos.map((c) => [claveAlcance({ cod_tipo_ensenanza: c.cod_tipo_ensenanza, cod_grado: c.cod_grado, letra: c.letra }), c.curso_etiqueta]));
+
+  const registrar = async () => {
+    const encontrados = erroresSuspension(nueva, modo, h.anio);
+    setErrores(encontrados);
+    if (encontrados.length > 0) return;
+    await ejecutar(async () => {
+      let r: { fuera_de_plazo_solicitud: boolean };
+      try {
+        r = await h.registrarSuspension(modo === 'colegio' ? { ...nueva, cod_tipo_ensenanza: null, cod_grado: null, letra: '' } : nueva);
+      } catch (e: any) {
+        setErrores([e.message]);
+        throw e;
+      }
+      setNueva(VACIA);
+      setModo('colegio');
+      setErrores([]);
+      if (r.fuera_de_plazo_solicitud) {
+        throw new Error('Suspensión registrada. Aviso: el oficio se emitió después de 5 días hábiles del día suspendido (fuera del plazo de solicitud de la REX).');
+      }
+    }, 'Suspensión registrada. El día quedó sin clases mientras llega la REX.');
+  };
 
   return (
     <section className="bg-white rounded-xl border border-gray-200 shadow-sm p-5 space-y-4">
@@ -37,43 +81,49 @@ export default function SuspensionesClases({ h, puedeEditar, ejecutar }: Props) 
         Mientras llega la REX el día queda sin clases y sin toma de asistencia. Si la REX se rechaza, el día vuelve a ser lectivo.
         Los días de recuperación son solo un registro: para que un día sea lectivo se usa una modificación con REX.
       </p>
+      <p className="text-sm text-blue-900 bg-blue-50 border border-blue-100 rounded-lg px-3 py-2">
+        Qué hacer después: cuando llegue la resolución, pulse «Completar con REX» (el día queda autorizado) o «Registrar rechazo» (el día vuelve a ser lectivo).
+        Si se acuerda recuperar la clase, agregue el «día de recuperación» para llevar el registro.
+      </p>
       {suspensiones.length === 0 && <p className="text-sm text-gray-400">Sin suspensiones registradas.</p>}
       <div className="space-y-3">
         {suspensiones.map((s) => (
-          <TarjetaSuspension key={s.id} s={s} h={h} puedeEditar={puedeEditar} ejecutar={ejecutar} />
+          <TarjetaSuspension key={s.id} s={s} h={h} puedeEditar={puedeEditar} ejecutar={ejecutar} etiquetas={etiquetas} />
         ))}
       </div>
       {puedeEditar && (
-        <div className="grid grid-cols-1 md:grid-cols-4 gap-3 border-t pt-4">
-          <label className="text-xs text-gray-500 flex flex-col gap-1">
-            Día suspendido
-            <input type="date" className={entradaClase} value={nueva.fecha} onChange={(e) => setNueva({ ...nueva, fecha: e.target.value })} />
-          </label>
-          <label className="text-xs text-gray-500 flex flex-col gap-1">
-            N° de oficio o solicitud (obligatorio)
-            <input className={entradaClase} maxLength={40} value={nueva.oficio_numero} onChange={(e) => setNueva({ ...nueva, oficio_numero: e.target.value })} />
-          </label>
-          <label className="text-xs text-gray-500 flex flex-col gap-1">
-            Fecha del oficio
-            <input type="date" className={entradaClase} value={nueva.oficio_fecha} onChange={(e) => setNueva({ ...nueva, oficio_fecha: e.target.value })} />
-          </label>
-          <label className="text-xs text-gray-500 flex flex-col gap-1">
-            Motivo (obligatorio)
-            <input className={entradaClase} maxLength={500} value={nueva.motivo} onChange={(e) => setNueva({ ...nueva, motivo: e.target.value })} />
-          </label>
-          <input type="number" className={entradaClase} placeholder="Cód. tipo enseñanza (opcional)" value={nueva.cod_tipo_ensenanza ?? ''} onChange={(e) => setNueva({ ...nueva, cod_tipo_ensenanza: e.target.value ? Number(e.target.value) : null })} />
-          <input type="number" className={entradaClase} placeholder="Cód. grado (opcional)" value={nueva.cod_grado ?? ''} onChange={(e) => setNueva({ ...nueva, cod_grado: e.target.value ? Number(e.target.value) : null })} />
-          <input className={entradaClase} placeholder="Letra (opcional)" maxLength={3} value={nueva.letra} onChange={(e) => setNueva({ ...nueva, letra: e.target.value })} />
+        <div className="border-t pt-4 space-y-3">
+          <h3 className="text-sm font-semibold text-gray-700">Registrar una suspensión</h3>
+          <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
+            <label className="text-xs text-gray-500 flex flex-col gap-1">
+              Día suspendido
+              <input type="date" className={entradaClase} value={nueva.fecha} min={`${h.anio}-01-01`} max={`${h.anio}-12-31`} onChange={(e) => setNueva({ ...nueva, fecha: e.target.value })} />
+            </label>
+            <label className="text-xs text-gray-500 flex flex-col gap-1">
+              N° de oficio o solicitud (obligatorio)
+              <input className={entradaClase} maxLength={40} value={nueva.oficio_numero} onChange={(e) => setNueva({ ...nueva, oficio_numero: e.target.value })} />
+            </label>
+            <label className="text-xs text-gray-500 flex flex-col gap-1">
+              Fecha del oficio
+              <input type="date" className={entradaClase} value={nueva.oficio_fecha} onChange={(e) => setNueva({ ...nueva, oficio_fecha: e.target.value })} />
+            </label>
+            <label className="text-xs text-gray-500 flex flex-col gap-1">
+              Motivo (obligatorio)
+              <input className={entradaClase} maxLength={500} value={nueva.motivo} onChange={(e) => setNueva({ ...nueva, motivo: e.target.value })} />
+            </label>
+            <SelectorAlcance
+              idBase="susp" modo={modo} valor={nueva} cursos={h.cursos} anio={h.anio}
+              onModo={setModo} onValor={(a) => setNueva({ ...nueva, ...a })}
+            />
+          </div>
+          {errores.length > 0 && (
+            <ul role="alert" className="text-sm text-red-700 bg-red-50 border border-red-200 rounded-lg px-4 py-2 list-disc list-inside">
+              {errores.map((e) => <li key={e}>{e}</li>)}
+            </ul>
+          )}
           <button
-            className="inline-flex items-center justify-center gap-2 bg-blue-900 text-white px-4 py-2 rounded-lg text-sm font-semibold hover:bg-blue-800 disabled:opacity-50"
-            disabled={!nueva.fecha || !nueva.oficio_fecha || !nueva.oficio_numero.trim() || !nueva.motivo.trim()}
-            onClick={() => ejecutar(async () => {
-              const r = await h.registrarSuspension(nueva);
-              setNueva(VACIA);
-              if (r.fuera_de_plazo_solicitud) {
-                throw new Error('Suspensión registrada. Aviso: el oficio se emitió después de 5 días hábiles del día suspendido (fuera del plazo de solicitud de la REX).');
-              }
-            }, 'Suspensión registrada. El día quedó sin clases mientras llega la REX.')}
+            className="inline-flex items-center justify-center gap-2 bg-blue-900 text-white px-4 py-2 rounded-lg text-sm font-semibold hover:bg-blue-800"
+            onClick={registrar}
           >
             <Plus className="w-4 h-4" /> Registrar suspensión
           </button>
@@ -84,7 +134,7 @@ export default function SuspensionesClases({ h, puedeEditar, ejecutar }: Props) 
   );
 }
 
-function TarjetaSuspension({ s, h, puedeEditar, ejecutar }: { s: Suspension } & Props) {
+function TarjetaSuspension({ s, h, puedeEditar, ejecutar, etiquetas }: { s: Suspension; etiquetas: Map<string, string> } & Props) {
   const [modo, setModo] = useState<'rex' | 'rechazo' | 'recuperacion' | null>(null);
   const [rex, setRex] = useState('');
   const [rexFecha, setRexFecha] = useState('');
@@ -99,7 +149,7 @@ function TarjetaSuspension({ s, h, puedeEditar, ejecutar }: { s: Suspension } & 
       <div className="flex flex-wrap items-center gap-2">
         <span className={`text-xs font-semibold px-2 py-0.5 rounded-full border ${estado.clase}`}>{estado.texto}</span>
         <strong className="text-sm text-gray-800">{fechaCorta(s.fecha)}</strong>
-        <span className="text-sm text-gray-500">· {alcanceSuspension(s)}</span>
+        <span className="text-sm text-gray-500">· {alcanceSuspension(s, etiquetas)}</span>
         {s.estado === 'en_tramite' && (
           <span className="inline-flex items-center gap-1 text-xs text-gray-600"><Clock className="w-3 h-3" /> {s.dias_transcurridos} días desde el oficio</span>
         )}

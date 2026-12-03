@@ -248,3 +248,28 @@ def enviar_correo_prueba(correo_destino: str) -> tuple[bool, str]:
         return True, "Correo de prueba enviado."
     except Exception as e:
         return False, str(e)
+
+# --- 10. FUNCION: Codigo de un solo uso para recuperar el PIN ---
+def enviar_correo_codigo_pin(correo_destino: str, codigo: str, vigencia_minutos: int) -> tuple[bool, str]:
+    """El codigo viaja solo en este correo. No se registra en logs ni se devuelve al navegador."""
+    try:
+        if not EMAIL_REMITENTE or not PASSWORD_APP:
+            return False, "Credenciales SMTP no configuradas."
+        msg = EmailMessage()
+        msg['Subject'] = "Código para recuperar su PIN - Sistema RGM"
+        msg['From'] = EMAIL_REMITENTE
+        msg['To'] = correo_destino
+        msg.set_content(
+            "Recibimos una solicitud para recuperar su PIN del Sistema RGM - SLEP Valparaíso.\n\n"
+            f"Su código de un solo uso es: {codigo}\n\n"
+            f"Vence en {vigencia_minutos} minutos y solo sirve una vez. No lo comparta con nadie: TI nunca se lo pedirá.\n"
+            "Si usted no lo solicitó, ignore este correo y avise a tecnologia@slepvalparaiso.cl.\n\n"
+            "Sistema RGM - SLEP Valparaíso"
+        )
+        with smtplib.SMTP_SSL(SMTP_SERVER, SMTP_PORT) as smtp:
+            smtp.login(EMAIL_REMITENTE, PASSWORD_APP)
+            smtp.send_message(msg)
+        return True, "Código enviado."
+    except Exception as e:
+        print(f"[EMAIL] No se pudo enviar el código de recuperación de PIN: {type(e).__name__}")
+        return False, "No se pudo enviar el correo."

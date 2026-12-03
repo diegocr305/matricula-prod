@@ -12,6 +12,7 @@ from fastapi import HTTPException
 import calendario_escolar as cal
 from database import get_db_connection
 from services import calendario_service
+from services.alcance_calendario import validar_y_normalizar
 from services.modulo_academico import exigir_tablas
 
 T_SUSP = "calendario_suspension"
@@ -95,15 +96,14 @@ def registrar_suspension(id_establecimiento: int, datos: dict, id_usuario, hoy: 
     """datos: anio, fecha, cod_tipo_ensenanza, cod_grado, letra, motivo, oficio_numero, oficio_fecha."""
     motivo = _texto_obligatorio(datos.get("motivo"), "El motivo")
     oficio = _texto_obligatorio(datos.get("oficio_numero"), "El numero de oficio o solicitud")
-    if datos["fecha"].year != datos["anio"]:
-        raise HTTPException(status_code=422, detail="La fecha no pertenece al anio indicado.")
-    letra = (str(datos.get("letra") or "").strip().upper() or None)
     plazos = cal.clasificar_suspension("en_tramite", datos["oficio_fecha"], hoy or date.today(), datos["fecha"])
     conn = get_db_connection()
     cur = conn.cursor()
     try:
         exigir_tablas(cur, T_SUSP)
         _exigir_establecimiento(cur, id_establecimiento)
+        tipo, grado, letra = validar_y_normalizar(cur, id_establecimiento, datos)
+        datos = {**datos, "cod_tipo_ensenanza": tipo, "cod_grado": grado, "letra": letra}
         cur.execute(
             """SELECT 1 FROM matriculas.calendario_suspension
                WHERE id_establecimiento = %s AND fecha = %s AND estado <> 'rechazada'

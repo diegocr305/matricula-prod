@@ -91,6 +91,15 @@ con el oficio y completar la REX después. Tabla propia: `calendario_modificacio
 ## Firma docente de la asistencia (steering 24)
 Tablas nuevas: `firma_docente_perfil`, `firma_asistencia` y `firma_verificacion_log` (migración `apply_firma_docente_migration.py`). Guardar la asistencia puede llevar un código OTP (Mineduc, o respaldo TOTP del RGM): se verifica antes de guardar y, si pasa, asistencia y firma se escriben en la misma transacción. Editar un día firmado exige firmar de nuevo. Sin migración o sin código y con `FIRMA_OBLIGATORIA=false` el guardado funciona como antes. Detalle, variables y despliegue en steering 24.
 
+## Modificaciones y suspensiones: alcance por curso (fix-ux-oferta-pin)
+- En Calendario y cursos, tanto «Modificaciones autorizadas por REX u oficio» como «Suspensión de clases en trámite» eligen el alcance con el selector
+  **Todo el colegio / Un curso** (`SelectorAlcance.tsx`): «Un curso» lista los cursos reales del colegio y año (tabla `curso`) y envía tipo, grado y letra;
+  ya no se escriben códigos. Todos los campos tienen etiqueta visible, el botón «Agregar» siempre está activo y los errores (cliente o servidor) se muestran
+  bajo el formulario. Textos de ayuda: día NO trabajado / día trabajado con ejemplo; «qué hacer después» de una suspensión.
+- Validación (espejo cliente `config/alcanceCalendario.ts` y servidor `reglas_alcance_calendario.py` + `services/alcance_calendario.py`, 422 en español):
+  tipo y grado enteros positivos (sin negativos ni cero), el grado exige tipo y la letra exige ambos, letra de 1 a 3 letras, fecha dentro del año, el curso
+  existe en `curso` para ese colegio y año (si la tabla existe) y fechas de REX u oficio entre 2000 y 2100.
+
 ## Tolerancia a migración no aplicada
 `services/modulo_academico.exigir_tablas(cur, *tablas)` consulta `to_regclass` y cachea solo el resultado positivo.
 Si falta una tabla responde 503 "Módulo académico no disponible: falta aplicar la migración X" nombrando el script.

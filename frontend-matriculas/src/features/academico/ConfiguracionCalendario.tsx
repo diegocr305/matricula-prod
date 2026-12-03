@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useState } from 'react';
-import { CalendarDays, Save, Trash2, Plus } from 'lucide-react';
+import { CalendarDays, Save, Trash2 } from 'lucide-react';
 import { puedeConfigurarCalendario, rolActual } from '../../config/roles';
 import SuspensionesClases from './components/SuspensionesClases';
+import FormularioModificacion from './components/FormularioModificacion';
+import { claveAlcance, textoAlcance } from '../../config/alcanceCalendario';
 import {
   useConfiguracionCalendario,
   type CursoAcademico,
-  type NuevaModificacion,
   type RegimenColegio,
 } from './hooks/useConfiguracionCalendario';
 
@@ -13,9 +14,6 @@ const MESES = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', '
 const JORNADAS: { valor: number; texto: string }[] = [
   { valor: 1, texto: 'Mañana' }, { valor: 2, texto: 'Tarde' }, { valor: 3, texto: 'Mañana y tarde' }, { valor: 4, texto: 'Vespertina' },
 ];
-const MODIFICACION_VACIA: NuevaModificacion = {
-  fecha: '', trabajado: false, cod_tipo_ensenanza: null, cod_grado: null, letra: '', motivo: '', rex_numero: '', rex_fecha: '',
-};
 const fechaCorta = (iso: string) => {
   const [a, m, d] = iso.split('-');
   return `${d}-${m}-${a}`;
@@ -28,7 +26,6 @@ export default function ConfiguracionCalendario() {
   const [mensaje, setMensaje] = useState<{ tipo: 'ok' | 'error'; texto: string } | null>(null);
   const [regimen, setRegimen] = useState<RegimenColegio | null>(null);
   const [rex, setRex] = useState('');
-  const [nueva, setNueva] = useState<NuevaModificacion>(MODIFICACION_VACIA);
 
   useEffect(() => {
     if (h.calendario) {
@@ -46,6 +43,11 @@ export default function ConfiguracionCalendario() {
       setMensaje({ tipo: 'error', texto: e.message });
     }
   };
+
+  const etiquetasCursos = useMemo(
+    () => new Map(h.cursos.map((c) => [claveAlcance({ cod_tipo_ensenanza: c.cod_tipo_ensenanza, cod_grado: c.cod_grado, letra: c.letra }), c.curso_etiqueta])),
+    [h.cursos],
+  );
 
   const noLectivosPorMes = useMemo(() => {
     const porMes: Record<number, { fecha: string; texto: string; lectivo: boolean }[]> = {};
@@ -185,9 +187,7 @@ export default function ConfiguracionCalendario() {
           <section className="bg-white rounded-xl border border-gray-200 shadow-sm p-5 space-y-4">
             <h2 className="font-bold text-gray-800">Modificaciones autorizadas por REX u oficio</h2>
             <p className="text-sm text-gray-500">
-              Un día trabajado o no trabajado distinto del calendario regional solo se registra con el número de la REX que lo autoriza
-              (SIGE: «Rectificación de días trabajados»). Deje tipo de enseñanza, grado y letra vacíos para aplicarlo a todo el colegio.
-            </p>
+              Un día trabajado o no trabajado distinto del calendario regional solo se registra con el número de la REX u oficio que lo autoriza (SIGE: «Rectificación de días trabajados»). Indique si aplica a todo el colegio o a un curso.</p>
             {h.calendario.modificaciones.length === 0 ? (
               <p className="text-sm text-gray-400">Sin modificaciones.</p>
             ) : (
@@ -199,7 +199,7 @@ export default function ConfiguracionCalendario() {
                   {h.calendario.modificaciones.map((m) => (
                     <tr key={m.id} className="border-b last:border-0">
                       <td className="py-1">{fechaCorta(m.fecha)}</td>
-                      <td>{[m.cod_tipo_ensenanza && `tipo ${m.cod_tipo_ensenanza}`, m.cod_grado && `grado ${m.cod_grado}`, m.letra && `letra ${m.letra}`].filter(Boolean).join(', ') || 'Todo el colegio'}</td>
+                      <td>{textoAlcance(m, etiquetasCursos)}</td>
                       <td>{m.trabajado ? 'Día trabajado' : 'Día no trabajado'}</td>
                       <td>{m.rex_numero}</td>
                       <td>{m.motivo ?? ''}</td>
@@ -218,28 +218,7 @@ export default function ConfiguracionCalendario() {
                 </tbody>
               </table>
             )}
-            {puedeEditar && (
-              <div className="grid grid-cols-1 md:grid-cols-4 gap-3 border-t pt-4">
-                <input type="date" className={entradaClase} value={nueva.fecha} onChange={(e) => setNueva({ ...nueva, fecha: e.target.value })} aria-label="Fecha" />
-                <select className={entradaClase} value={nueva.trabajado ? 'si' : 'no'} onChange={(e) => setNueva({ ...nueva, trabajado: e.target.value === 'si' })} aria-label="Trabajado">
-                  <option value="no">Día NO trabajado</option>
-                  <option value="si">Día trabajado</option>
-                </select>
-                <input type="number" className={entradaClase} placeholder="Cód. tipo enseñanza (opcional)" value={nueva.cod_tipo_ensenanza ?? ''} onChange={(e) => setNueva({ ...nueva, cod_tipo_ensenanza: e.target.value ? Number(e.target.value) : null })} />
-                <input type="number" className={entradaClase} placeholder="Cód. grado (opcional)" value={nueva.cod_grado ?? ''} onChange={(e) => setNueva({ ...nueva, cod_grado: e.target.value ? Number(e.target.value) : null })} />
-                <input className={entradaClase} placeholder="Letra (opcional)" maxLength={3} value={nueva.letra} onChange={(e) => setNueva({ ...nueva, letra: e.target.value })} />
-                <input className={entradaClase} placeholder="N° de REX u oficio (obligatorio)" maxLength={40} value={nueva.rex_numero} onChange={(e) => setNueva({ ...nueva, rex_numero: e.target.value })} />
-                <input type="date" className={entradaClase} value={nueva.rex_fecha} onChange={(e) => setNueva({ ...nueva, rex_fecha: e.target.value })} aria-label="Fecha de la REX" />
-                <input className={entradaClase} placeholder="Motivo" maxLength={500} value={nueva.motivo} onChange={(e) => setNueva({ ...nueva, motivo: e.target.value })} />
-                <button
-                  className="inline-flex items-center justify-center gap-2 bg-blue-900 text-white px-4 py-2 rounded-lg text-sm font-semibold hover:bg-blue-800 disabled:opacity-50"
-                  disabled={!nueva.fecha || !nueva.rex_numero.trim()}
-                  onClick={() => ejecutar(async () => { await h.agregarModificacion(nueva); setNueva(MODIFICACION_VACIA); }, 'Modificación registrada.')}
-                >
-                  <Plus className="w-4 h-4" /> Agregar
-                </button>
-              </div>
-            )}
+            {puedeEditar && <FormularioModificacion h={h} ejecutar={ejecutar} />}
           </section>
           <SuspensionesClases h={h} puedeEditar={puedeEditar} ejecutar={ejecutar} />
         </>

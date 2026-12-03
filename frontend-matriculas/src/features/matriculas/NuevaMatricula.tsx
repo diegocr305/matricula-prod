@@ -41,7 +41,7 @@ export default function NuevaMatricula() {
     alertasOferta,
     checkCertNotas, setCheckCertNotas, checkCertRetiro, setCheckCertRetiro,
     handleSubmit, generarComprobantePDF,
-    cuposOcupados, limiteCupos,
+    cuposOcupados, limiteCupos, capacidadDeOferta,
     archivoResolucion, setArchivoResolucion,
     archivoTraslado, setArchivoTraslado,
     pasoActual, irSiguientePaso, irPasoAnterior,
@@ -366,7 +366,7 @@ export default function NuevaMatricula() {
                   <label htmlFor="nm-curso" className="block text-sm font-medium text-gray-700">Curso (sala)</label>
                   {formulario.cursoSeleccionado && (
                     <span className={`px-2 py-0.5 text-[10px] font-bold ${limiteCupos - cuposOcupados <= 0 ? 'bg-red-100 text-red-700' : 'border border-emerald-200 bg-emerald-50 text-emerald-700'}`}>
-                      Vacantes: {Math.max(0, limiteCupos - cuposOcupados)} (capacidad {limiteCupos})
+                      Vacantes: {Math.max(0, limiteCupos - cuposOcupados)} (capacidad {limiteCupos}{capacidadDeOferta ? ', según Oferta educativa' : ', referencial: no registrada en Oferta educativa'})
                     </span>
                   )}
                 </div>

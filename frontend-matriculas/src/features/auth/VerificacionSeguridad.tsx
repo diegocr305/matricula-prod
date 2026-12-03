@@ -5,7 +5,7 @@ import { API_BASE_URL } from '../../config/api';
 import CodigoOtp from '../../components/CodigoOtp';
 import { AVISO_PARRAFOS, AVISO_TITULO, AVISO_VERSION } from '../../config/avisoPrivacidad';
 
-type Paso = 'cargando' | 'aviso' | 'crear' | 'verificar';
+type Paso = 'cargando' | 'aviso' | 'crear' | 'verificar' | 'recuperar';
 
 // Paso obligatorio tras el login: aceptar el aviso de protección de datos y crear/ingresar el PIN.
 export default function VerificacionSeguridad() {
@@ -17,6 +17,10 @@ export default function VerificacionSeguridad() {
   const [error, setError] = useState('');
   const [enviando, setEnviando] = useState(false);
   const [tienePin, setTienePin] = useState(false);
+  // Recuperación del PIN con código de un solo uso enviado al correo institucional
+  const [codigoEnviado, setCodigoEnviado] = useState<{ correo: string; vigencia: number } | null>(null);
+  const [codigo, setCodigo] = useState('');
+  const [aviso, setAviso] = useState('');
 
   const token = localStorage.getItem('token');
   const llamar = async (ruta: string, metodo = 'GET', cuerpo?: object) => {
@@ -71,6 +75,23 @@ export default function VerificacionSeguridad() {
     } catch (e: any) { setError(e.message); setPin(''); setConfirmacion(''); } finally { setEnviando(false); }
   };
 
+  const pedirCodigo = async () => {
+    setError(''); setAviso(''); setEnviando(true);
+    try {
+      const r = await llamar('/pin/recuperar/solicitar', 'POST', {});
+      setCodigoEnviado({ correo: r.correo, vigencia: r.vigencia_minutos });
+      setAviso(r.mensaje);
+    } catch (e: any) { setError(e.message); } finally { setEnviando(false); }
+  };
+  const confirmarRecuperacion = async () => {
+    setError(''); setEnviando(true);
+    try {
+      terminar(await llamar('/pin/recuperar/confirmar', 'POST', { codigo, pin, confirmacion }));
+    } catch (e: any) { setError(e.message); setPin(''); setConfirmacion(''); } finally { setEnviando(false); }
+  };
+  const volverAPin = () => {
+    setPaso('verificar'); setError(''); setAviso(''); setCodigoEnviado(null); setCodigo(''); setPin(''); setConfirmacion('');
+  };
   const pinCompleto = pin.length === 6 && (paso === 'verificar' || confirmacion.length === 6);
 
   return (
@@ -129,10 +150,56 @@ export default function VerificacionSeguridad() {
                 </div>
               )}
               {paso === 'verificar' && (
-                <p className="text-xs text-gray-500 text-center mt-3">¿Olvidó su PIN? Pida a TI (tecnologia@slepvalparaiso.cl) que lo reinicie.</p>
+                <div className="text-center mt-3">
+                  <button type="button" onClick={() => { setPaso('recuperar'); setError(''); setPin(''); }}
+                    className="text-sm font-semibold text-blue-700 hover:text-blue-900 underline">
+                    ¿Olvidó su PIN?
+                  </button>
+                  <p className="text-xs text-gray-500 mt-1">Le enviaremos un código a su correo institucional. También puede pedir a TI (tecnologia@slepvalparaiso.cl) que lo reinicie.</p>
+                </div>
               )}
             </div>
           )}
+          {paso === 'recuperar' && (
+            <div className="max-w-sm mx-auto">
+              <div className="flex flex-col items-center text-center mb-4">
+                <KeyRound className="text-blue-700 mb-2" size={32} />
+                <h1 className="text-xl font-extrabold text-blue-950">Recuperar su PIN</h1>
+                <p className="text-sm text-gray-500 mt-1">
+                  {codigoEnviado
+                    ? `Escriba el código de 6 dígitos enviado a ${codigoEnviado.correo} (vence en ${codigoEnviado.vigencia} minutos y sirve una sola vez) y elija un PIN nuevo.`
+                    : 'Le enviaremos un código de un solo uso a su correo institucional para que cree un PIN nuevo.'}
+                </p>
+              </div>
+              {!codigoEnviado ? (
+                <div className="flex flex-col gap-3">
+                  <button onClick={pedirCodigo} disabled={enviando}
+                    className="w-full bg-blue-700 hover:bg-blue-800 disabled:bg-gray-300 text-white font-bold py-3 rounded-lg">
+                    {enviando ? 'Enviando…' : 'Enviar código a mi correo'}
+                  </button>
+                  <button onClick={volverAPin} className="text-sm text-gray-500 hover:text-gray-800">Volver</button>
+                </div>
+              ) : (
+                <>
+                  <CodigoOtp valor={codigo} onChange={setCodigo} etiqueta="Código recibido por correo" autoFocus />
+                  <div className="mt-4">
+                    <p className="mb-2 text-center text-sm font-semibold text-gray-700">PIN nuevo</p>
+                    <CodigoOtp valor={pin} onChange={setPin} etiqueta="PIN nuevo" oculto />
+                  </div>
+                  <div className="mt-4">
+                    <p className="mb-2 text-center text-sm font-semibold text-gray-700">Repita el PIN nuevo</p>
+                    <CodigoOtp
+                      valor={confirmacion} onChange={setConfirmacion} etiqueta="Repetir PIN nuevo" oculto
+                      onCancelar={volverAPin} onContinuar={confirmarRecuperacion}
+                      textoContinuar="Guardar PIN e ingresar"
+                      continuarDeshabilitado={codigo.length !== 6 || pin.length !== 6 || confirmacion.length !== 6 || enviando}
+                      onReenviar={pedirCodigo} textoReenviar="Pedir otro código" reenviarDeshabilitado={enviando} />
+                  </div>
+                </>
+              )}
+            </div>
+          )}
+          {aviso && <div className="mt-4 p-3 bg-blue-50 border border-blue-200 text-blue-900 text-sm rounded-lg">{aviso}</div>}
 
           {error && <div className="mt-4 p-3 bg-red-50 border border-red-200 text-red-800 text-sm rounded-lg">{error}</div>}
           {paso === 'aviso' && (

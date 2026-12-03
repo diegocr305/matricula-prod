@@ -28,6 +28,7 @@ import datetime
 
 sys.path.append(os.path.dirname(os.path.abspath(__file__)))
 from database import get_db_connection
+from services.utils import normalizar_texto_curso
 
 # ---- Parametros del piloto ----
 ID_ESTABLECIMIENTO = 17          # RBD 1520 - Liceo Bicentenario Maritimo de Valparaiso
@@ -53,9 +54,10 @@ PROMOCION = {
 
 
 def construir_curso(label: str, letra: str) -> str:
-    """'8° básico' + 'A' -> '8° básico A' (respeta el formato de la base)."""
+    """'8° básico' + 'A' -> '8° Básico A': siempre el texto CANÓNICO (services.utils.normalizar_texto_curso), el mismo que
+    escribe el wizard de matrícula, para no crear variantes ('1° medio A' vs '1° Medio A') que duplican cursos en los filtros."""
     letra = (letra or "").strip()
-    return f"{label} {letra}".strip() if letra else label
+    return normalizar_texto_curso(f"{label} {letra}".strip() if letra else label)
 
 
 def procesar(aplicar: bool = False):

@@ -110,7 +110,8 @@ def contenido():
                          "8. Registrar la oferta educativa del colegio",
                          "9. Cómo pedir accesos para su personal",
                          "10. Firmar la asistencia con código OTP (firma docente)",
-                         "11. Preguntas frecuentes y soporte"]),
+                         "11. Mi cuenta / Seguridad: cambiar o recuperar su PIN",
+                         "12. Preguntas frecuentes y soporte"]),
         PageBreak(),
     ]
 
@@ -186,15 +187,19 @@ def contenido():
           P("Cuando un día de clases no se pudo trabajar (suspensión por emergencia, lluvia, corte de luz o agua u otra "
             "causa), o cuando se recupera un día en una fecha que normalmente no es lectiva, el Director/a lo registra en "
             "<b>Modificaciones autorizadas por REX u oficio</b>. Equivale a la «rectificación de días trabajados» de SIGE."),
-          pasos(["Abra <b>Calendario y cursos</b> y elija el año.",
-                 "En la fila de formulario al final de la sección, indique la <b>fecha</b>.",
-                 "Elija <b>Día NO trabajado</b> (la clase se suspendió) o <b>Día trabajado</b> (se recupera una fecha).",
-                 "Escriba el <b>N° de REX u oficio</b>. Es <b>obligatorio</b>: sin él, el botón Agregar queda deshabilitado y "
-                 "el sistema no aplica la modificación.",
+          pasos(["Abra <b>Calendario y cursos</b>, elija el <b>Año</b> y baje a <b>Modificaciones autorizadas por REX u oficio</b>.",
+                 "En <b>Agregar una modificación</b> elija el <b>Día</b> (debe estar dentro del año elegido).",
+                 "En <b>Tipo de modificación</b> elija <b>Día NO trabajado</b> (la clase se suspendió) o <b>Día trabajado</b> "
+                 "(se hizo clase un día que el calendario marca sin clases).",
+                 "Escriba el <b>N° de REX u oficio</b>. Es <b>obligatorio</b>. Si falta algo, el sistema muestra en rojo, "
+                 "bajo el formulario, qué hay que corregir; el botón Agregar siempre está activo.",
+                 "En <b>¿A quién se aplica?</b> elija <b>Todo el colegio</b> o <b>Un curso</b>. Con «Un curso» aparece una lista "
+                 "con los cursos reales de su colegio para ese año (por ejemplo «1° Medio A»): ya no se escriben códigos.",
                  "Si lo tiene, complete la <b>fecha de la REX</b> y el <b>motivo</b> (ej. «Suspensión por sistema frontal»).",
-                 "Deje vacíos tipo de enseñanza, grado y letra para que valga para <b>todo el colegio</b>. Esos tres campos "
-                 "son códigos numéricos del sistema; si necesita limitarlo a un nivel o curso, consulte a Soporte.",
-                 "Presione <b>Agregar</b>. Aparece en la tabla con el aviso «Modificación registrada.»"]),
+                 "Presione <b>Agregar modificación</b>. Aparece en la tabla con el aviso «Modificación registrada.»"]),
+          P("<b>Ejemplos.</b> <b>Día NO trabajado:</b> la REX autoriza suspender el 15 de junio por un corte de agua; el colegio "
+            "no hizo clases aunque el calendario regional diga que sí. <b>Día trabajado:</b> un sábado de recuperación "
+            "autorizado por REX; el colegio hizo clases un día que normalmente no es lectivo."),
           tabla([
               ["Situación", "Qué registrar"],
               ["Se suspendieron las clases por lluvia, emergencia o corte de suministro",
@@ -377,11 +382,15 @@ def contenido():
           P("7.1 Registrar la suspensión", "h2"),
           pasos(["Abra <b>Libro de clases > Calendario y cursos</b> y elija el <b>Año</b>.",
                  "Baje a la sección <b>Suspensión de clases en trámite</b>.",
-                 "Indique la <b>fecha</b> del día suspendido. Deje vacíos tipo de enseñanza, grado y letra para que valga para "
-                 "todo el colegio (son códigos numéricos; si debe limitarlo a un nivel o curso, consulte a Soporte).",
-                 "Escriba el <b>motivo</b> (obligatorio).",
+                 "Indique el <b>día suspendido</b> (dentro del año elegido) y el <b>motivo</b> (obligatorio).",
                  "Escriba el <b>N° de oficio o solicitud</b> y la <b>fecha del oficio</b> (ambos obligatorios).",
-                 "Presione <b>Registrar suspensión</b>. La suspensión queda en estado <b>En trámite</b>."]),
+                 "En <b>¿A quién se aplica?</b> elija <b>Todo el colegio</b> o <b>Un curso</b> (con una lista de los cursos "
+                 "reales de su colegio). Ya no hay códigos numéricos.",
+                 "Presione <b>Registrar suspensión</b>. Si falta o está mal algún dato, el sistema lo muestra en rojo bajo "
+                 "el formulario. La suspensión queda en estado <b>En trámite</b>."]),
+          P("<b>Qué hacer después:</b> cuando llegue la resolución, presione <b>Completar con REX</b> (el día queda autorizado) o "
+            "<b>Registrar rechazo</b> (el día vuelve a ser lectivo). Si se acuerda recuperar la clase, agregue el "
+            "<b>día de recuperación</b> para llevar el registro."),
           nota("<b>Desde que queda en trámite, ese día es no lectivo</b>: la pantalla Asistencia del día no permite tomar "
                "asistencia y la grilla lo muestra como NL con la etiqueta de la suspensión. Si ya había guardado asistencia "
                "ese día, el sistema igual registra la suspensión y la asistencia previa queda como estaba: corríjala o "
@@ -558,7 +567,35 @@ def contenido():
                "la firma en esta versión."),
           PageBreak(),]
 
-    h += [P("11. Preguntas frecuentes y soporte", "h1")]
+    # 11 --------------------------------------------------------------------------------------------
+    h += [P("11. Mi cuenta / Seguridad: cambiar o recuperar su PIN", "h1"),
+          P("El <b>PIN</b> son 6 dígitos que solo usted conoce. Se le pide en cada ingreso, después de entrar con su cuenta "
+            "Google institucional. En el menú lateral, el grupo <b>Mi cuenta</b> abre <b>Mi cuenta / Seguridad</b>, donde puede "
+            "cambiarlo cuando quiera y entrar a <b>Mi firma</b> (si firma asistencia)."),
+          P("Cambiar el PIN (lo recuerda)", "h2"),
+          pasos(["Abra <b>Mi cuenta / Seguridad</b> en el menú lateral.",
+                 "Escriba su <b>PIN actual</b>, el <b>PIN nuevo</b> y repítalo.",
+                 "Presione <b>Cambiar PIN</b>. Verá «PIN actualizado» y lo usará desde su próximo ingreso."]),
+          P("Si se equivoca 5 veces con el PIN actual, el PIN se bloquea 15 minutos (igual que al ingresar). El PIN nuevo no "
+            "puede ser fácil de adivinar (111111, 123456) ni igual al actual."),
+          P("Recuperar el PIN (lo olvidó)", "h2"),
+          pasos(["Ingrese con su cuenta Google. En la pantalla del PIN, presione <b>¿Olvidó su PIN?</b>.",
+                 "Presione <b>Enviar código a mi correo</b>. El sistema envía un <b>código de 6 dígitos</b> a su correo "
+                 "institucional (@slepvalparaiso.cl). Siempre se envía al correo con que ingresó.",
+                 "Escriba el código, elija un PIN nuevo y repítalo. Presione <b>Guardar PIN e ingresar</b>."]),
+          tabla([
+              ["Regla", "Detalle"],
+              ["Vigencia", "El código vence a los <b>10 minutos</b>."],
+              ["Un solo uso", "Sirve una vez. Si pide otro código, el anterior deja de valer."],
+              ["Intentos", "Máximo <b>5 intentos</b> por código; luego hay que pedir uno nuevo."],
+              ["Envíos", "Máximo <b>3 códigos por hora</b>, con una espera de 1 minuto entre uno y otro."],
+              ["Seguridad", "El sistema no guarda el código, solo una huella. Nunca comparta el código: TI jamás se lo pedirá."],
+          ], [4 * cm, 12 * cm]),
+          Spacer(1, 4),
+          nota("Si el correo no llega (revise «Correo no deseado») o el sistema dice que la recuperación no está disponible, "
+               "escriba a tecnologia@slepvalparaiso.cl: TI puede reiniciar el PIN y usted crea uno nuevo en su próximo ingreso."),
+          PageBreak()]
+    h += [P("12. Preguntas frecuentes y soporte", "h1")]
 
     for pregunta, respuesta in [
         ("No puedo guardar la asistencia de un día anterior.",
@@ -590,6 +627,15 @@ def contenido():
         ("Me pide firmar y no tengo código.",
          "Debe inscribirse en el verificador OTP del Mineduc y registrar su RUN en «Mi firma» (sección 10). Mientras "
          "tanto, si su colegio no exige firma, puede usar «Guardar sin firmar»."),
+        ("Olvidé mi PIN.",
+         "En la pantalla del PIN use «¿Olvidó su PIN?»: le enviamos un código de un solo uso a su correo institucional (sección 11). "
+         "Para cambiarlo sabiendo el actual, use Mi cuenta / Seguridad."),
+        ("En Estudiantes o Admisión Escolar el curso aparece repetido (por ejemplo «3° Medio A» y «3° medio A»).",
+         "Ya no debe ocurrir: la lista muestra una sola vez cada curso del año y tipo de enseñanza elegidos, y al elegirlo "
+         "trae todas sus variantes. Si lo ve, avise a Soporte."),
+        ("La ocupación en sala no coincide con la capacidad que registré.",
+         "Admisión Escolar usa la capacidad autorizada de la Oferta educativa (sección 8) y muestra matriculados y en proceso. "
+         "Si el curso aún no tiene capacidad registrada, indica «capacidad no registrada» y un valor referencial."),
         ("¿Se pueden corregir notas en el RGM?",
          "No. Las calificaciones vienen de SIGE; la corrección se hace allá."),
     ]:

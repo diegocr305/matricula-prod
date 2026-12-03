@@ -14,6 +14,7 @@ from reglas_estudiante import correo_personal_es_obligatorio, validar_formato_co
 import re
 import roles
 from alcance_cursos import condicion_alcance_matriculas, estudiante_en_alcance
+from filtros_curso import condicion_curso
 
 
 def normalizar_numero_domicilio(numero):
@@ -247,8 +248,10 @@ def obtener_estudiantes_db(
             params.append(codigo)
 
         if curso:
-            where_clauses.append("m.curso = %s")
-            params.append(curso)
+            sql_curso, params_curso = condicion_curso("m.curso", curso)
+            if sql_curso:
+                where_clauses.append(sql_curso)
+                params.extend(params_curso)
 
         if estado:
             where_clauses.append("m.estado = %s")

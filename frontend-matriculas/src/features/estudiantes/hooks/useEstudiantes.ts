@@ -4,6 +4,7 @@ import { API_BASE_URL } from '../../../config/api';
 import { rutParaEditar } from '../../../utils/rutPendiente';
 import { coincideBusqueda } from '../../../utils/search';
 import { puedeEscribir, esSlep } from '../../../config/roles';
+import { cursosParaFiltro } from '../../../utils/cursosFiltro';
 import { useToast } from '../../../components/Toast';
 import { PARENTESCO_REQUIERE_DOCUMENTO, validarParentesco } from '../../../config/parentescos';
 import { validarCorreoInstitucional, validarCorreoPersonal } from '../../../config/reglasEstudiante';
@@ -79,7 +80,7 @@ export const useEstudiantes = () => {
 
   useEffect(() => {
     setFiltroCurso('');
-  }, [filtroCodigo]);
+  }, [filtroCodigo, filtroAnio]);
 
   const [datosEstudiante, setDatosEstudiante] = useState<any>(null);
   const [cargandoFicha, setCargandoFicha] = useState(false);
@@ -141,6 +142,8 @@ export const useEstudiantes = () => {
     cursos: string[];
     planes: { codigo: number; descripcion: string }[];
     cursos_por_plan: Record<string, string[]>;
+    cursos_por_anio?: Record<string, string[]>;
+    cursos_por_anio_plan?: Record<string, string[]>;
   }>({
     anios: [],
     cursos: [],
@@ -194,12 +197,11 @@ export const useEstudiantes = () => {
     (opcionesFiltro.planes || []).forEach(p => { mapa[String(p.codigo)] = p.descripcion; });
     return mapa;
   }, [opcionesFiltro.planes]);
-  const cursosUnicos = useMemo(() => {
-    if (filtroCodigo && opcionesFiltro.cursos_por_plan && opcionesFiltro.cursos_por_plan[filtroCodigo]) {
-      return opcionesFiltro.cursos_por_plan[filtroCodigo];
-    }
-    return opcionesFiltro.cursos || [];
-  }, [filtroCodigo, opcionesFiltro]);
+  // Solo cursos del año y tipo elegidos, sin duplicados por mayúsculas/tildes/espacios.
+  const cursosUnicos = useMemo(
+    () => cursosParaFiltro(opcionesFiltro, filtroAnio, filtroCodigo),
+    [filtroAnio, filtroCodigo, opcionesFiltro],
+  );
   const estadosUnicos = useMemo(() => ['Activa', 'Retirada', 'Pendiente_Traslado', 'Sin Matrícula'], []);
 
   // --- CARGA DEL DIRECTORIO PAGINADO DESDE EL SERVIDOR ---

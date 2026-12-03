@@ -181,7 +181,7 @@ def contenido():
                  "(ver sección 5).",
                  "Presione <b>Guardar</b>. El acceso aparece en la lista como <b>Activo</b>."]),
           P("La persona ya puede ingresar con su cuenta Google. La primera vez el sistema le pedirá aceptar el aviso "
-            "de privacidad y crear un PIN de 6 dígitos."),
+            "de privacidad y crear un PIN de 6 dígitos. Después puede cambiarlo en <b>Mi cuenta / Seguridad</b> o recuperarlo con un código enviado a su correo."),
           P("Antes de crear, use el buscador y los filtros de la lista (correo, establecimiento, perfil, estado) para "
             "revisar que la persona no tenga ya un acceso en ese colegio. Si lo tiene, edítelo en vez de crear otro.")]
 
@@ -347,7 +347,10 @@ def contenido():
          "que en el sistema."),
         ("¿Puedo borrar un acceso?",
          "No se borran: se desactivan. Así queda el registro de quién tuvo acceso, exigido por la Res. Ex. 0030/2021."),
-        ("Olvidó su PIN.", "Informática (tecnologia@slepvalparaiso.cl) lo reinicia."),
+        ("Una persona olvidó su PIN.",
+         "Puede recuperarlo sola: en la pantalla del PIN presiona «¿Olvidó su PIN?» y recibe un código de un solo uso en su "
+         "correo institucional (vence a los 10 minutos, 5 intentos, 3 envíos por hora). Para cambiarlo sabiendo el actual usa "
+         "<b>Mi cuenta / Seguridad</b>. Si no le llega el correo, Informática (tecnologia@slepvalparaiso.cl) puede reiniciarlo."),
         ("Un colegio dice que no puede tomar asistencia un día de emergencia.",
          "Revise en Seguimiento de suspensiones si tiene una suspensión En trámite o Autorizada para esa fecha: ese día es "
          "no lectivo. Si fue Rechazada, el día vuelve a ser lectivo."),

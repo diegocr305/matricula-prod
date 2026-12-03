@@ -7,6 +7,7 @@ from typing import Optional
 from fastapi import HTTPException
 import reglas_oferta as reglas
 from alcance_cursos import clave_curso
+from filtros_curso import sql_clave
 from database import get_db_connection
 from services.modulo_academico import exigir_tablas, existe_tabla
 
@@ -25,7 +26,7 @@ SELECT c.id_establecimiento, c.cod_tipo_ensenanza, c.cod_grado, c.letra, c.curso
        COUNT(m.id_matricula) FILTER (WHERE {reglas.SQL_ES_EN_PROCESO}) AS en_proceso
 FROM matriculas.curso c
 LEFT JOIN matriculas.matricula m
-       ON m.id_establecimiento = c.id_establecimiento AND m.anio_escolar = c.anio AND m.curso = ANY(c.curso_textos)
+       ON m.id_establecimiento = c.id_establecimiento AND m.anio_escolar = c.anio AND (m.curso = ANY(c.curso_textos) OR {sql_clave('m.curso')} = c.curso_clave)
 WHERE c.anio = %s AND (%s::int IS NULL OR c.id_establecimiento = %s)
 GROUP BY c.id_curso, c.id_establecimiento, c.cod_tipo_ensenanza, c.cod_grado, c.letra, c.curso_etiqueta"""
 
@@ -230,7 +231,8 @@ def generar_excel_monitoreo(datos: dict, meta: dict):
 # ------------------------------------------------------------------ wizard
 def _sin_datos(no_disponible: bool) -> dict:
     return {"estado": "sin_datos", "no_disponible": no_disponible, "matriculados": 0, "en_proceso": 0,
-            "capacidad": None, "vacantes": None, "reconocimiento_oficial": None, "avisos": []}
+            "capacidad": None, "vacantes": None, "reconocimiento_oficial": None, "avisos": [],
+            "capacidad_registrada": False, "curso_encontrado": False}
 
 
 def estado_curso_destino(id_establecimiento: int, anio: int, curso_texto: str) -> dict:
@@ -277,5 +279,6 @@ def _estado_curso_destino(id_establecimiento: int, anio: int, curso_texto: str) 
         "estado": fila["semaforo"], "no_disponible": False, "matriculados": fila["matriculados"],
         "en_proceso": fila["en_proceso"], "capacidad": fila["capacidad_autorizada"], "vacantes": fila["vacantes"],
         "reconocimiento_oficial": fila["reconocimiento_oficial"],
+        "capacidad_registrada": fila["capacidad_autorizada"] is not None, "curso_encontrado": True,
         "avisos": reglas.avisos_wizard(oferta, fila["matriculados"], fila["en_proceso"]),
     }

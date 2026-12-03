@@ -40,7 +40,7 @@ export default function Matriculas() {
     manejarSubidaCSV, abrirModalEmision, iniciarRetiro, confirmarRetiro, 
     iniciarCambioCurso, confirmarCambioCurso,
     motivoCambio, setMotivoCambio,
-    mostrarCupos, cuposOcupados, capacidadSala, descargandoExcel, exportarAExcel,
+    mostrarCupos, cuposOcupados, capacidadSala, ocupacionSala, descargandoExcel, exportarAExcel,
     capacidadCursoDestino, cargandoCapacidadDestino, matriculadosCursoDestino, cursoDestinoLleno, cuposPorCurso,
     cursoActual, estudiantesCursoDestino, cargandoEstudiantesDestino, esMismoCurso,
     modalExcelAbierto, setModalExcelAbierto,
@@ -425,19 +425,28 @@ export default function Matriculas() {
             
             {/* Lógica Condicional: Se muestra solo cuando los 3 filtros están seleccionados */}
             {mostrarCupos && (
-              <div className={`flex items-center gap-3 px-4 py-1.5 rounded-full text-xs font-bold border transition-colors ${
-                cuposOcupados >= capacidadSala
-                  ? 'bg-red-100 text-red-700 border-red-200' 
-                  : 'bg-blue-100 text-blue-700 border-blue-200'
-              }`}>
-                <span>👥 Ocupación en sala:</span>
-                <span className="text-sm">{cuposOcupados} / {capacidadSala}</span>
-                
-                {cuposOcupados >= capacidadSala && (
-                  <span className="ml-2 uppercase bg-red-600 text-white px-2 py-0.5 rounded-full text-[10px] tracking-wider animate-pulse">
-                    Límite Legal Alcanzado
-                  </span>
-                )}
+              <div className="flex flex-col items-end gap-1">
+                <div className={`flex items-center gap-3 px-4 py-1.5 rounded-full text-xs font-bold border transition-colors ${
+                  ocupacionSala.matriculados >= ocupacionSala.capacidad
+                    ? 'bg-red-100 text-red-700 border-red-200'
+                    : 'bg-blue-100 text-blue-700 border-blue-200'
+                }`}>
+                  <span>Ocupación en sala:</span>
+                  <span className="text-sm">{ocupacionSala.matriculados} / {ocupacionSala.capacidad}</span>
+                  {ocupacionSala.matriculados >= ocupacionSala.capacidad && (
+                    <span className="ml-2 uppercase bg-red-600 text-white px-2 py-0.5 rounded-full text-[10px] tracking-wider animate-pulse">
+                      {ocupacionSala.capacidadRegistrada ? 'Capacidad autorizada alcanzada' : 'Límite referencial alcanzado'}
+                    </span>
+                  )}
+                </div>
+                <span className="text-[11px] font-normal text-gray-600">
+                  Matriculados: {ocupacionSala.matriculados}
+                  {ocupacionSala.enProceso !== null && <> · En proceso (pre-matrículas): {ocupacionSala.enProceso}</>}
+                  {' · '}
+                  {ocupacionSala.capacidadRegistrada
+                    ? 'Capacidad autorizada según Oferta educativa del curso.'
+                    : 'Capacidad no registrada en Oferta educativa: se muestra un valor referencial.'}
+                </span>
               </div>
             )}
           </div>

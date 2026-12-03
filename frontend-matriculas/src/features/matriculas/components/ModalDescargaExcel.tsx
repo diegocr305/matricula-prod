@@ -2,12 +2,15 @@ import React, { useState, useEffect } from 'react';
 import { etiquetaPlan } from '../../../config/ensenanza';
 import { X, Download, FileSpreadsheet, Filter, Loader2 } from 'lucide-react';
 import { API_BASE_URL } from '../../../config/api';
+import { cursosParaFiltro } from '../../../utils/cursosFiltro';
 
 interface OpcionesFiltro {
   anios: number[];
   cursos: string[];
   planes: { codigo: number; descripcion: string }[];
   cursos_por_plan: Record<string, string[]>; // key = String(codigo_plan)
+  cursos_por_anio?: Record<string, string[]>;
+  cursos_por_anio_plan?: Record<string, string[]>;
 }
 
 interface Props {
@@ -228,9 +231,7 @@ export default function ModalDescargaExcel({ abierto, onCerrar, colegioSeleccion
                   {/* Curso (solo en filtrado) — se filtra según plan seleccionado */}
                   {alcance === 'filtrado' && (() => {
                     // Si hay plan seleccionado → mostramos solo sus cursos; si no → todos
-                    const cursosDisponibles = planSel
-                      ? (opciones.cursos_por_plan[planSel] ?? [])
-                      : opciones.cursos;
+                    const cursosDisponibles = cursosParaFiltro(opciones, anioSel, planSel);
                     return (
                       <div>
                         <label className="block text-xs text-gray-600 font-semibold mb-1">

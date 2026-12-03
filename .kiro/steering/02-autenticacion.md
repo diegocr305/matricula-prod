@@ -29,6 +29,32 @@ El sistema tiene DOS vías de login, ambas emiten un **JWT propio** del backend
    a que expire el JWT. Ver steering 20.
 5. Emite JWT con: `sub` (email), `id_usuario`, `rol`, `id_establecimiento`.
 
+## PIN de segundo factor: cambio y recuperación
+Tras el login (Google o contraseña) el token trae `mfa=False` y la pantalla `/seguridad` pide aceptar el aviso de privacidad y crear o
+ingresar el **PIN de 6 dígitos** (`services/seguridad_service.py`, bcrypt, 5 fallos = bloqueo de 15 min). Solo el token con `mfa=True`
+sirve para el resto de la API. Hay tres vías para cambiarlo o recuperarlo:
+- **Cambiar (lo recuerda)**: pantalla **Mi cuenta / Seguridad** (`/mi-cuenta`, grupo «Mi cuenta» del menú, visible para todos los perfiles).
+  `POST /seguridad/pin/cambiar` (token completo) exige el PIN actual con el mismo conteo de intentos y bloqueo del ingreso (`_comprobar_pin`),
+  el nuevo debe cumplir el formato, no ser trivial ni igual al actual. La misma pantalla enlaza a **Mi firma** (`/academico/mi-firma`) para quienes
+  firman asistencia (`puedeTomarAsistencia`); «Mi firma» también está en el grupo «Libro de clases» solo para esos perfiles.
+- **Recuperar (lo olvidó)**: en la pantalla del PIN, «¿Olvidó su PIN?». `POST /seguridad/pin/recuperar/solicitar` (token pre-PIN) envía un código
+  al correo de la sesión; `POST /seguridad/pin/recuperar/confirmar` valida el código, fija el PIN nuevo, levanta el bloqueo y devuelve el token
+  completo. Lógica y límites en `services/pin_recuperacion.py`; tabla `matriculas.usuario_pin_recuperacion`
+  (`apply_pin_recuperacion_migration.py`, DRY-RUN por defecto, `--apply`; sin la tabla responde 503 nombrando el script).
+- **Reinicio por TI**: `POST /seguridad/pin/reiniciar/{correo}` (solo admin_slep), sigue vigente como último recurso.
+
+### Decisiones de la recuperación (no re-decidir)
+1. **Código numérico de 6 dígitos, no enlace.** El usuario ya inició sesión y está en la pantalla del PIN; un enlace abriría otra pestaña sin esa sesión
+   y es más fácil de reenviar o reutilizar. El código se escribe en la misma pantalla.
+2. **Vigencia 10 minutos**, **un solo uso**, **5 intentos por código** (el quinto fallo lo invalida), **3 envíos por hora** y **60 s entre envíos**
+   (constantes en `pin_recuperacion.py`). Pedir un código nuevo invalida los anteriores.
+3. **Nunca se guarda el código**: solo `HMAC-SHA256(clave del servidor, correo + código)`; la fila y su trigger de auditoría ocultan valores
+   (`fn_auditoria_registro(..., 'ocultar')`). Cada emisión, intento, uso e invalidación queda en la tabla y en la auditoría; el cambio de `pin_hash` queda
+   auditado por el trigger de `usuario_seguridad`.
+4. **Sin revelar si un correo existe**: el endpoint no recibe un correo, usa siempre el de la sesión autenticada (JWT), y el mensaje de respuesta es el mismo.
+5. Si el envío falla (SMTP sin configurar) el código queda invalidado y se responde 503 sin revelar el código; el usuario pide a TI el reinicio.
+6. Requiere `EMAIL_REMITENTE`, `PASSWORD_APP` y `SMTP_*` del `.env`. Orden de despliegue: `apply_pin_recuperacion_migration.py` (DRY-RUN, luego `--apply`) antes del restart.
+
 ## Roles
 
 ### Catálogo central (FUENTE ÚNICA DE VERDAD)

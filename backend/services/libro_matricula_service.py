@@ -31,6 +31,7 @@ from datetime import date, datetime
 
 from fastapi import HTTPException
 from database import get_db_connection
+from filtros_curso import condicion_curso
 
 # Tope de filas para el PDF (un PDF de toda la red sería inmanejable).
 MAX_FILAS_PDF = 15000
@@ -130,8 +131,10 @@ def obtener_filas_libro(id_establecimiento=None, anio=None, curso=None, nivel=No
         query += " AND m.anio_escolar = %s"
         params.append(int(anio))
     if curso and str(curso).strip():
-        query += " AND m.curso = %s"
-        params.append(str(curso).strip())
+        sql_curso, params_curso = condicion_curso("m.curso", curso)
+        if sql_curso:
+            query += f" AND {sql_curso}"
+            params.extend(params_curso)
     if nivel and str(nivel).strip():
         query += " AND m.nivel_ensenanza = %s"
         params.append(str(nivel).strip())

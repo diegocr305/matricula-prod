@@ -40,6 +40,8 @@ import re
 
 import roles as roles_catalogo
 from alcance_cursos import exigir_curso_en_alcance, condicion_alcance_matriculas, filtrar_cursos_permitidos
+from alcance_cursos import clave_curso, etiqueta_curso
+from filtros_curso import condicion_curso, cursos_por_anio_y_plan, sql_clave
 
 
 def _es_usuario_acotado(usuario_actual) -> bool:
@@ -217,8 +219,10 @@ def obtener_todas_matriculas_db(
             parametros.append(codigo)
 
         if curso:
-            base_where += " AND m.curso = %s"
-            parametros.append(curso)
+            sql_curso, params_curso = condicion_curso("m.curso", curso)
+            if sql_curso:
+                base_where += f" AND {sql_curso}"
+                parametros.extend(params_curso)
 
         # Alcance por curso (profesor jefe / encargado acotado). None = sin restricción.
         if alcance is not None:
@@ -1570,26 +1574,22 @@ def _opciones_filtro_con_alcance(cur, id_establecimiento, alcance) -> dict:
         sql += " AND m.id_establecimiento = %s"
         params.append(id_establecimiento)
     cur.execute(sql, tuple(params))
-    anios, cursos, niveles, planes, cursos_por_plan = set(), set(), set(), {}, {}
+    anios, niveles, planes, filas_curso = set(), set(), {}, []
     for anio, curso, cod, nivel, desc in cur.fetchall():
         if not filtrar_cursos_permitidos(alcance, anio, [curso]):
             continue
         if anio:
             anios.add(anio)
-        cursos.add(curso)
+        filas_curso.append((anio, cod, curso))
         if nivel:
             niveles.add(nivel)
         if cod is not None:
             planes[cod] = desc
-            lista = cursos_por_plan.setdefault(str(cod), [])
-            if curso not in lista:
-                lista.append(curso)
     return {
         "anios": sorted(anios, reverse=True),
-        "cursos": sorted(cursos),
         "planes": [{"codigo": k, "descripcion": v} for k, v in sorted(planes.items())],
-        "cursos_por_plan": {k: sorted(v) for k, v in cursos_por_plan.items()},
         "niveles": sorted(niveles),
+        **cursos_por_anio_y_plan(filas_curso),
     }
 
 
@@ -1616,12 +1616,7 @@ def obtener_opciones_filtro_excel(id_establecimiento: int = None, alcance=None):
         )
         anios = [r[0] for r in cur.fetchall() if r[0]]
 
-        # Todos los cursos (para cuando no hay plan seleccionado)
-        cur.execute(
-            f"SELECT DISTINCT curso FROM matricula {filtro_est} ORDER BY curso ASC",
-            params
-        )
-        cursos = [r[0] for r in cur.fetchall() if r[0]]
+
 
         # Planes de estudio
         cur.execute(f"""
@@ -1633,19 +1628,14 @@ def obtener_opciones_filtro_excel(id_establecimiento: int = None, alcance=None):
         """, params)
         planes = [{"codigo": r[0], "descripcion": r[1]} for r in cur.fetchall() if r[0]]
 
-        # Mapa plan -> cursos: una sola query adicional que relaciona ambos
+        # Cursos por anio y plan en una sola consulta; las variantes de un mismo curso (mayusculas, tildes,
+        # espacios) se unen por clave en una sola etiqueta canonica (filtros_curso).
         cur.execute(f"""
-            SELECT DISTINCT cod_tipo_ensenanza, curso
+            SELECT DISTINCT anio_escolar, cod_tipo_ensenanza, curso
             FROM matricula
             {filtro_est}
-            ORDER BY cod_tipo_ensenanza ASC, curso ASC
         """, params)
-        cursos_por_plan: dict = {}
-        for cod_plan, curso in cur.fetchall():
-            if cod_plan is None or not curso:
-                continue
-            key = str(cod_plan)
-            cursos_por_plan.setdefault(key, []).append(curso)
+        listas_cursos = cursos_por_anio_y_plan(cur.fetchall())
 
         # Niveles de enseñanza (para el Libro de Matrícula). Campo aditivo: los
         # consumidores antiguos lo ignoran.
@@ -1657,10 +1647,9 @@ def obtener_opciones_filtro_excel(id_establecimiento: int = None, alcance=None):
 
         return {
             "anios": anios,
-            "cursos": cursos,
             "planes": planes,
-            "cursos_por_plan": cursos_por_plan,
             "niveles": niveles,
+            **listas_cursos,
         }
     except Exception as e:
         raise HTTPException(status_code=500, detail="Error al obtener opciones de filtro: " + str(e))
@@ -1696,7 +1685,12 @@ def obtener_conteo_alumnos_por_curso_db(id_establecimiento: int, anio: int = Non
             ORDER BY curso ASC
         """, (id_establecimiento, anio))
         filas = cur.fetchall()
-        conteo = {r[0]: r[1] for r in filas if r[0]}
+        conteo = {}
+        # Se suman las variantes de un mismo curso (mayusculas/espacios) bajo su etiqueta canonica.
+        for texto_curso, cantidad in filas:
+            if texto_curso:
+                etiqueta = etiqueta_curso(texto_curso)
+                conteo[etiqueta] = conteo.get(etiqueta, 0) + cantidad
         if alcance is not None:
             permitidos = set(filtrar_cursos_permitidos(alcance, anio, list(conteo)))
             conteo = {k: v for k, v in conteo.items() if k in permitidos}
@@ -1727,10 +1721,10 @@ def obtener_estudiantes_curso_db(id_establecimiento: int, anio: int, curso: str,
             INNER JOIN estudiante e ON m.id_estudiante = e.id_estudiante
             WHERE m.id_establecimiento = %s 
               AND m.anio_escolar = %s 
-              AND TRIM(m.curso) = TRIM(%s)
+              AND """ + sql_clave("m.curso") + """ = %s
               AND m.estado = 'Activa'
             ORDER BY m.numero_correlativo ASC, e.apellido_paterno ASC
-        """, (id_establecimiento, anio, curso))
+        """, (id_establecimiento, anio, clave_curso(curso)))
         filas = cur.fetchall()
         return [
             {
@@ -1835,8 +1829,10 @@ def exportar_matriculas_excel_service(id_establecimiento: int = None, anio: str 
             query += " AND m.cod_tipo_ensenanza = %s"
             params.append(int(codigo_plan))
         if curso and curso.strip():
-            query += " AND m.curso = %s"
-            params.append(curso.strip())
+            sql_curso, params_curso = condicion_curso("m.curso", curso)
+            if sql_curso:
+                query += f" AND {sql_curso}"
+                params.extend(params_curso)
 
         query += " ORDER BY est.nombre ASC, m.anio_escolar DESC, m.curso ASC, e.apellido_paterno ASC"
 

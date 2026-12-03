@@ -45,7 +45,7 @@ class ModificacionIn(BaseModel):
     fecha: date
     cod_tipo_ensenanza: Optional[int] = None
     cod_grado: Optional[int] = None
-    letra: Optional[str] = Field(default=None, max_length=3)
+    letra: Optional[str] = Field(default=None, max_length=10)
     trabajado: bool
     motivo: Optional[str] = Field(default=None, max_length=500)
     rex_numero: str = Field(min_length=1, max_length=40)

@@ -5,7 +5,8 @@ Flujo: login (Google o contraseña) -> token con mfa=False -> /seguridad/estado 
   2) crear el PIN si no tiene, o verificarlo,
   -> token con mfa=True (el único que aceptan los demás endpoints).
 El PIN se guarda con hash bcrypt. Tras PIN_MAX_INTENTOS fallidos queda bloqueado
-PIN_BLOQUEO_MINUTOS; TI (admin_slep) puede reiniciarlo y el usuario crea uno nuevo.
+PIN_BLOQUEO_MINUTOS; el usuario puede recuperarlo con un codigo enviado a su correo institucional
+(services/pin_recuperacion.py) o pedir a TI (admin_slep) que lo reinicie. Cambiar el PIN exige el PIN actual.
 Sirve también como verificador de identidad de la firma docente (V2, regla EDE fn3C5).
 """
 import re
@@ -18,7 +19,10 @@ from contexto_auditoria import contexto
 from database import get_db_connection
 import bcrypt
 
+from config import SECRET_KEY
 from security import crear_token_acceso
+from services import email_service, pin_recuperacion
+from services.modulo_academico import existe_tabla
 
 AVISO_VERSION = "2026-11-v1"
 PIN_MAX_INTENTOS = 5
@@ -129,43 +133,120 @@ def crear_pin(usuario: dict, pin: str, confirmacion: str) -> dict:
         conn.close()
 
 
+def _comprobar_pin(cur, conn, correo: str, pin: str, ingreso: bool) -> None:
+    """Compara el PIN con el guardado contando intentos y bloqueo (comun al ingreso y al cambio de PIN).
+    Si es correcto reinicia los intentos (y registra el ultimo ingreso cuando `ingreso`); si no, lanza 401/423."""
+    cur.execute("SELECT pin_hash, intentos_fallidos, bloqueado_hasta FROM matriculas.usuario_seguridad "
+                "WHERE correo = %s FOR UPDATE", (correo,))
+    fila = cur.fetchone()
+    if not fila or not fila[0]:
+        raise HTTPException(status_code=404, detail="Aún no tiene PIN. Debe crearlo.")
+    pin_hash, intentos, bloqueado = fila
+    ahora = datetime.now(timezone.utc)
+    if bloqueado and bloqueado > ahora:
+        raise HTTPException(status_code=423, detail=f"PIN bloqueado por intentos fallidos hasta las "
+                                                    f"{bloqueado.astimezone().strftime('%H:%M')}. Si lo olvidó, use «¿Olvidó su PIN?» o pida a TI reiniciarlo.")
+    if _pin_ok(pin, pin_hash):
+        cur.execute("UPDATE matriculas.usuario_seguridad SET intentos_fallidos = 0, bloqueado_hasta = NULL"
+                    + (", ultimo_ingreso = now()" if ingreso else "") + " WHERE correo = %s", (correo,))
+        conn.commit()
+        return
+    intentos = (intentos or 0) + 1
+    hasta = ahora + timedelta(minutes=PIN_BLOQUEO_MINUTOS) if intentos >= PIN_MAX_INTENTOS else None
+    cur.execute("UPDATE matriculas.usuario_seguridad SET intentos_fallidos = %s, bloqueado_hasta = %s "
+                "WHERE correo = %s", (0 if hasta else intentos, hasta, correo))
+    conn.commit()
+    restantes = PIN_MAX_INTENTOS - intentos
+    raise HTTPException(status_code=401 if not hasta else 423,
+                        detail=("PIN incorrecto. " + (f"Le quedan {restantes} intentos." if not hasta
+                                else f"PIN bloqueado por {PIN_BLOQUEO_MINUTOS} minutos.")))
 def verificar_pin(usuario: dict, pin: str) -> dict:
     correo = _correo(usuario)
     conn = get_db_connection()
     cur = conn.cursor()
     try:
         _exigir_aviso(cur, correo)
-        cur.execute("SELECT pin_hash, intentos_fallidos, bloqueado_hasta FROM matriculas.usuario_seguridad "
-                    "WHERE correo = %s FOR UPDATE", (correo,))
-        fila = cur.fetchone()
-        if not fila or not fila[0]:
-            raise HTTPException(status_code=404, detail="Aún no tiene PIN. Debe crearlo.")
-        pin_hash, intentos, bloqueado = fila
-        ahora = datetime.now(timezone.utc)
-        if bloqueado and bloqueado > ahora:
-            raise HTTPException(status_code=423, detail=f"PIN bloqueado por intentos fallidos hasta las "
-                                                        f"{bloqueado.astimezone().strftime('%H:%M')}. Si lo olvidó, pida a TI reiniciarlo.")
-        if _pin_ok(pin, pin_hash):
-            cur.execute("UPDATE matriculas.usuario_seguridad SET intentos_fallidos = 0, bloqueado_hasta = NULL, "
-                        "ultimo_ingreso = now() WHERE correo = %s", (correo,))
-            conn.commit()
-            return {"access_token": _token_completo(usuario), "token_type": "bearer"}
-        intentos = (intentos or 0) + 1
-        hasta = ahora + timedelta(minutes=PIN_BLOQUEO_MINUTOS) if intentos >= PIN_MAX_INTENTOS else None
-        cur.execute("UPDATE matriculas.usuario_seguridad SET intentos_fallidos = %s, bloqueado_hasta = %s "
-                    "WHERE correo = %s", (0 if hasta else intentos, hasta, correo))
-        conn.commit()
-        restantes = PIN_MAX_INTENTOS - intentos
-        raise HTTPException(status_code=401 if not hasta else 423,
-                            detail=("PIN incorrecto. " + (f"Le quedan {restantes} intentos." if not hasta
-                                    else f"PIN bloqueado por {PIN_BLOQUEO_MINUTOS} minutos.")))
+        _comprobar_pin(cur, conn, correo, pin, ingreso=True)
+        return {"access_token": _token_completo(usuario), "token_type": "bearer"}
     except HTTPException:
         raise
     finally:
         cur.close()
         conn.close()
+def _validar_pin_nuevo(pin: str, confirmacion: str) -> None:
+    if pin != confirmacion:
+        raise HTTPException(status_code=422, detail="Los PIN no coinciden.")
+    motivo = validar_formato_pin(pin)
+    if motivo:
+        raise HTTPException(status_code=422, detail=motivo)
+def cambiar_pin(usuario: dict, pin_actual: str, pin_nuevo: str, confirmacion: str) -> dict:
+    """Cambio voluntario: exige el PIN actual (con el mismo conteo de intentos y bloqueo del ingreso)."""
+    _validar_pin_nuevo(pin_nuevo, confirmacion)
+    if pin_nuevo == pin_actual:
+        raise HTTPException(status_code=422, detail="El PIN nuevo debe ser distinto del actual.")
+    correo = _correo(usuario)
+    conn = get_db_connection()
+    cur = conn.cursor()
+    try:
+        _exigir_aviso(cur, correo)
+        _comprobar_pin(cur, conn, correo, pin_actual, ingreso=False)
+        cur.execute("UPDATE matriculas.usuario_seguridad SET pin_hash = %s, pin_creado_en = now(), intentos_fallidos = 0, "
+                    "bloqueado_hasta = NULL, actualizado_en = now() WHERE correo = %s", (_hash_pin(pin_nuevo), correo))
+        conn.commit()
+        return {"ok": True, "mensaje": "PIN actualizado."}
+    except HTTPException:
+        conn.rollback()
+        raise
+    finally:
+        cur.close()
+        conn.close()
+def _exigir_tabla_recuperacion(cur) -> None:
+    if not existe_tabla(cur, "usuario_pin_recuperacion"):
+        raise HTTPException(status_code=503, detail="Recuperación de PIN no disponible: falta aplicar la migración "
+                                                    "apply_pin_recuperacion_migration.py. Pida a TI reiniciar su PIN.")
+def solicitar_recuperacion(usuario: dict) -> dict:
+    """Envia un codigo de un solo uso al correo de la sesion (nunca a un correo indicado por el cliente)."""
+    correo = _correo(usuario)
+    conn = get_db_connection()
+    cur = conn.cursor()
+    try:
+        _exigir_aviso(cur, correo)
+        _exigir_tabla_recuperacion(cur)
+        return pin_recuperacion.solicitar_codigo(
+            pin_recuperacion.RepoBD(conn, cur), correo, SECRET_KEY, email_service.enviar_correo_codigo_pin,
+            ip=contexto.get().get("ip") or "")
+    except HTTPException:
+        conn.rollback()
+        raise
+    finally:
+        cur.close()
+        conn.close()
+def confirmar_recuperacion(usuario: dict, codigo: str, pin: str, confirmacion: str) -> dict:
+    """Valida el codigo y fija el PIN nuevo (levanta el bloqueo). Devuelve el token completo, igual que verificar_pin."""
+    _validar_pin_nuevo(pin, confirmacion)
+    if not re.fullmatch(r"\d{6}", (codigo or "").strip()):
+        raise HTTPException(status_code=422, detail="El código tiene 6 dígitos.")
+    correo = _correo(usuario)
+    conn = get_db_connection()
+    cur = conn.cursor()
+    try:
+        _exigir_aviso(cur, correo)
+        _exigir_tabla_recuperacion(cur)
 
-
+        def aplicar():
+            cur.execute("""INSERT INTO matriculas.usuario_seguridad (correo, pin_hash, pin_creado_en, intentos_fallidos)
+                           VALUES (%s, %s, now(), 0)
+                           ON CONFLICT (correo) DO UPDATE SET pin_hash = EXCLUDED.pin_hash, pin_creado_en = now(),
+                               intentos_fallidos = 0, bloqueado_hasta = NULL, actualizado_en = now()""",
+                        (correo, _hash_pin(pin)))
+        pin_recuperacion.confirmar_codigo(pin_recuperacion.RepoBD(conn, cur), correo, codigo.strip(), SECRET_KEY, aplicar)
+        return {"access_token": _token_completo(usuario), "token_type": "bearer"}
+    except HTTPException:
+        conn.rollback()
+        raise
+    finally:
+        cur.close()
+        conn.close()
 def reiniciar_pin(usuario_admin: dict, correo_objetivo: str) -> dict:
     if not roles.es_slep(usuario_admin.get("rol")) or not roles.puede_escribir(usuario_admin.get("rol")):
         raise HTTPException(status_code=403, detail="Solo TI (administrador SLEP) puede reiniciar un PIN.")
