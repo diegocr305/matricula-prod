@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useOutletContext } from 'react-router-dom';
 import { API_BASE_URL } from '../../../config/api';
-import { puedeVerPestana, puedeVerPanelDeControl, puedeEscribir } from '../../../config/roles';
+import { puedeVerPestana, puedeVerPanelDeControl, puedeEscribir, esSlep, puedeRegistrarOferta } from '../../../config/roles';
 
 export interface Indicador {
   clave: string;
@@ -38,6 +38,8 @@ export const useInicio = () => {
   const puedeVerAuditoria = puedeVerPestana(usuario?.rol, 'auditoria');
   const puedeVerUsuarios = puedeVerPestana(usuario?.rol, 'usuarios');
   const puedeVerSeguimiento = puedeVerPestana(usuario?.rol, 'seguimiento');
+  const puedeVerOfertaColegio = puedeVerPestana(usuario?.rol, 'oferta') && (!esSlep(usuario?.rol) || puedeRegistrarOferta(usuario?.rol));
+  const puedeVerOfertaCentral = puedeVerPestana(usuario?.rol, 'oferta') && esSlep(usuario?.rol);
   const puedeMatricular = puedeEscribir(usuario?.rol);
 
   // Indicadores: /matriculas con page_size=1 devuelve `total` y lo puede consultar cualquier rol.
@@ -101,5 +103,7 @@ export const useInicio = () => {
     puedeVerAuditoria,
     puedeVerUsuarios,
     puedeVerSeguimiento,
+    puedeVerOfertaColegio,
+    puedeVerOfertaCentral,
   };
 };

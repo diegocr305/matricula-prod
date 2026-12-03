@@ -359,6 +359,28 @@ export const useNuevaMatricula = () => {
     obtenerCapacidadDinamica();
   }, [formulario.id_establecimiento, formulario.anio_escolar, formulario.cursoSeleccionado, establecimientosDb]);
 
+  // Aviso NO bloqueante de oferta educativa (reconocimiento oficial y capacidad) del curso destino.
+  const [alertasOferta, setAlertasOferta] = useState<{ codigo: string; nivel: 'amarillo' | 'rojo'; texto: string }[]>([]);
+  useEffect(() => {
+    if (!formulario.id_establecimiento || !formulario.cursoSeleccionado) {
+      setAlertasOferta([]);
+      return;
+    }
+    let vigente = true;
+    const params = new URLSearchParams({
+      anio: String(formulario.anio_escolar),
+      curso: formulario.cursoSeleccionado,
+      establecimiento_id: String(formulario.id_establecimiento),
+    });
+    fetch(`${API_BASE_URL}/oferta/curso-destino?${params.toString()}`, {
+      headers: { 'Authorization': `Bearer ${localStorage.getItem('token')}` },
+    })
+      .then(res => (res.ok ? res.json() : { avisos: [] }))
+      .then(data => { if (vigente) setAlertasOferta(Array.isArray(data?.avisos) ? data.avisos : []); })
+      .catch(() => { if (vigente) setAlertasOferta([]); });
+    return () => { vigente = false; };
+  }, [formulario.id_establecimiento, formulario.anio_escolar, formulario.cursoSeleccionado]);
+
   const [cuposOcupados, setCuposOcupados] = useState<number>(0);
 
   useEffect(() => {
@@ -1306,7 +1328,7 @@ export const useNuevaMatricula = () => {
   return {
     navigate, cargando, error, rutBusqueda, setRutBusqueda, estudiante, setEstudiante,
     sugerencias, mostrarSugerencias, setMostrarSugerencias, huboPrecarga, setHuboPrecarga,
-    alertasTransicion, setAlertasTransicion, datosFaltantes, setDatosFaltantes,
+    alertasTransicion, setAlertasTransicion, alertasOferta, datosFaltantes, setDatosFaltantes,
     modalFaltantes, setModalFaltantes, esPerfilColegio, matriculaExitosa, setMatriculaExitosa,
     formFaltantes, setFormFaltantes, handleFaltantesChange, colegioProcedencia, esTraslado, guardandoFaltantes,
     establecimientosDb, formulario, checkCertNotas, setCheckCertNotas, checkCertRetiro, setCheckCertRetiro,

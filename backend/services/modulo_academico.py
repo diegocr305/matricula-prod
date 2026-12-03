@@ -26,6 +26,7 @@ MIGRACION_DE = {
     "sige_envio": "apply_sige_envio_migration.py",
     "calendario_suspension": "apply_suspension_clases_migration.py",
     "calendario_suspension_recuperacion": "apply_suspension_clases_migration.py",
+    "oferta_educativa": "apply_oferta_educativa_migration.py",
 }
 
 _TABLAS_EXISTENTES: set = set()

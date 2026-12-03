@@ -38,6 +38,7 @@ export default function NuevaMatricula() {
     codigosDisponibles, cursosDisponibles, seleccionarCurso,
     colegioProcedencia, esTraslado, idEstablecimientoPrevio,
     alertasTransicion,
+    alertasOferta,
     checkCertNotas, setCheckCertNotas, checkCertRetiro, setCheckCertRetiro,
     handleSubmit, generarComprobantePDF,
     cuposOcupados, limiteCupos,
@@ -384,6 +385,17 @@ export default function NuevaMatricula() {
                   <div key={index} role={alerta.tipo === 'peligro' ? 'alert' : undefined} className={`flex items-start gap-2 border p-3 text-sm font-medium ${alerta.tipo === 'info' ? 'border-blue-200 bg-blue-50 text-blue-800' : alerta.tipo === 'alerta' ? 'border-orange-200 bg-orange-50 text-orange-800' : 'border-red-200 bg-red-50 text-red-800'}`}>
                     <span aria-hidden="true">{alerta.tipo === 'info' ? '✅' : alerta.tipo === 'alerta' ? '⚠️' : '🚨'}</span>
                     <p>{alerta.texto}</p>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {alertasOferta.length > 0 && (
+              <div className="flex flex-col gap-2" data-testid="alertas-oferta">
+                {alertasOferta.map((alerta) => (
+                  <div key={alerta.codigo} className={`flex items-start gap-2 border p-3 text-sm font-medium ${alerta.nivel === 'rojo' ? 'border-red-200 bg-red-50 text-red-800' : 'border-yellow-300 bg-yellow-50 text-yellow-900'}`}>
+                    <span aria-hidden="true">{alerta.nivel === 'rojo' ? '🚨' : '⚠️'}</span>
+                    <p>{alerta.texto} Este aviso no impide matricular.</p>
                   </div>
                 ))}
               </div>

@@ -1,6 +1,6 @@
-import { Home, FolderOpen, Users, PieChart, CalendarCheck, Activity, UploadCloud, UserCog, BookOpen, CalendarDays, ClipboardCheck, Table2, CalendarX } from 'lucide-react';
+import { Home, FolderOpen, Users, PieChart, CalendarCheck, Activity, UploadCloud, UserCog, BookOpen, CalendarDays, ClipboardCheck, Table2, CalendarX, School, Gauge } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
-import { puedeVerPestana, puedeVerPanelDeControl } from './roles';
+import { puedeVerPestana, puedeVerPanelDeControl, esSlep, puedeRegistrarOferta } from './roles';
 import type { Pestana } from './roles';
 
 export interface ItemNavegacion {
@@ -11,6 +11,8 @@ export interface ItemNavegacion {
   pestana?: Pestana;
   /** Ítem habilitado por el permiso del servidor (Carga SIGE), no por rol. */
   requierePermisoSige?: boolean;
+  /** Oferta educativa: 'colegio' = grilla del colegio (perfiles de colegio y TI); 'central' = monitoreo (nivel central). */
+  vistaOferta?: 'colegio' | 'central';
 }
 
 export interface GrupoNavegacion {
@@ -35,6 +37,8 @@ export const GRUPOS_NAVEGACION: GrupoNavegacion[] = [
       { ruta: '/inicio', texto: 'Panel de Control', icono: PieChart, pestana: 'panel' },
       { ruta: '/asistencia', texto: 'Asistencia', icono: CalendarCheck, pestana: 'asistencia' },
       { ruta: '/seguimiento-suspensiones', texto: 'Seguimiento de suspensiones', icono: CalendarX, pestana: 'seguimiento' },
+      { ruta: '/oferta', texto: 'Oferta educativa', icono: School, pestana: 'oferta', vistaOferta: 'colegio' },
+      { ruta: '/oferta/monitoreo', texto: 'Monitoreo de oferta educativa', icono: Gauge, pestana: 'oferta', vistaOferta: 'central' },
     ],
   },
   {
@@ -63,6 +67,8 @@ export function gruposVisibles(rol: string | null | undefined, puedeVerCargaSige
       items: g.items.filter(i => {
         if (i.requierePermisoSige) return puedeVerCargaSige;
         if (i.ruta === '/inicio') return puedeVerPanelDeControl(rol);
+        if (i.vistaOferta === 'colegio') return puedeVerPestana(rol, 'oferta') && (!esSlep(rol) || puedeRegistrarOferta(rol));
+        if (i.vistaOferta === 'central') return puedeVerPestana(rol, 'oferta') && esSlep(rol);
         if (i.pestana) return puedeVerPestana(rol, i.pestana);
         return true;
       }),

@@ -1,0 +1,181 @@
+"""Reglas PURAS (sin BD) de la oferta educativa: vacantes, semaforo, validacion y avisos del wizard.
+
+Decision (plan, punto 2): MATRICULADO = matricula del ano y colegio con estado IN ESTADOS_MATRICULADO y
+fecha_retiro IS NULL, que NO sea una pre-matricula. Las pre-matriculas (estado 'Pendiente Firma' o
+estado_renovacion 'Por renovar' / 'Pendiente firma') se informan aparte como EN PROCESO: no descuentan
+vacantes ni cuentan para 'sobre capacidad' en el semaforo; solo el aviso del wizard las suma.
+Vacantes = cupos_ofrecidos - matriculados (puede ser negativa).
+Espejo de umbrales: no hay espejo en el frontend; el servidor entrega el semaforo y los avisos ya calculados.
+"""
+from typing import Optional
+
+ESTADOS_MATRICULADO = ("Activa", "Pendiente Retiro")
+ESTADOS_EN_PROCESO = ("Pendiente Firma",)
+RENOVACION_EN_PROCESO = ("por renovar", "pendiente firma")  # en minusculas: se compara con lower()
+
+# Fragmentos SQL (alias m = matriculas.matricula). Una sola definicion para listado, monitoreo y wizard.
+_LISTA_EN_PROCESO = ", ".join(f"'{e}'" for e in RENOVACION_EN_PROCESO)
+SQL_ES_EN_PROCESO = (
+    "(m.fecha_retiro IS NULL AND m.estado IN ('Activa', 'Pendiente Retiro', 'Pendiente Firma') "
+    f"AND (m.estado = 'Pendiente Firma' OR lower(COALESCE(m.estado_renovacion, '')) IN ({_LISTA_EN_PROCESO})))"
+)
+SQL_ES_MATRICULADO = (
+    "(m.fecha_retiro IS NULL AND m.estado IN ('Activa', 'Pendiente Retiro') "
+    f"AND lower(COALESCE(m.estado_renovacion, '')) NOT IN ({_LISTA_EN_PROCESO}))"
+)
+
+SEMAFOROS = ("sin_datos", "sin_reconocimiento", "sobre_capacidad", "en_capacidad", "ok")
+COLOR_SEMAFORO = {
+    "sin_datos": "gris", "sin_reconocimiento": "rojo", "sobre_capacidad": "rojo",
+    "en_capacidad": "amarillo", "ok": "verde",
+}
+ETIQUETA_SEMAFORO = {
+    "sin_datos": "Sin datos", "sin_reconocimiento": "Sin reconocimiento oficial",
+    "sobre_capacidad": "Sobre capacidad", "en_capacidad": "En capacidad", "ok": "Con cupos",
+}
+
+
+def calcular_vacantes(cupos_ofrecidos: Optional[int], matriculados: int, capacidad: Optional[int] = None) -> dict:
+    """vacantes = cupos_ofrecidos - matriculados (None si no hay cupos registrados);
+    holgura_capacidad = capacidad - matriculados (None si no hay capacidad registrada)."""
+    return {
+        "vacantes": None if cupos_ofrecidos is None else int(cupos_ofrecidos) - int(matriculados),
+        "holgura_capacidad": None if capacidad is None else int(capacidad) - int(matriculados),
+    }
+
+
+def semaforo_oferta(fila: Optional[dict], matriculados: int = 0) -> str:
+    """Estado del curso. `fila` es la oferta registrada (None = sin fila).
+    Prioridad: sin_datos, sin_reconocimiento, sobre_capacidad, en_capacidad, ok."""
+    if not fila:
+        return "sin_datos"
+    reconocimiento = fila.get("reconocimiento_oficial")
+    capacidad = fila.get("capacidad_autorizada")
+    cupos = fila.get("cupos_ofrecidos")
+    if reconocimiento is None and capacidad is None and cupos is None:
+        return "sin_datos"
+    if reconocimiento is not True:
+        return "sin_reconocimiento"  # False, o NULL con otros datos registrados
+    if capacidad is not None and matriculados > capacidad:
+        return "sobre_capacidad"
+    if capacidad is not None and matriculados == capacidad:
+        return "en_capacidad"
+    return "ok"
+
+
+def validar_fila_oferta(fila: dict) -> dict:
+    """Normaliza y valida una fila de oferta. Lanza ValueError con el mensaje para el usuario."""
+    def entero(clave, nombre, obligatorio=False):
+        v = fila.get(clave)
+        if v is None or v == "":
+            if obligatorio:
+                raise ValueError(f"{nombre} es obligatorio.")
+            return None
+        try:
+            n = int(v)
+        except (TypeError, ValueError):
+            raise ValueError(f"{nombre} debe ser un numero entero.")
+        if n < 0:
+            raise ValueError(f"{nombre} no puede ser negativo.")
+        return n
+
+    etiqueta = str(fila.get("curso_etiqueta") or "").strip()
+    if not etiqueta:
+        raise ValueError("El nombre del curso es obligatorio.")
+    reconocimiento = fila.get("reconocimiento_oficial")
+    if reconocimiento is not None and not isinstance(reconocimiento, bool):
+        raise ValueError("El reconocimiento oficial debe ser Si, No o sin registrar.")
+    numero = str(fila.get("rex_reconocimiento_numero") or "").strip() or None
+    if reconocimiento is True and not numero:
+        raise ValueError(f"{etiqueta}: el reconocimiento oficial exige el numero de la resolucion.")
+    return {
+        "cod_tipo_ensenanza": entero("cod_tipo_ensenanza", "El tipo de ensenanza", True),
+        "cod_grado": entero("cod_grado", "El grado", True),
+        "letra": str(fila.get("letra") or "").strip().upper(),
+        "curso_etiqueta": etiqueta[:80],
+        "reconocimiento_oficial": reconocimiento,
+        "rex_reconocimiento_numero": numero,
+        "rex_reconocimiento_fecha": fila.get("rex_reconocimiento_fecha") or None,
+        "capacidad_autorizada": entero("capacidad_autorizada", "La capacidad autorizada"),
+        "cupos_ofrecidos": entero("cupos_ofrecidos", "Los cupos ofrecidos"),
+        "observaciones": (str(fila.get("observaciones") or "").strip() or None),
+    }
+
+
+def llave_curso(fila: dict) -> tuple:
+    return (fila["cod_tipo_ensenanza"], fila["cod_grado"], str(fila.get("letra") or ""))
+
+
+def combinar_cursos_y_oferta(cursos: list, ofertas: list) -> list:
+    """Une los cursos del colegio (con matriculados y en_proceso) con las filas de oferta registradas.
+    Un curso sin oferta sale sin datos; una oferta sin curso sale con 0 matriculados. Ordenado por grado y letra."""
+    por_llave = {}
+    for c in cursos:
+        por_llave[llave_curso(c)] = {
+            "cod_tipo_ensenanza": c["cod_tipo_ensenanza"], "cod_grado": c["cod_grado"], "letra": c.get("letra") or "",
+            "curso_etiqueta": c["curso_etiqueta"], "matriculados": int(c.get("matriculados") or 0),
+            "en_proceso": int(c.get("en_proceso") or 0), "oferta": None,
+        }
+    for o in ofertas:
+        k = llave_curso(o)
+        item = por_llave.setdefault(k, {
+            "cod_tipo_ensenanza": o["cod_tipo_ensenanza"], "cod_grado": o["cod_grado"], "letra": o.get("letra") or "",
+            "curso_etiqueta": o["curso_etiqueta"], "matriculados": 0, "en_proceso": 0, "oferta": None,
+        })
+        item["oferta"] = o
+    filas = []
+    for item in por_llave.values():
+        o = item.pop("oferta") or {}
+        fila = {
+            **item,
+            "reconocimiento_oficial": o.get("reconocimiento_oficial"),
+            "rex_reconocimiento_numero": o.get("rex_reconocimiento_numero"),
+            "rex_reconocimiento_fecha": o.get("rex_reconocimiento_fecha"),
+            "capacidad_autorizada": o.get("capacidad_autorizada"),
+            "cupos_ofrecidos": o.get("cupos_ofrecidos"),
+            "observaciones": o.get("observaciones"),
+        }
+        fila.update(calcular_vacantes(fila["cupos_ofrecidos"], fila["matriculados"], fila["capacidad_autorizada"]))
+        fila["semaforo"] = semaforo_oferta(o or None, fila["matriculados"])
+        fila["color"] = COLOR_SEMAFORO[fila["semaforo"]]
+        filas.append(fila)
+    return sorted(filas, key=lambda f: (f["cod_tipo_ensenanza"], f["cod_grado"], f["letra"]))
+
+
+def avisos_wizard(oferta: Optional[dict], matriculados: int, en_proceso: int) -> list:
+    """Avisos NO bloqueantes del paso 3 del wizard. Sin datos registrados no hay aviso.
+    Cada aviso: {codigo, nivel ('amarillo'|'rojo'), texto}. La capacidad considera matriculados + en proceso."""
+    if semaforo_oferta(oferta) == "sin_datos":
+        return []
+    avisos = []
+    if (oferta or {}).get("reconocimiento_oficial") is not True:
+        avisos.append({"codigo": "sin_reconocimiento", "nivel": "rojo",
+                       "texto": "El curso no tiene reconocimiento oficial registrado."})
+    capacidad = (oferta or {}).get("capacidad_autorizada")
+    if capacidad is not None:
+        total = int(matriculados) + int(en_proceso)
+        if total > capacidad:
+            avisos.append({"codigo": "sobre_capacidad", "nivel": "rojo",
+                           "texto": f"El curso supera su capacidad autorizada ({total} matriculados de {capacidad})."})
+        elif total == capacidad:
+            avisos.append({"codigo": "en_capacidad", "nivel": "amarillo",
+                           "texto": f"El curso esta en su capacidad autorizada ({total} matriculados de {capacidad})."})
+    return avisos
+
+
+def resumen_por_colegio(filas: list) -> list:
+    """Agrupa filas de monitoreo (con id_establecimiento, rbd, nombre) por colegio y cuenta cada semaforo."""
+    colegios = {}
+    for f in filas:
+        c = colegios.setdefault(f["id_establecimiento"], {
+            "id_establecimiento": f["id_establecimiento"], "rbd": f.get("rbd"), "nombre": f.get("nombre"),
+            "cursos": 0, "matriculados": 0, "en_proceso": 0, "vacantes": 0,
+            "conteos": {s: 0 for s in SEMAFOROS},
+        })
+        c["cursos"] += 1
+        c["matriculados"] += f["matriculados"]
+        c["en_proceso"] += f["en_proceso"]
+        if f["vacantes"] is not None:
+            c["vacantes"] += f["vacantes"]
+        c["conteos"][f["semaforo"]] += 1
+    return sorted(colegios.values(), key=lambda c: (c["nombre"] or "", c["id_establecimiento"]))

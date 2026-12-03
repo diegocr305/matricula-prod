@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { FolderOpen, Users, Activity, PieChart, CalendarCheck, UserPlus, ClipboardCheck, UserCog, BookOpen, CalendarX } from 'lucide-react';
+import { FolderOpen, Users, Activity, PieChart, CalendarCheck, UserPlus, ClipboardCheck, UserCog, BookOpen, CalendarX, School, Gauge } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { useInicio } from './hooks/useInicio';
 import { etiquetaColegio } from '../../utils/colegio';
@@ -15,6 +15,7 @@ export default function Inicio() {
   const {
     usuario, colegioSeleccionado, colegioActual, anio, indicadores,
     puedeMatricular, puedeVerPanel, puedeVerAsistencia, puedeVerAuditoria, puedeVerUsuarios, puedeVerSeguimiento,
+    puedeVerOfertaColegio, puedeVerOfertaCentral,
   } = useInicio();
 
   // Accesos rápidos: mismas reglas de visibilidad que las tarjetas anteriores
@@ -27,6 +28,8 @@ export default function Inicio() {
     ...(puedeVerPanel ? [{ ruta: '/inicio', texto: 'Panel de Control', icono: PieChart }] : []),
     ...(puedeVerAsistencia ? [{ ruta: '/asistencia', texto: 'Asistencia', icono: CalendarCheck }] : []),
     ...(puedeVerSeguimiento ? [{ ruta: '/seguimiento-suspensiones', texto: 'Seguimiento de suspensiones', icono: CalendarX }] : []),
+    ...(puedeVerOfertaColegio ? [{ ruta: '/oferta', texto: 'Oferta educativa', icono: School }] : []),
+    ...(puedeVerOfertaCentral ? [{ ruta: '/oferta/monitoreo', texto: 'Monitoreo de oferta educativa', icono: Gauge }] : []),
     ...(puedeVerAuditoria ? [{ ruta: '/auditoria', texto: 'Trazabilidad y Auditoría', icono: Activity }] : []),
     ...(puedeVerUsuarios ? [{ ruta: '/usuarios', texto: 'Usuarios y perfiles', icono: UserCog }] : []),
     { ruta: '/presentacion', texto: 'Presentación del sistema', icono: BookOpen },

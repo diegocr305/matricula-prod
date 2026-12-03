@@ -17,6 +17,8 @@ import ConfiguracionCalendario from '../features/academico/ConfiguracionCalendar
 import AsistenciaDia from '../features/academico/AsistenciaDia';
 import GrillaAsistencia from '../features/academico/GrillaAsistencia';
 import SeguimientoSuspensiones from '../features/seguimiento/SeguimientoSuspensiones';
+import OfertaColegio from '../features/oferta/OfertaColegio';
+import MonitoreoOferta from '../features/oferta/MonitoreoOferta';
 import Presentacion from '../features/presentacion/Presentacion';
 import VerificacionSeguridad from '../features/auth/VerificacionSeguridad';
 import Layout from '../components/Layout';
@@ -113,6 +115,8 @@ export default function App() {
           <Route path="estudiantes" element={<Estudiantes />} />
           <Route path="asistencia" element={<RutaPorRol pestana="asistencia"><PanelAsistencia /></RutaPorRol>} />
           <Route path="seguimiento-suspensiones" element={<RutaPorRol pestana="seguimiento"><SeguimientoSuspensiones /></RutaPorRol>} />
+          <Route path="oferta" element={<RutaPorRol pestana="oferta"><OfertaColegio /></RutaPorRol>} />
+          <Route path="oferta/monitoreo" element={<RutaPorRol pestana="oferta"><MonitoreoOferta /></RutaPorRol>} />
           <Route path="usuarios" element={<RutaPorRol pestana="usuarios"><Usuarios /></RutaPorRol>} />
           <Route path="academico/asistencia" element={<RutaPorRol pestana="academico"><AsistenciaDia /></RutaPorRol>} />
           <Route path="academico/grilla" element={<RutaPorRol pestana="academico"><GrillaAsistencia /></RutaPorRol>} />
