@@ -120,6 +120,7 @@ igual que la tarjeta de Auditoría (patrón `puedeVerAuditoria`).
 - `.kiro/steering/10-analitica-asistencia.md`: dominio asistencia (fuente, reglas, tabla, panel).
 - `.kiro/steering/11-plan-produccion.md`: plan de limpieza/reconciliación.
 - `.kiro/steering/12-estado-actual.md`: ESTE documento (punto de control).
+- `.kiro/steering/21-nucleo-academico.md`: libro de clases (calendario, cursos, asistencia diaria, calificaciones) y orden de despliegue.
 - `backend/produccion/`: herramientas + PLAN_PRODUCCION.md + pasos piloto.
 - `csv pruebas/asistencia/`: análisis exploratorio y cruce (scripts; datos NO versionados).
 

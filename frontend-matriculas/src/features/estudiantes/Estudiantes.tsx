@@ -20,6 +20,7 @@ import { useEstudiantes } from './hooks/useEstudiantes';
 import { formatearRUT } from './hooks/useCrearEstudiante';
 import { API_BASE_URL } from '../../config/api';
 import ModalDetalleMotivo from '../matriculas/components/ModalDetalleMotivo';
+import CalificacionesAlumno from './components/CalificacionesAlumno';
 import SelectParentesco from '../../components/SelectParentesco';
 import { PARENTESCO_REQUIERE_DOCUMENTO } from '../../config/parentescos';
 
@@ -912,6 +913,8 @@ export default function Estudiantes() {
                 );
               })()}
 
+              {/* Calificaciones históricas (SIGE): tolera módulo/migración no disponible */}
+              <CalificacionesAlumno rut={datosEstudiante.personal?.run} />
             </div>
 
             {/* Columna Derecha: Directorio de Apoderados y Ficha de Salud */}

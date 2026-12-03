@@ -5,9 +5,10 @@ import pytest
 
 import apply_calendario_escolar_migration as mig_cal
 import apply_estructura_academica_migration as mig_est
+import apply_calificaciones_migration as mig_cal_fin
 from services.modulo_academico import MIGRACION_DE
 
-MIGRACIONES = [mig_cal, mig_est]
+MIGRACIONES = [mig_cal, mig_est, mig_cal_fin]
 
 
 def _sql(mig):

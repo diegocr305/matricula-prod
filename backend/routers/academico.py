@@ -11,7 +11,7 @@ from pydantic import BaseModel, Field
 
 import roles
 from security import requiere_pestana, validar_acceso_colegio
-from services import asistencia_diaria_service, calendario_service, estructura_service
+from services import asistencia_diaria_service, calendario_service, calificaciones_service, estructura_service
 from services.auditoria_exportacion_service import registrar_exportacion
 
 router = APIRouter(prefix="/academico", tags=["Libro de clases"])
@@ -190,3 +190,11 @@ def exportar_asistencia_grilla(
     nombre = f"Asistencia_{curso['curso_clave'].replace(' ', '_')}_{anio}_{mes:02d}.{formato}"
     return StreamingResponse(buffer, media_type=media_type,
                              headers={"Content-Disposition": f'attachment; filename="{nombre}"'})
+
+# ------------------------------------------------------------------ calificaciones históricas (FEAT-003)
+@router.get("/estudiantes/{rut}/calificaciones")
+def calificaciones_estudiante(
+    rut: str, anio: Optional[int] = None, usuario: dict = Depends(requiere_pestana(roles.TAB_ESTUDIANTES)),
+):
+    """Notas finales por año del alumno. Un acceso acotado por curso solo ve alumnos de sus cursos; un colegio, los suyos."""
+    return calificaciones_service.obtener_calificaciones(rut, usuario, anio)
