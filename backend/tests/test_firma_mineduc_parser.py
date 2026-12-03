@@ -104,3 +104,8 @@ def test_url_y_timeout_configurables(monkeypatch):
     monkeypatch.setattr(m.requests, "get", lambda url, params=None, timeout=None: visto.update(u=url, t=timeout) or _Resp(500, ""))
     assert m.verificar(RUT, "482913", AHORA).resultado == "error_red"
     assert visto == {"u": "https://prueba.invalid/otp", "t": 3.0}
+
+def test_408_y_429_son_error_de_red_y_otros_4xx_siguen_desconocidos():
+    assert m.parsear_respuesta(408, "", RUT) == "error_red"
+    assert m.parsear_respuesta(429, "Too Many Requests", RUT) == "error_red"
+    assert m.parsear_respuesta(403, "WAF", RUT) == "desconocido"

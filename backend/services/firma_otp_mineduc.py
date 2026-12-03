@@ -59,7 +59,8 @@ def _campo(d: dict, nombre: str):
 
 def parsear_respuesta(http_status: Optional[int], texto, rut_esperado: str) -> str:
     """'valido' | 'invalido' | 'desconocido' | 'error_red'. Función pura."""
-    if http_status is not None and http_status >= 500:
+    # 408 (timeout) y 429 (limite de tasa) son fallas del servicio, no un rechazo del codigo.
+    if http_status is not None and (http_status >= 500 or http_status in (408, 429)):
         return "error_red"
     if http_status is None or http_status >= 400:
         return "desconocido"

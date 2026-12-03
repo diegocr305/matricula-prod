@@ -108,10 +108,12 @@ export default function AsistenciaDia() {
 
       {dia && dia.lectivo && dia.tomada && (
         dia.firma ? (
-          <div className="rounded-lg border border-green-200 bg-green-50 text-green-800 text-sm px-4 py-3 flex items-start gap-2">
-            <ShieldCheck className="w-5 h-5 shrink-0" />
+          <div className={`rounded-lg border text-sm px-4 py-3 flex items-start gap-2 ${dia.firma.provisoria ? 'border-amber-300 bg-amber-50 text-amber-900' : 'border-green-200 bg-green-50 text-green-800'}`}>
+            {dia.firma.provisoria ? <ShieldAlert className="w-5 h-5 shrink-0" /> : <ShieldCheck className="w-5 h-5 shrink-0" />}
             <div>
-              Firmado por <strong>{dia.firma.firmante ?? 'docente'}</strong> ({dia.firma.via === 'mineduc' ? 'verificador Mineduc' : 'código RGM'}), {new Date(dia.firma.firmado_en).toLocaleString('es-CL', { dateStyle: 'short', timeStyle: 'short' })}.
+              {dia.firma.provisoria && <strong className="block">Firma provisoria: pendiente de ratificar</strong>}
+              Firmado por <strong>{dia.firma.firmante ?? 'docente'}</strong> ({dia.firma.via === 'mineduc' ? 'verificador Mineduc' : 'código RGM de respaldo'}), {new Date(dia.firma.firmado_en).toLocaleString('es-CL', { dateStyle: 'short', timeStyle: 'short' })}.
+              {dia.firma.provisoria && <span className="block text-xs mt-1">Cuando Mineduc vuelva, quien firmó debe ratificarla con un código de Mineduc en <Link to="/academico/mi-firma" className="underline font-medium">Mi firma</Link>.</span>}
               {editable && <span className="block text-xs mt-1">Modificar esta asistencia exige firmar de nuevo; la firma anterior queda en el historial.</span>}
             </div>
           </div>

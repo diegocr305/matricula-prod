@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { QRCodeSVG } from 'qrcode.react';
-import { ShieldCheck, KeyRound, Smartphone } from 'lucide-react';
+import { ShieldCheck, ShieldAlert, KeyRound, Smartphone } from 'lucide-react';
 import { puedeTomarAsistencia, puedeGestionarUsuariosSlep, rolActual } from '../../config/roles';
 import { formatearFecha } from '../usuarios/api';
 import { useFirmaDocente, validarRunCliente } from './hooks/useFirmaDocente';
@@ -21,6 +21,8 @@ export default function MiFirma() {
   const [run, setRun] = useState('');
   const [inicio, setInicio] = useState<InicioTotp | null>(null);
   const [codigo, setCodigo] = useState('');
+  const [idRatif, setIdRatif] = useState<number | null>(null);
+  const [codigoRatif, setCodigoRatif] = useState('');
   const [idCorregir, setIdCorregir] = useState('');
   const [runCorregir, setRunCorregir] = useState('');
 
@@ -39,6 +41,12 @@ export default function MiFirma() {
     const c = codigo;
     setCodigo('');
     if (await f.confirmarTotp(c)) setInicio(null);
+  };
+  const ratificar = async (id: number) => {
+    const c = codigoRatif;
+    setCodigoRatif('');
+    setIdRatif(null);
+    await f.ratificar(id, c);
   };
   const revocar = async () => {
     if (!window.confirm('¿Desactivar el código de respaldo? Tendrá que volver a enrolarlo para usarlo.')) return;
@@ -103,7 +111,9 @@ export default function MiFirma() {
               <section className="bg-white rounded-xl border border-gray-200 p-5 space-y-3">
                 <h2 className="font-semibold text-gray-800 flex items-center gap-2"><Smartphone className="w-5 h-5" /> 2. Código de respaldo (opcional)</h2>
                 <p className="text-sm text-gray-600">
-                  Solo se usa si el verificador de Mineduc no responde. Escanee el QR con Google Authenticator. En un computador institucional no compartido
+                  El código de Mineduc es la vía obligatoria para firmar. Quien no tenga celular puede importar el QR de Mineduc en un autenticador de escritorio o extensión.
+                  El respaldo solo se usa si el verificador de Mineduc no responde, y esa firma queda <strong>provisoria</strong> hasta que la ratifique con un código de Mineduc.
+                  Para activarlo debe haber firmado antes al menos una vez con Mineduc. Escanee el QR con Google Authenticator. En un computador institucional no compartido
                   puede usar la extensión Authenticator-Extension; no la instale en equipos de uso común.
                 </p>
                 {!e.respaldo_configurado && (
@@ -116,11 +126,14 @@ export default function MiFirma() {
                   </div>
                 )}
                 {!e.totp_enrolado && !inicio && (
-                  <button type="button" className={boton} disabled={!e.tiene_run || !e.respaldo_configurado || f.trabajando} onClick={iniciar}>
+                  <button type="button" className={boton} disabled={!e.tiene_run || !e.mineduc_verificado || !e.respaldo_configurado || f.trabajando} onClick={iniciar}>
                     {e.totp_pendiente ? 'Reiniciar enrolamiento' : 'Activar respaldo'}
                   </button>
                 )}
                 {!e.tiene_run && !e.totp_enrolado && <p className="text-xs text-gray-500">Registre primero su RUN.</p>}
+                {e.tiene_run && !e.mineduc_verificado && !e.totp_enrolado && (
+                  <p className="text-xs text-amber-700">Firme al menos una asistencia con el código de Mineduc para poder activar el respaldo.</p>
+                )}
                 {inicio && (
                   <div className="space-y-3">
                     <div className="flex flex-wrap items-center gap-5">
@@ -142,6 +155,27 @@ export default function MiFirma() {
                 )}
               </section>
             </>
+          )}
+          {e && e.migracion_aplicada && f.provisorias.length > 0 && (
+            <section className="bg-white rounded-xl border border-amber-300 p-5 space-y-3">
+              <h2 className="font-semibold text-gray-800 flex items-center gap-2"><ShieldAlert className="w-5 h-5 text-amber-600" /> Firmas provisorias pendientes de ratificar</h2>
+              <p className="text-sm text-gray-600">Fueron firmadas con el código de respaldo. Quien firmó debe ratificarlas con un código de Mineduc.</p>
+              <ul className="divide-y divide-gray-100">
+                {f.provisorias.map((p) => (
+                  <li key={p.id} className="py-2 flex flex-wrap items-end justify-between gap-3 text-sm">
+                    <span>{p.curso} · {p.fecha} · {p.firmante ?? 'docente'}{p.es_propia ? ' (usted)' : ''}</span>
+                    {p.es_propia && (
+                      <span className="flex items-end gap-2">
+                        <input className={`${entrada} w-28`} inputMode="numeric" autoComplete="off" maxLength={6} placeholder="Código Mineduc"
+                          value={idRatif === p.id ? codigoRatif : ''}
+                          onChange={(ev) => { setIdRatif(p.id); setCodigoRatif(ev.target.value.replace(/\D/g, '').slice(0, 6)); }} />
+                        <button type="button" className={boton} disabled={idRatif !== p.id || codigoRatif.length !== 6 || f.trabajando} onClick={() => ratificar(p.id)}>Ratificar</button>
+                      </span>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </section>
           )}
           <p className="text-sm"><Link to="/academico/asistencia" className="text-blue-900 underline">Volver a Asistencia del día</Link></p>
         </>

@@ -11,6 +11,17 @@ export interface EstadoFirma {
   totp_enrolado: boolean;
   totp_pendiente: boolean;
   bloqueado_hasta: string | null;
+  /** Hubo al menos una verificación Mineduc válida de su RUN (condición para activar el respaldo). */
+  mineduc_verificado?: boolean;
+}
+
+export interface FirmaProvisoria {
+  id: number;
+  fecha: string;
+  firmado_en: string | null;
+  curso: string;
+  firmante: string | null;
+  es_propia: boolean;
 }
 
 export interface InicioTotp {
@@ -103,5 +114,23 @@ export const useFirmaDocente = () => {
   const corregirRun = (idUsuario: number, run: string) =>
     ejecutar(() => llamarApi(`/firma/run/${idUsuario}`, { metodo: 'PUT', cuerpo: { run } }), 'RUN actualizado.');
 
-  return { estado, cargando, trabajando, error, aviso, recargar: cargar, registrarRun, iniciarTotp, confirmarTotp, revocarTotp, corregirRun };
+  const [provisorias, setProvisorias] = useState<FirmaProvisoria[]>([]);
+  const cargarProvisorias = useCallback(async () => {
+    try {
+      setProvisorias(await llamarApi<FirmaProvisoria[]>('/firma/provisorias'));
+    } catch {
+      setProvisorias([]);
+    }
+  }, []);
+  useEffect(() => { cargarProvisorias(); }, [cargarProvisorias]);
+  /** Ratifica una firma provisoria con un código Mineduc. El código no se conserva. */
+  const ratificar = async (idFirma: number, codigo: string) => {
+    const r = await ejecutar(
+      () => llamarApi(`/firma/${idFirma}/ratificar`, { metodo: 'POST', cuerpo: { codigo } }),
+      'Firma ratificada.',
+    );
+    await cargarProvisorias();
+    return r;
+  };
+  return { estado, provisorias, ratificar, cargando, trabajando, error, aviso, recargar: cargar, registrarRun, iniciarTotp, confirmarTotp, revocarTotp, corregirRun };
 };

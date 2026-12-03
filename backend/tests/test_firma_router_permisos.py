@@ -22,6 +22,8 @@ def cliente(monkeypatch):
     monkeypatch.setattr(firma_service, "enrolar_totp_iniciar", lambda u: {"secreto": "X"})
     monkeypatch.setattr(firma_service, "enrolar_totp_confirmar", lambda u, c: {"ok": True})
     monkeypatch.setattr(firma_service, "revocar_totp", lambda u, i=None: {"ok": True})
+    monkeypatch.setattr(firma_service, "firmas_provisorias", lambda u: [])
+    monkeypatch.setattr(firma_service, "ratificar_firma", lambda u, i, c: {"ok": True, "estado": "ratificada"})
     c = TestClient(app)
 
     def como(rol):
@@ -200,3 +202,16 @@ def test_el_modelo_no_expone_el_codigo_en_repr():
     from routers.academico import AsistenciaDiaIn
     m = AsistenciaDiaIn(curso_id=1, fecha=HOY, alumnos=[], firma_via="mineduc", codigo_firma="482913")
     assert "482913" not in repr(m) and "482913" not in str(m)
+
+@pytest.mark.parametrize("rol", PUEDEN)
+def test_firmantes_listan_y_ratifican_provisorias(cliente, rol):
+    c = cliente.como(rol)
+    assert c.get("/firma/provisorias").status_code == 200
+    assert c.post("/firma/10/ratificar", json={"codigo": "123456"}).status_code == 200
+
+
+@pytest.mark.parametrize("rol", NO_PUEDEN)
+def test_los_demas_no_listan_ni_ratifican_provisorias(cliente, rol):
+    c = cliente.como(rol)
+    assert c.get("/firma/provisorias").status_code == 403
+    assert c.post("/firma/10/ratificar", json={"codigo": "123456"}).status_code == 403

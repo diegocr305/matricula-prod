@@ -59,3 +59,13 @@ def totp_revocar(usuario: dict = Depends(_firmante)):
 @router.delete("/totp/{id_usuario}")
 def totp_revocar_ti(id_usuario: int, usuario: dict = Depends(requiere_ti)):
     return svc.revocar_totp(usuario, id_usuario)
+
+
+@router.get("/provisorias")
+def provisorias(usuario: dict = Depends(_firmante)):
+    return svc.firmas_provisorias(usuario)
+
+
+@router.post("/{id_firma}/ratificar")
+def ratificar(id_firma: int, datos: CodigoIn, usuario: dict = Depends(_firmante)):
+    return svc.ratificar_firma(usuario, id_firma, datos.codigo)

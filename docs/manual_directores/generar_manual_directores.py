@@ -500,8 +500,15 @@ def contenido():
                  "En el sistema, entre a <b>Mi firma</b> (enlace al pie de «Asistencia del día») y registre su <b>RUN</b> con "
                  "dígito verificador. Se registra una sola vez y debe ser el mismo con que se inscribió en el Mineduc. "
                  "Si necesita corregirlo, lo hace el área de Tecnología.",
-                 "Opcional, pero recomendado: active el <b>código de respaldo</b> en «Mi firma». Escanee el QR con "
-                 "Google Authenticator y escriba el primer código de 6 dígitos para confirmar."]),
+                 "Firme su primera asistencia con el código de Mineduc. Esa verificación comprueba que el RUN es suyo y "
+                 "es requisito para el paso siguiente.",
+                 "Opcional: active el <b>código de respaldo</b> en «Mi firma» (solo disponible después de haber firmado "
+                 "una vez con Mineduc). Escanee el QR con Google Authenticator y escriba el primer código de 6 dígitos "
+                 "para confirmar."]),
+          nota("<b>El código de Mineduc es la vía obligatoria.</b> Quien no tiene celular puede importar el QR del Mineduc "
+               "en un autenticador de escritorio o extensión del navegador, así que todos pueden firmar con Mineduc. "
+               "Un RUN solo puede estar registrado por un usuario: si el sistema dice que ya está en uso, avise al área "
+               "de Tecnología."),
           nota("<b>Código de respaldo en un computador:</b> la extensión Authenticator-Extension del navegador puede "
                "generar los códigos, pero úsela <b>solo en un computador institucional que no sea compartido</b>. En un "
                "equipo de uso común cualquier persona podría ver sus códigos. Nunca comparta su código ni el QR."),
@@ -517,7 +524,7 @@ def contenido():
             "para firmarla debe guardarla de nuevo con «Firmar y guardar»."),
           P("En la grilla mensual", "h2"),
           P("En la cabecera de cada día tomado, un <b>escudo verde</b> indica que el día está firmado (al pasar el "
-            "cursor aparece quién firmó) y <b>s/f</b> indica que fue tomado sin firmar. Las celdas P, A, NL, NM y SA y la "
+            "cursor aparece quién firmó) y <b>s/f</b> indica que fue tomado sin firmar. <b>prov.</b> indica una firma provisoria, hecha con el código de respaldo y pendiente de ratificar. Las celdas P, A, NL, NM y SA y la "
             "exportación no cambian."),
           P("Situaciones frecuentes", "h2"),
           tabla([
@@ -526,8 +533,15 @@ def contenido():
                "Exige <b>firmar de nuevo</b>, siempre. La firma anterior se conserva en el historial como reemplazada."],
               ["El verificador de Mineduc no responde",
                "El sistema lo avisa y habilita <b>Código RGM (respaldo)</b>, si lo activó en «Mi firma». El respaldo solo "
-               "se acepta durante unos 10 minutos después de esa falla. Si no tiene el respaldo activo, espere y "
+               "se acepta durante unos 10 minutos después de esa falla (también si Mineduc responde con límite de "
+               "solicitudes o tiempo agotado). La firma queda <b>provisoria</b>. Si no tiene el respaldo activo, espere y "
                "reintente, o guarde sin firmar si su colegio lo permite."],
+              ["Firma provisoria (hecha con el respaldo)",
+               "Queda marcada <b>«Firma provisoria: pendiente de ratificar»</b> en Asistencia del día y como <b>prov.</b> en "
+               "la grilla. Cuando Mineduc vuelva, quien firmó entra a <b>Mi firma</b>, busca la firma en «Firmas "
+               "provisorias pendientes de ratificar» y escribe un código de Mineduc. Queda registrada la ratificación. "
+               "El Director/a ve en esa lista todas las provisorias de su colegio. Si la asistencia cambió después de "
+               "firmarla, no se ratifica: hay que guardarla y firmarla de nuevo con Mineduc."],
               ["«El código no es válido»",
                "Revise que el código no haya vencido (cambia cada 30 segundos) y reintente. Un código inválido de Mineduc "
                "<b>no</b> habilita el respaldo."],

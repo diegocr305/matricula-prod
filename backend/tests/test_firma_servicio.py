@@ -36,6 +36,9 @@ class Mundo:
         monkeypatch.setattr(svc, "_guardar_intentos", self._intentos)
         monkeypatch.setattr(svc, "_escribir", self._escribir)
         monkeypatch.setattr(svc, "_sumar_fallo", self._sumar)
+        self.verificado, self.en_uso = True, False
+        monkeypatch.setattr(svc, "_mineduc_verificado", lambda id_usuario, run: self.verificado)
+        monkeypatch.setattr(svc, "_run_en_uso", lambda run, excepto: self.en_uso)
         monkeypatch.setattr(svc, "_eventos_mineduc", lambda id_usuario, ahora: [(r, c) for v, r, c in self.logs if v == "mineduc"])
         monkeypatch.setattr(mineduc, "verificar", lambda run, otp, ahora: self.mineduc)
 
@@ -321,3 +324,89 @@ def test_registrar_run_sin_insercion_responde_409(monkeypatch):
     with pytest.raises(HTTPException) as e:
         svc.registrar_run(USUARIO, RUN)
     assert e.value.status_code == 409
+
+
+
+def test_registrar_run_de_otro_usuario_responde_409(monkeypatch):
+    m = Mundo(monkeypatch)
+    monkeypatch.setattr(svc, "_perfil", lambda id_usuario: None)
+    m.en_uso = True
+    with pytest.raises(HTTPException) as e:
+        svc.registrar_run(USUARIO, RUN)
+    assert e.value.status_code == 409 and not m.escrituras
+
+
+def test_cambiar_run_ti_duplicado_responde_409_y_revoca_respaldo(monkeypatch):
+    m = Mundo(monkeypatch)
+    ti = {"id_usuario": 1, "rol": "admin_slep"}
+    m.en_uso = True
+    with pytest.raises(HTTPException) as e:
+        svc.cambiar_run_ti(ti, 5, RUN)
+    assert e.value.status_code == 409 and not m.escrituras
+    m.en_uso = False
+    svc.cambiar_run_ti(ti, 5, RUN)
+    assert "totp_secreto_cifrado = NULL" in m.escrituras[-1][0]
+
+
+def test_no_se_activa_el_respaldo_sin_verificacion_mineduc_previa(monkeypatch):
+    m = Mundo(monkeypatch, tiene_totp=False)
+    m.verificado = False
+    with pytest.raises(HTTPException) as e:
+        svc.enrolar_totp_iniciar(USUARIO)
+    assert e.value.status_code == 409 and not m.escrituras
+    m.verificado = True
+    assert "secreto" in svc.enrolar_totp_iniciar(USUARIO)
+
+
+def test_respaldo_no_se_acepta_si_el_run_no_fue_verificado_con_mineduc(monkeypatch):
+    m = Mundo(monkeypatch)
+    m.logs.append(("mineduc", "error_red", AHORA))
+    m.verificado = False
+    with pytest.raises(HTTPException) as e:
+        svc.verificar_firma(USUARIO, "totp_rgm", _codigo_totp(), AHORA)
+    assert e.value.status_code == 409
+
+
+def test_estado_de_firma_provisoria_ratificada_y_mineduc():
+    assert svc._estado_de_firma("mineduc", None) == "firmada"
+    assert svc._estado_de_firma("totp_rgm", None) == "provisoria"
+    assert svc._estado_de_firma("totp_rgm", AHORA) == "ratificada"
+
+
+def _provisoria(monkeypatch, **cambios):
+    f = {"id_usuario": 5, "run": RUN, "huella": "h", "huella_actual": "h"}
+    f.update(cambios)
+    monkeypatch.setattr(svc, "_firma_para_ratificar", lambda id_firma: f)
+
+
+def test_ratificar_con_codigo_mineduc_marca_la_firma(monkeypatch):
+    m = Mundo(monkeypatch)
+    _provisoria(monkeypatch)
+    assert svc.ratificar_firma(USUARIO, 10, OTP, AHORA) == {"ok": True, "estado": "ratificada"}
+    assert "ratificada_en = now()" in m.escrituras[-1][0] and m.escrituras[-1][1] == (RUN, 10)
+    assert all(OTP not in str(e) for e in m.escrituras)
+
+
+def test_ratificar_rechaza_contenido_cambiado_otro_firmante_y_mineduc_invalido(monkeypatch):
+    m = Mundo(monkeypatch)
+    _provisoria(monkeypatch, huella_actual="otra")
+    with pytest.raises(HTTPException) as e:
+        svc.ratificar_firma(USUARIO, 10, OTP, AHORA)
+    assert e.value.status_code == 409 and not m.logs
+    _provisoria(monkeypatch, id_usuario=99)
+    with pytest.raises(HTTPException) as e:
+        svc.ratificar_firma(USUARIO, 10, OTP, AHORA)
+    assert e.value.status_code == 403
+    _provisoria(monkeypatch)
+    m.mineduc = mineduc.ResultadoMineduc("invalido", 200, "{}", 5)
+    with pytest.raises(HTTPException) as e:
+        svc.ratificar_firma(USUARIO, 10, OTP, AHORA)
+    assert e.value.status_code == 401 and not any("ratificada_en" in q for q, _ in m.escrituras)
+
+
+def test_ratificar_firma_inexistente_o_ya_ratificada_responde_404(monkeypatch):
+    Mundo(monkeypatch)
+    monkeypatch.setattr(svc, "_firma_para_ratificar", lambda id_firma: None)
+    with pytest.raises(HTTPException) as e:
+        svc.ratificar_firma(USUARIO, 10, OTP, AHORA)
+    assert e.value.status_code == 404

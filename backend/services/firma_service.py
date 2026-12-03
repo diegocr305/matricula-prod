@@ -24,6 +24,7 @@ logger = logging.getLogger(__name__)
 TABLAS = ("firma_docente_perfil", "firma_asistencia", "firma_verificacion_log")
 MIGRACION = "apply_firma_docente_migration.py"
 MINEDUC_NO_DISPONIBLE = "MINEDUC_NO_DISPONIBLE"
+MENSAJE_RUN_EN_USO = "Ese RUN ya está registrado por otro usuario. Si es suyo, contacte a TI."
 
 
 def _ahora() -> datetime:
@@ -87,6 +88,35 @@ def _sumar_fallo(id_usuario: int, ahora: datetime) -> None:
         "actualizado_en = now() WHERE id_usuario = %s",
         (reglas.FIRMA_MAX_INTENTOS, reglas.FIRMA_MAX_INTENTOS, bloqueo, id_usuario),
     )
+
+
+def _leer_uno(sql: str, params: tuple):
+    conn = get_db_connection()
+    cur = conn.cursor()
+    try:
+        exigir_tablas(cur, *TABLAS)
+        cur.execute(sql, params)
+        return cur.fetchone()
+    finally:
+        cur.close()
+        conn.close()
+
+
+def _run_en_uso(run: str, excepto_id_usuario: Optional[int]) -> bool:
+    """True si otro usuario ya registro ese RUN."""
+    return _leer_uno(
+        "SELECT 1 FROM matriculas.firma_docente_perfil WHERE run = %s AND id_usuario IS DISTINCT FROM %s",
+        (run, excepto_id_usuario),
+    ) is not None
+
+
+def _mineduc_verificado(id_usuario: int, run: str) -> bool:
+    """True si hubo al menos una verificacion Mineduc valida de ese RUN para ese usuario."""
+    return _leer_uno(
+        "SELECT 1 FROM matriculas.firma_verificacion_log "
+        "WHERE id_usuario = %s AND rut = %s AND via = 'mineduc' AND resultado = 'valido' LIMIT 1",
+        (id_usuario, run),
+    ) is not None
 
 
 def _log(id_usuario: Optional[int], rut: Optional[str], via: str, resultado: str,
@@ -154,6 +184,7 @@ def estado_firma(usuario: dict) -> dict:
     if not p:
         return base
     base.update({
+        "mineduc_verificado": _mineduc_verificado(_id_usuario(usuario), p["run"]),
         "tiene_run": True, "run": enmascarar_run(p["run"]),
         "totp_enrolado": bool(p["totp_secreto_cifrado"] and p["totp_confirmado_en"]),
         "totp_pendiente": bool(p["totp_secreto_cifrado"] and not p["totp_confirmado_en"]),
@@ -167,6 +198,8 @@ def registrar_run(usuario: dict, run: str) -> dict:
     normalizado = _run_valido(run)
     if _perfil(id_usuario):
         raise HTTPException(status_code=409, detail="Ya tiene un RUN registrado. Para cambiarlo, solicite a TI.")
+    if _run_en_uso(normalizado, id_usuario):
+        raise HTTPException(status_code=409, detail=MENSAJE_RUN_EN_USO)
     n = _escribir(
         "INSERT INTO matriculas.firma_docente_perfil (id_usuario, run) VALUES (%s, %s) ON CONFLICT (id_usuario) DO NOTHING",
         (id_usuario, normalizado),
@@ -184,10 +217,14 @@ def _exigir_ti(usuario: dict) -> None:
 def cambiar_run_ti(usuario_ti: dict, id_usuario: int, run: str) -> dict:
     _exigir_ti(usuario_ti)
     normalizado = _run_valido(run)
+    if _run_en_uso(normalizado, id_usuario):
+        raise HTTPException(status_code=409, detail=MENSAJE_RUN_EN_USO)
+    # Un RUN nuevo no esta verificado con Mineduc: el respaldo TOTP anterior se revoca y se debe activar de nuevo.
     n = _escribir(
         "INSERT INTO matriculas.firma_docente_perfil (id_usuario, run) "
         "SELECT u.id_usuario, %s FROM matriculas.usuario u WHERE u.id_usuario = %s "
         "ON CONFLICT (id_usuario) DO UPDATE SET run = EXCLUDED.run, intentos_fallidos = 0, bloqueado_hasta = NULL, "
+        "totp_secreto_cifrado = NULL, totp_confirmado_en = NULL, totp_ultimo_contador = NULL, "
         "run_registrado_en = now(), actualizado_en = now()",
         (normalizado, id_usuario),
     )
@@ -204,6 +241,11 @@ def enrolar_totp_iniciar(usuario: dict) -> dict:
         raise HTTPException(status_code=409, detail="Registre su RUN antes de activar el respaldo.")
     if p["totp_secreto_cifrado"] and p["totp_confirmado_en"]:
         raise HTTPException(status_code=409, detail="Ya tiene el respaldo activo. Revóquelo para crear uno nuevo.")
+    if not _mineduc_verificado(id_usuario, p["run"]):
+        raise HTTPException(
+            status_code=409,
+            detail="Para activar el respaldo primero firme al menos una vez con el código de Mineduc, "
+                   "para comprobar que el RUN es suyo.")
     secreto = totp.generar_secreto()
     cifrado = totp.cifrar(secreto)  # 503 si falta la clave: antes de escribir nada
     _escribir(
@@ -313,6 +355,8 @@ def verificar_firma(usuario: dict, via: str, codigo: str, ahora: Optional[dateti
     # via == 'totp_rgm': solo como respaldo ante caída de Mineduc
     if not _tiene_respaldo(p):
         raise HTTPException(status_code=409, detail="No tiene el respaldo activo.")
+    if not _mineduc_verificado(id_usuario, p["run"]):
+        raise HTTPException(status_code=409, detail="Su RUN aún no fue verificado con Mineduc: use el código de Mineduc.")
     if not reglas.respaldo_habilitado(_eventos_mineduc(id_usuario, ahora), ahora):
         raise HTTPException(status_code=409, detail="Use primero el verificador Mineduc.")
     resultado, contador = totp.estado(totp.descifrar(p["totp_secreto_cifrado"]), codigo, ahora.timestamp(),
@@ -362,8 +406,18 @@ def registrar_firma(cur, curso: dict, fecha, id_bloque: int, lista: list, usuari
     return {"id": nueva, "via": via, "huella": huella, "reemplazo": bool(previas)}
 
 
+def _estado_de_firma(via: str, ratificada_en) -> str:
+    """'firmada' (Mineduc), 'provisoria' (respaldo sin ratificar) o 'ratificada' (respaldo ya ratificado con Mineduc)."""
+    if via != "totp_rgm":
+        return "firmada"
+    return "ratificada" if ratificada_en else "provisoria"
+
+
 def _firma_a_dict(f) -> dict:
-    return {"firmante": f[0], "via": f[1], "firmado_en": f[2].isoformat() if f[2] else None, "huella_corta": (f[3] or "")[:8]}
+    estado = _estado_de_firma(f[1], f[5])
+    return {"id": f[4], "firmante": f[0], "via": f[1], "firmado_en": f[2].isoformat() if f[2] else None,
+            "huella_corta": (f[3] or "")[:8], "estado": estado, "provisoria": estado == "provisoria",
+            "ratificada_en": f[5].isoformat() if f[5] else None}
 
 
 def firma_vigente(cur, id_curso: int, fecha, id_bloque: int = 0) -> Optional[dict]:
@@ -371,7 +425,7 @@ def firma_vigente(cur, id_curso: int, fecha, id_bloque: int = 0) -> Optional[dic
     if not firma_disponible(cur):
         return None
     cur.execute(
-        "SELECT u.nombre, f.via, f.firmado_en, f.huella FROM matriculas.firma_asistencia f "
+        "SELECT u.nombre, f.via, f.firmado_en, f.huella, f.id, f.ratificada_en FROM matriculas.firma_asistencia f "
         "LEFT JOIN matriculas.usuario u ON u.id_usuario = f.id_usuario "
         "WHERE f.id_curso = %s AND f.fecha = %s AND f.id_bloque = %s AND f.estado = 'vigente'",
         (id_curso, fecha, id_bloque),
@@ -385,9 +439,91 @@ def firmas_del_rango(cur, id_curso: int, desde, hasta) -> dict:
     if not firma_disponible(cur):
         return {}
     cur.execute(
-        "SELECT f.fecha, u.nombre, f.via, f.firmado_en, f.huella FROM matriculas.firma_asistencia f "
+        "SELECT f.fecha, u.nombre, f.via, f.firmado_en, f.huella, f.id, f.ratificada_en FROM matriculas.firma_asistencia f "
         "LEFT JOIN matriculas.usuario u ON u.id_usuario = f.id_usuario "
         "WHERE f.id_curso = %s AND f.id_bloque = 0 AND f.estado = 'vigente' AND f.fecha BETWEEN %s AND %s",
         (id_curso, desde, hasta),
     )
     return {r[0].isoformat(): _firma_a_dict(r[1:]) for r in cur.fetchall()}
+
+
+# ---------------------------------------------------------------- firmas provisorias y ratificación
+def _firma_para_ratificar(id_firma: int) -> Optional[dict]:
+    """Firma vigente por respaldo, sin ratificar, con la huella recalculada sobre la asistencia guardada hoy."""
+    conn = get_db_connection()
+    cur = conn.cursor()
+    try:
+        exigir_tablas(cur, *TABLAS)
+        cur.execute(
+            "SELECT id_usuario, run_firmante, huella, id_curso, fecha, id_bloque FROM matriculas.firma_asistencia "
+            "WHERE id = %s AND estado = 'vigente' AND via = 'totp_rgm' AND ratificada_en IS NULL",
+            (id_firma,),
+        )
+        f = cur.fetchone()
+        if not f:
+            return None
+        cur.execute(
+            "SELECT id_estudiante, estado FROM matriculas.asistencia_diaria "
+            "WHERE id_curso = %s AND fecha = %s AND id_bloque = %s",
+            (f[3], f[4], f[5]),
+        )
+        lista = [{"id_estudiante": r[0], "estado": r[1]} for r in cur.fetchall()]
+        actual = reglas.huella_asistencia(f[3], f[4], f[5], lista) if lista else None
+        return {"id_usuario": f[0], "run": f[1], "huella": f[2], "huella_actual": actual}
+    finally:
+        cur.close()
+        conn.close()
+
+
+def ratificar_firma(usuario: dict, id_firma: int, codigo: str, ahora: Optional[datetime] = None) -> dict:
+    """El firmante ratifica con un código Mineduc una firma provisoria (hecha por el respaldo).
+    Si el contenido cambió desde la firma, no se ratifica: debe firmarse de nuevo al guardar la asistencia."""
+    id_usuario = _id_usuario(usuario)
+    f = _firma_para_ratificar(id_firma)
+    if not f:
+        raise HTTPException(status_code=404, detail="No hay una firma provisoria pendiente con ese identificador.")
+    if f["id_usuario"] != id_usuario:
+        raise HTTPException(status_code=403, detail="Solo quien firmó puede ratificar la firma.")
+    if f["huella_actual"] != f["huella"]:
+        raise HTTPException(
+            status_code=409,
+            detail="La asistencia cambió desde que se firmó. Guárdela y fírmela de nuevo con el código de Mineduc.")
+    verificada = verificar_firma(usuario, "mineduc", codigo, ahora)
+    if verificada["run"] != f["run"]:
+        raise HTTPException(status_code=409, detail="El RUN verificado no coincide con el de la firma.")
+    n = _escribir(
+        "UPDATE matriculas.firma_asistencia SET ratificada_en = now(), ratificada_run = %s "
+        "WHERE id = %s AND estado = 'vigente' AND via = 'totp_rgm' AND ratificada_en IS NULL",
+        (verificada["run"], id_firma),
+    )
+    if n != 1:
+        raise HTTPException(status_code=409, detail="La firma ya no está pendiente de ratificar.")
+    return {"ok": True, "estado": "ratificada"}
+
+
+def firmas_provisorias(usuario: dict) -> list:
+    """Firmas provisorias pendientes: las propias; Director/a (Colegio) ve además las de su colegio.
+    Sin las tablas devuelve []."""
+    conn = get_db_connection()
+    cur = conn.cursor()
+    try:
+        if not firma_disponible(cur):
+            return []
+        id_usuario = _id_usuario(usuario)
+        filtro, params = "f.id_usuario = %s", [id_usuario]
+        id_est = usuario.get("id_establecimiento")
+        if roles.puede_configurar_calendario(usuario.get("rol")) and not roles.es_slep(usuario.get("rol")) and id_est:
+            filtro, params = "(f.id_usuario = %s OR c.id_establecimiento = %s)", [id_usuario, id_est]
+        cur.execute(
+            "SELECT f.id, f.fecha, f.firmado_en, c.curso_etiqueta, u.nombre, f.id_usuario "
+            "FROM matriculas.firma_asistencia f JOIN matriculas.curso c ON c.id_curso = f.id_curso "
+            "LEFT JOIN matriculas.usuario u ON u.id_usuario = f.id_usuario "
+            "WHERE f.estado = 'vigente' AND f.via = 'totp_rgm' AND f.ratificada_en IS NULL AND " + filtro +
+            " ORDER BY f.fecha DESC, f.id DESC LIMIT 500",
+            tuple(params),
+        )
+        return [{"id": r[0], "fecha": r[1].isoformat(), "firmado_en": r[2].isoformat() if r[2] else None,
+                 "curso": r[3], "firmante": r[4], "es_propia": r[5] == id_usuario} for r in cur.fetchall()]
+    finally:
+        cur.close()
+        conn.close()

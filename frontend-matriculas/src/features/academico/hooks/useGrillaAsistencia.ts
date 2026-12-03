@@ -22,7 +22,7 @@ export interface GrillaMensual {
   dias: { dia: number; fecha: string; lectivo: boolean; tomado: boolean; dia_semana: string }[];
   dias_trabajados_mes: number;
   alumnos: AlumnoGrilla[];
-  firmas?: Record<string, { firmante: string | null; via: 'mineduc' | 'totp_rgm'; firmado_en: string; huella_corta: string }>;
+  firmas?: Record<string, { firmante: string | null; via: 'mineduc' | 'totp_rgm'; firmado_en: string; huella_corta: string; provisoria?: boolean; estado?: string }>;
 }
 
 export const useGrillaAsistencia = (idCurso: number | null, anio: number, mes: number) => {

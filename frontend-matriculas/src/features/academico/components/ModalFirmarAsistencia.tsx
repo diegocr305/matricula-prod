@@ -63,7 +63,7 @@ export default function ModalFirmarAsistencia({ abierto, guardando, error, bloqu
           <label className="flex items-start gap-2 text-sm">
             <input type="radio" name="via" checked={via === 'totp_rgm'} onChange={() => setVia('totp_rgm')} className="mt-1" />
             <span><span className="font-medium">Código RGM (respaldo)</span><br />
-              <span className="text-gray-500">Solo si Mineduc no responde. Requiere haber activado el respaldo en Mi firma.</span></span>
+              <span className="text-gray-500">Solo si Mineduc no responde. Requiere haber activado el respaldo en Mi firma. La firma queda provisoria hasta que la ratifique con un código de Mineduc.</span></span>
           </label>
         </fieldset>
 

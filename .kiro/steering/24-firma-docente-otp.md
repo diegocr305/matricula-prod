@@ -9,18 +9,28 @@ Quien toma la asistencia del día (Profesor jefe, Director/a o Matriculador de r
 | Tabla | Contenido |
 |---|---|
 | `firma_docente_perfil` | Por usuario: `run`, secreto TOTP cifrado (Fernet), `totp_confirmado_en`, `totp_ultimo_contador` (anti-reutilización), `intentos_fallidos`, `bloqueado_hasta`. |
-| `firma_asistencia` | Una fila por firma: curso, fecha, `id_bloque` (0 = día completo), usuario, `run_firmante`, `via` (`mineduc`/`totp_rgm`), `huella`, `n_alumnos`, `estado` (`vigente`/`reemplazada`). Índice único parcial: una sola vigente por curso/fecha/bloque. |
+| `firma_asistencia` | Una fila por firma: curso, fecha, `id_bloque` (0 = día completo), usuario, `run_firmante`, `via` (`mineduc`/`totp_rgm`), `huella`, `n_alumnos`, `estado` (`vigente`/`reemplazada`), `ratificada_en`/`ratificada_run` (ratificación de una firma provisoria). Índice único parcial: una sola vigente por curso/fecha/bloque. |
 | `firma_verificacion_log` | Bitácora de cada verificación: vía, resultado (`valido`, `invalido`, `desconocido`, `error_red`, `bloqueado`, `reutilizado`), http_status, respuesta cruda redactada, latencia. Nunca contiene el código. |
 
 RLS en las tres y trigger `fn_auditoria_registro` según la migración.
 
 ## Contrato Mineduc (configurable)
-GET a `FIRMA_MINEDUC_URL` (defecto `https://apiede.mineduc.cl/otp/verify-otp`) con `rut`, `otp`, `DateWithTimeZone`. Parser fail-closed (`services/firma_otp_mineduc.py`): válido solo con `statusCode` 200, un único elemento, RUT coincidente y `OTPVERIFY` dentro de `FIRMA_MINEDUC_VALIDOS`. `RUT_NO_EXISTE` e inválidos conocidos (`FIRMA_MINEDUC_INVALIDOS`) son `invalido`. Todo valor desconocido se rechaza y no habilita el respaldo. Timeout, red y 5xx son `error_red` (no suman intento).
+GET a `FIRMA_MINEDUC_URL` (defecto `https://apiede.mineduc.cl/otp/verify-otp`) con `rut`, `otp`, `DateWithTimeZone`. Parser fail-closed (`services/firma_otp_mineduc.py`): válido solo con `statusCode` 200, un único elemento, RUT coincidente y `OTPVERIFY` dentro de `FIRMA_MINEDUC_VALIDOS`. `RUT_NO_EXISTE` e inválidos conocidos (`FIRMA_MINEDUC_INVALIDOS`) son `invalido`. Todo valor desconocido se rechaza y no habilita el respaldo. Timeout, red, 5xx, 408 y 429 son `error_red` (no suman intento).
 
 **Ajuste tras la primera prueba real:** el valor de `OTPVERIFY` para un código válido no está confirmado. Probar una firma real, revisar `firma_verificacion_log` (resultado `desconocido`, respuesta cruda) y fijar `FIRMA_MINEDUC_VALIDOS` en `backend/.env`; reiniciar el backend.
 
 ## TOTP (respaldo)
 RFC 6238, SHA-1, 6 dígitos, 30 s, tolerancia ±1 paso, contador mayor que `totp_ultimo_contador`. Secreto cifrado con `FIRMA_CLAVE_CIFRADO` (Fernet, solo entorno); se muestra una única vez al enrolar. El respaldo solo se acepta si hubo un `error_red` de Mineduc de ese usuario en los últimos 10 minutos y sin `invalido` posterior.
+
+## Reglas de identidad y firma provisoria (decisión del dueño)
+- **La OTP Mineduc es la vía obligatoria.** Quien no tiene celular importa el QR del Mineduc en un autenticador de escritorio o extensión; todos pueden tener OTP Mineduc.
+- **El RUN se prueba con Mineduc.** El respaldo TOTP solo se activa (`enrolar_totp_iniciar`) y solo se acepta (`verificar_firma` vía `totp_rgm`) si existe al menos una verificación Mineduc `valido` de ese usuario y ese RUN en `firma_verificacion_log`. TI al cambiar el RUN revoca también el respaldo.
+- **Un RUN, un usuario.** Índice único `uq_firma_docente_perfil_run`; `registrar_run` y `cambiar_run_ti` responden 409 si otro usuario ya lo tiene. `registrar_run` responde 409 si el INSERT no escribió.
+- **Firma provisoria.** Una firma por la vía `totp_rgm` queda `provisoria` (`ratificada_en` NULL). Se muestra «Firma provisoria: pendiente de ratificar» en Asistencia del día y «prov.» en la grilla (`firma.estado`: `firmada` | `provisoria` | `ratificada`).
+- **Ratificación.** `POST /firma/{id}/ratificar` con un código Mineduc: solo quien firmó; se recalcula la huella sobre la asistencia guardada y, si el contenido cambió, 409 (la nueva firma con Mineduc reemplaza a la provisoria como firma normal). Registra `ratificada_en` y `ratificada_run`.
+- **Lista de pendientes.** `GET /firma/provisorias`: las propias; el Director/a (Colegio) ve además las de su colegio. Se muestra en «Mi firma».
+- **Mineduc 408 y 429** cuentan como `error_red`: no suman intento y habilitan el respaldo. Otros 4xx siguen siendo `desconocido` (suman intento).
+- **Atomicidad.** El avance de `totp_ultimo_contador` es un UPDATE condicional (`rowcount = 1`, si no, `reutilizado`) y los intentos fallidos se incrementan en SQL. Los loggers `urllib3` y `requests` se fijan en WARNING porque el OTP viaja en la query string del GET.
 
 ## Variables de entorno (valores solo en `backend/.env`)
 `FIRMA_CLAVE_CIFRADO`, `FIRMA_OBLIGATORIA` (defecto `false`), `FIRMA_MINEDUC_URL`, `FIRMA_MINEDUC_TIMEOUT_S` (8), `FIRMA_MINEDUC_VALIDOS`, `FIRMA_MINEDUC_INVALIDOS`. Generar la clave: `python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"`.
@@ -36,7 +46,7 @@ RFC 6238, SHA-1, 6 dígitos, 30 s, tolerancia ±1 paso, contador mayor que `totp
 8. El RUN lo registra el propio usuario una vez; solo TI lo corrige.
 
 ## API
-`GET /firma/estado`, `POST /firma/run`, `PUT /firma/run/{id_usuario}` (TI), `POST /firma/totp/iniciar`, `POST /firma/totp/confirmar`, `DELETE /firma/totp`, `DELETE /firma/totp/{id_usuario}` (TI). `PUT /academico/asistencia/dia` acepta `firma_via` y `codigo_firma`. `GET /academico/asistencia/dia` devuelve `firma`, `firma_obligatoria`, `firma_disponible`; la grilla devuelve `firmas` por fecha. Un 503 de Mineduc trae `detail` objeto `{codigo: 'MINEDUC_NO_DISPONIBLE', respaldo_disponible, mensaje}`.
+`GET /firma/estado`, `POST /firma/run`, `PUT /firma/run/{id_usuario}` (TI), `POST /firma/totp/iniciar`, `POST /firma/totp/confirmar`, `DELETE /firma/totp`, `DELETE /firma/totp/{id_usuario}` (TI), `GET /firma/provisorias`, `POST /firma/{id}/ratificar`. `PUT /academico/asistencia/dia` acepta `firma_via` y `codigo_firma`. `GET /academico/asistencia/dia` devuelve `firma`, `firma_obligatoria`, `firma_disponible`; la grilla devuelve `firmas` por fecha. Un 503 de Mineduc trae `detail` objeto `{codigo: 'MINEDUC_NO_DISPONIBLE', respaldo_disponible, mensaje}`.
 
 ## Frontend
 `features/academico/`: `AsistenciaDia.tsx` («Firmar y guardar», «Guardar sin firmar», insignia «Firmado por…»/«Sin firmar»), `components/ModalFirmarAsistencia.tsx` (código solo en estado local, se borra al cerrar), `MiFirma.tsx` (ruta `/academico/mi-firma`, RUN, QR TOTP con `qrcode.react`, corrección de RUN para TI), `hooks/useFirmaDocente.ts`. `GrillaAsistencia.tsx` marca el día firmado (escudo) o «s/f». `usuarios/api.ts` (`llamarApi`) ahora adjunta `status` y `detalle` al error y usa `detail.mensaje` cuando el detalle es un objeto.

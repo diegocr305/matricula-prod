@@ -15,6 +15,11 @@ export interface FirmaDia {
   via: ViaFirma;
   firmado_en: string;
   huella_corta: string;
+  id?: number;
+  /** firmada (Mineduc), provisoria (respaldo sin ratificar) o ratificada. */
+  estado?: 'firmada' | 'provisoria' | 'ratificada';
+  provisoria?: boolean;
+  ratificada_en?: string | null;
 }
 
 export interface ResultadoFirma {
