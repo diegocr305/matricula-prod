@@ -20,6 +20,7 @@ def test_uatp_gestiona_accesos_de_colegio_pero_no_usuarios_slep():
     ("slep", True, True),
     ("UATP", True, False),
     ("Visualizador_SLEP", False, False),
+    ("Planificacion_SLEP", False, False),
     ("Colegio", False, False),
     ("Matriculador", False, False),
     ("Docente_Jefe", False, False),
@@ -33,20 +34,21 @@ def test_matriz_de_gestion(rol, accesos, usuarios_slep):
 
 
 @pytest.mark.parametrize("rol,pestanas", [
-    ("admin_slep", {"inicio", "matriculas", "estudiantes", "panel", "asistencia", "auditoria", "usuarios", "academico"}),
-    ("UATP", {"inicio", "matriculas", "estudiantes", "panel", "asistencia", "auditoria", "usuarios", "academico"}),
-    ("Visualizador_SLEP", {"inicio", "matriculas", "estudiantes", "panel", "asistencia", "auditoria", "academico"}),
-    ("Colegio", {"inicio", "matriculas", "estudiantes", "panel", "asistencia", "academico"}),
+    ("admin_slep", {"inicio", "matriculas", "estudiantes", "panel", "asistencia", "auditoria", "usuarios", "academico", "oferta", "seguimiento"}),
+    ("UATP", {"inicio", "matriculas", "estudiantes", "panel", "asistencia", "auditoria", "usuarios", "academico", "oferta", "seguimiento"}),
+    ("Visualizador_SLEP", {"inicio", "matriculas", "estudiantes", "panel", "asistencia", "auditoria", "academico", "oferta", "seguimiento"}),
+    ("Planificacion_SLEP", {"inicio", "matriculas", "estudiantes", "panel", "asistencia", "auditoria", "academico", "oferta", "seguimiento"}),
+    ("Colegio", {"inicio", "matriculas", "estudiantes", "panel", "asistencia", "academico", "oferta"}),
     ("Matriculador", {"inicio", "matriculas", "estudiantes", "panel_reducido", "academico"}),
     ("Docente_Jefe", {"inicio", "matriculas", "estudiantes", "panel_reducido", "academico"}),
-    ("Visualizador_Colegio", {"inicio", "matriculas", "estudiantes", "panel", "asistencia", "academico"}),
+    ("Visualizador_Colegio", {"inicio", "matriculas", "estudiantes", "panel", "asistencia", "academico", "oferta"}),
 ])
 def test_pestanas_por_rol(rol, pestanas):
     assert set(roles.pestanas_de(rol)) == pestanas
 
 
 def test_solo_ti_y_uatp_ven_la_pestana_usuarios():
-    con_usuarios = [r for r in ("admin_slep", "UATP", "Visualizador_SLEP", "Colegio", "Matriculador",
+    con_usuarios = [r for r in ("admin_slep", "UATP", "Visualizador_SLEP", "Planificacion_SLEP", "Colegio", "Matriculador",
                                 "Docente_Jefe", "Visualizador_Colegio")
                     if roles.puede_ver_pestana(r, roles.TAB_USUARIOS)]
     assert con_usuarios == ["admin_slep", "UATP"]
@@ -60,11 +62,11 @@ def test_uatp_auditoria_depende_del_interruptor():
 def test_roles_asignables():
     colegio = {"Colegio", "Matriculador", "Visualizador_Colegio", "Docente_Jefe"}
     assert set(roles.roles_asignables_por("UATP")) == colegio
-    assert set(roles.roles_asignables_por("admin_slep")) == colegio | {"admin_slep", "UATP", "Visualizador_SLEP"}
-    for rol in ("Visualizador_SLEP", "Colegio", "Matriculador", "Docente_Jefe", None):
+    assert set(roles.roles_asignables_por("admin_slep")) == colegio | {"admin_slep", "UATP", "Visualizador_SLEP", "Planificacion_SLEP"}
+    for rol in ("Visualizador_SLEP", "Planificacion_SLEP", "Colegio", "Matriculador", "Docente_Jefe", None):
         assert roles.roles_asignables_por(rol) == []
     # UATP nunca puede asignar roles de nivel central
-    assert not {"admin_slep", "UATP", "Visualizador_SLEP"} & set(roles.roles_asignables_por("UATP"))
+    assert not {"admin_slep", "UATP", "Visualizador_SLEP", "Planificacion_SLEP"} & set(roles.roles_asignables_por("UATP"))
 
 
 def test_alcance_por_curso_solo_matriculador_y_docente_jefe():

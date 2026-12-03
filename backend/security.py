@@ -197,6 +197,7 @@ def verificar_acceso_estudiante_db(rut: str, usuario_actual: dict, cur) -> bool:
 PESTANAS_SIN_ALCANCE = frozenset({
     roles_catalogo.TAB_PANEL, roles_catalogo.TAB_ASISTENCIA,
     roles_catalogo.TAB_AUDITORIA, roles_catalogo.TAB_USUARIOS,
+    roles_catalogo.TAB_OFERTA, roles_catalogo.TAB_SEGUIMIENTO,
 })
 
 

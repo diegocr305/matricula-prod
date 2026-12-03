@@ -17,6 +17,8 @@ export type Pestana =
   | 'asistencia'
   | 'auditoria'
   | 'academico'   // Libro de clases: calendario, cursos, asistencia diaria (steering 21)
+  | 'oferta'      // Oferta educativa: reconocimiento oficial, capacidad, cupos y vacantes
+  | 'seguimiento' // Seguimiento de suspensiones de clases (REX pendientes)
   | 'usuarios';   // Usuarios y perfiles (administración de accesos)
 
 /** UATP ve Auditoría en solo lectura. Espejo de UATP_VE_AUDITORIA en backend/roles.py. */
@@ -30,7 +32,7 @@ interface DefinicionRol {
   alias: string[];     // variantes normalizadas que aparecen en la BD/legado
 }
 
-const TODAS: Pestana[] = ['inicio', 'matriculas', 'estudiantes', 'panel', 'asistencia', 'auditoria', 'academico'];
+const TODAS: Pestana[] = ['inicio', 'matriculas', 'estudiantes', 'panel', 'asistencia', 'auditoria', 'academico', 'oferta', 'seguimiento'];
 
 const norm = (rol?: string | null) => String(rol ?? '').trim().toLowerCase();
 
@@ -47,7 +49,7 @@ const ROLES: DefinicionRol[] = [
     esSlep: true,
     escribe: false,
     pestanas: [
-      'inicio', 'matriculas', 'estudiantes', 'panel', 'asistencia', 'usuarios', 'academico',
+      'inicio', 'matriculas', 'estudiantes', 'panel', 'asistencia', 'usuarios', 'academico', 'oferta', 'seguimiento',
       ...(UATP_VE_AUDITORIA ? (['auditoria'] as Pestana[]) : []),
     ],
     alias: ['uatp'],
@@ -60,11 +62,18 @@ const ROLES: DefinicionRol[] = [
     alias: ['visualizador_slep', 'visualizador'],
   },
   {
+    canonico: 'Planificacion_SLEP',
+    esSlep: true,
+    escribe: false,
+    pestanas: TODAS, // sin 'usuarios'
+    alias: ['planificacion_slep', 'planificacion slep', 'planificación slep'],
+  },
+  {
     canonico: 'Colegio',
     esSlep: false,
     escribe: true,
     // Director / directivo: todo lo de su colegio (incluye Panel y Asistencia)
-    pestanas: ['inicio', 'matriculas', 'estudiantes', 'panel', 'asistencia', 'academico'],
+    pestanas: ['inicio', 'matriculas', 'estudiantes', 'panel', 'asistencia', 'academico', 'oferta'],
     alias: ['colegio', 'director', 'establecimiento'],
   },
   {
@@ -79,7 +88,7 @@ const ROLES: DefinicionRol[] = [
     canonico: 'Visualizador_Colegio',
     esSlep: false,
     escribe: false,
-    pestanas: ['inicio', 'matriculas', 'estudiantes', 'panel', 'asistencia', 'academico'],
+    pestanas: ['inicio', 'matriculas', 'estudiantes', 'panel', 'asistencia', 'academico', 'oferta'],
     alias: ['visualizador_colegio'],
   },
   {
@@ -128,7 +137,7 @@ export const puedeGestionarUsuariosSlep = (rol?: string | null): boolean =>
 const ETIQUETAS_ROL: Record<string, string> = {
   admin_slep: 'TI (admin SLEP)', UATP: 'UATP', Visualizador_SLEP: 'Visualizador SLEP',
   Colegio: 'Director/a', Matriculador: 'Matriculador', Visualizador_Colegio: 'Visualizador colegio',
-  Docente_Jefe: 'Profesor jefe',
+  Docente_Jefe: 'Profesor jefe', Planificacion_SLEP: 'Planificación SLEP',
 };
 export const etiquetaRol = (rol?: string | null): string => {
   if (!rol) return '';
@@ -138,7 +147,7 @@ export const etiquetaRol = (rol?: string | null): string => {
 
 export const ROLES_COLEGIO_ASIGNABLES = ['Colegio', 'Matriculador', 'Visualizador_Colegio', 'Docente_Jefe'] as const;
 /** Roles de nivel central que solo TI asigna (espejo de ROLES_SLEP_ASIGNABLES). */
-export const ROLES_SLEP_ASIGNABLES = ['admin_slep', 'UATP', 'Visualizador_SLEP'] as const;
+export const ROLES_SLEP_ASIGNABLES = ['admin_slep', 'UATP', 'Visualizador_SLEP', 'Planificacion_SLEP'] as const;
 /** Roles que aceptan alcance por curso (espejo de ROLES_CON_ALCANCE_CURSO). */
 export const ROLES_CON_ALCANCE_CURSO = ['Matriculador', 'Docente_Jefe'] as const;
 
@@ -152,6 +161,14 @@ export const puedeTomarAsistencia = (rol?: string | null): boolean =>
 /** Configura régimen, JEC y modificaciones del calendario de un colegio: Director/a y TI. Espejo de roles.puede_configurar_calendario. */
 export const puedeConfigurarCalendario = (rol?: string | null): boolean =>
   ['Colegio', 'admin_slep'].includes(canonicoDe(rol) ?? '');
+
+/** Registra reconocimiento oficial, capacidad y cupos de su colegio: Director/a y TI. Espejo de roles.puede_registrar_oferta. */
+export const puedeRegistrarOferta = (rol?: string | null): boolean =>
+  ['Colegio', 'admin_slep'].includes(canonicoDe(rol) ?? '');
+
+/** Ve la oferta de todos los colegios: nivel central con la pestaña oferta. Espejo de roles.puede_ver_oferta_global. */
+export const puedeVerOfertaGlobal = (rol?: string | null): boolean =>
+  esSlep(rol) && puedeVerPestana(rol, 'oferta');
 
 /** Lee el usuario guardado en localStorage y devuelve su rol (o null). */
 export const rolActual = (): string | null => {

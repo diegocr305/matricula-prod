@@ -20,6 +20,7 @@ COLEGIO = "Colegio"
 MATRICULADOR = "Matriculador"
 VISUALIZADOR_COLEGIO = "Visualizador_Colegio"
 DOCENTE_JEFE = "Docente_Jefe"  # acceso acotado a sus cursos (tabla acceso_curso)
+PLANIFICACION_SLEP = "Planificacion_SLEP"  # nivel central, solo lectura: oferta educativa y seguimiento de suspensiones
 UATP = "UATP"  # Unidad de Apoyo Técnico Pedagógico: ve todo el SLEP, no escribe, administra accesos de colegio
 
 # --- Pestañas/paneles del sistema (deben calzar con las rutas del frontend) ---
@@ -32,6 +33,8 @@ TAB_ASISTENCIA = "asistencia"
 TAB_AUDITORIA = "auditoria"  # Trazabilidad & Auditoría
 TAB_USUARIOS = "usuarios"    # Usuarios y perfiles (administración de accesos)
 TAB_ACADEMICO = "academico"  # Libro de clases: calendario, cursos, asistencia diaria (steering 21)
+TAB_OFERTA = "oferta"            # Oferta educativa: reconocimiento oficial, capacidad, cupos y vacantes
+TAB_SEGUIMIENTO = "seguimiento"  # Seguimiento de suspensiones de clases (REX pendientes)
 
 # UATP ve Auditoría en solo lectura (punto abierto 3 del plan). Poner False para apagarlo.
 # Espejo: UATP_VE_AUDITORIA en frontend-matriculas/src/config/roles.ts
@@ -39,7 +42,7 @@ UATP_VE_AUDITORIA = True
 
 TODAS_LAS_PESTANAS = [
     TAB_INICIO, TAB_MATRICULAS, TAB_ESTUDIANTES,
-    TAB_PANEL, TAB_ASISTENCIA, TAB_AUDITORIA, TAB_ACADEMICO,
+    TAB_PANEL, TAB_ASISTENCIA, TAB_AUDITORIA, TAB_ACADEMICO, TAB_OFERTA, TAB_SEGUIMIENTO,
 ]
 
 
@@ -66,7 +69,8 @@ ROLES = {
         "canonico": UATP,
         "alcance": "slep",
         "escribe": False,
-        "pestanas": {TAB_INICIO, TAB_MATRICULAS, TAB_ESTUDIANTES, TAB_PANEL, TAB_ASISTENCIA, TAB_USUARIOS, TAB_ACADEMICO}
+        "pestanas": {TAB_INICIO, TAB_MATRICULAS, TAB_ESTUDIANTES, TAB_PANEL, TAB_ASISTENCIA, TAB_USUARIOS, TAB_ACADEMICO,
+                     TAB_OFERTA, TAB_SEGUIMIENTO}
         | ({TAB_AUDITORIA} if UATP_VE_AUDITORIA else set()),
         "alias": {"uatp"},
     },
@@ -77,12 +81,19 @@ ROLES = {
         "pestanas": set(TODAS_LAS_PESTANAS),
         "alias": {"visualizador_slep", "visualizador"},
     },
+    _norm(PLANIFICACION_SLEP): {
+        "canonico": PLANIFICACION_SLEP,
+        "alcance": "slep",
+        "escribe": False,
+        "pestanas": set(TODAS_LAS_PESTANAS),  # sin TAB_USUARIOS
+        "alias": {"planificacion_slep", "planificacion slep", "planificación slep"},
+    },
     _norm(COLEGIO): {
         "canonico": COLEGIO,
         "alcance": "colegio",
         "escribe": True,
         # Director / directivo: todo lo de su colegio (incluye Panel y Asistencia)
-        "pestanas": {TAB_INICIO, TAB_MATRICULAS, TAB_ESTUDIANTES, TAB_PANEL, TAB_ASISTENCIA, TAB_ACADEMICO},
+        "pestanas": {TAB_INICIO, TAB_MATRICULAS, TAB_ESTUDIANTES, TAB_PANEL, TAB_ASISTENCIA, TAB_ACADEMICO, TAB_OFERTA},
         "alias": {"colegio", "director", "establecimiento", "director/a", "directora", "director(a)"},
     },
     _norm(MATRICULADOR): {
@@ -97,7 +108,7 @@ ROLES = {
         "canonico": VISUALIZADOR_COLEGIO,
         "alcance": "colegio",
         "escribe": False,
-        "pestanas": {TAB_INICIO, TAB_MATRICULAS, TAB_ESTUDIANTES, TAB_PANEL, TAB_ASISTENCIA, TAB_ACADEMICO},
+        "pestanas": {TAB_INICIO, TAB_MATRICULAS, TAB_ESTUDIANTES, TAB_PANEL, TAB_ASISTENCIA, TAB_ACADEMICO, TAB_OFERTA},
         "alias": {"visualizador_colegio", "visualizador colegio"},
     },
     _norm(DOCENTE_JEFE): {
@@ -166,7 +177,7 @@ def canonico(rol) -> str | None:
 ETIQUETAS_ROL = {
     ADMIN_SLEP: "TI (admin SLEP)", UATP: "UATP", VISUALIZADOR_SLEP: "Visualizador SLEP",
     COLEGIO: "Director/a", MATRICULADOR: "Matriculador", VISUALIZADOR_COLEGIO: "Visualizador colegio",
-    DOCENTE_JEFE: "Profesor jefe",
+    DOCENTE_JEFE: "Profesor jefe", PLANIFICACION_SLEP: "Planificación SLEP",
 }
 
 
@@ -178,7 +189,7 @@ def etiqueta_rol(rol) -> str:
 # Roles de colegio que UATP / TI pueden asignar en acceso_establecimiento.
 ROLES_COLEGIO_ASIGNABLES = [COLEGIO, MATRICULADOR, VISUALIZADOR_COLEGIO, DOCENTE_JEFE]
 # Roles de nivel central que solo TI (admin_slep) asigna en la tabla usuario.
-ROLES_SLEP_ASIGNABLES = [ADMIN_SLEP, UATP, VISUALIZADOR_SLEP]
+ROLES_SLEP_ASIGNABLES = [ADMIN_SLEP, UATP, VISUALIZADOR_SLEP, PLANIFICACION_SLEP]
 # Roles que aceptan alcance por curso (tabla acceso_curso).
 ROLES_CON_ALCANCE_CURSO = [MATRICULADOR, DOCENTE_JEFE]
 
@@ -214,6 +225,7 @@ _DESCRIPCIONES = {
     MATRICULADOR: "Encargado de matrícula. Matricula y edita fichas de su establecimiento, o solo de los cursos asignados.",
     VISUALIZADOR_COLEGIO: "Consulta todo lo de su establecimiento, sin modificar.",
     DOCENTE_JEFE: "Profesor jefe. Ve y matricula únicamente los cursos que se le asignaron.",
+    PLANIFICACION_SLEP: "Planificación SLEP. Nivel central, solo lectura: monitorea oferta educativa (reconocimiento oficial, capacidad, cupos) y suspensiones de clases.",
 }
 
 
@@ -233,3 +245,16 @@ def puede_tomar_asistencia(rol) -> bool:
 def puede_configurar_calendario(rol) -> bool:
     """Régimen, JEC y modificaciones del calendario de un colegio: Director/a (su colegio) y TI."""
     return canonico(rol) in (COLEGIO, ADMIN_SLEP)
+
+
+# ---------------------------------------------------------------------------
+# Oferta educativa. Espejo: puedeRegistrarOferta / puedeVerOfertaGlobal en roles.ts
+# ---------------------------------------------------------------------------
+def puede_registrar_oferta(rol) -> bool:
+    """Registra reconocimiento oficial, capacidad y cupos de su colegio: Director/a y TI."""
+    return canonico(rol) in (COLEGIO, ADMIN_SLEP)
+
+
+def puede_ver_oferta_global(rol) -> bool:
+    """Ve la oferta de todos los colegios: nivel central con la pestaña oferta."""
+    return es_slep(rol) and puede_ver_pestana(rol, TAB_OFERTA)

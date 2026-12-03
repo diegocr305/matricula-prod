@@ -14,6 +14,7 @@ const ETIQUETA_ROL: Record<string, string> = {
   admin_slep: 'Administrador SLEP (TI)',
   UATP: 'UATP',
   Visualizador_SLEP: 'Visualizador SLEP (solo lectura)',
+  Planificacion_SLEP: 'Planificación SLEP (solo lectura)',
 };
 
 /** Alta y edición de un usuario de nivel central (solo TI). */
