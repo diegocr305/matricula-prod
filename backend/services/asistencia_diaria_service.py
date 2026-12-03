@@ -197,6 +197,8 @@ def guardar_asistencia(curso: dict, fecha: date, lista: list, usuario: dict, hoy
         if item["id_estudiante"] in vistos:
             raise HTTPException(status_code=422, detail="Hay alumnos repetidos en la lista.")
         vistos.add(item["id_estudiante"])
+    codigo = (firma or {}).get("codigo")
+    # Fase 1 (lectura): validaciones. La conexion se cierra antes de llamar a Mineduc (hasta 8 s).
     conn = get_db_connection()
     cur = conn.cursor()
     try:
@@ -207,16 +209,14 @@ def guardar_asistencia(curso: dict, fecha: date, lista: list, usuario: dict, hoy
             usuario.get("rol"), fecha, hoy, _lectivos_previos(ctx, curso, hoy), motivo
         )
         if razon:
-            codigo = 422 if motivo else 403
-            raise HTTPException(status_code=codigo, detail=razon)
+            estado_http = 422 if motivo else 403
+            raise HTTPException(status_code=estado_http, detail=razon)
         permitidos = {a["id_estudiante"] for a in alumnos_del_curso_en_fecha(cur, curso, fecha)}
         ajenos = sorted(vistos - permitidos)
         if ajenos:
             raise HTTPException(
                 status_code=422, detail=f"Hay {len(ajenos)} alumno(s) que no pertenecen al curso en esa fecha."
             )
-        codigo = (firma or {}).get("codigo")
-        verificada = None
         if codigo:
             exigir_tablas(cur, *firma_service.TABLAS)
         vigente = firma_service.firma_vigente(cur, curso["id_curso"], fecha, 0)
@@ -229,8 +229,19 @@ def guardar_asistencia(curso: dict, fecha: date, lista: list, usuario: dict, hoy
             if reglas_firma.firma_obligatoria():
                 exigir_tablas(cur, *firma_service.TABLAS)
                 raise HTTPException(status_code=422, detail="Firme la asistencia para guardarla.")
-        else:
-            verificada = firma_service.verificar_firma(usuario, (firma or {}).get("via") or "mineduc", codigo)
+    except Exception:
+        conn.rollback()
+        raise
+    finally:
+        cur.close()
+        conn.close()
+    verificada = None
+    if codigo:
+        verificada = firma_service.verificar_firma(usuario, (firma or {}).get("via") or "mineduc", codigo)
+    # Fase 2 (escritura): asistencia y firma en la misma transaccion.
+    conn = get_db_connection()
+    cur = conn.cursor()
+    try:
         from psycopg2.extras import execute_values
         id_usuario = usuario.get("id_usuario")
         execute_values(

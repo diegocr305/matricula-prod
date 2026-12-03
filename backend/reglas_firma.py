@@ -10,6 +10,9 @@ FIRMA_MAX_INTENTOS = 5
 FIRMA_BLOQUEO_MINUTOS = 15
 TOTP_VENTANA_PASOS = 1
 RESPALDO_VENTANA_MINUTOS = 10
+# Tope de verificaciones por usuario (incluye errores de red de Mineduc) en una ventana corta.
+FIRMA_TOPE_VERIFICACIONES = 10
+FIRMA_TOPE_VENTANA_MINUTOS = 5
 VIAS = ("mineduc", "totp_rgm")
 
 

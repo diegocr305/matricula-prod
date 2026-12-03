@@ -195,7 +195,24 @@ def test_codigo_invalido_no_guarda_nada(guardado, monkeypatch):
     monkeypatch.setattr(ads.firma_service, "verificar_firma", rechaza)
     with pytest.raises(HTTPException):
         ads.guardar_asistencia(CURSO, HOY, LISTA, USUARIO, HOY, firma={"via": "mineduc", "codigo": "000000"})
-    assert conn.commits == 0 and conn.rollbacks == 1 and not estado["registrada"]
+    assert conn.commits == 0 and not estado["registrada"]
+
+
+def test_el_codigo_se_verifica_sin_conexion_abierta(guardado, monkeypatch):
+    conn, estado = guardado
+    estado["disponible"] = True
+    abiertas = {"n": 0, "durante": None}
+    class _ConnRastreada(type(conn)):
+        pass
+    original_cerrar = type(conn).close
+    monkeypatch.setattr(ads, "get_db_connection", lambda: abiertas.__setitem__("n", abiertas["n"] + 1) or conn)
+    monkeypatch.setattr(type(conn), "close", lambda self: abiertas.__setitem__("n", abiertas["n"] - 1))
+    def verifica(u, via, codigo):
+        abiertas["durante"] = abiertas["n"]
+        return {"via": via, "run": "1-9"}
+    monkeypatch.setattr(ads.firma_service, "verificar_firma", verifica)
+    r = ads.guardar_asistencia(CURSO, HOY, LISTA, USUARIO, HOY, firma={"via": "mineduc", "codigo": "482913"})
+    assert r["firmada"] is True and abiertas["durante"] == 0 and conn.commits == 1
 
 
 def test_el_modelo_no_expone_el_codigo_en_repr():

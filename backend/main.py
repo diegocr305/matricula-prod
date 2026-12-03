@@ -1,4 +1,5 @@
 import logging
+from services import firma_otp_mineduc
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
@@ -25,6 +26,7 @@ def _advertir_configuracion_correo():
 async def lifespan(app: FastAPI):
     # Startup: Inicializar pool de conexiones
     get_db_pool()
+    firma_otp_mineduc.validar_configuracion()
     _advertir_configuracion_correo()
     yield
     # Shutdown: Cerrar conexiones del pool de manera limpia

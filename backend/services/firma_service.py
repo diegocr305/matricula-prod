@@ -11,6 +11,7 @@ from datetime import datetime, timedelta, timezone
 from typing import Optional
 
 from fastapi import HTTPException
+from psycopg2.errors import UniqueViolation
 
 import reglas_firma as reglas
 import roles
@@ -78,16 +79,58 @@ def _guardar_intentos(id_usuario: int, intentos: int, bloqueado_hasta) -> None:
     )
 
 
-def _sumar_fallo(id_usuario: int, ahora: datetime) -> None:
-    """Suma un intento fallido de forma atómica en SQL (sin leer-modificar-escribir)."""
+_BASE_INTENTOS = ("CASE WHEN bloqueado_hasta IS NOT NULL AND bloqueado_hasta <= %s THEN 0 "
+                  "ELSE COALESCE(intentos_fallidos, 0) END")
+
+
+def _reservar_intento(id_usuario: int, ahora: datetime) -> Optional[tuple]:
+    """Control de bloqueo e incremento en UNA sentencia: cuenta el intento antes de verificar el codigo.
+    Devuelve (intentos, bloqueado_hasta) o None si el usuario esta bloqueado (no suma). Al llegar al maximo
+    deja el bloqueo puesto; un acierto lo reinicia (_guardar_intentos) y un error de red lo devuelve."""
     bloqueo = ahora + timedelta(minutes=reglas.FIRMA_BLOQUEO_MINUTOS)
+    conn = get_db_connection()
+    cur = conn.cursor()
+    try:
+        exigir_tablas(cur, *TABLAS)
+        cur.execute(
+            "UPDATE matriculas.firma_docente_perfil SET "
+            f"intentos_fallidos = {_BASE_INTENTOS} + 1, "
+            f"bloqueado_hasta = CASE WHEN {_BASE_INTENTOS} + 1 >= %s THEN %s ELSE NULL END, "
+            "actualizado_en = now() "
+            "WHERE id_usuario = %s AND (bloqueado_hasta IS NULL OR bloqueado_hasta <= %s) "
+            "RETURNING intentos_fallidos, bloqueado_hasta",
+            (ahora, ahora, reglas.FIRMA_MAX_INTENTOS, bloqueo, id_usuario, ahora),
+        )
+        fila = cur.fetchone()
+        conn.commit()
+        return (fila[0], fila[1]) if fila else None
+    except Exception:
+        conn.rollback()
+        raise
+    finally:
+        cur.close()
+        conn.close()
+
+
+def _devolver_intento(id_usuario: int, bloqueado_hasta) -> None:
+    """Deshace un intento reservado cuando Mineduc no pudo responder (no fue culpa del usuario)."""
     _escribir(
         "UPDATE matriculas.firma_docente_perfil SET "
-        "intentos_fallidos = CASE WHEN COALESCE(intentos_fallidos, 0) + 1 >= %s THEN 0 ELSE COALESCE(intentos_fallidos, 0) + 1 END, "
-        "bloqueado_hasta = CASE WHEN COALESCE(intentos_fallidos, 0) + 1 >= %s THEN %s ELSE bloqueado_hasta END, "
+        "intentos_fallidos = GREATEST(COALESCE(intentos_fallidos, 0) - 1, 0), "
+        "bloqueado_hasta = CASE WHEN bloqueado_hasta IS NOT DISTINCT FROM %s THEN NULL ELSE bloqueado_hasta END, "
         "actualizado_en = now() WHERE id_usuario = %s",
-        (reglas.FIRMA_MAX_INTENTOS, reglas.FIRMA_MAX_INTENTOS, bloqueo, id_usuario),
+        (bloqueado_hasta, id_usuario),
     )
+
+
+def _contar_verificaciones(id_usuario: int, desde: datetime) -> int:
+    """Verificaciones del usuario (cualquier via y resultado salvo 'bloqueado') desde `desde`."""
+    fila = _leer_uno(
+        "SELECT count(*) FROM matriculas.firma_verificacion_log "
+        "WHERE id_usuario = %s AND resultado <> 'bloqueado' AND creado_en >= %s",
+        (id_usuario, desde),
+    )
+    return int(fila[0]) if fila else 0
 
 
 def _leer_uno(sql: str, params: tuple):
@@ -200,10 +243,13 @@ def registrar_run(usuario: dict, run: str) -> dict:
         raise HTTPException(status_code=409, detail="Ya tiene un RUN registrado. Para cambiarlo, solicite a TI.")
     if _run_en_uso(normalizado, id_usuario):
         raise HTTPException(status_code=409, detail=MENSAJE_RUN_EN_USO)
-    n = _escribir(
-        "INSERT INTO matriculas.firma_docente_perfil (id_usuario, run) VALUES (%s, %s) ON CONFLICT (id_usuario) DO NOTHING",
-        (id_usuario, normalizado),
-    )
+    try:
+        n = _escribir(
+            "INSERT INTO matriculas.firma_docente_perfil (id_usuario, run) VALUES (%s, %s) ON CONFLICT (id_usuario) DO NOTHING",
+            (id_usuario, normalizado),
+        )
+    except UniqueViolation:
+        raise HTTPException(status_code=409, detail=MENSAJE_RUN_EN_USO)
     if n != 1:
         raise HTTPException(status_code=409, detail="Ya tiene un RUN registrado. Para cambiarlo, solicite a TI.")
     return {"ok": True, "run": enmascarar_run(normalizado)}
@@ -220,14 +266,17 @@ def cambiar_run_ti(usuario_ti: dict, id_usuario: int, run: str) -> dict:
     if _run_en_uso(normalizado, id_usuario):
         raise HTTPException(status_code=409, detail=MENSAJE_RUN_EN_USO)
     # Un RUN nuevo no esta verificado con Mineduc: el respaldo TOTP anterior se revoca y se debe activar de nuevo.
-    n = _escribir(
+    try:
+      n = _escribir(
         "INSERT INTO matriculas.firma_docente_perfil (id_usuario, run) "
         "SELECT u.id_usuario, %s FROM matriculas.usuario u WHERE u.id_usuario = %s "
         "ON CONFLICT (id_usuario) DO UPDATE SET run = EXCLUDED.run, intentos_fallidos = 0, bloqueado_hasta = NULL, "
         "totp_secreto_cifrado = NULL, totp_confirmado_en = NULL, totp_ultimo_contador = NULL, "
         "run_registrado_en = now(), actualizado_en = now()",
         (normalizado, id_usuario),
-    )
+      )
+    except UniqueViolation:
+        raise HTTPException(status_code=409, detail=MENSAJE_RUN_EN_USO)
     if not n:
         raise HTTPException(status_code=404, detail="El usuario no existe.")
     return {"ok": True, "run": enmascarar_run(normalizado)}
@@ -256,10 +305,24 @@ def enrolar_totp_iniciar(usuario: dict) -> dict:
     return {"secreto": secreto, "uri_otpauth": totp.uri_otpauth(secreto, usuario.get("sub") or "")}
 
 
-def _fallo(id_usuario: int, intentos: int, ahora: datetime) -> tuple:
-    nuevos, bloqueo = reglas.siguiente_estado_intentos(intentos, True, ahora)
-    _sumar_fallo(id_usuario, ahora)
-    return nuevos, bloqueo
+def _reservar(id_usuario: int, run, via: str, ahora: datetime) -> tuple:
+    """Reserva atomicamente un intento. 429 (y bitacora) si ya esta bloqueado. Devuelve (intentos, bloqueado_hasta)."""
+    r = _reservar_intento(id_usuario, ahora)
+    if r is None:
+        _log(id_usuario, run, via, "bloqueado")
+        raise HTTPException(status_code=429, detail="Firma bloqueada por intentos fallidos. Intente mas tarde.")
+    return r
+
+
+def _exigir_tope_verificaciones(id_usuario: int, run, via: str, ahora: datetime) -> None:
+    """Tope por usuario y ventana. Cuenta tambien los errores de red de Mineduc: no sirve de atajo al respaldo."""
+    desde = ahora - timedelta(minutes=reglas.FIRMA_TOPE_VENTANA_MINUTOS)
+    if _contar_verificaciones(id_usuario, desde) >= reglas.FIRMA_TOPE_VERIFICACIONES:
+        _log(id_usuario, run, via, "bloqueado")
+        raise HTTPException(
+            status_code=429,
+            detail=f"Demasiadas verificaciones en pocos minutos. Espere {reglas.FIRMA_TOPE_VENTANA_MINUTOS} minutos.",
+        )
 
 
 def _validar_formato(codigo: str) -> None:
@@ -286,10 +349,10 @@ def enrolar_totp_confirmar(usuario: dict, codigo: str, ahora: Optional[datetime]
     if p["totp_confirmado_en"]:
         raise HTTPException(status_code=409, detail="El respaldo ya está activo.")
     _exigir_no_bloqueado(id_usuario, p, "totp_rgm", ahora)
+    _reservar(id_usuario, p["run"], "totp_rgm", ahora)
     resultado, contador = totp.estado(totp.descifrar(p["totp_secreto_cifrado"]), codigo, ahora.timestamp(), None,
                                       reglas.TOTP_VENTANA_PASOS)
     if resultado != "ok":
-        _fallo(id_usuario, p["intentos_fallidos"], ahora)
         raise HTTPException(status_code=401, detail="El código no coincide. Revise la hora de su celular y reintente.")
     _escribir(
         "UPDATE matriculas.firma_docente_perfil SET totp_confirmado_en = now(), totp_ultimo_contador = %s, "
@@ -300,14 +363,16 @@ def enrolar_totp_confirmar(usuario: dict, codigo: str, ahora: Optional[datetime]
 
 
 def revocar_totp(usuario: dict, id_usuario: Optional[int] = None) -> dict:
-    """El propio usuario revoca el suyo; TI puede revocar el de otro (y eso reinicia intentos y bloqueo)."""
+    """El propio usuario revoca el suyo sin tocar intentos ni bloqueo; solo TI, al revocar el de otro, los reinicia."""
     propio = _id_usuario(usuario)
     objetivo = propio if id_usuario is None else int(id_usuario)
+    reinicia = ""
     if objetivo != propio:
         _exigir_ti(usuario)
+        reinicia = "intentos_fallidos = 0, bloqueado_hasta = NULL, "
     n = _escribir(
         "UPDATE matriculas.firma_docente_perfil SET totp_secreto_cifrado = NULL, totp_confirmado_en = NULL, "
-        "totp_ultimo_contador = NULL, intentos_fallidos = 0, bloqueado_hasta = NULL, actualizado_en = now() "
+        f"totp_ultimo_contador = NULL, {reinicia}actualizado_en = now() "
         "WHERE id_usuario = %s",
         (objetivo,),
     )
@@ -334,19 +399,20 @@ def verificar_firma(usuario: dict, via: str, codigo: str, ahora: Optional[dateti
     if not p or not p["run"]:
         raise HTTPException(status_code=409, detail="Registre su RUN para firmar.")
     _exigir_no_bloqueado(id_usuario, p, via, ahora)
-
+    _exigir_tope_verificaciones(id_usuario, p["run"], via, ahora)
     if via == "mineduc":
+        _, bloqueo_puesto = _reservar(id_usuario, p["run"], via, ahora)
         r = firma_otp_mineduc.verificar(p["run"], codigo, ahora)
         _log(id_usuario, p["run"], "mineduc", r.resultado, r.http_status, r.respuesta_cruda_sin_otp, r.latencia_ms)
         if r.resultado == "valido":
             _guardar_intentos(id_usuario, 0, None)
             return {"via": "mineduc", "run": p["run"]}
         if r.resultado == "error_red":
+            _devolver_intento(id_usuario, bloqueo_puesto)
             raise HTTPException(status_code=503, detail={
                 "codigo": MINEDUC_NO_DISPONIBLE, "respaldo_disponible": _tiene_respaldo(p),
                 "mensaje": "El verificador de Mineduc no está disponible en este momento."})
-        _, bloqueo = _fallo(id_usuario, p["intentos_fallidos"], ahora)
-        if bloqueo:
+        if bloqueo_puesto:
             raise HTTPException(status_code=429, detail=f"Demasiados intentos fallidos. Firma bloqueada {reglas.FIRMA_BLOQUEO_MINUTOS} minutos.")
         if r.resultado == "invalido":
             raise HTTPException(status_code=401, detail="El código no es válido. Revíselo y reintente.")
@@ -359,6 +425,7 @@ def verificar_firma(usuario: dict, via: str, codigo: str, ahora: Optional[dateti
         raise HTTPException(status_code=409, detail="Su RUN aún no fue verificado con Mineduc: use el código de Mineduc.")
     if not reglas.respaldo_habilitado(_eventos_mineduc(id_usuario, ahora), ahora):
         raise HTTPException(status_code=409, detail="Use primero el verificador Mineduc.")
+    _, bloqueo_puesto = _reservar(id_usuario, p["run"], via, ahora)
     resultado, contador = totp.estado(totp.descifrar(p["totp_secreto_cifrado"]), codigo, ahora.timestamp(),
                                       p["totp_ultimo_contador"], reglas.TOTP_VENTANA_PASOS)
     if resultado == "ok":
@@ -374,8 +441,7 @@ def verificar_firma(usuario: dict, via: str, codigo: str, ahora: Optional[dateti
             return {"via": "totp_rgm", "run": p["run"]}
         resultado = "reutilizado"
     _log(id_usuario, p["run"], "totp_rgm", "reutilizado" if resultado == "reutilizado" else "invalido")
-    _, bloqueo = _fallo(id_usuario, p["intentos_fallidos"], ahora)
-    if bloqueo:
+    if bloqueo_puesto:
         raise HTTPException(status_code=429, detail=f"Demasiados intentos fallidos. Firma bloqueada {reglas.FIRMA_BLOQUEO_MINUTOS} minutos.")
     raise HTTPException(status_code=401, detail="El código no es válido. Revíselo y reintente.")
 

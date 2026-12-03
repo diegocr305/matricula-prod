@@ -507,8 +507,9 @@ def contenido():
                  "para confirmar."]),
           nota("<b>El código de Mineduc es la vía obligatoria.</b> Quien no tiene celular puede importar el QR del Mineduc "
                "en un autenticador de escritorio o extensión del navegador, así que todos pueden firmar con Mineduc. "
-               "Un RUN solo puede estar registrado por un usuario: si el sistema dice que ya está en uso, avise al área "
-               "de Tecnología."),
+               "Un RUN solo puede estar registrado por un usuario: si el sistema dice que ya está en uso y el RUN es suyo, avise al área "
+               "de Tecnología. TI verifica su identidad con su jefatura, corrige el RUN del registro equivocado y usted lo registra "
+               "de nuevo en «Mi firma»."),
           nota("<b>Código de respaldo en un computador:</b> la extensión Authenticator-Extension del navegador puede "
                "generar los códigos, pero úsela <b>solo en un computador institucional que no sea compartido</b>. En un "
                "equipo de uso común cualquier persona podría ver sus códigos. Nunca comparta su código ni el QR."),

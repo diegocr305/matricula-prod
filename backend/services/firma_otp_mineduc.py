@@ -31,6 +31,16 @@ MAX_CRUDA = 2000
 ZONA = "America/Santiago"
 
 
+def url_verificador() -> str:
+    return os.getenv("FIRMA_MINEDUC_URL", "").strip() or URL_DEFECTO
+
+
+def validar_configuracion() -> None:
+    """El OTP y el RUT viajan en la query string: la URL debe ser https. Se llama al arrancar."""
+    if not url_verificador().lower().startswith("https://"):
+        raise RuntimeError("FIRMA_MINEDUC_URL debe comenzar con https://")
+
+
 @dataclass
 class ResultadoMineduc:
     resultado: str  # 'valido' | 'invalido' | 'desconocido' | 'error_red'
@@ -107,7 +117,9 @@ def fecha_con_zona(ahora: datetime) -> str:
 
 
 def verificar(run_con_guion: str, otp: str, ahora: datetime) -> ResultadoMineduc:
-    url = os.getenv("FIRMA_MINEDUC_URL", "").strip() or URL_DEFECTO
+    url = url_verificador()
+    if not url.lower().startswith("https://"):
+        return ResultadoMineduc("desconocido", None, "URL del verificador no https: no se envio la solicitud", 0)
     try:
         timeout = float(os.getenv("FIRMA_MINEDUC_TIMEOUT_S", "") or 8)
     except ValueError:

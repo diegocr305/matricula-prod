@@ -35,7 +35,9 @@ class Mundo:
         monkeypatch.setattr(svc, "_log", self._log)
         monkeypatch.setattr(svc, "_guardar_intentos", self._intentos)
         monkeypatch.setattr(svc, "_escribir", self._escribir)
-        monkeypatch.setattr(svc, "_sumar_fallo", self._sumar)
+        monkeypatch.setattr(svc, "_reservar_intento", self._reservar)
+        monkeypatch.setattr(svc, "_devolver_intento", self._devolver)
+        monkeypatch.setattr(svc, "_contar_verificaciones", self._contar)
         self.verificado, self.en_uso = True, False
         monkeypatch.setattr(svc, "_mineduc_verificado", lambda id_usuario, run: self.verificado)
         monkeypatch.setattr(svc, "_run_en_uso", lambda run, excepto: self.en_uso)
@@ -51,9 +53,25 @@ class Mundo:
         self.perfil["intentos_fallidos"] = intentos
         self.perfil["bloqueado_hasta"] = bloqueado_hasta
 
-    def _sumar(self, id_usuario, ahora):
-        n, b = reglas.siguiente_estado_intentos(self.perfil["intentos_fallidos"], True, ahora)
-        self._intentos(id_usuario, n, b)
+    def _reservar(self, id_usuario, ahora):
+        """Misma semantica que la sentencia SQL: cuenta el intento y bloquea al llegar al maximo."""
+        p = self.perfil
+        if p["bloqueado_hasta"] is not None and p["bloqueado_hasta"] > ahora:
+            return None
+        base = 0 if p["bloqueado_hasta"] is not None else p["intentos_fallidos"]
+        p["intentos_fallidos"] = base + 1
+        p["bloqueado_hasta"] = (ahora + timedelta(minutes=reglas.FIRMA_BLOQUEO_MINUTOS)
+                                if base + 1 >= reglas.FIRMA_MAX_INTENTOS else None)
+        return p["intentos_fallidos"], p["bloqueado_hasta"]
+
+    def _devolver(self, id_usuario, bloqueado_hasta):
+        p = self.perfil
+        p["intentos_fallidos"] = max(p["intentos_fallidos"] - 1, 0)
+        if p["bloqueado_hasta"] == bloqueado_hasta:
+            p["bloqueado_hasta"] = None
+
+    def _contar(self, id_usuario, desde):
+        return len([1 for v, r, c in self.logs if r != "bloqueado" and c >= desde])
 
     def _escribir(self, sql, params):
         self.escrituras.append((sql, params))
@@ -410,3 +428,107 @@ def test_ratificar_firma_inexistente_o_ya_ratificada_responde_404(monkeypatch):
     with pytest.raises(HTTPException) as e:
         svc.ratificar_firma(USUARIO, 10, OTP, AHORA)
     assert e.value.status_code == 404
+
+
+def test_auto_revocacion_no_reinicia_intentos_ni_bloqueo_pero_la_de_ti_si(monkeypatch):
+    m = Mundo(monkeypatch)
+    svc.revocar_totp(USUARIO)
+    sql_propio = m.escrituras[-1][0]
+    assert "intentos_fallidos" not in sql_propio and "bloqueado_hasta" not in sql_propio
+    ti = {"id_usuario": 1, "rol": "admin_slep", "sub": "ti@slepvalparaiso.cl"}
+    svc.revocar_totp(ti, 9)
+    sql_ti = m.escrituras[-1][0]
+    assert "intentos_fallidos = 0" in sql_ti and "bloqueado_hasta = NULL" in sql_ti
+
+
+def test_bloqueado_sigue_bloqueado_tras_auto_revocar(monkeypatch):
+    m = Mundo(monkeypatch)
+    m.mineduc = mineduc.ResultadoMineduc("invalido", 200, "{}", 5)
+    for _ in range(5):
+        with pytest.raises(HTTPException):
+            svc.verificar_firma(USUARIO, "mineduc", OTP, AHORA)
+    svc.revocar_totp(USUARIO)
+    with pytest.raises(HTTPException) as e:
+        svc.verificar_firma(USUARIO, "mineduc", OTP, AHORA + timedelta(minutes=1))
+    assert e.value.status_code == 429
+
+
+def test_reserva_atomica_bloquea_la_rafaga_sin_pasar_de_cinco_intentos(monkeypatch):
+    m = Mundo(monkeypatch)
+    m.mineduc = mineduc.ResultadoMineduc("invalido", 200, "{}", 5)
+    consultas = []
+    monkeypatch.setattr(mineduc, "verificar", lambda run, otp, ahora: consultas.append(1) or m.mineduc)
+    # Aunque la lectura previa del perfil siga mostrando "no bloqueado" (peticiones en paralelo),
+    # la reserva atomica deja pasar solo 5 consultas a Mineduc.
+    estados = []
+    for _ in range(8):
+        m.perfil_visto = dict(m.perfil)
+        monkeypatch.setattr(svc, "_perfil", lambda id_usuario, v=dict(m.perfil, bloqueado_hasta=None): v)
+        try:
+            svc.verificar_firma(USUARIO, "mineduc", OTP, AHORA)
+        except HTTPException as e:
+            estados.append(e.value.status_code if hasattr(e, "value") else e.status_code)
+    assert len(consultas) == 5
+    assert estados[:5] == [401, 401, 401, 401, 429] and estados[5:] == [429, 429, 429]
+
+
+def test_error_red_devuelve_el_intento_reservado(monkeypatch):
+    m = Mundo(monkeypatch, intentos=2)
+    m.mineduc = mineduc.ResultadoMineduc("error_red", None, "sin respuesta", 5)
+    with pytest.raises(HTTPException) as e:
+        svc.verificar_firma(USUARIO, "mineduc", OTP, AHORA)
+    assert e.value.status_code == 503
+    assert m.perfil["intentos_fallidos"] == 2
+
+
+def test_tope_de_verificaciones_aplica_tambien_a_error_red(monkeypatch):
+    m = Mundo(monkeypatch)
+    m.mineduc = mineduc.ResultadoMineduc("error_red", None, "sin respuesta", 5)
+    for _ in range(reglas.FIRMA_TOPE_VERIFICACIONES):
+        with pytest.raises(HTTPException) as e:
+            svc.verificar_firma(USUARIO, "mineduc", OTP, AHORA)
+        assert e.value.status_code == 503
+    consultas = []
+    monkeypatch.setattr(mineduc, "verificar", lambda run, otp, ahora: consultas.append(1) or m.mineduc)
+    with pytest.raises(HTTPException) as e2:
+        svc.verificar_firma(USUARIO, "mineduc", OTP, AHORA)
+    assert e2.value.status_code == 429 and not consultas
+    with pytest.raises(HTTPException) as e3:
+        svc.verificar_firma(USUARIO, "totp_rgm", _codigo_totp(), AHORA)
+    assert e3.value.status_code == 429
+    # fuera de la ventana vuelve a permitirse
+    m.logs = [(v, r, c - timedelta(minutes=reglas.FIRMA_TOPE_VENTANA_MINUTOS + 1)) for v, r, c in m.logs]
+    with pytest.raises(HTTPException) as e4:
+        svc.verificar_firma(USUARIO, "mineduc", OTP, AHORA)
+    assert e4.value.status_code == 503
+
+
+def test_registrar_run_con_carrera_de_unicidad_responde_409(monkeypatch):
+    Mundo(monkeypatch)
+    monkeypatch.setattr(svc, "_perfil", lambda id_usuario: None)
+
+    def _viola(sql, params):
+        raise svc.UniqueViolation("duplicate key")
+
+    monkeypatch.setattr(svc, "_escribir", _viola)
+    with pytest.raises(HTTPException) as e:
+        svc.registrar_run(USUARIO, RUN)
+    assert e.value.status_code == 409 and e.value.detail == svc.MENSAJE_RUN_EN_USO
+    ti = {"id_usuario": 1, "rol": "admin_slep"}
+    with pytest.raises(HTTPException) as e2:
+        svc.cambiar_run_ti(ti, 9, RUN)
+    assert e2.value.status_code == 409
+
+
+def test_url_de_mineduc_solo_https(monkeypatch):
+    monkeypatch.setenv("FIRMA_MINEDUC_URL", "http://apiede.mineduc.cl/otp/verify-otp")
+    with pytest.raises(RuntimeError):
+        mineduc.validar_configuracion()
+    llamadas = []
+    monkeypatch.setattr(mineduc.requests, "get", lambda *a, **k: llamadas.append(1))
+    r = mineduc.verificar(RUN, OTP, AHORA)
+    assert r.resultado == "desconocido" and not llamadas and OTP not in r.respuesta_cruda_sin_otp
+    monkeypatch.setenv("FIRMA_MINEDUC_URL", "https://apiede.mineduc.cl/otp/verify-otp")
+    mineduc.validar_configuracion()
+    monkeypatch.delenv("FIRMA_MINEDUC_URL")
+    mineduc.validar_configuracion()
