@@ -160,3 +160,157 @@ def test_alcance_de_un_curso_considera_todos_sus_textos():
     assert not estructura_service.curso_en_alcance(ALCANCE, 2027, ["2° Medio B"], "2 medio b")
     assert not estructura_service.curso_en_alcance(frozenset(), 2027, textos, "1 medio a")  # fail-closed
     assert estructura_service.curso_en_alcance(None, 2027, ["cualquiera"], "x")
+
+# ------------------------------------------------------------------ asistencia diaria (FEAT-002)
+from services import asistencia_diaria_service as svc
+from services import modulo_academico
+
+CURSO = {"id_curso": 5, "anio": 2027, "id_establecimiento": 17, "cod_tipo_ensenanza": 310, "cod_grado": 1,
+         "letra": "A", "curso_textos": ["1° Medio A"], "curso_clave": "1 medio a", "curso_etiqueta": "1° Medio A"}
+OTRO_CURSO = {**CURSO, "id_curso": 6, "curso_textos": ["2° Medio B"], "curso_clave": "2 medio b",
+              "curso_etiqueta": "2° Medio B", "cod_grado": 2, "letra": "B"}
+AJENO = {**CURSO, "id_curso": 7, "id_establecimiento": 99}
+CURSOS = {5: CURSO, 6: OTRO_CURSO, 7: AJENO}
+ALCANCE_1A = frozenset({(2027, "1 medio a")})
+GET_DIA = "/academico/asistencia/dia?curso_id={}&fecha=2027-04-15"
+GRILLA = "/academico/asistencia/grilla?curso_id={}&anio=2027&mes=4"
+EXPORTAR = "/academico/asistencia/grilla/exportar?curso_id={}&anio=2027&mes=4&formato={}"
+CUERPO = {"curso_id": 5, "fecha": "2027-04-15", "alumnos": [{"id_estudiante": 1, "estado": "P"}]}
+
+
+@pytest.fixture
+def cliente_asist(monkeypatch):
+    from main import app
+    llamadas = {"guardar": [], "exportaciones": []}
+    def obtener_curso(id_curso):
+        if id_curso not in CURSOS:
+            from fastapi import HTTPException
+            raise HTTPException(status_code=404, detail="El curso no existe.")
+        return CURSOS[id_curso]
+    monkeypatch.setattr(svc, "obtener_curso", obtener_curso)
+    monkeypatch.setattr(svc, "obtener_dia", lambda curso, fecha, usuario, hoy=None: {"id_curso": curso["id_curso"], "alumnos": []})
+    monkeypatch.setattr(svc, "guardar_asistencia",
+                        lambda curso, fecha, lista, usuario, hoy=None: llamadas["guardar"].append((curso["id_curso"], usuario.get("id_usuario"))) or {"ok": True})
+    GR = {"id_curso": 5, "curso": "1° Medio A", "anio": 2027, "mes": 4, "mes_nombre": "Abril", "dias": [],
+          "dias_trabajados_mes": 0, "alumnos": []}
+    monkeypatch.setattr(svc, "grilla_mensual", lambda curso, anio, mes, hoy=None: GR)
+    import routers.academico as router_mod
+    monkeypatch.setattr(router_mod, "registrar_exportacion", lambda *a, **k: llamadas["exportaciones"].append(a))
+    c = TestClient(app)
+    c.llamadas = llamadas
+    def como(rol, alcance=None, id_est=17):
+        app.dependency_overrides[security.obtener_usuario_actual] = lambda: {
+            "sub": "a@slepvalparaiso.cl", "rol": rol, "id_establecimiento": id_est, "id_usuario": 42,
+            "alcance_cursos": alcance}
+        return c
+    c.como = como
+    yield c
+    app.dependency_overrides.clear()
+
+
+@pytest.mark.parametrize("rol", ["Colegio", "Matriculador", "Docente_Jefe"])
+def test_roles_de_su_colegio_leen_y_escriben(cliente_asist, rol):
+    c = cliente_asist.como(rol, ALCANCE_1A if rol == "Docente_Jefe" else None)
+    assert c.get(GET_DIA.format(5)).status_code == 200
+    assert c.get(GRILLA.format(5)).status_code == 200
+    r = c.put("/academico/asistencia/dia", json=CUERPO)
+    assert r.status_code == 200
+    assert cliente_asist.llamadas["guardar"][-1] == (5, 42)  # id_usuario del JWT
+
+
+def test_docente_jefe_solo_su_curso(cliente_asist):
+    c = cliente_asist.como("Docente_Jefe", ALCANCE_1A)
+    assert c.get(GET_DIA.format(6)).status_code == 403
+    assert c.get(GRILLA.format(6)).status_code == 403
+    assert c.get(EXPORTAR.format(6, "csv")).status_code == 403
+    assert c.put("/academico/asistencia/dia", json={**CUERPO, "curso_id": 6}).status_code == 403
+
+
+def test_docente_jefe_sin_cursos_vigentes_no_ve_nada(cliente_asist):
+    c = cliente_asist.como("Docente_Jefe", frozenset())
+    assert c.get(GET_DIA.format(5)).status_code == 403
+    assert c.put("/academico/asistencia/dia", json=CUERPO).status_code == 403
+
+
+def test_matriculador_con_alcance_por_curso(cliente_asist):
+    c = cliente_asist.como("Matriculador", ALCANCE_1A)
+    assert c.get(GET_DIA.format(5)).status_code == 200
+    assert c.get(GET_DIA.format(6)).status_code == 403
+
+
+def test_visualizador_colegio_lee_pero_no_escribe(cliente_asist):
+    c = cliente_asist.como("Visualizador_Colegio")
+    assert c.get(GET_DIA.format(5)).status_code == 200
+    assert c.get(GRILLA.format(5)).status_code == 200
+    assert c.put("/academico/asistencia/dia", json=CUERPO).status_code == 403
+    assert cliente_asist.llamadas["guardar"] == []
+
+
+@pytest.mark.parametrize("rol", ["UATP", "admin_slep", "Visualizador_SLEP"])
+def test_slep_lee_y_no_escribe(cliente_asist, rol):
+    c = cliente_asist.como(rol, None, id_est=None)
+    assert c.get(GET_DIA.format(5)).status_code == 200
+    assert c.get(GRILLA.format(7)).status_code == 200  # cualquier colegio
+    assert c.put("/academico/asistencia/dia", json=CUERPO).status_code == 403
+    assert cliente_asist.llamadas["guardar"] == []
+
+
+@pytest.mark.parametrize("rol", ["Colegio", "Matriculador", "Docente_Jefe", "Visualizador_Colegio"])
+def test_otro_colegio_403(cliente_asist, rol):
+    c = cliente_asist.como(rol, ALCANCE_1A if rol == "Docente_Jefe" else None)
+    assert c.get(GET_DIA.format(7)).status_code == 403
+    assert c.get(GRILLA.format(7)).status_code == 403
+    assert c.get(EXPORTAR.format(7, "xlsx")).status_code == 403
+    assert c.put("/academico/asistencia/dia", json={**CUERPO, "curso_id": 7}).status_code == 403
+
+
+def test_curso_inexistente_404(cliente_asist):
+    assert cliente_asist.como("Colegio").get(GET_DIA.format(404)).status_code == 404
+
+
+def test_exportar_registra_auditoria_y_entrega_archivo(cliente_asist):
+    c = cliente_asist.como("Colegio")
+    r = c.get(EXPORTAR.format(5, "csv"))
+    assert r.status_code == 200 and r.headers["content-type"].startswith("text/csv")
+    assert "Asistencia_1_medio_a_2027_04.csv" in r.headers["content-disposition"]
+    r = c.get(EXPORTAR.format(5, "xlsx"))
+    assert r.status_code == 200 and "spreadsheetml" in r.headers["content-type"]
+    assert len(cliente_asist.llamadas["exportaciones"]) == 2
+    assert c.get(EXPORTAR.format(5, "pdf")).status_code == 422
+
+
+def test_perfil_acotado_exporta_solo_sus_cursos(cliente_asist):
+    c = cliente_asist.como("Docente_Jefe", ALCANCE_1A)
+    assert c.get(EXPORTAR.format(5, "xlsx")).status_code == 200
+
+
+# ---- sin migración: 503
+class _CurSinTablas:
+    def execute(self, sql, params=None):
+        pass
+    def fetchone(self):
+        return (False,)
+    def close(self):
+        pass
+
+
+class _ConnSinTablas:
+    def cursor(self):
+        return _CurSinTablas()
+    def close(self):
+        pass
+
+
+def test_sin_migracion_responde_503(monkeypatch):
+    from main import app
+    monkeypatch.setattr(svc, "get_db_connection", lambda: _ConnSinTablas())
+    monkeypatch.setattr(modulo_academico, "_TABLAS_EXISTENTES", set())
+    app.dependency_overrides[security.obtener_usuario_actual] = lambda: {
+        "sub": "a@slepvalparaiso.cl", "rol": "Colegio", "id_establecimiento": 17, "id_usuario": 1, "alcance_cursos": None}
+    try:
+        c = TestClient(app)
+        for r in (c.get(GET_DIA.format(5)), c.get(GRILLA.format(5)), c.put("/academico/asistencia/dia", json=CUERPO)):
+            assert r.status_code == 503
+            assert "apply_asistencia_diaria_migration.py" in r.json()["detail"] or "apply_estructura_academica_migration.py" in r.json()["detail"]
+    finally:
+        app.dependency_overrides.clear()

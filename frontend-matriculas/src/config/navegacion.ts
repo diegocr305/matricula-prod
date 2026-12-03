@@ -1,4 +1,4 @@
-import { Home, FolderOpen, Users, PieChart, CalendarCheck, Activity, UploadCloud, UserCog, BookOpen, CalendarDays } from 'lucide-react';
+import { Home, FolderOpen, Users, PieChart, CalendarCheck, Activity, UploadCloud, UserCog, BookOpen, CalendarDays, ClipboardCheck, Table2 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { puedeVerPestana, puedeVerPanelDeControl } from './roles';
 import type { Pestana } from './roles';
@@ -39,6 +39,8 @@ export const GRUPOS_NAVEGACION: GrupoNavegacion[] = [
   {
     titulo: 'Libro de clases',
     items: [
+      { ruta: '/academico/asistencia', texto: 'Asistencia del día', icono: ClipboardCheck, pestana: 'academico' },
+      { ruta: '/academico/grilla', texto: 'Grilla de asistencia', icono: Table2, pestana: 'academico' },
       { ruta: '/academico/calendario', texto: 'Calendario y cursos', icono: CalendarDays, pestana: 'academico' },
     ],
   },

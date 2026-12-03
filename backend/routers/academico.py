@@ -3,14 +3,16 @@
 Guard: pestaña 'academico' (no está en PESTANAS_SIN_ALCANCE: los perfiles acotados por curso la usan y el
 servidor filtra por su alcance). El colegio sale del usuario; SLEP indica `establecimiento_id`."""
 from datetime import date
-from typing import Optional
+from typing import List, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 
 import roles
 from security import requiere_pestana, validar_acceso_colegio
-from services import calendario_service, estructura_service
+from services import asistencia_diaria_service, calendario_service, estructura_service
+from services.auditoria_exportacion_service import registrar_exportacion
 
 router = APIRouter(prefix="/academico", tags=["Libro de clases"])
 
@@ -124,3 +126,67 @@ def actualizar_curso(id_curso: int, datos: CursoIn, usuario: dict = Depends(_gua
 @router.get("/asignaturas")
 def asignaturas(q: Optional[str] = None, limite: int = Query(default=100, ge=1, le=500), usuario: dict = Depends(_guardia)):
     return estructura_service.listar_asignaturas(q, limite)
+
+# ------------------------------------------------------------------ asistencia diaria (FEAT-002)
+class AlumnoAsistenciaIn(BaseModel):
+    id_estudiante: int
+    estado: str
+
+
+class AsistenciaDiaIn(BaseModel):
+    curso_id: int
+    fecha: date
+    alumnos: List[AlumnoAsistenciaIn]
+
+
+def _curso_autorizado(id_curso: int, usuario: dict) -> dict:
+    """Curso existente (404), de su colegio (403) y dentro de su alcance por curso (403). 503 sin migración."""
+    curso = asistencia_diaria_service.obtener_curso(id_curso)
+    asistencia_diaria_service.autorizar(usuario, curso)
+    return curso
+
+
+@router.get("/asistencia/dia")
+def asistencia_dia(curso_id: int, fecha: date, usuario: dict = Depends(_guardia)):
+    """Lista del curso para la fecha, con lo ya guardado y si el perfil puede editarla."""
+    curso = _curso_autorizado(curso_id, usuario)
+    return asistencia_diaria_service.obtener_dia(curso, fecha, usuario)
+
+
+@router.put("/asistencia/dia")
+def guardar_asistencia_dia(datos: AsistenciaDiaIn, usuario: dict = Depends(_guardia)):
+    """Guarda la asistencia del día. El usuario que registra sale siempre del JWT."""
+    if not roles.puede_tomar_asistencia(usuario.get("rol")):
+        raise HTTPException(status_code=403, detail="Su perfil solo puede consultar la asistencia, no registrarla.")
+    curso = _curso_autorizado(datos.curso_id, usuario)
+    return asistencia_diaria_service.guardar_asistencia(
+        curso, datos.fecha, [a.model_dump() for a in datos.alumnos], usuario
+    )
+
+
+@router.get("/asistencia/grilla")
+def asistencia_grilla(curso_id: int, anio: int, mes: int, usuario: dict = Depends(_guardia)):
+    curso = _curso_autorizado(curso_id, usuario)
+    return asistencia_diaria_service.grilla_mensual(curso, anio, mes)
+
+
+@router.get("/asistencia/grilla/exportar")
+def exportar_asistencia_grilla(
+    curso_id: int, anio: int, mes: int, formato: str = Query(default="xlsx", pattern="^(xlsx|csv)$"),
+    usuario: dict = Depends(_guardia),
+):
+    curso = _curso_autorizado(curso_id, usuario)
+    grilla = asistencia_diaria_service.grilla_mensual(curso, anio, mes)
+    if formato == "csv":
+        buffer = asistencia_diaria_service.exportar_grilla_csv(grilla)
+        media_type = "text/csv; charset=utf-8"
+    else:
+        buffer = asistencia_diaria_service.exportar_grilla_excel(grilla)
+        media_type = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+    registrar_exportacion(
+        usuario, "asistencia_grilla", formato, curso["id_establecimiento"],
+        {"curso_id": curso_id, "curso": curso["curso_etiqueta"], "anio": anio, "mes": mes}, len(grilla["alumnos"]),
+    )
+    nombre = f"Asistencia_{curso['curso_clave'].replace(' ', '_')}_{anio}_{mes:02d}.{formato}"
+    return StreamingResponse(buffer, media_type=media_type,
+                             headers={"Content-Disposition": f'attachment; filename="{nombre}"'})
