@@ -1,0 +1,432 @@
+﻿"""Genera el PDF «Manual para Directores/as y Profesores jefes: Libro de clases».
+
+Uso (desde la raíz del repo):  python docs/manual_directores/generar_manual_directores.py
+Salida: docs/manual_directores/Manual_Directores_Libro_de_Clases_RGM.pdf
+El contenido describe las pantallas tal como están implementadas (ver .kiro/steering/21-nucleo-academico.md
+y 20-usuarios-y-alcance.md; frontend features/academico, CalificacionesAlumno.tsx, PanelReducido.tsx;
+backend reglas_asistencia.py y calendario_escolar.py). Si cambia una pantalla o regla, actualizar aquí.
+Nota: Helvetica no tiene los glifos «⋯» ni «→»; usar «…» y «>».
+"""
+import os
+
+from reportlab.lib import colors
+from reportlab.lib.enums import TA_CENTER
+from reportlab.lib.pagesizes import letter
+from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
+from reportlab.lib.units import cm
+from reportlab.platypus import (Image, KeepTogether, ListFlowable, ListItem, PageBreak, Paragraph,
+                                SimpleDocTemplate, Spacer, Table, TableStyle)
+
+AQUI = os.path.dirname(os.path.abspath(__file__))
+RAIZ = os.path.abspath(os.path.join(AQUI, "..", ".."))
+LOGO = os.path.join(RAIZ, "frontend-matriculas", "public", "images", "logo-slep.negro.png")
+SALIDA = os.path.join(AQUI, "Manual_Directores_Libro_de_Clases_RGM.pdf")
+
+AZUL, CELESTE, ROJO, GRIS = colors.HexColor("#25306B"), colors.HexColor("#006BB9"), colors.HexColor("#FF1D3D"), colors.HexColor("#EDF0F5")
+
+base = getSampleStyleSheet()
+E = {
+    "titulo": ParagraphStyle("t", parent=base["Title"], textColor=AZUL, fontSize=22, leading=27),
+    "sub": ParagraphStyle("s", parent=base["Normal"], textColor=CELESTE, fontSize=13, alignment=TA_CENTER, leading=17),
+    "h1": ParagraphStyle("h1", parent=base["Heading1"], textColor=AZUL, fontSize=15, spaceBefore=10, spaceAfter=6),
+    "h2": ParagraphStyle("h2", parent=base["Heading2"], textColor=CELESTE, fontSize=12, spaceBefore=8, spaceAfter=4),
+    "p": ParagraphStyle("p", parent=base["Normal"], fontSize=10, leading=14, spaceAfter=5),
+    "celda": ParagraphStyle("c", parent=base["Normal"], fontSize=9, leading=12),
+    "celda_b": ParagraphStyle("cb", parent=base["Normal"], fontSize=9, leading=12, fontName="Helvetica-Bold"),
+    "celda_c": ParagraphStyle("cc", parent=base["Normal"], fontSize=9, leading=12, fontName="Helvetica-Bold", alignment=TA_CENTER),
+    "nota": ParagraphStyle("n", parent=base["Normal"], fontSize=9.5, leading=13, textColor=colors.HexColor("#7A4B00"),
+                           backColor=colors.HexColor("#FFF7E0"), borderColor=colors.HexColor("#E8C766"),
+                           borderWidth=0.6, borderPadding=6, spaceBefore=4, spaceAfter=8),
+    "pie": ParagraphStyle("pie", parent=base["Normal"], fontSize=8, textColor=colors.grey),
+}
+
+
+def P(t, e="p"):
+    return Paragraph(t, E[e])
+
+
+def pasos(items):
+    return ListFlowable([ListItem(P(i), leftIndent=12) for i in items], bulletType="1", leftIndent=16, bulletFontSize=10)
+
+
+def vinetas(items):
+    return ListFlowable([ListItem(P(i), leftIndent=12) for i in items], bulletType="bullet", start="•", leftIndent=16)
+
+
+def tabla(filas, anchos, cabecera=True, extra=None):
+    datos = [[P(c, "celda_b" if (cabecera and i == 0) else "celda") for c in f] for i, f in enumerate(filas)]
+    t = Table(datos, colWidths=anchos, repeatRows=1 if cabecera else 0)
+    estilo = [("GRID", (0, 0), (-1, -1), 0.4, colors.HexColor("#C8CFDB")),
+              ("VALIGN", (0, 0), (-1, -1), "TOP"),
+              ("LEFTPADDING", (0, 0), (-1, -1), 5), ("RIGHTPADDING", (0, 0), (-1, -1), 5)]
+    if cabecera:
+        estilo += [("BACKGROUND", (0, 0), (-1, 0), GRIS)]
+    t.setStyle(TableStyle(estilo + (extra or [])))
+    return t
+
+
+def nota(t):
+    return P(t, "nota")
+
+
+def pie_pagina(canvas, doc):
+    canvas.saveState()
+    canvas.setFillColor(CELESTE)
+    canvas.rect(0, letter[1] - 6, letter[0] / 2, 6, stroke=0, fill=1)
+    canvas.setFillColor(ROJO)
+    canvas.rect(letter[0] / 2, letter[1] - 6, letter[0] / 2, 6, stroke=0, fill=1)
+    canvas.setFont("Helvetica", 8)
+    canvas.setFillColor(colors.grey)
+    canvas.drawString(2 * cm, 1.2 * cm, "SLEP Valparaíso · RGM 2027 · Manual Directores/as y Profesores jefes: Libro de clases")
+    canvas.drawRightString(letter[0] - 2 * cm, 1.2 * cm, f"Página {doc.page}")
+    canvas.restoreState()
+
+
+def contenido():
+    h = []
+    if os.path.exists(LOGO):
+        img = Image(LOGO)
+        img.drawWidth, img.drawHeight = 6 * cm, 6 * cm * img.imageHeight / img.imageWidth
+        h += [img, Spacer(1, 0.6 * cm)]
+    h += [
+        P("Manual del Libro de clases", "titulo"),
+        P("Para Directores/as y Profesores jefes<br/>Registro General de Matrícula (RGM 2027)", "sub"),
+        Spacer(1, 0.8 * cm),
+        tabla([
+            ["Dirigido a", "Directores/as y Profesores jefes de los establecimientos del SLEP Valparaíso"],
+            ["Sistema", "https://matricula.slepvalparaiso.gob.cl · menú «Libro de clases»"],
+            ["Soporte", "Área de Tecnología e Informática · tecnologia@slepvalparaiso.cl"],
+        ], [3.5 * cm, 12.5 * cm], cabecera=False),
+        Spacer(1, 0.6 * cm),
+        P("Contenido", "h2"),
+        *(P(x) for x in ["1. Qué es el Libro de clases y quién lo usa",
+                         "2. Responsabilidad del Director/a: régimen y calendario del colegio",
+                         "3. Tomar la asistencia del día, paso a paso",
+                         "4. Grilla mensual de asistencia y exportación para SIGE",
+                         "5. Calificaciones históricas en la ficha del alumno",
+                         "6. Panel de Control reducido (Matriculador y Profesor jefe)",
+                         "7. Cómo pedir accesos para su personal",
+                         "8. Preguntas frecuentes y soporte"]),
+        PageBreak(),
+    ]
+
+    # 1 ---------------------------------------------------------------------------------------------
+    h += [P("1. Qué es el Libro de clases y quién lo usa", "h1"),
+          P("El <b>Libro de clases</b> es el módulo del RGM donde el establecimiento registra, día a día, la "
+            "<b>asistencia de cada curso</b> y mantiene su <b>calendario escolar</b>. Además, la ficha de cada "
+            "estudiante muestra sus <b>calificaciones finales históricas</b> (cargadas desde SIGE). "
+            "Todo queda con registro de quién hizo cada cambio."),
+          P("En el menú lateral aparece el grupo <b>Libro de clases</b> con tres pantallas:"),
+          tabla([
+              ["Pantalla", "Para qué sirve"],
+              ["Asistencia del día", "Marcar presentes y ausentes de un curso en una fecha."],
+              ["Grilla de asistencia", "Ver el mes completo del curso (alumnos por días) y exportarlo a Excel o CSV."],
+              ["Calendario y cursos", "Ver el calendario del colegio; el Director/a registra el régimen, las modificaciones "
+                                      "autorizadas por REX y la jornada de cada curso."],
+          ], [4.5 * cm, 11.5 * cm]),
+          Spacer(1, 6),
+          P("Qué puede hacer cada perfil", "h2"),
+          tabla([
+              ["Perfil", "Ver el Libro de clases", "Tomar asistencia", "Configurar calendario"],
+              ["Director/a", "Todo su establecimiento", "Sí", "Sí"],
+              ["Matriculador", "Sus cursos; si no tiene cursos asignados, todo el establecimiento", "Sí (sus cursos)", "No (solo lectura)"],
+              ["Profesor jefe", "Solo los cursos que se le asignaron", "Sí (sus cursos)", "No (solo lectura)"],
+              ["Visualizador colegio", "Todo su establecimiento", "No (solo lectura)", "No (solo lectura)"],
+          ], [3.4 * cm, 6 * cm, 3.4 * cm, 3.2 * cm]),
+          Spacer(1, 4),
+          P("El personal del nivel central (UATP y Visualizador SLEP) solo consulta. TI también puede configurar el "
+            "calendario de un colegio, pero no toma asistencia."),
+          nota("<b>Siempre acotado a su colegio:</b> ningún perfil de colegio ve datos de otro establecimiento. Un "
+               "Profesor jefe o Matriculador con cursos asignados tampoco ve los demás cursos de su colegio, ni escribiendo "
+               "la dirección a mano en el navegador."),
+          PageBreak()]
+
+    # 2 ---------------------------------------------------------------------------------------------
+    h += [P("2. Responsabilidad del Director/a: régimen y calendario del colegio", "h1"),
+          P("El calendario regional (Resolución Exenta regional) ya viene <b>cargado en el sistema para 2026 y 2027</b>: "
+            "inicio y fin de clases, feriados, vacaciones, recesos y días sin clases. El establecimiento no necesita "
+            "digitarlo. Lo que sí debe mantener el Director/a es lo propio del colegio:"),
+          vinetas(["El <b>régimen</b> del establecimiento (al inicio de cada año).",
+                   "Las <b>modificaciones</b> al calendario durante el año (siempre con número de REX u oficio).",
+                   "La <b>jornada</b> y el <b>Profesor jefe</b> de cada curso (datos informativos)."]),
+          nota("<b>Los días no lectivos bloquean la toma de asistencia.</b> Si un día es feriado, vacaciones, fin de semana, "
+               "o fue declarado no trabajado, la pantalla Asistencia del día no deja registrar ese día."),
+          P("2.1 Registrar el régimen al inicio del año", "h2"),
+          P("Pantalla <b>Libro de clases > Calendario y cursos</b>. Arriba a la derecha elija el <b>Año</b> (2026, 2027 o 2028). "
+            "En la sección <b>Régimen del colegio</b>:"),
+          pasos(["En <b>Régimen</b> elija <b>Semestral</b> o <b>Trimestral</b>.",
+                 "Si el colegio tiene un calendario propio aprobado, escriba el <b>N° de REX</b>.",
+                 "Marque <b>Jornada Escolar Completa</b> si corresponde (con JEC el fin de clases es el 3 de diciembre).",
+                 "Marque <b>Educación de Personas Jóvenes y Adultas</b> si corresponde (fin de clases el 19 de noviembre).",
+                 "Solo si el régimen es trimestral aparece la casilla <b>Optó por recesos trimestrales (sin vacaciones de "
+                 "invierno)</b>. Márquela si el colegio hace recesos entre trimestres en vez de vacaciones de invierno.",
+                 "Presione <b>Guardar régimen</b>. Debe aparecer el aviso verde «Régimen guardado.»"]),
+          P("Mientras el colegio no registre su régimen, la pantalla muestra un aviso amarillo y usa el valor por defecto "
+            "(<b>semestral, con JEC</b>). Un régimen o una JEC mal marcados cambian qué días se consideran lectivos, "
+            "por eso conviene hacerlo antes de empezar las clases."),
+          tabla([
+              ["Opción del régimen", "Efecto en el calendario del colegio"],
+              ["Semestral / Trimestral", "Aplica las fechas del calendario regional que corresponden a ese régimen."],
+              ["Con JEC / sin JEC", "Cambia la fecha de fin de clases (cada una tiene la suya en el calendario regional)."],
+              ["EPJA", "Usa el fin de clases de la educación de personas jóvenes y adultas."],
+              ["Trimestral con receso trimestral", "Los días de receso son no lectivos y no hay vacaciones de invierno."],
+              ["Trimestral sin receso trimestral", "Se aplican las vacaciones de invierno regionales; los recesos trimestrales no se descuentan."],
+          ], [5 * cm, 11 * cm]),
+          P("2.2 Revisar los días trabajados", "h2"),
+          P("Bajo el régimen, <b>Días trabajados por mes</b> muestra el total del año y, en cada mes, la cantidad de días "
+            "lectivos con sus feriados y días sin clases. Revíselo después de guardar el régimen: debe coincidir con el "
+            "calendario que usa el colegio."),
+          PageBreak()]
+
+    h += [P("2.3 Modificaciones del calendario (emergencia, lluvia, corte de suministro, recuperaciones)", "h2"),
+          P("Cuando un día de clases no se pudo trabajar (suspensión por emergencia, lluvia, corte de luz o agua u otra "
+            "causa), o cuando se recupera un día en una fecha que normalmente no es lectiva, el Director/a lo registra en "
+            "<b>Modificaciones autorizadas por REX u oficio</b>. Equivale a la «rectificación de días trabajados» de SIGE."),
+          pasos(["Abra <b>Calendario y cursos</b> y elija el año.",
+                 "En la fila de formulario al final de la sección, indique la <b>fecha</b>.",
+                 "Elija <b>Día NO trabajado</b> (la clase se suspendió) o <b>Día trabajado</b> (se recupera una fecha).",
+                 "Escriba el <b>N° de REX u oficio</b>. Es <b>obligatorio</b>: sin él, el botón Agregar queda deshabilitado y "
+                 "el sistema no aplica la modificación.",
+                 "Si lo tiene, complete la <b>fecha de la REX</b> y el <b>motivo</b> (ej. «Suspensión por sistema frontal»).",
+                 "Deje vacíos tipo de enseñanza, grado y letra para que valga para <b>todo el colegio</b>. Esos tres campos "
+                 "son códigos numéricos del sistema; si necesita limitarlo a un nivel o curso, consulte a Soporte.",
+                 "Presione <b>Agregar</b>. Aparece en la tabla con el aviso «Modificación registrada.»"]),
+          tabla([
+              ["Situación", "Qué registrar"],
+              ["Se suspendieron las clases por lluvia, emergencia o corte de suministro",
+               "Día NO trabajado, con el N° de REX u oficio que lo autoriza."],
+              ["Se recupera una clase en un día que normalmente no es lectivo (ej. un sábado)",
+               "Día trabajado, con el N° de REX u oficio."],
+              ["Me equivoqué en una modificación",
+               "No se edita. Elimínela con el ícono de papelera de su fila y vuelva a ingresarla."],
+          ], [7.5 * cm, 8.5 * cm]),
+          Spacer(1, 4),
+          nota("Una modificación <b>pisa cualquier otra regla</b> del calendario (feriados, vacaciones, fines de semana): "
+               "si dice «Día trabajado», ese día se podrá tomar asistencia. Registre solo lo que esté respaldado por una "
+               "REX u oficio. Cada alta y eliminación queda en la bitácora de auditoría."),
+          P("2.4 Jornada y Profesor jefe de cada curso", "h2"),
+          P("En la sección <b>Cursos</b> (al final de la misma pantalla) el Director/a puede elegir la <b>jornada</b> de cada "
+            "curso (Mañana, Tarde, Mañana y tarde o Vespertina) y escribir el RUN y nombre del Profesor jefe. Se guarda con "
+            "el ícono de disquete de cada fila, que se habilita al cambiar un dato. Son datos informativos: "
+            "<b>no dan acceso al sistema</b> (ver sección 7) y la jornada no entra en ningún cálculo."),
+          P("2.5 Consistencia con SIGE", "h2"),
+          nota("El artículo 5° de la REX N° 2427 (calendario escolar 2027) establece que la <b>dirección del establecimiento "
+               "es responsable de cautelar la consistencia</b> entre los registros de actividades y asistencia y lo "
+               "declarado en SIGE u otras plataformas ministeriales, y de mantener SIGE actualizado dentro de los plazos "
+               "oficiales. Lo que registre en el Libro de clases debe coincidir con lo que declare en SIGE."),
+          PageBreak()]
+
+    # 3 ---------------------------------------------------------------------------------------------
+    h += [P("3. Tomar la asistencia del día, paso a paso", "h1"),
+          P("Pantalla <b>Libro de clases > Asistencia del día</b>. La asistencia se toma <b>una vez al día por curso</b> "
+            "(día completo)."),
+          pasos(["Elija el <b>Curso</b>. La lista muestra solo los cursos de su colegio y año que su perfil puede ver.",
+                 "Elija la <b>Fecha</b>. Por defecto es hoy; no se pueden elegir fechas futuras.",
+                 "El sistema muestra la lista del curso con <b>todos marcados como Presente</b>. Es una propuesta.",
+                 "Marque <b>Ausente</b> en quienes faltaron. Si se equivoca, vuelva a marcar <b>Presente</b>. "
+                 "El botón <b>Todos presentes</b> restablece la lista completa.",
+                 "Revise el resumen sobre la lista («N alumnos · X presentes · Y ausentes»).",
+                 "Presione <b>Guardar asistencia</b>. Recién ahí queda registrado, y aparece un aviso verde de confirmación."]),
+          nota("<b>Importante:</b> mientras no presione «Guardar asistencia» <b>no se guarda nada</b>, aunque la pantalla "
+               "muestre a todos como presentes. Un día sin guardar se ve como «Sin asistencia» en la grilla (SA) y baja el "
+               "porcentaje de los alumnos (ver sección 4)."),
+          P("Avisos que puede ver en la pantalla", "h2"),
+          tabla([
+              ["Aviso", "Significado"],
+              ["Amarillo: «Asistencia aún no registrada para este día…»",
+               "Nadie ha guardado ese día. Lo que ve es la propuesta de presentes."],
+              ["Gris: «Día no lectivo para este curso (motivo)…»",
+               "Feriado, vacaciones, fin de semana, fuera del período de clases o modificación del colegio. No se registra."],
+              ["Azul: «Solo lectura…» seguido del motivo",
+               "Su perfil no puede editar esa fecha (por ejemplo, fuera de la ventana de edición, o perfil Visualizador)."],
+              ["«Puede editar hoy y los 3 días lectivos anteriores…»",
+               "Aparece cuando la fecha es editable por su perfil. Los cambios quedan en la bitácora de auditoría."],
+              ["«No hay cursos disponibles para su perfil en 2027»",
+               "No tiene cursos asignados ese año, o el curso aún no está cargado. Ver sección 8."],
+              ["«El curso no tiene alumnos matriculados ese día»", "No hay matrículas vigentes en la fecha elegida."],
+          ], [6 * cm, 10 * cm]),
+          PageBreak(),
+          P("Qué fechas puede editar cada perfil", "h2"),
+          tabla([
+              ["Perfil", "Puede registrar o corregir…"],
+              ["Profesor jefe y Matriculador",
+               "<b>Hoy y los 3 días lectivos anteriores</b>. Se cuentan días lectivos: los fines de semana, feriados y "
+               "días no trabajados no consumen la ventana."],
+              ["Director/a", "<b>Cualquier día lectivo pasado</b> del año escolar en curso, y hoy."],
+              ["Visualizador colegio", "Ninguna: solo consulta."],
+              ["Todos", "<b>Nunca</b> fechas futuras ni días no lectivos."],
+          ], [5 * cm, 11 * cm]),
+          Spacer(1, 4),
+          P("Si un Profesor jefe o Matriculador necesita corregir un día anterior a su ventana, la pantalla indica "
+            "«Fuera de la ventana de edición… Pida a Dirección que lo corrija.» El Director/a puede entonces abrir esa "
+            "fecha, corregir y guardar."),
+          P("Qué alumnos aparecen", "h2"),
+          P("La lista incluye a quienes estaban <b>matriculados en el curso ese día</b>. Un alumno que ingresó después, o que "
+            "se retiró antes de la fecha, no aparece en esa fecha. Si guarda una lista con alumnos que no pertenecen al "
+            "curso en esa fecha, el sistema la rechaza.")]
+
+    # 4 ---------------------------------------------------------------------------------------------
+    h += [PageBreak(),
+          P("4. Grilla mensual de asistencia y exportación para SIGE", "h1"),
+          P("Pantalla <b>Libro de clases > Grilla de asistencia</b>. Muestra el mes completo de un curso: una fila por "
+            "alumno y una columna por día, como la planilla de SIGE."),
+          pasos(["Elija <b>Curso</b>, <b>Año</b> y <b>Mes</b>.",
+                 "La barra superior indica el curso, el mes y los <b>días trabajados</b> del mes.",
+                 "Al final de cada fila verá <b>Días trab.</b>, <b>Asist.</b> (días presente) y <b>%</b> de asistencia. "
+                 "El porcentaje se pinta en rojo cuando es menor a 85%."]),
+          P("Significado de las celdas", "h2"),
+          tabla([
+              ["Celda", "Significado", "¿Cuenta en el %?"],
+              ["P", "Presente (verde).", "Sí, como asistencia."],
+              ["A", "Ausente (rojo).", "Sí, como día trabajado sin asistencia."],
+              ["SA", "Día lectivo pasado sin asistencia guardada (amarillo).",
+               "<b>Sí</b>: cuenta como día trabajado sin asistencia. Guarde la asistencia faltante para corregirlo."],
+              ["NL", "Día no lectivo: fin de semana, feriado, vacaciones o día no trabajado (gris claro, sin texto).", "No."],
+              ["NM", "Alumno no matriculado ese día: antes de su ingreso al curso o después de su retiro (gris oscuro, sin texto).", "<b>No</b>: queda fuera del denominador."],
+              ["(vacía)", "Día lectivo que aún no ocurre.", "No."],
+          ], [2 * cm, 10 * cm, 4 * cm],
+              extra=[("BACKGROUND", (0, 1), (0, 1), colors.HexColor("#DCFCE7")), ("BACKGROUND", (0, 2), (0, 2), colors.HexColor("#FECACA")),
+                     ("BACKGROUND", (0, 3), (0, 3), colors.HexColor("#FEF9C3")), ("BACKGROUND", (0, 4), (0, 4), colors.HexColor("#F3F4F6")),
+                     ("BACKGROUND", (0, 5), (0, 5), colors.HexColor("#D1D5DB"))]),
+          Spacer(1, 4),
+          P("<b>Porcentaje de asistencia</b> = días presente ÷ días trabajados en que el alumno estuvo matriculado. "
+            "Los días NL, NM y futuros no entran; los SA sí entran. Un alumno sin días trabajados muestra «—»."),
+          nota("Un alumno que ingresa o se retira a mitad de mes no se perjudica: los días en que no estaba matriculado "
+               "aparecen como NM y no cuentan."),
+          P("Exportar a Excel o CSV", "h2"),
+          P("Con la grilla en pantalla, use los botones <b>Excel</b> o <b>CSV</b> (arriba a la derecha). El archivo trae el "
+            "título con curso, mes y año, los días trabajados del mes y la leyenda de códigos, y una fila por alumno con "
+            "las columnas: <b>N°, RUN, Nombre, un día por columna, Días trabajados, Asistentes y % asistencia</b>."),
+          vinetas(["<b>Excel (.xlsx):</b> las celdas A, NL, NM y SA van con color.",
+                   "<b>CSV:</b> separador punto y coma, codificación UTF-8; abre directo en Excel en español."]),
+          nota("<b>Traspaso a SIGE:</b> la carga de la asistencia a SIGE se hace <b>a fin de mes</b> y hoy es un paso "
+               "manual: use el archivo exportado como respaldo para registrar el mes en SIGE. El envío automático desde el RGM "
+               "todavía no está disponible. Antes de traspasar, revise que no queden celdas SA (días sin guardar) y que los "
+               "días trabajados coincidan con el calendario. Cada exportación queda registrada en la auditoría; un Profesor "
+               "jefe o Matriculador exporta solo sus cursos."),
+          PageBreak()]
+
+    # 5 ---------------------------------------------------------------------------------------------
+    h += [P("5. Calificaciones históricas en la ficha del alumno", "h1"),
+          P("En <b>Estudiantes</b>, al abrir la ficha de un alumno, bajo el Historial RGM aparece la sección "
+            "<b>Calificaciones</b> («Notas finales por año (SIGE)»)."),
+          pasos(["Abra la ficha del alumno desde <b>Estudiantes</b>.",
+                 "En <b>Calificaciones</b>, elija el <b>año</b> en la lista de arriba a la derecha (solo aparecen los años con notas).",
+                 "Se muestra el curso de ese año y una tabla con <b>Asignatura, Nota, Concepto y Eximido</b>.",
+                 "Al pie, el <b>Promedio</b> calculado solo con las notas numéricas."]),
+          tabla([
+              ["Columna", "Qué muestra"],
+              ["Nota", "Nota final anual con un decimal. Se pinta en rojo bajo 4,0. Si no hay nota numérica, «—»."],
+              ["Concepto", "Nota conceptual: <b>MB</b> (muy bueno), <b>B</b> (bueno), <b>S</b> (suficiente) o <b>I</b> (insuficiente). Se usa en las asignaturas evaluadas con concepto (en esos casos la nota numérica queda vacía)."],
+              ["Eximido", "«Sí» si el alumno estuvo eximido de la asignatura."],
+              ["Promedio", "Promedio de las notas numéricas. Los conceptos y eximidos no entran."],
+          ], [3 * cm, 13 * cm]),
+          Spacer(1, 4),
+          vinetas(["Los datos <b>vienen de SIGE</b> (nóminas de calificaciones que carga Informática). <b>No se digitan ni se "
+                   "corrigen en el RGM</b>: si una nota está mal, debe corregirse en SIGE y solicitar la recarga.",
+                   "Hoy hay notas <b>históricas</b> (años cerrados). Las notas del año en curso no se registran en el RGM.",
+                   "Un colegio solo ve notas obtenidas en su establecimiento. Un Profesor jefe o Matriculador con cursos "
+                   "asignados solo ve a los alumnos de sus cursos.",
+                   "«Calificaciones no disponibles aún» significa que el módulo todavía no está activo en el sistema; "
+                   "«Sin calificaciones registradas» significa que el alumno no tiene notas cargadas."]),
+          PageBreak()]
+
+    # 6 ---------------------------------------------------------------------------------------------
+    h += [P("6. Panel de Control reducido (Matriculador y Profesor jefe)", "h1"),
+          P("Los perfiles <b>Matriculador</b> y <b>Profesor jefe</b> ven en <b>Panel de Control</b> una versión reducida, con "
+            "solo lo que necesitan para el proceso de renovación de matrícula. Los datos se filtran siempre por sus cursos "
+            "(un Matriculador sin cursos asignados ve todo su colegio). Elija el <b>Año Escolar</b> arriba a la derecha."),
+          P("Proceso de Renovación de Matrícula", "h2"),
+          P("Muestra el <b>avance de firmas</b> de los apoderados (barra con el porcentaje y «N de M matrículas firmadas por "
+            "el apoderado») y cuatro contadores:"),
+          tabla([
+              ["Contador", "Significado"],
+              ["Por renovar", "Alumnos cuya renovación aún no se inicia."],
+              ["Pendiente firma", "Renovación ingresada, a la espera de la firma del apoderado en SIMPLE."],
+              ["Firmada", "El apoderado ya firmó."],
+              ["Egresa / No renueva", "Alumnos que egresan o que no continúan."],
+          ], [4.5 * cm, 11.5 * cm]),
+          P("Si no hay proceso de renovación para el año y sus cursos, se muestra «Sin proceso de renovación para este año "
+            "en sus cursos»."),
+          P("Semáforo de Calidad del Dato", "h2"),
+          P("Para un Profesor jefe se mide <b>por curso</b>, no por colegio. La tabla muestra, para cada curso, el número de "
+            "<b>alumnos</b> y el porcentaje con <b>dirección geolocalizable</b> y con <b>apoderado registrado</b>. "
+            "Sirve para saber cómo van los datos recopilados."),
+          tabla([
+              ["Color de la barra", "Porcentaje"],
+              ["Verde", "80% o más"],
+              ["Amarillo", "Entre 40% y 79%"],
+              ["Rojo", "Menos de 40%"],
+          ], [5 * cm, 11 * cm]),
+          Spacer(1, 4),
+          nota("Estos perfiles <b>no ven</b> la estructura académica, la comparativa anual, el mapa, los indicadores "
+               "generales ni la pestaña Asistencia (análisis). Aunque abran esas direcciones a mano, el servidor las rechaza. "
+               "El <b>Director/a</b> y el <b>Visualizador colegio</b> ven el Panel de Control completo y la pestaña Asistencia."),
+          PageBreak()]
+
+    # 7 ---------------------------------------------------------------------------------------------
+    h += [P("7. Cómo pedir accesos para su personal", "h1"),
+          P("<b>El Director/a no crea ni modifica accesos.</b> Los administra la UATP del SLEP. Para que un Profesor jefe, un "
+            "Matriculador o un Visualizador pueda usar el Libro de clases, envíe la solicitud por correo a UATP con:"),
+          tabla([
+              ["Dato", "Detalle"],
+              ["Correo institucional", "Debe terminar en <b>@slepvalparaiso.cl</b>. El ingreso es con la cuenta Google institucional; correos personales no sirven. Si la persona no lo tiene, pídalo antes a tecnologia@slepvalparaiso.cl."],
+              ["Establecimiento", "RBD y nombre del colegio."],
+              ["Perfil", "Matriculador, Profesor jefe o Visualizador colegio (Director/a lo gestiona el SLEP)."],
+              ["Cursos y año", "Obligatorio para el Profesor jefe (al menos un curso). Opcional para el Matriculador: sin cursos ve todo el colegio. Ejemplo: «1° Medio A, 2027»."],
+          ], [4 * cm, 12 * cm]),
+          Spacer(1, 4),
+          vinetas(["Los cursos se asignan <b>por año</b>. Al cambiar de año hay que pedir de nuevo los cursos del año nuevo; "
+                   "no se copian solos (un 8° Básico pasa a 1° Medio, no hay equivalencia 1 a 1).",
+                   "Un curso solo puede asignarse si ya existe en el sistema para ese colegio y año.",
+                   "Registrar a un docente como Profesor jefe en <b>Calendario y cursos</b> (sección 2.4) no le da acceso: "
+                   "el acceso se pide a UATP.",
+                   "Cuando una persona deja el cargo o cambia de colegio, avise a UATP para desactivar el acceso.",
+                   "Los cambios de perfil o de cursos rigen en menos de un minuto, sin que la persona cierre sesión."]),
+          P("8. Preguntas frecuentes y soporte", "h1")]
+
+    for pregunta, respuesta in [
+        ("No puedo guardar la asistencia de un día anterior.",
+         "Si es Profesor jefe o Matriculador, solo puede editar hoy y los 3 días lectivos anteriores. Pida al Director/a que "
+         "la corrija. El Director/a puede editar cualquier día lectivo pasado del año en curso."),
+        ("Un día de clases aparece como «no lectivo» y sí hubo clases.",
+         "Puede ser un feriado o vacaciones del calendario regional que su colegio no aplica (revise el régimen y la JEC), "
+         "o un día que se recuperó. El Director/a debe registrar una modificación «Día trabajado» con su REX u oficio."),
+        ("Hubo suspensión de clases por lluvia o emergencia.",
+         "El Director/a registra la modificación «Día NO trabajado» con el N° de REX u oficio. Sin ese número el sistema "
+         "no la acepta."),
+        ("En la grilla aparecen celdas amarillas (SA).",
+         "Son días lectivos sin asistencia guardada. Abra Asistencia del día en esa fecha y guárdela. Mientras tanto "
+         "bajan el porcentaje de los alumnos."),
+        ("¿La asistencia se envía sola a SIGE?",
+         "No. Hoy se exporta la grilla del mes y se traspasa a SIGE a fin de mes. La conexión automática depende del "
+         "convenio de interoperabilidad que tramita el SLEP con la SECREDUC."),
+        ("No aparece mi curso en Asistencia del día.",
+         "Revise que tenga el curso asignado para el año (sección 7). Si ya lo tiene y no aparece, avise a Soporte: el "
+         "curso puede no estar cargado todavía en el sistema."),
+        ("Me sale «Módulo académico no disponible», «No hay calendario regional cargado» o «Calificaciones no disponibles aún».",
+         "Falta activar o cargar esa parte del módulo para ese año. No es un error suyo; avise a Soporte indicando el "
+         "colegio, el curso y el año."),
+        ("¿Dónde veo quién cambió una asistencia?",
+         "Cada cambio queda en la bitácora de auditoría con el usuario y la fecha. Consúltela a UATP o a Soporte."),
+        ("¿Se pueden corregir notas en el RGM?",
+         "No. Las calificaciones vienen de SIGE; la corrección se hace allá."),
+    ]:
+        h.append(KeepTogether([P(f"<b>{pregunta}</b>"), P(respuesta)]))
+    h += [Spacer(1, 0.5 * cm),
+          nota("<b>Soporte:</b> Área de Tecnología e Informática, SLEP Valparaíso · tecnologia@slepvalparaiso.cl · "
+               "Lun–Jue 9:00–14:00 / 15:00–17:00, Vie 9:00–14:00.")]
+    return h
+
+
+def main():
+    doc = SimpleDocTemplate(SALIDA, pagesize=letter, leftMargin=2 * cm, rightMargin=2 * cm,
+                            topMargin=2 * cm, bottomMargin=2 * cm,
+                            title="Manual Directores/as y Profesores jefes: Libro de clases — RGM 2027",
+                            author="SLEP Valparaíso")
+    doc.build(contenido(), onFirstPage=pie_pagina, onLaterPages=pie_pagina)
+    print(SALIDA)
+
+
+if __name__ == "__main__":
+    main()
