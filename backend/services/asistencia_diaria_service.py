@@ -10,10 +10,11 @@ from fastapi import HTTPException
 
 import calendario_escolar as cal
 import reglas_asistencia as reglas
+import reglas_firma
 import roles
 from database import get_db_connection
 from security import validar_acceso_colegio
-from services import calendario_service, estructura_service
+from services import calendario_service, estructura_service, firma_service
 from services.modulo_academico import exigir_tablas
 
 TABLAS = ("curso", "asistencia_diaria", "asistencia_diaria_curso")
@@ -154,6 +155,8 @@ def obtener_dia(curso: dict, fecha: date, usuario: dict, hoy: Optional[date] = N
             (curso["id_curso"], fecha),
         )
         guardados = {r[0]: r[1] for r in cur.fetchall()}
+        firma_aplicada = firma_service.firma_disponible(cur)
+        firma = firma_service.firma_vigente(cur, curso["id_curso"], fecha, 0)
         return {
             "id_curso": curso["id_curso"], "curso": curso["curso_etiqueta"], "fecha": fecha.isoformat(),
             "lectivo": motivo is None,
@@ -162,6 +165,9 @@ def obtener_dia(curso: dict, fecha: date, usuario: dict, hoy: Optional[date] = N
             "editable": razon is None,
             "motivo_no_editable": razon,
             "ventana_dias_lectivos": reglas.VENTANA_EDICION_DIAS_LECTIVOS,
+            "firma": firma,
+            "firma_obligatoria": reglas_firma.firma_obligatoria(),
+            "firma_disponible": firma_aplicada,
             "alumnos": [
                 {"id_estudiante": a["id_estudiante"], "run": a["run"], "nombre": a["nombre"],
                  "estado": guardados.get(a["id_estudiante"])}
@@ -173,9 +179,12 @@ def obtener_dia(curso: dict, fecha: date, usuario: dict, hoy: Optional[date] = N
         conn.close()
 
 
-def guardar_asistencia(curso: dict, fecha: date, lista: list, usuario: dict, hoy: Optional[date] = None) -> dict:
+def guardar_asistencia(curso: dict, fecha: date, lista: list, usuario: dict, hoy: Optional[date] = None,
+                       firma: Optional[dict] = None) -> dict:
     """Guarda la asistencia del día en una transacción: UPSERT por alumno + fila de curso-día.
-    lista: [{id_estudiante, estado 'P'|'A'}]. id_usuario sale siempre del JWT (usuario)."""
+    lista: [{id_estudiante, estado 'P'|'A'}]. id_usuario sale siempre del JWT (usuario).
+    firma: {'via': 'mineduc'|'totp_rgm', 'codigo': '123456'} opcional (steering 24). El código se verifica
+    antes de abrir la escritura y nunca se guarda; la firma se escribe en la misma transacción."""
     hoy = hoy or date.today()
     if fecha > hoy:
         raise HTTPException(status_code=422, detail="No se puede registrar asistencia de una fecha futura.")
@@ -206,6 +215,22 @@ def guardar_asistencia(curso: dict, fecha: date, lista: list, usuario: dict, hoy
             raise HTTPException(
                 status_code=422, detail=f"Hay {len(ajenos)} alumno(s) que no pertenecen al curso en esa fecha."
             )
+        codigo = (firma or {}).get("codigo")
+        verificada = None
+        if codigo:
+            exigir_tablas(cur, *firma_service.TABLAS)
+        vigente = firma_service.firma_vigente(cur, curso["id_curso"], fecha, 0)
+        if not codigo:
+            if vigente:
+                raise HTTPException(
+                    status_code=409,
+                    detail="La asistencia ya está firmada: para modificarla debe firmar de nuevo.",
+                )
+            if reglas_firma.firma_obligatoria():
+                exigir_tablas(cur, *firma_service.TABLAS)
+                raise HTTPException(status_code=422, detail="Firme la asistencia para guardarla.")
+        else:
+            verificada = firma_service.verificar_firma(usuario, (firma or {}).get("via") or "mineduc", codigo)
         from psycopg2.extras import execute_values
         id_usuario = usuario.get("id_usuario")
         execute_values(
@@ -221,8 +246,11 @@ def guardar_asistencia(curso: dict, fecha: date, lista: list, usuario: dict, hoy
             "registrado_por = EXCLUDED.registrado_por, registrado_en = now()",
             (curso["id_curso"], fecha, id_usuario),
         )
+        if verificada:
+            firma_service.registrar_firma(cur, curso, fecha, 0, lista, usuario, verificada["via"], verificada["run"])
         conn.commit()
-        return {"ok": True, "guardados": len(lista), "fecha": fecha.isoformat(), "tomada": True}
+        return {"ok": True, "guardados": len(lista), "fecha": fecha.isoformat(), "tomada": True,
+                "firmada": verificada is not None, "firma_via": verificada["via"] if verificada else None}
     except Exception:
         conn.rollback()
         raise
@@ -258,6 +286,7 @@ def grilla_mensual(curso: dict, anio: int, mes: int, hoy: Optional[date] = None)
             (curso["id_curso"], dias[0], dias[-1]),
         )
         tomados = sorted(r[0] for r in cur.fetchall())
+        firmas = firma_service.firmas_del_rango(cur, curso["id_curso"], dias[0], dias[-1])
     finally:
         cur.close()
         conn.close()
@@ -269,6 +298,7 @@ def grilla_mensual(curso: dict, anio: int, mes: int, hoy: Optional[date] = None)
                   "dia_semana": "LMXJVSD"[d.weekday()]} for d in dias],
         "dias_trabajados_mes": len(lectivos),
         "dias_tomados": [d.isoformat() for d in tomados],
+        "firmas": firmas,
         "alumnos": filas,
     }
 

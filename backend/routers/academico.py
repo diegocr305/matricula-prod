@@ -3,7 +3,7 @@
 Guard: pestaña 'academico' (no está en PESTANAS_SIN_ALCANCE: los perfiles acotados por curso la usan y el
 servidor filtra por su alcance). El colegio sale del usuario; SLEP indica `establecimiento_id`."""
 from datetime import date
-from typing import List, Optional
+from typing import List, Literal, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.responses import StreamingResponse
@@ -137,6 +137,9 @@ class AsistenciaDiaIn(BaseModel):
     curso_id: int
     fecha: date
     alumnos: List[AlumnoAsistenciaIn]
+    # Firma docente (steering 24). El formato del código se valida en el servicio para no devolverlo en el error.
+    firma_via: Optional[Literal["mineduc", "totp_rgm"]] = None
+    codigo_firma: Optional[str] = Field(default=None, repr=False)
 
 
 def _curso_autorizado(id_curso: int, usuario: dict) -> dict:
@@ -159,9 +162,15 @@ def guardar_asistencia_dia(datos: AsistenciaDiaIn, usuario: dict = Depends(_guar
     if not roles.puede_tomar_asistencia(usuario.get("rol")):
         raise HTTPException(status_code=403, detail="Su perfil solo puede consultar la asistencia, no registrarla.")
     curso = _curso_autorizado(datos.curso_id, usuario)
-    return asistencia_diaria_service.guardar_asistencia(
-        curso, datos.fecha, [a.model_dump() for a in datos.alumnos], usuario
-    )
+    firma = None
+    if datos.codigo_firma:
+        if not datos.firma_via:
+            raise HTTPException(status_code=422, detail="Indique la vía de firma.")
+        firma = {"via": datos.firma_via, "codigo": datos.codigo_firma}
+    lista = [a.model_dump() for a in datos.alumnos]
+    if firma:
+        return asistencia_diaria_service.guardar_asistencia(curso, datos.fecha, lista, usuario, firma=firma)
+    return asistencia_diaria_service.guardar_asistencia(curso, datos.fecha, lista, usuario)
 
 
 @router.get("/asistencia/grilla")
