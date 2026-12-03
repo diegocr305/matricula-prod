@@ -14,9 +14,15 @@ from dataclasses import dataclass
 from datetime import datetime
 from typing import Optional
 
+import logging
+
 import requests
 
 from services.utils import normalizar_rut
+
+# El OTP viaja en la query string del GET: estos loggers no deben emitir las URLs en DEBUG.
+for _nombre in ("urllib3", "urllib3.connectionpool", "requests"):
+    logging.getLogger(_nombre).setLevel(logging.WARNING)
 
 URL_DEFECTO = "https://apiede.mineduc.cl/otp/verify-otp"
 VALIDOS_DEFECTO = "OTP_VALIDO,VALIDO,VALID"

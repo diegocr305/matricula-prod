@@ -35,6 +35,7 @@ class Mundo:
         monkeypatch.setattr(svc, "_log", self._log)
         monkeypatch.setattr(svc, "_guardar_intentos", self._intentos)
         monkeypatch.setattr(svc, "_escribir", self._escribir)
+        monkeypatch.setattr(svc, "_sumar_fallo", self._sumar)
         monkeypatch.setattr(svc, "_eventos_mineduc", lambda id_usuario, ahora: [(r, c) for v, r, c in self.logs if v == "mineduc"])
         monkeypatch.setattr(mineduc, "verificar", lambda run, otp, ahora: self.mineduc)
 
@@ -46,6 +47,10 @@ class Mundo:
     def _intentos(self, id_usuario, intentos, bloqueado_hasta):
         self.perfil["intentos_fallidos"] = intentos
         self.perfil["bloqueado_hasta"] = bloqueado_hasta
+
+    def _sumar(self, id_usuario, ahora):
+        n, b = reglas.siguiente_estado_intentos(self.perfil["intentos_fallidos"], True, ahora)
+        self._intentos(id_usuario, n, b)
 
     def _escribir(self, sql, params):
         self.escrituras.append((sql, params))
@@ -298,3 +303,21 @@ def test_reemplazo_de_firma_deja_una_sola_vigente():
     assert not r1["reemplazo"] and r2["reemplazo"] and r1["huella"] != r2["huella"]
     estados = [f["estado"] for f in cur.filas]
     assert estados == ["reemplazada", "vigente"] and cur.filas[0]["reemplazada_por"] == 2
+
+def test_totp_reutilizado_por_carrera_se_rechaza_si_el_update_condicional_no_afecta_filas(monkeypatch):
+    m = Mundo(monkeypatch)
+    m.logs.append(("mineduc", "error_red", AHORA))
+    monkeypatch.setattr(svc, "_escribir", lambda sql, params: 0)
+    with pytest.raises(HTTPException) as e:
+        svc.verificar_firma(USUARIO, "totp_rgm", _codigo_totp(), AHORA)
+    assert e.value.status_code == 401
+    assert m.logs[-1][:2] == ("totp_rgm", "reutilizado")
+
+
+def test_registrar_run_sin_insercion_responde_409(monkeypatch):
+    Mundo(monkeypatch)
+    monkeypatch.setattr(svc, "_perfil", lambda id_usuario: None)
+    monkeypatch.setattr(svc, "_escribir", lambda sql, params: 0)
+    with pytest.raises(HTTPException) as e:
+        svc.registrar_run(USUARIO, RUN)
+    assert e.value.status_code == 409

@@ -7,7 +7,7 @@ firma_verificacion_log en una transacción propia que se confirma siempre.
 """
 import logging
 import re
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from typing import Optional
 
 from fastapi import HTTPException
@@ -74,6 +74,18 @@ def _guardar_intentos(id_usuario: int, intentos: int, bloqueado_hasta) -> None:
         "UPDATE matriculas.firma_docente_perfil SET intentos_fallidos = %s, bloqueado_hasta = %s, "
         "actualizado_en = now() WHERE id_usuario = %s",
         (intentos, bloqueado_hasta, id_usuario),
+    )
+
+
+def _sumar_fallo(id_usuario: int, ahora: datetime) -> None:
+    """Suma un intento fallido de forma atómica en SQL (sin leer-modificar-escribir)."""
+    bloqueo = ahora + timedelta(minutes=reglas.FIRMA_BLOQUEO_MINUTOS)
+    _escribir(
+        "UPDATE matriculas.firma_docente_perfil SET "
+        "intentos_fallidos = CASE WHEN COALESCE(intentos_fallidos, 0) + 1 >= %s THEN 0 ELSE COALESCE(intentos_fallidos, 0) + 1 END, "
+        "bloqueado_hasta = CASE WHEN COALESCE(intentos_fallidos, 0) + 1 >= %s THEN %s ELSE bloqueado_hasta END, "
+        "actualizado_en = now() WHERE id_usuario = %s",
+        (reglas.FIRMA_MAX_INTENTOS, reglas.FIRMA_MAX_INTENTOS, bloqueo, id_usuario),
     )
 
 
@@ -155,10 +167,12 @@ def registrar_run(usuario: dict, run: str) -> dict:
     normalizado = _run_valido(run)
     if _perfil(id_usuario):
         raise HTTPException(status_code=409, detail="Ya tiene un RUN registrado. Para cambiarlo, solicite a TI.")
-    _escribir(
+    n = _escribir(
         "INSERT INTO matriculas.firma_docente_perfil (id_usuario, run) VALUES (%s, %s) ON CONFLICT (id_usuario) DO NOTHING",
         (id_usuario, normalizado),
     )
+    if n != 1:
+        raise HTTPException(status_code=409, detail="Ya tiene un RUN registrado. Para cambiarlo, solicite a TI.")
     return {"ok": True, "run": enmascarar_run(normalizado)}
 
 
@@ -202,7 +216,7 @@ def enrolar_totp_iniciar(usuario: dict) -> dict:
 
 def _fallo(id_usuario: int, intentos: int, ahora: datetime) -> tuple:
     nuevos, bloqueo = reglas.siguiente_estado_intentos(intentos, True, ahora)
-    _guardar_intentos(id_usuario, nuevos, bloqueo)
+    _sumar_fallo(id_usuario, ahora)
     return nuevos, bloqueo
 
 
@@ -304,13 +318,17 @@ def verificar_firma(usuario: dict, via: str, codigo: str, ahora: Optional[dateti
     resultado, contador = totp.estado(totp.descifrar(p["totp_secreto_cifrado"]), codigo, ahora.timestamp(),
                                       p["totp_ultimo_contador"], reglas.TOTP_VENTANA_PASOS)
     if resultado == "ok":
-        _escribir(
+        # Anti-reutilización atómica: solo avanza si el contador es mayor que el guardado.
+        n = _escribir(
             "UPDATE matriculas.firma_docente_perfil SET totp_ultimo_contador = %s, intentos_fallidos = 0, "
-            "bloqueado_hasta = NULL, actualizado_en = now() WHERE id_usuario = %s",
-            (contador, id_usuario),
+            "bloqueado_hasta = NULL, actualizado_en = now() WHERE id_usuario = %s "
+            "AND (totp_ultimo_contador IS NULL OR totp_ultimo_contador < %s)",
+            (contador, id_usuario, contador),
         )
-        _log(id_usuario, p["run"], "totp_rgm", "valido")
-        return {"via": "totp_rgm", "run": p["run"]}
+        if n == 1:
+            _log(id_usuario, p["run"], "totp_rgm", "valido")
+            return {"via": "totp_rgm", "run": p["run"]}
+        resultado = "reutilizado"
     _log(id_usuario, p["run"], "totp_rgm", "reutilizado" if resultado == "reutilizado" else "invalido")
     _, bloqueo = _fallo(id_usuario, p["intentos_fallidos"], ahora)
     if bloqueo:
