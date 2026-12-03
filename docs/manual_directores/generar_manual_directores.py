@@ -109,7 +109,8 @@ def contenido():
                          "7. Registrar una suspensión de clases en trámite y completarla con la REX",
                          "8. Registrar la oferta educativa del colegio",
                          "9. Cómo pedir accesos para su personal",
-                         "10. Preguntas frecuentes y soporte"]),
+                         "10. Firmar la asistencia con código OTP (firma docente)",
+                         "11. Preguntas frecuentes y soporte"]),
         PageBreak(),
     ]
 
@@ -245,7 +246,7 @@ def contenido():
               ["«Puede editar hoy y los 3 días lectivos anteriores…»",
                "Aparece cuando la fecha es editable por su perfil. Los cambios quedan en la bitácora de auditoría."],
               ["«No hay cursos disponibles para su perfil en 2027»",
-               "No tiene cursos asignados ese año, o el curso aún no está cargado. Ver sección 10."],
+               "No tiene cursos asignados ese año, o el curso aún no está cargado. Ver sección 11."],
               ["«El curso no tiene alumnos matriculados ese día»", "No hay matrículas vigentes en la fecha elegida."],
           ], [6 * cm, 10 * cm]),
           PageBreak(),
@@ -478,7 +479,71 @@ def contenido():
                    "el acceso se pide a UATP.",
                    "Cuando una persona deja el cargo o cambia de colegio, avise a UATP para desactivar el acceso.",
                    "Los cambios de perfil o de cursos rigen en menos de un minuto, sin que la persona cierre sesión."]),
-          P("10. Preguntas frecuentes y soporte", "h1")]
+          PageBreak()]
+
+    # 10 --------------------------------------------------------------------------------------------
+    h += [P("10. Firmar la asistencia con código OTP (firma docente)", "h1"),
+          P("Además de guardar la asistencia, quien la toma puede <b>firmarla</b>. La firma deja constancia de "
+            "<b>quién</b> tomó la asistencia de ese curso y ese día, y desde cuándo. Se firma con un código de 6 dígitos "
+            "del <b>verificador OTP del Mineduc</b>, la misma inscripción que usa el sistema de interoperabilidad con SIGE."),
+          P("Quién firma", "h2"),
+          tabla([
+              ["Perfil", "¿Firma?"],
+              ["Profesor jefe", "Sí, los cursos que tiene asignados."],
+              ["Director/a", "Sí, cualquier curso de su colegio."],
+              ["Matriculador", "Sí, como respaldo del Profesor jefe."],
+              ["Visualizador colegio, UATP, Visualizador SLEP, Planificación SLEP", "No: solo consultan."],
+          ], [8 * cm, 8 * cm]),
+          P("Antes de la primera vez", "h2"),
+          pasos(["Inscríbase en el <b>verificador OTP del Mineduc</b> con su RUN y active su aplicación de códigos "
+                 "(si todavía no lo hizo).",
+                 "En el sistema, entre a <b>Mi firma</b> (enlace al pie de «Asistencia del día») y registre su <b>RUN</b> con "
+                 "dígito verificador. Se registra una sola vez y debe ser el mismo con que se inscribió en el Mineduc. "
+                 "Si necesita corregirlo, lo hace el área de Tecnología.",
+                 "Opcional, pero recomendado: active el <b>código de respaldo</b> en «Mi firma». Escanee el QR con "
+                 "Google Authenticator y escriba el primer código de 6 dígitos para confirmar."]),
+          nota("<b>Código de respaldo en un computador:</b> la extensión Authenticator-Extension del navegador puede "
+               "generar los códigos, pero úsela <b>solo en un computador institucional que no sea compartido</b>. En un "
+               "equipo de uso común cualquier persona podría ver sus códigos. Nunca comparta su código ni el QR."),
+          PageBreak(),
+          P("Cómo firmar y guardar", "h2"),
+          pasos(["En <b>Asistencia del día</b> marque a los ausentes, como siempre.",
+                 "Presione <b>Firmar y guardar</b>. Se abre una ventana para el código.",
+                 "Deje seleccionado <b>Verificador Mineduc</b> y escriba el código de 6 dígitos que muestra su aplicación.",
+                 "Presione <b>Firmar y guardar</b>. Si el código es correcto, la asistencia queda guardada y firmada, y arriba "
+                 "de la lista aparece «Firmado por (su nombre)» con la fecha y hora."]),
+          P("Si en su colegio la firma aún no es obligatoria, también existe el botón <b>Guardar sin firmar</b>. El día "
+            "queda guardado y se ve como «Sin firmar». Una asistencia guardada sin firmar <b>no se firma después</b>: "
+            "para firmarla debe guardarla de nuevo con «Firmar y guardar»."),
+          P("En la grilla mensual", "h2"),
+          P("En la cabecera de cada día tomado, un <b>escudo verde</b> indica que el día está firmado (al pasar el "
+            "cursor aparece quién firmó) y <b>s/f</b> indica que fue tomado sin firmar. Las celdas P, A, NL, NM y SA y la "
+            "exportación no cambian."),
+          P("Situaciones frecuentes", "h2"),
+          tabla([
+              ["Situación", "Qué ocurre y qué hacer"],
+              ["Editar una asistencia ya firmada",
+               "Exige <b>firmar de nuevo</b>, siempre. La firma anterior se conserva en el historial como reemplazada."],
+              ["El verificador de Mineduc no responde",
+               "El sistema lo avisa y habilita <b>Código RGM (respaldo)</b>, si lo activó en «Mi firma». El respaldo solo "
+               "se acepta durante unos 10 minutos después de esa falla. Si no tiene el respaldo activo, espere y "
+               "reintente, o guarde sin firmar si su colegio lo permite."],
+              ["«El código no es válido»",
+               "Revise que el código no haya vencido (cambia cada 30 segundos) y reintente. Un código inválido de Mineduc "
+               "<b>no</b> habilita el respaldo."],
+              ["Bloqueo por intentos",
+               "Tras <b>5 intentos fallidos seguidos</b> la firma se bloquea <b>15 minutos</b>. Un corte de Mineduc no "
+               "cuenta como intento fallido. Pasado el plazo puede volver a intentar."],
+              ["«Registre su RUN para firmar»", "Entre a «Mi firma» y registre su RUN (ver arriba)."],
+              ["«Firme la asistencia para guardarla»", "Su colegio exige firma: use «Firmar y guardar»."],
+          ], [5 * cm, 11 * cm]),
+          Spacer(1, 4),
+          nota("<b>Privacidad:</b> el sistema <b>nunca guarda su código</b> de 6 dígitos. Solo registra que la verificación "
+               "fue correcta, con su RUN, la fecha y una huella de la asistencia firmada. El envío a SIGE no depende de "
+               "la firma en esta versión."),
+          PageBreak(),]
+
+    h += [P("11. Preguntas frecuentes y soporte", "h1")]
 
     for pregunta, respuesta in [
         ("No puedo guardar la asistencia de un día anterior.",
@@ -507,6 +572,9 @@ def contenido():
          "colegio, el curso y el año."),
         ("¿Dónde veo quién cambió una asistencia?",
          "Cada cambio queda en la bitácora de auditoría con el usuario y la fecha. Consúltela a UATP o a Soporte."),
+        ("Me pide firmar y no tengo código.",
+         "Debe inscribirse en el verificador OTP del Mineduc y registrar su RUN en «Mi firma» (sección 10). Mientras "
+         "tanto, si su colegio no exige firma, puede usar «Guardar sin firmar»."),
         ("¿Se pueden corregir notas en el RGM?",
          "No. Las calificaciones vienen de SIGE; la corrección se hace allá."),
     ]:

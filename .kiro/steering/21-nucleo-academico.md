@@ -88,6 +88,9 @@ con el oficio y completar la REX después. Tabla propia: `calendario_modificacio
 - **Tolerancia**: escribir sin migración responde 503 nombrando `apply_suspension_clases_migration.py`; `leer_suspensiones` devuelve `[]`
   sin tabla, así que la asistencia diaria y el envío SIGE siguen funcionando antes de migrar.
 
+## Firma docente de la asistencia (steering 24)
+Tablas nuevas: `firma_docente_perfil`, `firma_asistencia` y `firma_verificacion_log` (migración `apply_firma_docente_migration.py`). Guardar la asistencia puede llevar un código OTP (Mineduc, o respaldo TOTP del RGM): se verifica antes de guardar y, si pasa, asistencia y firma se escriben en la misma transacción. Editar un día firmado exige firmar de nuevo. Sin migración o sin código y con `FIRMA_OBLIGATORIA=false` el guardado funciona como antes. Detalle, variables y despliegue en steering 24.
+
 ## Tolerancia a migración no aplicada
 `services/modulo_academico.exigir_tablas(cur, *tablas)` consulta `to_regclass` y cachea solo el resultado positivo.
 Si falta una tabla responde 503 "Módulo académico no disponible: falta aplicar la migración X" nombrando el script.
@@ -107,6 +110,7 @@ cd backend
 ./venv/bin/python apply_rol_planificacion_migration.py         # y con --apply (perfil Planificacion_SLEP)
 ./venv/bin/python apply_suspension_clases_migration.py         # y con --apply (suspensión en trámite)
 ./venv/bin/python apply_oferta_educativa_migration.py          # y con --apply (steering 23)
+./venv/bin/python apply_firma_docente_migration.py            # y con --apply (firma docente, steering 24; requiere FIRMA_* en .env)
 # Cargas: DRY-RUN primero, luego --apply. Orden:
 ./venv/bin/python produccion/11_cargar_calendario_2027.py
 ./venv/bin/python produccion/12_cargar_subsectores.py
@@ -124,7 +128,7 @@ El archivo de notas no se versiona (datos de menores): copiarlo al servidor solo
 - PWA para apoderados y docentes (ver asistencia, notas, pedir certificados) y comunicación profesor-apoderado.
 - Certificados desde la ficha del alumno.
 - Cliente del web service SIGE y envío de asistencia a fin de mes (depende del convenio de interoperabilidad, en trámite por SLEP/SECREDUC).
-- Firma docente con TOTP.
+- Firma docente con TOTP: implementada, ver steering 24.
 - Asistencia por bloque y perfil "Docente" de asignatura (el modelo ya tiene `id_bloque`).
 - Notas parciales por período (`calificacion_parcial`).
 - Parseo del acta PDF (situación final P/R/Y y profesores por asignatura).

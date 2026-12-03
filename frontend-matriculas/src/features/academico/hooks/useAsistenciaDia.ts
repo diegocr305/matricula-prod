@@ -8,6 +8,24 @@ export interface AlumnoDia {
   estado: 'P' | 'A' | null;
 }
 
+export type ViaFirma = 'mineduc' | 'totp_rgm';
+
+export interface FirmaDia {
+  firmante: string | null;
+  via: ViaFirma;
+  firmado_en: string;
+  huella_corta: string;
+}
+
+export interface ResultadoFirma {
+  ok: boolean;
+  /** El intento falló porque Mineduc no responde. */
+  mineducCaido?: { respaldoDisponible: boolean };
+  /** El usuario quedó bloqueado por intentos (429). */
+  bloqueado?: boolean;
+  mensaje?: string;
+}
+
 export interface DiaAsistencia {
   id_curso: number;
   curso: string;
@@ -19,6 +37,9 @@ export interface DiaAsistencia {
   motivo_no_editable: string | null;
   ventana_dias_lectivos: number;
   alumnos: AlumnoDia[];
+  firma?: FirmaDia | null;
+  firma_obligatoria?: boolean;
+  firma_disponible?: boolean;
 }
 
 /** Toma del día de un curso. Precarga a todos Presente (si el día no se tomó); nada se guarda hasta pulsar Guardar. */
@@ -52,8 +73,9 @@ export const useAsistenciaDia = (idCurso: number | null, fecha: string) => {
   const todosPresentes = () =>
     setEstados((e) => Object.fromEntries(Object.keys(e).map((k) => [k, 'P' as const])));
 
-  const guardar = async () => {
-    if (!dia) return;
+  /** Guarda la asistencia. Con firma envia el codigo (nunca se conserva) y devuelve el resultado para el modal. */
+  const guardar = async (firma?: { via: ViaFirma; codigo: string }): Promise<ResultadoFirma> => {
+    if (!dia) return { ok: false };
     setGuardando(true);
     setError('');
     setAviso('');
@@ -63,13 +85,22 @@ export const useAsistenciaDia = (idCurso: number | null, fecha: string) => {
         cuerpo: {
           curso_id: dia.id_curso, fecha: dia.fecha,
           alumnos: dia.alumnos.map((a) => ({ id_estudiante: a.id_estudiante, estado: estados[a.id_estudiante] ?? 'P' })),
+          ...(firma ? { firma_via: firma.via, codigo_firma: firma.codigo } : {}),
         },
       });
-      setAviso('Asistencia guardada.');
+      const msg = firma ? 'Asistencia firmada y guardada.' : 'Asistencia guardada.';
+      setAviso(msg);
       await cargar();
-      setAviso('Asistencia guardada.');
+      setAviso(msg);
+      return { ok: true };
     } catch (e: any) {
+      const d = e?.detalle;
+      if (e?.status === 503 && d && typeof d === 'object' && d.codigo === 'MINEDUC_NO_DISPONIBLE') {
+        return { ok: false, mensaje: e.message, mineducCaido: { respaldoDisponible: !!d.respaldo_disponible } };
+      }
+      if (firma) return { ok: false, mensaje: e.message, bloqueado: e?.status === 429 };
       setError(e.message);
+      return { ok: false, mensaje: e.message };
     } finally {
       setGuardando(false);
     }

@@ -1,8 +1,12 @@
 import { useEffect, useMemo, useState } from 'react';
-import { ClipboardCheck, Check, X, Save } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { ClipboardCheck, Check, X, Save, ShieldCheck, ShieldAlert } from 'lucide-react';
 import { puedeTomarAsistencia, rolActual } from '../../config/roles';
 import { useAsistenciaDia } from './hooks/useAsistenciaDia';
 import { hoyISO, useCursosPermitidos } from './hooks/useCursosPermitidos';
+import { useFirmaDocente } from './hooks/useFirmaDocente';
+import type { ResultadoFirma, ViaFirma } from './hooks/useAsistenciaDia';
+import ModalFirmarAsistencia from './components/ModalFirmarAsistencia';
 
 const entrada = 'border border-gray-300 rounded-lg px-3 py-2 text-sm bg-white disabled:bg-gray-100';
 
@@ -14,6 +18,11 @@ export default function AsistenciaDia() {
   const [idCurso, setIdCurso] = useState<number | null>(null);
   const h = useAsistenciaDia(idCurso, fecha);
   const puedeTomar = puedeTomarAsistencia(rolActual());
+  const firmaDocente = useFirmaDocente();
+  const [modalFirma, setModalFirma] = useState(false);
+  const [errorFirma, setErrorFirma] = useState('');
+  const [bloqueado, setBloqueado] = useState(false);
+  const [mineducCaido, setMineducCaido] = useState<{ respaldoDisponible: boolean } | null>(null);
 
   useEffect(() => {
     if (cursos.length && !cursos.some((c) => c.id_curso === idCurso)) setIdCurso(cursos[0].id_curso);
@@ -27,6 +36,20 @@ export default function AsistenciaDia() {
 
   const dia = h.dia;
   const editable = puedeTomar && !!dia?.editable;
+  const firmaDisponible = !!dia?.firma_disponible;
+  const firmaObligatoria = !!dia?.firma_obligatoria;
+  const tieneRun = !!firmaDocente.estado?.tiene_run;
+
+  const cerrarModal = () => { setModalFirma(false); setErrorFirma(''); setBloqueado(false); setMineducCaido(null); };
+  const abrirModal = () => { setErrorFirma(''); setBloqueado(false); setMineducCaido(null); setModalFirma(true); };
+  const firmar = async (via: ViaFirma, codigo: string): Promise<ResultadoFirma> => {
+    const r = await h.guardar({ via, codigo });
+    if (r.ok) { cerrarModal(); firmaDocente.recargar(); return r; }
+    setErrorFirma(r.mensaje ?? 'No se pudo firmar.');
+    setBloqueado(!!r.bloqueado);
+    setMineducCaido(r.mineducCaido ?? null);
+    return r;
+  };
 
   return (
     <div className="space-y-5">
@@ -83,6 +106,34 @@ export default function AsistenciaDia() {
         </p>
       )}
 
+      {dia && dia.lectivo && dia.tomada && (
+        dia.firma ? (
+          <div className="rounded-lg border border-green-200 bg-green-50 text-green-800 text-sm px-4 py-3 flex items-start gap-2">
+            <ShieldCheck className="w-5 h-5 shrink-0" />
+            <div>
+              Firmado por <strong>{dia.firma.firmante ?? 'docente'}</strong> ({dia.firma.via === 'mineduc' ? 'verificador Mineduc' : 'código RGM'}), {new Date(dia.firma.firmado_en).toLocaleString('es-CL', { dateStyle: 'short', timeStyle: 'short' })}.
+              {editable && <span className="block text-xs mt-1">Modificar esta asistencia exige firmar de nuevo; la firma anterior queda en el historial.</span>}
+            </div>
+          </div>
+        ) : (
+          <div className="rounded-lg border border-gray-300 bg-gray-50 text-gray-700 text-sm px-4 py-3 flex items-center gap-2">
+            <ShieldAlert className="w-5 h-5 shrink-0 text-gray-500" /> Sin firmar.
+          </div>
+        )
+      )}
+      {dia && dia.lectivo && editable && firmaDisponible && !tieneRun && firmaDocente.estado && (
+        <div className="rounded-lg border border-amber-200 bg-amber-50 text-amber-800 text-sm px-4 py-3">
+          Para firmar, registre su RUN en <Link to="/academico/mi-firma" className="underline font-medium">Mi firma</Link>.
+        </div>
+      )}
+      {dia && dia.lectivo && editable && !firmaDisponible && (
+        <div className="rounded-lg border border-amber-200 bg-amber-50 text-amber-800 text-sm px-4 py-3">
+          La firma de asistencia aún no está disponible en el sistema. Se guardará sin firma.
+        </div>
+      )}
+      <p className="text-xs text-gray-500">
+        <Link to="/academico/mi-firma" className="underline">Mi firma</Link>: registre su RUN y active el código de respaldo.
+      </p>
       {dia && dia.lectivo && (
         <div className="bg-white rounded-xl border border-gray-200">
           <div className="flex flex-wrap items-center justify-between gap-3 p-4 border-b border-gray-100">
@@ -94,11 +145,18 @@ export default function AsistenciaDia() {
               <div className="flex gap-2">
                 <button type="button" onClick={h.todosPresentes}
                   className="px-3 py-2 text-sm rounded-lg border border-gray-300 hover:bg-gray-50">Todos presentes</button>
-                <button type="button" onClick={h.guardar} disabled={h.guardando || !dia.alumnos.length}
-                  className="px-4 py-2 text-sm rounded-lg bg-blue-900 text-white hover:bg-blue-800 disabled:opacity-50 flex items-center gap-2">
-                  <Save className="w-4 h-4" /> {h.guardando ? 'Guardando…' : 'Guardar asistencia'}
-                </button>
-              </div>
+                {firmaDisponible && (
+                  <button type="button" onClick={abrirModal} disabled={h.guardando || !dia.alumnos.length}
+                    className="px-4 py-2 text-sm rounded-lg bg-blue-900 text-white hover:bg-blue-800 disabled:opacity-50 flex items-center gap-2">
+                    <ShieldCheck className="w-4 h-4" /> Firmar y guardar
+                  </button>
+                )}
+                {!firmaObligatoria && !dia.firma && (
+                  <button type="button" onClick={() => h.guardar()} disabled={h.guardando || !dia.alumnos.length}
+                    className={`px-4 py-2 text-sm rounded-lg disabled:opacity-50 flex items-center gap-2 ${firmaDisponible ? 'border border-gray-300 hover:bg-gray-50' : 'bg-blue-900 text-white hover:bg-blue-800'}`}>
+                    <Save className="w-4 h-4" /> {h.guardando ? 'Guardando…' : firmaDisponible ? 'Guardar sin firmar' : 'Guardar asistencia'}
+                  </button>
+                )}              </div>
             )}
           </div>
           {h.cargando && <p className="p-4 text-sm text-gray-500">Cargando…</p>}
@@ -131,6 +189,9 @@ export default function AsistenciaDia() {
           </ul>
         </div>
       )}
+
+      <ModalFirmarAsistencia abierto={modalFirma} guardando={h.guardando} error={errorFirma} bloqueado={bloqueado}
+        mineducCaido={mineducCaido} tieneRun={tieneRun} onCerrar={cerrarModal} onFirmar={firmar} />
     </div>
   );
 }

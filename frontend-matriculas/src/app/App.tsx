@@ -16,6 +16,7 @@ import Usuarios from '../features/usuarios/Usuarios';
 import ConfiguracionCalendario from '../features/academico/ConfiguracionCalendario';
 import AsistenciaDia from '../features/academico/AsistenciaDia';
 import GrillaAsistencia from '../features/academico/GrillaAsistencia';
+import MiFirma from '../features/academico/MiFirma';
 import SeguimientoSuspensiones from '../features/seguimiento/SeguimientoSuspensiones';
 import OfertaColegio from '../features/oferta/OfertaColegio';
 import MonitoreoOferta from '../features/oferta/MonitoreoOferta';
@@ -119,6 +120,7 @@ export default function App() {
           <Route path="oferta/monitoreo" element={<RutaPorRol pestana="oferta"><MonitoreoOferta /></RutaPorRol>} />
           <Route path="usuarios" element={<RutaPorRol pestana="usuarios"><Usuarios /></RutaPorRol>} />
           <Route path="academico/asistencia" element={<RutaPorRol pestana="academico"><AsistenciaDia /></RutaPorRol>} />
+          <Route path="academico/mi-firma" element={<RutaPorRol pestana="academico"><MiFirma /></RutaPorRol>} />
           <Route path="academico/grilla" element={<RutaPorRol pestana="academico"><GrillaAsistencia /></RutaPorRol>} />
           <Route path="academico/calendario" element={<RutaPorRol pestana="academico"><ConfiguracionCalendario /></RutaPorRol>} />
           <Route path="presentacion" element={<Presentacion />} />

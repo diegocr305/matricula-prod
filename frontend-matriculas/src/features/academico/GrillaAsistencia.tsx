@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Table2, FileSpreadsheet, FileText } from 'lucide-react';
+import { Table2, FileSpreadsheet, FileText, ShieldCheck } from 'lucide-react';
 import { useGrillaAsistencia } from './hooks/useGrillaAsistencia';
 import { useCursosPermitidos, useDescarga } from './hooks/useCursosPermitidos';
 
@@ -86,7 +86,7 @@ export default function GrillaAsistencia() {
           <div className="px-4 py-3 text-sm text-gray-600 border-b border-gray-100">
             {grilla.curso} · {grilla.mes_nombre} {grilla.anio} · <strong>{grilla.dias_trabajados_mes}</strong> días trabajados en el mes
             <span className="ml-4 text-xs text-gray-500">
-              P presente · A ausente · NL no lectivo · NM no matriculado · SA sin asistencia
+              P presente · A ausente · NL no lectivo · NM no matriculado · SA sin asistencia · escudo = día firmado · s/f = tomado sin firmar
             </span>
           </div>
           <table className="text-xs border-collapse min-w-full">
@@ -98,6 +98,13 @@ export default function GrillaAsistencia() {
                   <th key={d.dia} className={`px-1 py-2 w-7 text-center ${d.lectivo && !d.tomado ? '' : 'font-normal'}`}>
                     <div>{d.dia}</div>
                     <div className="opacity-70 font-normal">{d.dia_semana}</div>
+                    {d.lectivo && d.tomado && (grilla.firmas?.[d.fecha] ? (
+                      <div title={`Firmado por ${grilla.firmas[d.fecha].firmante ?? 'docente'}`} aria-label={`Firmado por ${grilla.firmas[d.fecha].firmante ?? 'docente'}`}>
+                        <ShieldCheck className="w-3 h-3 mx-auto text-green-300" />
+                      </div>
+                    ) : (
+                      <div className="text-[9px] leading-none font-normal text-yellow-200" title="Asistencia tomada sin firmar">s/f</div>
+                    ))}
                   </th>
                 ))}
                 <th className="px-2 py-2 text-center">Días trab.</th>

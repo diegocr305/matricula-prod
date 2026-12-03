@@ -18,7 +18,12 @@ export async function llamarApi<T = any>(ruta: string, opciones: { metodo?: stri
     const mensaje = typeof detalle === 'string'
       ? detalle
       : Array.isArray(detalle) ? detalle.map((d: any) => d?.msg).filter(Boolean).join('. ') : '';
-    throw new Error(mensaje || `No se pudo completar la operación (error ${res.status}).`);
+    const mensajeObjeto = detalle && typeof detalle === 'object' && !Array.isArray(detalle) && typeof detalle.mensaje === 'string'
+      ? detalle.mensaje : '';
+    const error: Error & { status?: number; detalle?: unknown } = new Error(mensaje || mensajeObjeto || `No se pudo completar la operación (error ${res.status}).`);
+    error.status = res.status;
+    error.detalle = detalle;
+    throw error;
   }
   return datos as T;
 }
