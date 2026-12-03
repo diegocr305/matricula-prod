@@ -6,7 +6,7 @@ import type {
   Acceso, Catalogo, CursoAnio, CursoDisponible, EstadoCorreoInfo, EventoHistorial, UsuarioSlep,
 } from '../api';
 
-export type PestanaUsuarios = 'accesos' | 'slep' | 'perfiles' | 'correo';
+export type PestanaUsuarios = 'accesos' | 'slep' | 'perfiles' | 'correo' | 'sige';
 
 export interface FiltrosAccesos {
   colegio: string;

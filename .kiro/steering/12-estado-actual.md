@@ -121,6 +121,7 @@ igual que la tarjeta de Auditoría (patrón `puedeVerAuditoria`).
 - `.kiro/steering/11-plan-produccion.md`: plan de limpieza/reconciliación.
 - `.kiro/steering/12-estado-actual.md`: ESTE documento (punto de control).
 - `.kiro/steering/21-nucleo-academico.md`: libro de clases (calendario, cursos, asistencia diaria, calificaciones) y orden de despliegue.
+- `.kiro/steering/22-integracion-sige-ws.md`: cliente del web service SIGE (semilla, validación de alumnos, tipos, cursos, asistencia), bitácora, checklist de aprobación técnica y despliegue.
 - `backend/produccion/`: herramientas + PLAN_PRODUCCION.md + pasos piloto.
 - `csv pruebas/asistencia/`: análisis exploratorio y cruce (scripts; datos NO versionados).
 

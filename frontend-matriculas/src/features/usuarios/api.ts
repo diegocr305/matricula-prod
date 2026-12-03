@@ -93,6 +93,56 @@ export interface EstadoCorreoInfo {
   advertencias: string[];
 }
 
+/** Integración con el web service SIGE (solo TI). Nunca incluye secretos: solo si cada variable está definida. */
+export interface EstadoSige {
+  configurado: boolean;
+  ambiente: string;
+  variables: Record<string, boolean>;
+  faltantes: string[];
+  urls: Record<string, string>;
+  namespaces: { fs: string; dido: string };
+  bitacora_disponible: boolean | null;
+  migracion_pendiente: string | null;
+}
+export interface EnvioAsistenciaSige {
+  id_envio: number;
+  rbd: string;
+  letras: string[];
+  cod_tipo_ensenanza: number;
+  cod_grado: number;
+  presentes: number;
+  ausentes: number;
+  omitidos_sin_run: number;
+  sin_registro: number;
+  codigo_respuesta: number;
+  glosa: string;
+  codigo_envio: string | null;
+  mensajes: string[];
+  exito: boolean;
+}
+export interface ResultadoEnvioSige {
+  fecha: string;
+  envios: EnvioAsistenciaSige[];
+  rechazados: { id_curso: number; curso: string | null; motivo: string }[];
+}
+export interface FilaBitacoraSige {
+  id: number;
+  operacion: string;
+  rbd: string;
+  establecimiento: string;
+  id_curso: number | null;
+  cod_tipo_ensenanza: number | null;
+  cod_grado: number | null;
+  fecha: string | null;
+  codigo_respuesta: number | null;
+  glosa_respuesta: string | null;
+  codigo_envio: string | null;
+  estado_reporte: number | null;
+  glosa_reporte: string | null;
+  mensaje: string | null;
+  creado_en: string | null;
+}
+export interface CursoSige { id_curso: number; curso_etiqueta: string }
 export interface CursoDisponible { clave: string; etiqueta: string; cod_tipo_ensenanza: number | null }
 
 export const formatearFecha = (iso: string | null | undefined): string => {

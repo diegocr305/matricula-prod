@@ -23,6 +23,7 @@ MIGRACION_DE = {
     "asistencia_diaria": "apply_asistencia_diaria_migration.py",
     "asistencia_diaria_curso": "apply_asistencia_diaria_migration.py",
     "calificacion_final": "apply_calificaciones_migration.py",
+    "sige_envio": "apply_sige_envio_migration.py",
 }
 
 _TABLAS_EXISTENTES: set = set()

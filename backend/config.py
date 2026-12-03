@@ -103,3 +103,23 @@ MAX_FILE_SIZE_MB = int(MAX_FILE_SIZE_BYTES / (1024 * 1024))
 CARGA_SIGE_USUARIOS = {e.strip().lower() for e in os.getenv("CARGA_SIGE_USUARIOS", "diego.cabrera@slepvalparaiso.cl").split(",") if e.strip()}
 # Carpeta temporal de los archivos subidos (se borran a las 48 h). Vacío = carpeta temporal del sistema.
 CARGA_SIGE_DIR = os.getenv("CARGA_SIGE_DIR", "")
+
+# --- Integración web service SIGE (Mineduc, interoperabilidad; steering 22) ---
+# Credenciales del convenio: SOLO por entorno. Nunca se guardan en código, BD, logs ni respuestas de la API.
+SIGE_WS_AMBIENTE = os.getenv("SIGE_WS_AMBIENTE", "certificacion").strip().lower()  # certificacion | produccion
+SIGE_WS_CLIENTE_ID = os.getenv("SIGE_WS_CLIENTE_ID", "").strip()
+SIGE_WS_CONVENIO_ID = os.getenv("SIGE_WS_CONVENIO_ID", "").strip()
+SIGE_WS_CONVENIO_TOKEN = os.getenv("SIGE_WS_CONVENIO_TOKEN", "")
+# URL por servicio (override). Vacío = valor por defecto del ambiente (certificación, documento 2017).
+# En producción NO hay valor por defecto: deben venir del entorno (las entrega Mineduc con el convenio).
+SIGE_WS_URL_SEMILLA = os.getenv("SIGE_WS_URL_SEMILLA", "").strip()
+SIGE_WS_URL_VALIDA_ALUMNO = os.getenv("SIGE_WS_URL_VALIDA_ALUMNO", "").strip()
+SIGE_WS_URL_TIPO_ENSENANZA = os.getenv("SIGE_WS_URL_TIPO_ENSENANZA", "").strip()
+SIGE_WS_URL_CURSO = os.getenv("SIGE_WS_URL_CURSO", "").strip()
+SIGE_WS_URL_ASISTENCIA = os.getenv("SIGE_WS_URL_ASISTENCIA", "").strip()
+SIGE_WS_URL_REPORTE_ASISTENCIA = os.getenv("SIGE_WS_URL_REPORTE_ASISTENCIA", "").strip()
+# Namespaces XML (override; los del documento 2017 pueden haber cambiado).
+SIGE_WS_NS_FS = os.getenv("SIGE_WS_NS_FS", "").strip()      # semilla y valida alumno
+SIGE_WS_NS_DIDO = os.getenv("SIGE_WS_NS_DIDO", "").strip()  # tipo de enseñanza, curso, asistencia, reporte
+SIGE_WS_TIMEOUT_S = float(os.getenv("SIGE_WS_TIMEOUT_S", "20"))
+SIGE_WS_PAUSA_S = float(os.getenv("SIGE_WS_PAUSA_S", "0.5"))  # pausa entre llamadas en lote

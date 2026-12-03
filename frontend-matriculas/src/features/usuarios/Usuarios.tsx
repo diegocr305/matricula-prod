@@ -12,6 +12,7 @@ import { CLASE_INPUT, CLASE_PRIMARIO, CLASE_SECUNDARIO } from './components/Moda
 import PanelPerfiles from './PanelPerfiles';
 import HistorialAcceso from './HistorialAcceso';
 import EstadoCorreo from './EstadoCorreo';
+import SigeIntegracion from './SigeIntegracion';
 import { formatearFecha } from './api';
 import type { Acceso, UsuarioSlep } from './api';
 import { aceptaAlcanceCurso, etiquetaRol } from '../../config/roles';
@@ -43,6 +44,7 @@ export default function Usuarios() {
     { clave: 'slep', texto: 'Usuarios SLEP', visible: h.esTi },
     { clave: 'perfiles', texto: 'Perfiles', visible: true },
     { clave: 'correo', texto: 'Estado del correo', visible: h.esTi },
+    { clave: 'sige', texto: 'Integración SIGE', visible: h.esTi },
   ];
 
   const confirmar = () => {
@@ -258,6 +260,7 @@ export default function Usuarios() {
         <EstadoCorreo estado={h.estadoCorreo} enviando={h.enviandoPrueba} onRefrescar={h.cargarEstadoCorreo} onEnviarPrueba={h.enviarCorreoPrueba} />
       )}
 
+      {h.pestana === 'sige' && h.esTi && <SigeIntegracion colegios={h.catalogo?.colegios ?? []} />}
       {modalAcceso && h.catalogo && (
         <ModalAcceso
           catalogo={h.catalogo}
