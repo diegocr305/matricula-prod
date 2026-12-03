@@ -13,6 +13,7 @@ Uso (desde backend/)
 ====================
     python produccion/11_cargar_calendario_2027.py            # DRY-RUN
     python produccion/11_cargar_calendario_2027.py --apply    # carga en la base
+    python produccion/11_cargar_calendario_2027.py --anio 2026 [--apply]   # otro año (calendario_2026_datos.py)
 """
 import argparse
 import sys
@@ -21,8 +22,21 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-import calendario_2027_datos as datos  # noqa: E402
+import importlib  # noqa: E402
+
 import calendario_escolar as cal  # noqa: E402
+
+# Módulo de datos del año (calendario_<anio>_datos.py). Se elige con --anio (por defecto 2027).
+datos = None
+
+
+def _cargar_datos(anio: int):
+    global datos
+    try:
+        datos = importlib.import_module(f"calendario_{anio}_datos")
+    except ModuleNotFoundError:
+        print(f"ABORTADO: no existe backend/calendario_{anio}_datos.py con los datos del calendario {anio}.")
+        sys.exit(1)
 
 SQL_PERIODO = """
 INSERT INTO matriculas.calendario_periodo
@@ -96,9 +110,11 @@ def resumen():
 
 
 def main():
-    ap = argparse.ArgumentParser(description="Carga el calendario escolar 2027 (REX 2427). DRY-RUN por defecto.")
+    ap = argparse.ArgumentParser(description="Carga el calendario escolar regional de un año. DRY-RUN por defecto.")
     ap.add_argument("--apply", action="store_true", help="Escribe en la base (si no, DRY-RUN)")
+    ap.add_argument("--anio", type=int, default=2027, help="Año del calendario (usa calendario_<anio>_datos.py)")
     args = ap.parse_args()
+    _cargar_datos(args.anio)
 
     resumen()
     if not args.apply:
