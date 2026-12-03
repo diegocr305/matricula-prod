@@ -37,6 +37,7 @@ export const useInicio = () => {
   const puedeVerAsistencia = puedeVerPestana(usuario?.rol, 'asistencia');
   const puedeVerAuditoria = puedeVerPestana(usuario?.rol, 'auditoria');
   const puedeVerUsuarios = puedeVerPestana(usuario?.rol, 'usuarios');
+  const puedeVerSeguimiento = puedeVerPestana(usuario?.rol, 'seguimiento');
   const puedeMatricular = puedeEscribir(usuario?.rol);
 
   // Indicadores: /matriculas con page_size=1 devuelve `total` y lo puede consultar cualquier rol.
@@ -99,5 +100,6 @@ export const useInicio = () => {
     puedeVerAsistencia,
     puedeVerAuditoria,
     puedeVerUsuarios,
+    puedeVerSeguimiento,
   };
 };

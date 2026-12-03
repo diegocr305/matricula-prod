@@ -8,7 +8,7 @@ from fastapi import HTTPException
 
 import calendario_escolar as cal
 from database import get_db_connection
-from services.modulo_academico import exigir_tablas
+from services.modulo_academico import exigir_tablas, existe_tabla
 
 REGION_DEFECTO = "valparaiso"
 TABLAS = ("calendario_periodo", "calendario_dia_especial", "colegio_regimen", "calendario_modificacion")
@@ -73,14 +73,78 @@ def leer_modificaciones(cur, id_establecimiento: int, anio: int) -> list:
     ]
 
 
+def serializar_suspension(s: dict, hoy: Optional[date] = None) -> dict:
+    """Suspension lista para JSON, con dias transcurridos desde el oficio y marcas de plazo."""
+    plazos = cal.clasificar_suspension(s["estado"], s["oficio_fecha"], hoy or date.today(), s["fecha"])
+    return {
+        "id": s["id"], "fecha": _iso(s["fecha"]), "cod_tipo_ensenanza": s["cod_tipo_ensenanza"],
+        "cod_grado": s["cod_grado"], "letra": s["letra"], "motivo": s["motivo"],
+        "oficio_numero": s["oficio_numero"], "oficio_fecha": _iso(s["oficio_fecha"]), "estado": s["estado"],
+        "rex_numero": s["rex_numero"], "rex_fecha": _iso(s["rex_fecha"]), "motivo_rechazo": s["motivo_rechazo"],
+        **plazos,
+        "recuperaciones": [
+            {"id": r["id"], "fecha_recuperacion": _iso(r["fecha_recuperacion"]),
+             "observacion": r["observacion"], "realizada": r["realizada"]}
+            for r in s["recuperaciones"]
+        ],
+    }
+
+
+def leer_suspensiones(cur, id_establecimiento: int, anio: int) -> list:
+    """Suspensiones de clases del colegio y año con sus recuperaciones. Tolerante: si la migracion
+    apply_suspension_clases_migration.py no esta aplicada devuelve [] (sin 503), para que la asistencia
+    diaria y el envio SIGE sigan funcionando antes de migrar."""
+    if not existe_tabla(cur, "calendario_suspension"):
+        return []
+    cur.execute(
+        "SELECT id, fecha, cod_tipo_ensenanza, cod_grado, letra, motivo, oficio_numero, oficio_fecha, estado, "
+        "rex_numero, rex_fecha, motivo_rechazo, resuelta_en "
+        "FROM matriculas.calendario_suspension WHERE id_establecimiento = %s AND anio = %s ORDER BY fecha, id",
+        (id_establecimiento, anio),
+    )
+    filas = [
+        {"id": r[0], "fecha": r[1], "cod_tipo_ensenanza": r[2], "cod_grado": r[3], "letra": r[4], "motivo": r[5],
+         "oficio_numero": r[6], "oficio_fecha": r[7], "estado": r[8], "rex_numero": r[9], "rex_fecha": r[10],
+         "motivo_rechazo": r[11], "resuelta_en": r[12], "recuperaciones": []}
+        for r in cur.fetchall()
+    ]
+    if filas and existe_tabla(cur, "calendario_suspension_recuperacion"):
+        por_id = {f["id"]: f for f in filas}
+        cur.execute(
+            "SELECT id, id_suspension, fecha_recuperacion, observacion, realizada "
+            "FROM matriculas.calendario_suspension_recuperacion WHERE id_suspension = ANY(%s) "
+            "ORDER BY fecha_recuperacion, id",
+            (list(por_id),),
+        )
+        for r in cur.fetchall():
+            por_id[r[1]]["recuperaciones"].append(
+                {"id": r[0], "fecha_recuperacion": r[2], "observacion": r[3], "realizada": bool(r[4])}
+            )
+    return filas
+
+
+def _suspension_como_modificacion(s: dict) -> dict:
+    """Una suspension en tramite o autorizada se comporta como un dia no trabajado (rechazada: no se agrega)."""
+    return {
+        "fecha": s["fecha"], "cod_tipo_ensenanza": s["cod_tipo_ensenanza"], "cod_grado": s["cod_grado"],
+        "letra": s["letra"], "trabajado": False,
+        "rex_numero": s["rex_numero"] or s["oficio_numero"],
+        "motivo_codigo": "suspension_autorizada" if s["estado"] == "autorizada" else "suspension_en_tramite",
+    }
+
+
 def cargar_contexto(cur, id_establecimiento: int, anio: int, region: str = REGION_DEFECTO) -> dict:
     """Todo lo necesario para decidir si un día es lectivo en un colegio (lo reutiliza la asistencia diaria)."""
     exigir_tablas(cur, *TABLAS)
     reg = leer_regimen(cur, id_establecimiento, anio)
     periodos, especiales = leer_datos_regionales(cur, anio, region)
+    suspensiones = leer_suspensiones(cur, id_establecimiento, anio)
+    # Las suspensiones van ANTES de las modificaciones con REX: ante empate de especificidad gana la ultima.
+    modificaciones = [_suspension_como_modificacion(s) for s in suspensiones if s["estado"] != "rechazada"]
+    modificaciones += leer_modificaciones(cur, id_establecimiento, anio)
     return {
         "regimen": reg, "periodos": periodos, "dias_especiales": especiales,
-        "modificaciones": leer_modificaciones(cur, id_establecimiento, anio),
+        "modificaciones": modificaciones, "suspensiones": suspensiones,
     }
 
 
@@ -135,8 +199,10 @@ def obtener_calendario(id_establecimiento: int, anio: int, cod_tipo_ensenanza=No
             "dias_trabajados_por_mes": {str(m): n for m, n in por_mes.items()},
             "dias_trabajados_total": sum(por_mes.values()),
             "modificaciones": [
-                {**m, "fecha": _iso(m["fecha"]), "rex_fecha": _iso(m["rex_fecha"])} for m in ctx["modificaciones"]
+                {**m, "fecha": _iso(m["fecha"]), "rex_fecha": _iso(m["rex_fecha"])}
+                for m in ctx["modificaciones"] if not m.get("motivo_codigo")
             ],
+            "suspensiones": [serializar_suspension(s) for s in ctx["suspensiones"]],
         }
     finally:
         cur.close()

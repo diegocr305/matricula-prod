@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { CalendarDays, Save, Trash2, Plus } from 'lucide-react';
 import { puedeConfigurarCalendario, rolActual } from '../../config/roles';
+import SuspensionesClases from './components/SuspensionesClases';
 import {
   useConfiguracionCalendario,
   type CursoAcademico,
@@ -240,6 +241,7 @@ export default function ConfiguracionCalendario() {
               </div>
             )}
           </section>
+          <SuspensionesClases h={h} puedeEditar={puedeEditar} ejecutar={ejecutar} />
         </>
       )}
 

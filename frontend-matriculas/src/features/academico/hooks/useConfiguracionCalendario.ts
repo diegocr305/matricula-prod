@@ -33,6 +33,40 @@ export interface Modificacion {
   rex_fecha: string | null;
 }
 
+export interface RecuperacionSuspension {
+  id: number;
+  fecha_recuperacion: string;
+  observacion: string | null;
+  realizada: boolean;
+}
+export type EstadoSuspension = 'en_tramite' | 'autorizada' | 'rechazada';
+export interface Suspension {
+  id: number;
+  fecha: string;
+  cod_tipo_ensenanza: number | null;
+  cod_grado: number | null;
+  letra: string | null;
+  motivo: string;
+  oficio_numero: string;
+  oficio_fecha: string;
+  estado: EstadoSuspension;
+  rex_numero: string | null;
+  rex_fecha: string | null;
+  motivo_rechazo: string | null;
+  dias_transcurridos: number;
+  atrasada: boolean;
+  fuera_de_plazo_solicitud: boolean;
+  recuperaciones: RecuperacionSuspension[];
+}
+export interface NuevaSuspension {
+  fecha: string;
+  cod_tipo_ensenanza: number | null;
+  cod_grado: number | null;
+  letra: string;
+  motivo: string;
+  oficio_numero: string;
+  oficio_fecha: string;
+}
 export interface CalendarioColegio {
   anio: number;
   regimen: RegimenColegio;
@@ -41,6 +75,7 @@ export interface CalendarioColegio {
   dias_trabajados_por_mes: Record<string, number>;
   dias_trabajados_total: number;
   modificaciones: Modificacion[];
+  suspensiones: Suspension[];
 }
 
 export interface CursoAcademico {
@@ -130,6 +165,48 @@ export const useConfiguracionCalendario = () => {
     await cargar();
   };
 
+  const rutaSuspensiones = (sufijo = '') =>
+    `/suspensiones${sufijo}${colegioSeleccionado && sufijo === '' ? `?establecimiento_id=${colegioSeleccionado}` : ''}`;
+  const registrarSuspension = async (s: NuevaSuspension): Promise<{ fuera_de_plazo_solicitud: boolean }> => {
+    const r = await llamarApi<{ id: number; fuera_de_plazo_solicitud: boolean }>(rutaSuspensiones(), {
+      metodo: 'POST',
+      cuerpo: {
+        anio, fecha: s.fecha, cod_tipo_ensenanza: s.cod_tipo_ensenanza, cod_grado: s.cod_grado,
+        letra: s.letra.trim() || null, motivo: s.motivo.trim(), oficio_numero: s.oficio_numero.trim(),
+        oficio_fecha: s.oficio_fecha,
+      },
+    });
+    await cargar();
+    return r;
+  };
+  const completarSuspensionConRex = async (id: number, rex_numero: string, rex_fecha: string) => {
+    await llamarApi(rutaSuspensiones(`/${id}/rex`), {
+      metodo: 'POST', cuerpo: { rex_numero: rex_numero.trim(), rex_fecha: rex_fecha || null },
+    });
+    await cargar();
+  };
+  const rechazarSuspension = async (id: number, motivo_rechazo: string) => {
+    await llamarApi(rutaSuspensiones(`/${id}/rechazo`), { metodo: 'POST', cuerpo: { motivo_rechazo: motivo_rechazo.trim() } });
+    await cargar();
+  };
+  const eliminarSuspension = async (id: number) => {
+    await llamarApi(rutaSuspensiones(`/${id}`), { metodo: 'DELETE' });
+    await cargar();
+  };
+  const agregarRecuperacion = async (id: number, fecha_recuperacion: string, observacion: string) => {
+    await llamarApi(rutaSuspensiones(`/${id}/recuperaciones`), {
+      metodo: 'POST', cuerpo: { fecha_recuperacion, observacion: observacion.trim() || null },
+    });
+    await cargar();
+  };
+  const marcarRecuperacion = async (id: number, idRecuperacion: number, realizada: boolean) => {
+    await llamarApi(rutaSuspensiones(`/${id}/recuperaciones/${idRecuperacion}`), { metodo: 'PUT', cuerpo: { realizada } });
+    await cargar();
+  };
+  const eliminarRecuperacion = async (id: number, idRecuperacion: number) => {
+    await llamarApi(rutaSuspensiones(`/${id}/recuperaciones/${idRecuperacion}`), { metodo: 'DELETE' });
+    await cargar();
+  };
   const guardarCurso = async (
     id: number, datos: { jornada: number | null; run_profesor_jefe: string; nombre_profesor_jefe: string },
   ) => {
@@ -147,5 +224,7 @@ export const useConfiguracionCalendario = () => {
   return {
     anio, setAnio, calendario, cursos, cargando, error, errorCursos, colegioSeleccionado,
     guardarRegimen, agregarModificacion, eliminarModificacion, guardarCurso,
+    registrarSuspension, completarSuspensionConRex, rechazarSuspension, eliminarSuspension,
+    agregarRecuperacion, marcarRecuperacion, eliminarRecuperacion,
   };
 };

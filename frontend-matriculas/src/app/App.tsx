@@ -16,6 +16,7 @@ import Usuarios from '../features/usuarios/Usuarios';
 import ConfiguracionCalendario from '../features/academico/ConfiguracionCalendario';
 import AsistenciaDia from '../features/academico/AsistenciaDia';
 import GrillaAsistencia from '../features/academico/GrillaAsistencia';
+import SeguimientoSuspensiones from '../features/seguimiento/SeguimientoSuspensiones';
 import Presentacion from '../features/presentacion/Presentacion';
 import VerificacionSeguridad from '../features/auth/VerificacionSeguridad';
 import Layout from '../components/Layout';
@@ -111,6 +112,7 @@ export default function App() {
           <Route path="matriculas/confirmar-renovacion/:idMatricula" element={<ConfirmarRenovacion />} />
           <Route path="estudiantes" element={<Estudiantes />} />
           <Route path="asistencia" element={<RutaPorRol pestana="asistencia"><PanelAsistencia /></RutaPorRol>} />
+          <Route path="seguimiento-suspensiones" element={<RutaPorRol pestana="seguimiento"><SeguimientoSuspensiones /></RutaPorRol>} />
           <Route path="usuarios" element={<RutaPorRol pestana="usuarios"><Usuarios /></RutaPorRol>} />
           <Route path="academico/asistencia" element={<RutaPorRol pestana="academico"><AsistenciaDia /></RutaPorRol>} />
           <Route path="academico/grilla" element={<RutaPorRol pestana="academico"><GrillaAsistencia /></RutaPorRol>} />

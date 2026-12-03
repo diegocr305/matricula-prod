@@ -24,6 +24,8 @@ MIGRACION_DE = {
     "asistencia_diaria_curso": "apply_asistencia_diaria_migration.py",
     "calificacion_final": "apply_calificaciones_migration.py",
     "sige_envio": "apply_sige_envio_migration.py",
+    "calendario_suspension": "apply_suspension_clases_migration.py",
+    "calendario_suspension_recuperacion": "apply_suspension_clases_migration.py",
 }
 
 _TABLAS_EXISTENTES: set = set()
@@ -33,6 +35,16 @@ def _existe(cur, tabla: str) -> bool:
     cur.execute("SELECT to_regclass(%s) IS NOT NULL", (f"{SCHEMA}.{tabla}",))
     fila = cur.fetchone()
     return bool(fila and fila[0])
+
+
+def existe_tabla(cur, tabla: str) -> bool:
+    """True si la tabla existe (no lanza). Reusa el cache positivo de exigir_tablas."""
+    if tabla in _TABLAS_EXISTENTES:
+        return True
+    if _existe(cur, tabla):
+        _TABLAS_EXISTENTES.add(tabla)
+        return True
+    return False
 
 
 def exigir_tablas(cur, *tablas: str) -> None:

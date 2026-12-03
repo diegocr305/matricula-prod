@@ -45,8 +45,38 @@ ETIQUETAS_TIPO = {
     "cambio_actividad_con_asistencia": "Cambio de actividad con asistencia",
     "fin_de_semana": "Fin de semana",
     "fuera_de_periodo": "Fuera del período de clases",
+    "suspension_en_tramite": "Suspension de clases en tramite (sin REX aun)",
+    "suspension_autorizada": "Suspension de clases autorizada (REX)",
     "modificacion": "Modificación del colegio (REX)",
 }
+
+
+# Plazos informativos de las suspensiones de clases (no bloquean nada).
+PLAZO_SOLICITUD_DIAS_HABILES = 5   # del dia suspendido al oficio de solicitud de la REX regional
+PLAZO_REX_DIAS = 15                # dias corridos desde el oficio: sin REX pasado ese plazo = atrasada
+
+
+def dias_habiles_entre(desde: date, hasta: date) -> int:
+    """Dias habiles (lun-vie, sin feriados: plazo informativo) en (desde, hasta]. 0 si hasta <= desde."""
+    if hasta <= desde:
+        return 0
+    n, f = 0, desde
+    while f < hasta:
+        f = date.fromordinal(f.toordinal() + 1)
+        if f.weekday() < 5:
+            n += 1
+    return n
+
+
+def clasificar_suspension(estado: str, oficio_fecha: date, hoy: date, fecha_suspension: date) -> dict:
+    """Plazos de una suspension. atrasada: en tramite y mas de PLAZO_REX_DIAS dias desde el oficio.
+    fuera_de_plazo_solicitud: el oficio se emitio pasados PLAZO_SOLICITUD_DIAS_HABILES dias habiles del dia suspendido."""
+    transcurridos = max((hoy - oficio_fecha).days, 0)
+    return {
+        "dias_transcurridos": transcurridos,
+        "atrasada": estado == "en_tramite" and transcurridos > PLAZO_REX_DIAS,
+        "fuera_de_plazo_solicitud": dias_habiles_entre(fecha_suspension, oficio_fecha) > PLAZO_SOLICITUD_DIAS_HABILES,
+    }
 
 
 def _aplica_fila(fila: dict, regimen, con_jec, cod_grado) -> bool:
@@ -109,7 +139,9 @@ def motivo_no_lectivo(
         raise ValueError(f"Régimen desconocido: {regimen!r}")
     mod = _modificacion_aplicable(fecha, modificaciones, cod_tipo_ensenanza, cod_grado, letra)
     if mod is not None:
-        return None if mod.get("trabajado") else "modificacion"
+        if mod.get("trabajado"):
+            return None
+        return mod.get("motivo_codigo") or "modificacion"
     if fecha.weekday() >= 5:
         return "fin_de_semana"
     inicio, fin = _limites_de_clases(periodos, regimen, con_jec, epja)
