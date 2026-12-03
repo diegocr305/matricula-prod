@@ -42,6 +42,12 @@ def aceptar_aviso(datos: AceptarAviso, request: Request, usuario: dict = Depends
     return svc.aceptar_aviso(usuario, datos.version, request.headers.get("user-agent", ""))
 
 
+@router.post("/continuar")
+def continuar(usuario: dict = Depends(obtener_usuario_pre_pin)):
+    """Ingreso sin PIN (PIN_INGRESO_OBLIGATORIO=false), con el aviso ya aceptado."""
+    return svc.continuar_sin_pin(usuario)
+
+
 @router.post("/pin/crear")
 def crear_pin(datos: CrearPin, usuario: dict = Depends(obtener_usuario_pre_pin)):
     return svc.crear_pin(usuario, datos.pin, datos.confirmacion)

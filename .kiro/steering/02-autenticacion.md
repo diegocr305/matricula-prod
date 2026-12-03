@@ -143,3 +143,7 @@ directivos del establecimiento (NO se llama "Administrador"; ese término queda 
 - El Client Secret de GCP y la `service_role` key de Supabase se expusieron durante la
   configuración → conviene rotarlos.
 - En producción definir un `JWT_SECRET_KEY` aleatorio (no el valor por defecto).
+
+## PIN opcional en el ingreso y limitador de correos (dic 2026)
+- PIN_INGRESO_OBLIGATORIO=false en backend/.env: el ingreso exige solo el aviso de proteccion de datos y entrega el token completo (POST /seguridad/continuar o la respuesta de /seguridad/aviso/aceptar). El PIN guardado se conserva; volver a true lo exige de nuevo. Decision del duenio: la identidad la acredita Google y la firma usa la OTP del Mineduc.
+- Todos los correos pasan por services/correo_limitador.py: pausa aleatoria entre envios (CORREO_PAUSA_MIN_S/MAX_S, 3-8 s), tope por hora y dia (200/1500), sin reenvio del mismo asunto al mismo destinatario en 10 min. Codigo de PIN y correo de prueba son urgentes (1 s, sin dedupe).

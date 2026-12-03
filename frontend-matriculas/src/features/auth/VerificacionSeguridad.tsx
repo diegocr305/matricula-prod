@@ -17,6 +17,7 @@ export default function VerificacionSeguridad() {
   const [error, setError] = useState('');
   const [enviando, setEnviando] = useState(false);
   const [tienePin, setTienePin] = useState(false);
+  const [pinRequerido, setPinRequerido] = useState(true);
   // Recuperación del PIN con código de un solo uso enviado al correo institucional
   const [codigoEnviado, setCodigoEnviado] = useState<{ correo: string; vigencia: number } | null>(null);
   const [codigo, setCodigo] = useState('');
@@ -46,7 +47,9 @@ export default function VerificacionSeguridad() {
     llamar('/estado').then(e => {
       if (!e) return;
       setTienePin(e.tiene_pin);
+      setPinRequerido(e.pin_requerido !== false);
       if (!e.aviso_aceptado || e.aviso_version !== AVISO_VERSION) setPaso('aviso');
+      else if (e.pin_requerido === false) llamar('/continuar', 'POST').then(d => d && terminar(d)).catch(err => setError(err.message));
       else setPaso(e.tiene_pin ? 'verificar' : 'crear');
     }).catch(err => { setError(err.message); setPaso('aviso'); });
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -60,7 +63,9 @@ export default function VerificacionSeguridad() {
   const aceptarAviso = async () => {
     setError(''); setEnviando(true);
     try {
-      await llamar('/aviso/aceptar', 'POST', { version: AVISO_VERSION });
+      const r = await llamar('/aviso/aceptar', 'POST', { version: AVISO_VERSION });
+      if (r?.access_token) { terminar(r); return; }  // PIN no exigido en el ingreso
+      if (!pinRequerido) { const d = await llamar('/continuar', 'POST'); if (d) { terminar(d); return; } }
       setPaso(tienePin ? 'verificar' : 'crear');
     } catch (e: any) { setError(e.message); } finally { setEnviando(false); }
   };

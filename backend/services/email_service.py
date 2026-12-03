@@ -5,6 +5,7 @@ from email.mime.application import MIMEApplication
 from email.message import EmailMessage
 import io
 from typing import Union
+from services import correo_limitador
 from config import EMAIL_REMITENTE, PASSWORD_APP, SMTP_SERVER, SMTP_PORT, FRONTEND_URL
 
 def _extract_pdf_bytes(pdf_source: Union[io.BytesIO, bytes, None]) -> bytes:
@@ -40,9 +41,7 @@ def enviar_certificado_por_correo(destinatarios: list[str], pdf_buffer: Union[io
             adjunto.add_header('Content-Disposition', 'attachment', filename=f"Certificado_{rut_estudiante}.pdf")
             msg.attach(adjunto)
         
-        with smtplib.SMTP_SSL(SMTP_SERVER, SMTP_PORT) as server:
-            server.login(EMAIL_REMITENTE, PASSWORD_APP)
-            server.send_message(msg)
+        correo_limitador.enviar(msg, urgente=False)
         return True, "Certificado enviado correctamente."
     except Exception as e:
         error_msg = str(e)
@@ -74,9 +73,7 @@ def enviar_correo_solicitud_retiro(correo_destino: str, id_matricula: int, nombr
         )
         msg.set_content(cuerpo_correo)
 
-        with smtplib.SMTP_SSL(SMTP_SERVER, SMTP_PORT) as smtp:
-            smtp.login(EMAIL_REMITENTE, PASSWORD_APP)
-            smtp.send_message(msg)
+        correo_limitador.enviar(msg, urgente=False)
         return True, "Correo de solicitud de retiro enviado correctamente."
     except Exception as e:
         error_msg = str(e)
@@ -113,9 +110,7 @@ def enviar_correo_confirmacion_retiro(correo_destino: str, id_matricula: int, no
                 filename=f"Certificado_Retiro_{nombre_alumno.replace(' ', '_')}.pdf"
             )
 
-        with smtplib.SMTP_SSL(SMTP_SERVER, SMTP_PORT) as smtp:
-            smtp.login(EMAIL_REMITENTE, PASSWORD_APP)
-            smtp.send_message(msg)
+        correo_limitador.enviar(msg, urgente=False)
         return True, "Correo de confirmación de retiro con certificado enviado correctamente."
     except Exception as e:
         error_msg = str(e)
@@ -150,9 +145,7 @@ def enviar_correo_solicitud_cambio_curso(correo_destino: str, id_matricula: int,
         )
         msg.set_content(cuerpo_correo)
 
-        with smtplib.SMTP_SSL(SMTP_SERVER, SMTP_PORT) as smtp:
-            smtp.login(EMAIL_REMITENTE, PASSWORD_APP)
-            smtp.send_message(msg)
+        correo_limitador.enviar(msg, urgente=False)
         return True, "Correo de solicitud de traslado enviado correctamente."
     except Exception as e:
         error_msg = str(e)
@@ -189,9 +182,7 @@ def enviar_correo_confirmacion_cambio_curso(correo_destino: str, id_matricula: i
                 filename=f"Traslado_Curso_{nombre_alumno.replace(' ', '_')}.pdf"
             )
 
-        with smtplib.SMTP_SSL(SMTP_SERVER, SMTP_PORT) as smtp:
-            smtp.login(EMAIL_REMITENTE, PASSWORD_APP)
-            smtp.send_message(msg)
+        correo_limitador.enviar(msg, urgente=False)
         return True, "Correo de confirmación de traslado enviado correctamente."
     except Exception as e:
         error_msg = str(e)
@@ -223,9 +214,7 @@ def enviar_correo_confirmacion_matricula(correo_destino: str, nombre_alumno: str
             f"Si algún dato no corresponde, comuníquese con el establecimiento.\n\n"
             f"Atentamente,\nSistema RGM - SLEP Valparaíso"
         )
-        with smtplib.SMTP_SSL(SMTP_SERVER, SMTP_PORT) as smtp:
-            smtp.login(EMAIL_REMITENTE, PASSWORD_APP)
-            smtp.send_message(msg)
+        correo_limitador.enviar(msg, urgente=False)
         return True, "Confirmación de matrícula enviada."
     except Exception as e:
         print(f"Error al enviar confirmación de matrícula: {e}")
@@ -242,9 +231,7 @@ def enviar_correo_prueba(correo_destino: str) -> tuple[bool, str]:
         msg['From'] = EMAIL_REMITENTE
         msg['To'] = correo_destino
         msg.set_content("Este es un correo de prueba del Sistema RGM - SLEP Valparaíso. Si lo recibió, el envío de correos funciona.")
-        with smtplib.SMTP_SSL(SMTP_SERVER, SMTP_PORT) as smtp:
-            smtp.login(EMAIL_REMITENTE, PASSWORD_APP)
-            smtp.send_message(msg)
+        correo_limitador.enviar(msg, urgente=True)
         return True, "Correo de prueba enviado."
     except Exception as e:
         return False, str(e)
@@ -266,9 +253,7 @@ def enviar_correo_codigo_pin(correo_destino: str, codigo: str, vigencia_minutos:
             "Si usted no lo solicitó, ignore este correo y avise a tecnologia@slepvalparaiso.cl.\n\n"
             "Sistema RGM - SLEP Valparaíso"
         )
-        with smtplib.SMTP_SSL(SMTP_SERVER, SMTP_PORT) as smtp:
-            smtp.login(EMAIL_REMITENTE, PASSWORD_APP)
-            smtp.send_message(msg)
+        correo_limitador.enviar(msg, urgente=True)
         return True, "Código enviado."
     except Exception as e:
         print(f"[EMAIL] No se pudo enviar el código de recuperación de PIN: {type(e).__name__}")

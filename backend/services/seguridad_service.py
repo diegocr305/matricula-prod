@@ -9,6 +9,7 @@ PIN_BLOQUEO_MINUTOS; el usuario puede recuperarlo con un codigo enviado a su cor
 (services/pin_recuperacion.py) o pedir a TI (admin_slep) que lo reinicie. Cambiar el PIN exige el PIN actual.
 Sirve también como verificador de identidad de la firma docente (V2, regla EDE fn3C5).
 """
+import os
 import re
 from datetime import datetime, timedelta, timezone
 
@@ -25,6 +26,15 @@ from services import email_service, pin_recuperacion
 from services.modulo_academico import existe_tabla
 
 AVISO_VERSION = "2026-11-v1"
+
+
+def pin_ingreso_obligatorio() -> bool:
+    """PIN_INGRESO_OBLIGATORIO (defecto true). Con false el ingreso solo exige el aviso de protección de datos:
+    la identidad ya la acredita Google (cuenta institucional) y la firma de documentos usa la OTP del Mineduc.
+    El PIN creado sigue guardado y se puede volver a exigir cambiando la variable (decisión del dueño, dic 2026)."""
+    return (os.getenv("PIN_INGRESO_OBLIGATORIO", "true").strip().lower() not in ("false", "0", "no"))
+
+
 PIN_MAX_INTENTOS = 5
 PIN_BLOQUEO_MINUTOS = 15
 _TRIVIALES = {"123456", "654321", "012345", "543210", "123123", "112233", "121212"}
@@ -74,7 +84,8 @@ def estado(usuario: dict) -> dict:
         fila = cur.fetchone()
         bloqueado = fila[1] if fila and fila[1] and fila[1] > datetime.now(timezone.utc) else None
         return {"aviso_version": AVISO_VERSION, "aviso_aceptado": aceptado,
-                "tiene_pin": bool(fila and fila[0]), "bloqueado_hasta": bloqueado.isoformat() if bloqueado else None}
+                "tiene_pin": bool(fila and fila[0]), "bloqueado_hasta": bloqueado.isoformat() if bloqueado else None,
+                "pin_requerido": pin_ingreso_obligatorio()}
     finally:
         cur.close()
         conn.close()
@@ -91,7 +102,23 @@ def aceptar_aviso(usuario: dict, version: str, user_agent: str) -> dict:
                     (_correo(usuario), usuario.get("id_usuario"), version,
                      contexto.get().get("ip") or None, (user_agent or "")[:300]))
         conn.commit()
+        if not pin_ingreso_obligatorio():
+            return {"ok": True, "access_token": _token_completo(usuario), "token_type": "bearer"}
         return {"ok": True}
+    finally:
+        cur.close()
+        conn.close()
+
+
+def continuar_sin_pin(usuario: dict) -> dict:
+    """Con PIN_INGRESO_OBLIGATORIO=false: entrega el token completo si el aviso vigente ya fue aceptado."""
+    if pin_ingreso_obligatorio():
+        raise HTTPException(status_code=403, detail="El ingreso exige PIN.")
+    conn = get_db_connection()
+    cur = conn.cursor()
+    try:
+        _exigir_aviso(cur, _correo(usuario))
+        return {"access_token": _token_completo(usuario), "token_type": "bearer"}
     finally:
         cur.close()
         conn.close()
