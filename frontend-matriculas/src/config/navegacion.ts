@@ -1,4 +1,4 @@
-import { Home, FolderOpen, Users, PieChart, CalendarCheck, Activity, UploadCloud, UserCog, BookOpen } from 'lucide-react';
+import { Home, FolderOpen, Users, PieChart, CalendarCheck, Activity, UploadCloud, UserCog, BookOpen, CalendarDays } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { puedeVerPestana, puedeVerPanelDeControl } from './roles';
 import type { Pestana } from './roles';
@@ -34,6 +34,12 @@ export const GRUPOS_NAVEGACION: GrupoNavegacion[] = [
     items: [
       { ruta: '/inicio', texto: 'Panel de Control', icono: PieChart, pestana: 'panel' },
       { ruta: '/asistencia', texto: 'Asistencia', icono: CalendarCheck, pestana: 'asistencia' },
+    ],
+  },
+  {
+    titulo: 'Libro de clases',
+    items: [
+      { ruta: '/academico/calendario', texto: 'Calendario y cursos', icono: CalendarDays, pestana: 'academico' },
     ],
   },
   {

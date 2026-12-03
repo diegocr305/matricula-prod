@@ -31,6 +31,7 @@ TAB_PANEL_REDUCIDO = "panel_reducido"  # /inicio reducido: solo Renovación + Se
 TAB_ASISTENCIA = "asistencia"
 TAB_AUDITORIA = "auditoria"  # Trazabilidad & Auditoría
 TAB_USUARIOS = "usuarios"    # Usuarios y perfiles (administración de accesos)
+TAB_ACADEMICO = "academico"  # Libro de clases: calendario, cursos, asistencia diaria (steering 21)
 
 # UATP ve Auditoría en solo lectura (punto abierto 3 del plan). Poner False para apagarlo.
 # Espejo: UATP_VE_AUDITORIA en frontend-matriculas/src/config/roles.ts
@@ -38,7 +39,7 @@ UATP_VE_AUDITORIA = True
 
 TODAS_LAS_PESTANAS = [
     TAB_INICIO, TAB_MATRICULAS, TAB_ESTUDIANTES,
-    TAB_PANEL, TAB_ASISTENCIA, TAB_AUDITORIA,
+    TAB_PANEL, TAB_ASISTENCIA, TAB_AUDITORIA, TAB_ACADEMICO,
 ]
 
 
@@ -65,7 +66,7 @@ ROLES = {
         "canonico": UATP,
         "alcance": "slep",
         "escribe": False,
-        "pestanas": {TAB_INICIO, TAB_MATRICULAS, TAB_ESTUDIANTES, TAB_PANEL, TAB_ASISTENCIA, TAB_USUARIOS}
+        "pestanas": {TAB_INICIO, TAB_MATRICULAS, TAB_ESTUDIANTES, TAB_PANEL, TAB_ASISTENCIA, TAB_USUARIOS, TAB_ACADEMICO}
         | ({TAB_AUDITORIA} if UATP_VE_AUDITORIA else set()),
         "alias": {"uatp"},
     },
@@ -81,7 +82,7 @@ ROLES = {
         "alcance": "colegio",
         "escribe": True,
         # Director / directivo: todo lo de su colegio (incluye Panel y Asistencia)
-        "pestanas": {TAB_INICIO, TAB_MATRICULAS, TAB_ESTUDIANTES, TAB_PANEL, TAB_ASISTENCIA},
+        "pestanas": {TAB_INICIO, TAB_MATRICULAS, TAB_ESTUDIANTES, TAB_PANEL, TAB_ASISTENCIA, TAB_ACADEMICO},
         "alias": {"colegio", "director", "establecimiento", "director/a", "directora", "director(a)"},
     },
     _norm(MATRICULADOR): {
@@ -89,21 +90,21 @@ ROLES = {
         "alcance": "colegio",
         "escribe": True,
         # Solo el trabajo de matrícula: NO ve Panel ni Asistencia
-        "pestanas": {TAB_INICIO, TAB_MATRICULAS, TAB_ESTUDIANTES, TAB_PANEL_REDUCIDO},
+        "pestanas": {TAB_INICIO, TAB_MATRICULAS, TAB_ESTUDIANTES, TAB_PANEL_REDUCIDO, TAB_ACADEMICO},
         "alias": {"matriculador"},
     },
     _norm(VISUALIZADOR_COLEGIO): {
         "canonico": VISUALIZADOR_COLEGIO,
         "alcance": "colegio",
         "escribe": False,
-        "pestanas": {TAB_INICIO, TAB_MATRICULAS, TAB_ESTUDIANTES, TAB_PANEL, TAB_ASISTENCIA},
+        "pestanas": {TAB_INICIO, TAB_MATRICULAS, TAB_ESTUDIANTES, TAB_PANEL, TAB_ASISTENCIA, TAB_ACADEMICO},
         "alias": {"visualizador_colegio", "visualizador colegio"},
     },
     _norm(DOCENTE_JEFE): {
         "canonico": DOCENTE_JEFE,
         "alcance": "colegio",  # a futuro: acotado a curso vía id_curso
         "escribe": True,
-        "pestanas": {TAB_INICIO, TAB_MATRICULAS, TAB_ESTUDIANTES, TAB_PANEL_REDUCIDO},
+        "pestanas": {TAB_INICIO, TAB_MATRICULAS, TAB_ESTUDIANTES, TAB_PANEL_REDUCIDO, TAB_ACADEMICO},
         "alias": {"docente_jefe", "profesor_jefe", "profesor jefe", "profesora jefe", "docente jefe"},
     },
 }
@@ -219,3 +220,16 @@ _DESCRIPCIONES = {
 def descripcion_rol(rol) -> str:
     """Texto en español para el panel «qué puede hacer cada perfil»."""
     return _DESCRIPCIONES.get(canonico(rol) or "", "")
+
+# ---------------------------------------------------------------------------
+# Núcleo académico (steering 21). Espejo: puedeTomarAsistencia / puedeConfigurarCalendario en roles.ts
+# ---------------------------------------------------------------------------
+def puede_tomar_asistencia(rol) -> bool:
+    """Toma la asistencia diaria: Profesor jefe (sus cursos), Director/a y Matriculador del colegio.
+    El resto (TI, UATP, visualizadores) solo lee."""
+    return canonico(rol) in (COLEGIO, MATRICULADOR, DOCENTE_JEFE)
+
+
+def puede_configurar_calendario(rol) -> bool:
+    """Régimen, JEC y modificaciones del calendario de un colegio: Director/a (su colegio) y TI."""
+    return canonico(rol) in (COLEGIO, ADMIN_SLEP)

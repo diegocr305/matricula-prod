@@ -16,6 +16,7 @@ export type Pestana =
   | 'panel_reducido' // /inicio reducido: solo Renovación + Semáforo por curso (Matriculador / Docente_Jefe)
   | 'asistencia'
   | 'auditoria'
+  | 'academico'   // Libro de clases: calendario, cursos, asistencia diaria (steering 21)
   | 'usuarios';   // Usuarios y perfiles (administración de accesos)
 
 /** UATP ve Auditoría en solo lectura. Espejo de UATP_VE_AUDITORIA en backend/roles.py. */
@@ -29,7 +30,7 @@ interface DefinicionRol {
   alias: string[];     // variantes normalizadas que aparecen en la BD/legado
 }
 
-const TODAS: Pestana[] = ['inicio', 'matriculas', 'estudiantes', 'panel', 'asistencia', 'auditoria'];
+const TODAS: Pestana[] = ['inicio', 'matriculas', 'estudiantes', 'panel', 'asistencia', 'auditoria', 'academico'];
 
 const norm = (rol?: string | null) => String(rol ?? '').trim().toLowerCase();
 
@@ -46,7 +47,7 @@ const ROLES: DefinicionRol[] = [
     esSlep: true,
     escribe: false,
     pestanas: [
-      'inicio', 'matriculas', 'estudiantes', 'panel', 'asistencia', 'usuarios',
+      'inicio', 'matriculas', 'estudiantes', 'panel', 'asistencia', 'usuarios', 'academico',
       ...(UATP_VE_AUDITORIA ? (['auditoria'] as Pestana[]) : []),
     ],
     alias: ['uatp'],
@@ -63,7 +64,7 @@ const ROLES: DefinicionRol[] = [
     esSlep: false,
     escribe: true,
     // Director / directivo: todo lo de su colegio (incluye Panel y Asistencia)
-    pestanas: ['inicio', 'matriculas', 'estudiantes', 'panel', 'asistencia'],
+    pestanas: ['inicio', 'matriculas', 'estudiantes', 'panel', 'asistencia', 'academico'],
     alias: ['colegio', 'director', 'establecimiento'],
   },
   {
@@ -71,21 +72,21 @@ const ROLES: DefinicionRol[] = [
     esSlep: false,
     escribe: true,
     // Trabajo de matrícula + Panel REDUCIDO (renovación y semáforo por curso). NO ve Panel completo ni Asistencia
-    pestanas: ['inicio', 'matriculas', 'estudiantes', 'panel_reducido'],
+    pestanas: ['inicio', 'matriculas', 'estudiantes', 'panel_reducido', 'academico'],
     alias: ['matriculador'],
   },
   {
     canonico: 'Visualizador_Colegio',
     esSlep: false,
     escribe: false,
-    pestanas: ['inicio', 'matriculas', 'estudiantes', 'panel', 'asistencia'],
+    pestanas: ['inicio', 'matriculas', 'estudiantes', 'panel', 'asistencia', 'academico'],
     alias: ['visualizador_colegio'],
   },
   {
     canonico: 'Docente_Jefe',
     esSlep: false,
     escribe: true,
-    pestanas: ['inicio', 'matriculas', 'estudiantes', 'panel_reducido'],
+    pestanas: ['inicio', 'matriculas', 'estudiantes', 'panel_reducido', 'academico'],
     alias: ['docente_jefe', 'profesor_jefe'],
   },
 ];
@@ -143,6 +144,14 @@ export const ROLES_CON_ALCANCE_CURSO = ['Matriculador', 'Docente_Jefe'] as const
 
 export const aceptaAlcanceCurso = (rol?: string | null): boolean =>
   (ROLES_CON_ALCANCE_CURSO as readonly string[]).includes(canonicoDe(rol) ?? '');
+
+/** Toma la asistencia diaria: Profesor jefe (sus cursos), Director/a y Matriculador. Espejo de roles.puede_tomar_asistencia. */
+export const puedeTomarAsistencia = (rol?: string | null): boolean =>
+  ['Colegio', 'Matriculador', 'Docente_Jefe'].includes(canonicoDe(rol) ?? '');
+
+/** Configura régimen, JEC y modificaciones del calendario de un colegio: Director/a y TI. Espejo de roles.puede_configurar_calendario. */
+export const puedeConfigurarCalendario = (rol?: string | null): boolean =>
+  ['Colegio', 'admin_slep'].includes(canonicoDe(rol) ?? '');
 
 /** Lee el usuario guardado en localStorage y devuelve su rol (o null). */
 export const rolActual = (): string | null => {
