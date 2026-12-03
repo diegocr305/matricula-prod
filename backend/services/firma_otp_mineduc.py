@@ -97,12 +97,21 @@ def parsear_respuesta(http_status: Optional[int], texto, rut_esperado: str) -> s
         return "desconocido"
     elemento = cuerpo[0]
     veredicto = _campo(elemento, "OTPVERIFY")
+    rut = _campo(elemento, "RUT")
+    # Respuesta real observada en producción (dic 2026): código correcto -> "OTPVERIFY": true (booleano JSON),
+    # código incorrecto -> "OTPVERIFY": false; RUT sin inscripción -> "OTPVERIFY": "RUT_NO_EXISTE" (texto).
+    if isinstance(veredicto, bool):
+        if not veredicto:
+            return "invalido"
+        if (codigo_interno == 200 and isinstance(rut, str)
+                and normalizar_rut(rut) == normalizar_rut(rut_esperado)):
+            return "valido"
+        return "desconocido"
     if not isinstance(veredicto, str) or not veredicto.strip():
         return "desconocido"
     veredicto = veredicto.strip().upper()
     if veredicto in _conjunto("FIRMA_MINEDUC_INVALIDOS", INVALIDOS_DEFECTO):
         return "invalido"
-    rut = _campo(elemento, "RUT")
     if (veredicto in _conjunto("FIRMA_MINEDUC_VALIDOS", VALIDOS_DEFECTO)
             and codigo_interno == 200
             and isinstance(rut, str) and normalizar_rut(rut) == normalizar_rut(rut_esperado)):
