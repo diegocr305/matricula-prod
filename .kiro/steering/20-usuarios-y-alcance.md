@@ -46,11 +46,16 @@ acceso_curso(id_acceso_curso PK, id_acceso FK acceso_establecimiento(id) ON DELE
 | Accesos de colegio | Sí | Sí | No | No | No | No | No |
 | Usuarios SLEP | Sí | No | No | No | No | No | No |
 | Estado/prueba de correo | Sí | No | No | No | No | No | No |
+| Oferta educativa (monitoreo) | Sí | Sí (lee) | Sí (lee) | No | No | No | No |
+| Seguimiento de suspensiones | Sí | Sí (lee) | Sí (lee) | No | No | No | No |
+
+`Planificacion_SLEP` (etiqueta "Planificación SLEP") es un perfil interno del nivel central, solo lectura, con las mismas pestañas del Visualizador_SLEP (todas menos `usuarios`) y por tanto `oferta` y `seguimiento`. No escribe, no gestiona accesos ni usuarios SLEP y no ve Usuarios y perfiles. Quien tiene Oferta educativa: Colegio (su colegio, escribe) y Visualizador_Colegio (su colegio, lee) ven la oferta de su colegio; Matriculador y Docente_Jefe no la ven. Detalle en steering 21 (suspensiones) y 23 (oferta).
 
 ## Reglas de la API
 Correo `@slepvalparaiso.cl`; UATP solo asigna roles de colegio; nadie se desactiva ni cambia su
 propio rol; no se puede dejar el sistema sin `admin_slep` activo; un correo con perfil SLEP no
 puede ser acceso de colegio (409); los cursos deben existir en `matricula` de ese colegio/año.
+`Planificacion_SLEP` solo lo asigna TI (está en `ROLES_SLEP_ASIGNABLES`, no en `ROLES_COLEGIO_ASIGNABLES`): UATP recibe 403 al intentarlo, no es válido como acceso de colegio (422 para TI) y la carga masiva de accesos lo rechaza. Desactivar el último acceso de colegio de alguien no apaga a un usuario `Planificacion_SLEP` (está en la lista de roles centrales).
 
 ## Correo
 `FRONTEND_URL` debe ser el dominio de producción (los enlaces de retiro y cambio de curso lo usan);
@@ -59,6 +64,7 @@ plano, apagable con `CORREO_CONFIRMACION_MATRICULA=false`.
 
 ## Orden de despliegue
 `git pull` → `apply_acceso_curso_migration.py` (DRY-RUN, revisar el CHECK de `rol`, luego `--apply`)
+→ `apply_rol_planificacion_migration.py` (DRY-RUN, luego `--apply`; solo ajusta el CHECK de `rol` de `usuario` y `acceso_establecimiento` si existe y no admite `planificacion_slep`; si no hay CHECK no hace nada)
 → `produccion/cambiar_usuarios_uatp.py` (DRY-RUN, luego `--apply`) → definir `FRONTEND_URL` en
 `backend/.env` → `sudo systemctl restart matriculas-backend` → `npm ci && npm run build`.
 

@@ -20,6 +20,9 @@ cd backend
 ./venv/bin/python apply_acceso_curso_migration.py --apply
 ./venv/bin/python produccion/cambiar_usuarios_uatp.py        # DRY-RUN
 ./venv/bin/python produccion/cambiar_usuarios_uatp.py --apply
+./venv/bin/python apply_rol_planificacion_migration.py       # DRY-RUN, luego --apply (perfil Planificacion_SLEP)
+./venv/bin/python apply_suspension_clases_migration.py       # DRY-RUN, luego --apply (suspension en tramite)
+./venv/bin/python apply_oferta_educativa_migration.py        # DRY-RUN, luego --apply (oferta educativa)
 # definir FRONTEND_URL=https://matricula.slepvalparaiso.gob.cl en backend/.env
 sudo systemctl restart matriculas-backend
 sudo journalctl -u matriculas-backend -n 30          # sin advertencias [CORREO] de FRONTEND_URL
@@ -90,6 +93,35 @@ Debe ejecutarse después de la migración (el CHECK de `rol` tiene que admitir `
 1. `Visualizador_Colegio`: ve Inicio, Admisión Escolar, Estudiantes, Panel y Asistencia de su colegio, sin botones de escritura; POST/PUT dan 403. Asignarle cursos da 422.
 2. `Visualizador_SLEP`: ve todo el SLEP en solo lectura; no ve Usuarios y perfiles (por URL directa, redirige) y `/admin/accesos` da 403.
 
+### H. Planificación SLEP (`Planificacion_SLEP`)
+1. TI crea un usuario en **Usuarios SLEP** con perfil Planificación SLEP. Esperado: aparece en la lista con su etiqueta. UATP no tiene esa opción en la lista (por API da 403).
+2. Intentar crear un acceso de colegio (Nuevo acceso o carga masiva) con perfil Planificacion_SLEP. Esperado: no aparece en el selector; por API o planilla se rechaza (422).
+3. Entrar con esa cuenta. Esperado: ve Inicio, Admisión Escolar, Estudiantes, Panel, Asistencia, Auditoría, **Monitoreo de oferta educativa** y **Seguimiento de suspensiones**, todo en solo lectura. No ve **Usuarios y perfiles** (por URL directa redirige; `/admin/accesos` da 403).
+4. En Monitoreo de oferta: filtrar por colegio y semáforo y presionar Exportar Excel. Esperado: descarga sin datos personales.
+5. Intentar guardar oferta (`PUT /oferta`), registrar o rechazar una suspensión (`POST /suspensiones`) o matricular. Esperado: 403 en todos.
+6. Desactivar el último acceso de colegio de otra persona. Esperado: el usuario Planificacion_SLEP sigue activo.
+
+### I. Director/a: oferta educativa y suspensión en trámite
+Con un colegio de prueba y las tres migraciones nuevas aplicadas en la base de pruebas.
+1. **Oferta**: entrar a **Oferta educativa**, marcar reconocimiento oficial "Sí" sin número de resolución. Esperado: no deja guardar. Con número, capacidad y cupos: guarda y muestra matriculados, en proceso y vacantes.
+2. Registrar capacidad menor a los matriculados del curso. Esperado: semáforo rojo "sobre capacidad". Capacidad igual: amarillo. Reconocimiento "No": rojo.
+3. **Copiar del año anterior**: solo agrega filas que faltan y no pisa las existentes.
+4. **Aviso en el wizard**: en Nueva matrícula, elegir un curso en capacidad o sin reconocimiento. Esperado: aviso amarillo o rojo y el botón sigue habilitado.
+5. Intentar guardar la oferta de otro colegio. Esperado: 403.
+6. **Suspensión**: en Calendario y cursos, sección Suspensión de clases en trámite, registrar fecha, motivo, N° y fecha de oficio. Esperado: queda "En trámite" y ese día pasa a no lectivo (la asistencia del día lo bloquea y la grilla lo muestra NL con la etiqueta de la suspensión).
+7. Registrar otra suspensión en la misma fecha y alcance. Esperado: 409.
+8. **Completar con REX**: ingresar N° y fecha de REX. Esperado: estado "Autorizada", el día sigue no lectivo. Intentar completarla de nuevo: 409.
+9. **Rechazo**: en otra suspensión en trámite, registrar rechazo con motivo. Esperado: "Rechazada" y el día vuelve a ser lectivo. Sin motivo: 422.
+10. Agregar un día de recuperación y marcarlo realizado. Esperado: solo informativo; el día de recuperación no cambia a lectivo.
+11. Registrar una suspensión en un día que ya tiene asistencia guardada. Esperado: se permite y la asistencia previa queda como estaba.
+12. Una suspensión en trámite con más de 15 días desde el oficio muestra aviso de atrasada.
+
+### J. UATP: lectura de oferta y seguimiento
+1. Entrar con UATP. Esperado: ve **Monitoreo de oferta educativa** y **Seguimiento de suspensiones**.
+2. En Seguimiento, revisar las listas Sin REX (con días transcurridos), Rechazadas y Recuperaciones pendientes, y exportar a Excel.
+3. Intentar escribir oferta o suspensiones. Esperado: 403. Un Director/a (rol Colegio) que abre el monitoreo o el seguimiento por URL: 403.
+4. Matriculador y Profesor jefe no ven Oferta educativa ni Seguimiento en el menú.
+
 ## 3. Casos negativos transversales
 
 | Caso | Pasos | Esperado |
@@ -100,4 +132,5 @@ Debe ejecutarse después de la migración (el CHECK de `rol` tiene que admitir `
 | Correo SLEP como acceso de colegio | Crear acceso de colegio con un correo con perfil SLEP | 409 |
 | Curso inexistente | Conceder un curso que no existe en ese colegio/año | 422 |
 | Migración sin aplicar | Asignar cursos sin la tabla `acceso_curso` | 503 con mensaje claro; el resto del sistema sigue funcionando |
+| Suspensión u oferta sin migración | Escribir suspensión u oferta sin aplicar su migración | 503 que nombra el script `apply_*_migration.py`; la asistencia diaria y el wizard de matrícula siguen funcionando (el aviso de oferta no aparece) |
 | Correo | Matricular con apoderado titular con correo | Llega confirmación (sin RUN ni datos de salud); un fallo SMTP no impide matricular |

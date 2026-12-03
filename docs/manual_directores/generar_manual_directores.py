@@ -1,11 +1,12 @@
-﻿"""Genera el PDF «Manual para Directores/as y Profesores jefes: Libro de clases».
+"""Genera el PDF «Manual para Directores/as y Profesores jefes: Libro de clases».
 
 Uso (desde la raíz del repo):  python docs/manual_directores/generar_manual_directores.py
 Salida: docs/manual_directores/Manual_Directores_Libro_de_Clases_RGM.pdf
 El contenido describe las pantallas tal como están implementadas (ver .kiro/steering/21-nucleo-academico.md
 y 20-usuarios-y-alcance.md; frontend features/academico, CalificacionesAlumno.tsx, PanelReducido.tsx;
 backend reglas_asistencia.py y calendario_escolar.py). Si cambia una pantalla o regla, actualizar aquí.
-Nota: Helvetica no tiene los glifos «⋯» ni «→»; usar «…» y «>».
+Nota: Helvetica no tiene los glifos «⋯» ni «→»; usar «…» y «>». No usar puntos suspensivos medios ni flechas en los textos nuevos.
+Capítulos 7 y 8: ver steering 21 (suspensión de clases en trámite) y 23 (oferta educativa).
 """
 import os
 
@@ -29,7 +30,7 @@ E = {
     "titulo": ParagraphStyle("t", parent=base["Title"], textColor=AZUL, fontSize=22, leading=27),
     "sub": ParagraphStyle("s", parent=base["Normal"], textColor=CELESTE, fontSize=13, alignment=TA_CENTER, leading=17),
     "h1": ParagraphStyle("h1", parent=base["Heading1"], textColor=AZUL, fontSize=15, spaceBefore=10, spaceAfter=6),
-    "h2": ParagraphStyle("h2", parent=base["Heading2"], textColor=CELESTE, fontSize=12, spaceBefore=8, spaceAfter=4),
+    "h2": ParagraphStyle("h2", parent=base["Heading2"], keepWithNext=1, textColor=CELESTE, fontSize=12, spaceBefore=8, spaceAfter=4),
     "p": ParagraphStyle("p", parent=base["Normal"], fontSize=10, leading=14, spaceAfter=5),
     "celda": ParagraphStyle("c", parent=base["Normal"], fontSize=9, leading=12),
     "celda_b": ParagraphStyle("cb", parent=base["Normal"], fontSize=9, leading=12, fontName="Helvetica-Bold"),
@@ -105,8 +106,10 @@ def contenido():
                          "4. Grilla mensual de asistencia y exportación para SIGE",
                          "5. Calificaciones históricas en la ficha del alumno",
                          "6. Panel de Control reducido (Matriculador y Profesor jefe)",
-                         "7. Cómo pedir accesos para su personal",
-                         "8. Preguntas frecuentes y soporte"]),
+                         "7. Registrar una suspensión de clases en trámite y completarla con la REX",
+                         "8. Registrar la oferta educativa del colegio",
+                         "9. Cómo pedir accesos para su personal",
+                         "10. Preguntas frecuentes y soporte"]),
         PageBreak(),
     ]
 
@@ -208,7 +211,7 @@ def contenido():
           P("En la sección <b>Cursos</b> (al final de la misma pantalla) el Director/a puede elegir la <b>jornada</b> de cada "
             "curso (Mañana, Tarde, Mañana y tarde o Vespertina) y escribir el RUN y nombre del Profesor jefe. Se guarda con "
             "el ícono de disquete de cada fila, que se habilita al cambiar un dato. Son datos informativos: "
-            "<b>no dan acceso al sistema</b> (ver sección 7) y la jornada no entra en ningún cálculo."),
+            "<b>no dan acceso al sistema</b> (ver sección 9) y la jornada no entra en ningún cálculo."),
           P("2.5 Consistencia con SIGE", "h2"),
           nota("El artículo 5° de la REX N° 2427 (calendario escolar 2027) establece que la <b>dirección del establecimiento "
                "es responsable de cautelar la consistencia</b> entre los registros de actividades y asistencia y lo "
@@ -242,7 +245,7 @@ def contenido():
               ["«Puede editar hoy y los 3 días lectivos anteriores…»",
                "Aparece cuando la fecha es editable por su perfil. Los cambios quedan en la bitácora de auditoría."],
               ["«No hay cursos disponibles para su perfil en 2027»",
-               "No tiene cursos asignados ese año, o el curso aún no está cargado. Ver sección 8."],
+               "No tiene cursos asignados ese año, o el curso aún no está cargado. Ver sección 10."],
               ["«El curso no tiene alumnos matriculados ese día»", "No hay matrículas vigentes en la fecha elegida."],
           ], [6 * cm, 10 * cm]),
           PageBreak(),
@@ -364,8 +367,100 @@ def contenido():
                "El <b>Director/a</b> y el <b>Visualizador colegio</b> ven el Panel de Control completo y la pestaña Asistencia."),
           PageBreak()]
 
-    # 7 ---------------------------------------------------------------------------------------------
-    h += [P("7. Cómo pedir accesos para su personal", "h1"),
+    # 7 y 8 -----------------------------------------------------------------------------------------
+    h += [P("7. Registrar una suspensión de clases en trámite y completarla con la REX", "h1"),
+          P("Cuando se suspenden las clases por una emergencia (lluvia, sistema frontal, corte de suministro) el colegio "
+            "informa a la SECREDUC mediante un <b>oficio</b> y la <b>REX regional</b> que autoriza la suspensión se emite "
+            "después. Para no esperar la REX, el Director/a registra la <b>suspensión en trámite</b> con el número y la fecha "
+            "del oficio y, cuando llegue la REX, la completa. Solo el Director/a registra suspensiones."),
+          P("7.1 Registrar la suspensión", "h2"),
+          pasos(["Abra <b>Libro de clases > Calendario y cursos</b> y elija el <b>Año</b>.",
+                 "Baje a la sección <b>Suspensión de clases en trámite</b>.",
+                 "Indique la <b>fecha</b> del día suspendido. Deje vacíos tipo de enseñanza, grado y letra para que valga para "
+                 "todo el colegio (son códigos numéricos; si debe limitarlo a un nivel o curso, consulte a Soporte).",
+                 "Escriba el <b>motivo</b> (obligatorio).",
+                 "Escriba el <b>N° de oficio o solicitud</b> y la <b>fecha del oficio</b> (ambos obligatorios).",
+                 "Presione <b>Registrar suspensión</b>. La suspensión queda en estado <b>En trámite</b>."]),
+          nota("<b>Desde que queda en trámite, ese día es no lectivo</b>: la pantalla Asistencia del día no permite tomar "
+               "asistencia y la grilla lo muestra como NL con la etiqueta de la suspensión. Si ya había guardado asistencia "
+               "ese día, el sistema igual registra la suspensión y la asistencia previa queda como estaba: corríjala o "
+               "consúltela con UATP."),
+          P("7.2 Estados de una suspensión", "h2"),
+          tabla([
+              ["Estado", "Qué significa", "El día es"],
+              ["En trámite", "Hay oficio, falta la REX. Es el estado inicial.", "No lectivo"],
+              ["Autorizada", "Se completó con el N° y la fecha de la REX.", "No lectivo"],
+              ["Rechazada", "La SECREDUC no autorizó la suspensión. Queda el motivo del rechazo.", "Vuelve a ser lectivo"],
+          ], [3.2 * cm, 9.3 * cm, 3.5 * cm]),
+          Spacer(1, 4),
+          P("7.3 Completar con la REX o registrar el rechazo", "h2"),
+          pasos(["En la tarjeta de la suspensión presione <b>Completar con REX</b>.",
+                 "Escriba el <b>N° de REX</b> (obligatorio) y su fecha. La suspensión pasa a <b>Autorizada</b>.",
+                 "Si la SECREDUC no la autoriza, presione <b>Registrar rechazo</b> y escriba el <b>motivo</b> (obligatorio). "
+                 "El día vuelve a ser lectivo y se podrá tomar asistencia."]),
+          vinetas(["Solo una suspensión <b>En trámite</b> puede completarse o rechazarse. Una Autorizada o Rechazada ya no cambia.",
+                   "Si registró una suspensión por error, puede eliminarla mientras esté En trámite y no tenga días de recuperación.",
+                   "No puede haber dos suspensiones vigentes para la misma fecha y alcance."]),
+          P("7.4 Plazos", "h2"),
+          tabla([
+              ["Plazo", "Qué indica el sistema"],
+              ["5 días hábiles", "Es el plazo para solicitar la REX desde el día suspendido. Si el oficio se registró después, la tarjeta muestra «fuera de plazo de solicitud». Es solo un aviso: se registra igual."],
+              ["15 días corridos", "Una suspensión sin REX a los 15 días de la fecha del oficio se marca como <b>atrasada</b>. La UATP y Planificación SLEP ven esta lista y pueden consultarle."],
+          ], [3.5 * cm, 12.5 * cm]),
+          Spacer(1, 4),
+          P("7.5 Días de recuperación", "h2"),
+          P("En la tarjeta de la suspensión presione <b>Agregar día de recuperación</b>, elija la fecha y una observación, y "
+            "márquelo como <b>realizado</b> cuando se haya hecho. Es solo un registro informativo para el seguimiento del SLEP."),
+          nota("Agregar un día de recuperación <b>no lo vuelve lectivo</b>. Si la fecha de recuperación normalmente no es lectiva "
+               "(por ejemplo, un sábado), debe además registrar una modificación «Día trabajado» con su REX u oficio "
+               "(sección 2.3)."),
+          P("8. Registrar la oferta educativa del colegio", "h1"),
+          P("La <b>oferta educativa</b> es, por cada curso y año, si el curso tiene <b>reconocimiento oficial</b>, su "
+            "<b>capacidad autorizada</b> y los <b>cupos que ofrece</b>. El Director/a es el dueño de este dato; el SLEP lo "
+            "consulta para monitorear el reconocimiento oficial y la capacidad de cada colegio."),
+          pasos(["Abra <b>Oferta educativa</b> en el menú y elija el <b>Año</b>. La tabla lista los cursos del colegio.",
+                 "Para cada curso indique si tiene <b>Reconocimiento oficial</b> (Sí o No). Si marca Sí, escriba el "
+                 "<b>N° de la resolución</b> (obligatorio) y su fecha.",
+                 "Escriba la <b>capacidad autorizada</b> y los <b>cupos ofrecidos</b> (números de 0 en adelante).",
+                 "Presione <b>Guardar</b>. Un curso sin ningún dato no se guarda y sigue «sin datos»."]),
+          P("El sistema calcula solo estas columnas:", "p"),
+          tabla([
+              ["Columna", "Cómo se calcula"],
+              ["Matriculados", "Matrículas del curso en el año con estado Activa o Pendiente Retiro, sin fecha de retiro. No incluye las pre-matrículas."],
+              ["En proceso", "Pre-matrículas de renovación (Por renovar o Pendiente firma). No descuentan vacantes."],
+              ["Vacantes", "Cupos ofrecidos menos matriculados. Puede ser negativa si hay más matriculados que cupos."],
+          ], [3.5 * cm, 12.5 * cm]),
+          Spacer(1, 4),
+          tabla([
+              ["Semáforo", "Cuándo aparece"],
+              ["Gris: sin datos", "El curso no tiene nada registrado."],
+              ["Rojo: sin reconocimiento", "Reconocimiento oficial en No, o sin registrar pero con otros datos cargados."],
+              ["Rojo: sobre capacidad", "Hay más matriculados que la capacidad autorizada."],
+              ["Amarillo: en capacidad", "Los matriculados igualan la capacidad autorizada."],
+              ["Verde: ok", "Con reconocimiento y dentro de la capacidad."],
+          ], [5 * cm, 11 * cm]),
+          Spacer(1, 4),
+          P("Copiar del año anterior", "h2"),
+          P("El botón <b>Copiar del año anterior</b> agrega los cursos que aún no tienen registro en el año elegido, con el "
+            "reconocimiento, la capacidad y los cupos del año anterior. <b>No sobrescribe</b> lo que ya registró y nunca se "
+            "copia solo: revise los valores copiados, porque pueden haber cambiado."),
+          P("Aviso al matricular", "h2"),
+          P("En el paso 3 de Nueva matrícula, al elegir el curso, el sistema consulta la oferta y puede mostrar un aviso:"),
+          tabla([
+              ["Aviso", "Color", "Cuándo"],
+              ["El curso no tiene reconocimiento oficial registrado", "Rojo", "Reconocimiento en No, o sin registrar con otros datos cargados."],
+              ["El curso está en su capacidad autorizada", "Amarillo", "Matriculados más en proceso igualan la capacidad."],
+              ["El curso supera su capacidad autorizada (N matriculados de M)", "Rojo", "Matriculados más en proceso superan la capacidad."],
+          ], [7 * cm, 2 * cm, 7 * cm]),
+          Spacer(1, 4),
+          nota("<b>El aviso nunca impide matricular</b> ni pide justificación: un dato que el colegio aún no registró no "
+               "debe dejar a un niño sin matrícula. Si el curso no tiene datos de oferta, no aparece aviso. El procedimiento "
+               "de sobrecupo con resolución sigue como siempre. El Visualizador colegio ve la oferta en solo lectura; el "
+               "Matriculador y el Profesor jefe no ven esta pantalla."),
+          PageBreak()]
+
+    # 9 ---------------------------------------------------------------------------------------------
+    h += [P("9. Cómo pedir accesos para su personal", "h1"),
           P("<b>El Director/a no crea ni modifica accesos.</b> Los administra la UATP del SLEP. Para que un Profesor jefe, un "
             "Matriculador o un Visualizador pueda usar el Libro de clases, envíe la solicitud por correo a UATP con:"),
           tabla([
@@ -383,7 +478,7 @@ def contenido():
                    "el acceso se pide a UATP.",
                    "Cuando una persona deja el cargo o cambia de colegio, avise a UATP para desactivar el acceso.",
                    "Los cambios de perfil o de cursos rigen en menos de un minuto, sin que la persona cierre sesión."]),
-          P("8. Preguntas frecuentes y soporte", "h1")]
+          P("10. Preguntas frecuentes y soporte", "h1")]
 
     for pregunta, respuesta in [
         ("No puedo guardar la asistencia de un día anterior.",
@@ -393,8 +488,11 @@ def contenido():
          "Puede ser un feriado o vacaciones del calendario regional que su colegio no aplica (revise el régimen y la JEC), "
          "o un día que se recuperó. El Director/a debe registrar una modificación «Día trabajado» con su REX u oficio."),
         ("Hubo suspensión de clases por lluvia o emergencia.",
-         "El Director/a registra la modificación «Día NO trabajado» con el N° de REX u oficio. Sin ese número el sistema "
-         "no la acepta."),
+         "Si ya tiene la REX, el Director/a registra la modificación «Día NO trabajado» (sección 2.3). Si todavía no la "
+         "tiene, registra una suspensión en trámite con el N° de oficio y completa la REX después (sección 7)."),
+        ("Aparece el aviso «sobre capacidad» o «sin reconocimiento oficial» al matricular.",
+         "Es solo un aviso: no impide matricular. Revise la oferta educativa del curso (sección 8) y regularice lo que "
+         "corresponda con su sostenedor."),
         ("En la grilla aparecen celdas amarillas (SA).",
          "Son días lectivos sin asistencia guardada. Abra Asistencia del día en esa fecha y guárdela. Mientras tanto "
          "bajan el porcentaje de los alumnos."),
@@ -402,7 +500,7 @@ def contenido():
          "No. Hoy se exporta la grilla del mes y se traspasa a SIGE a fin de mes. La conexión automática depende del "
          "convenio de interoperabilidad que tramita el SLEP con la SECREDUC."),
         ("No aparece mi curso en Asistencia del día.",
-         "Revise que tenga el curso asignado para el año (sección 7). Si ya lo tiene y no aparece, avise a Soporte: el "
+         "Revise que tenga el curso asignado para el año (sección 9). Si ya lo tiene y no aparece, avise a Soporte: el "
          "curso puede no estar cargado todavía en el sistema."),
         ("Me sale «Módulo académico no disponible», «No hay calendario regional cargado» o «Calificaciones no disponibles aún».",
          "Falta activar o cargar esa parte del módulo para ese año. No es un error suyo; avise a Soporte indicando el "

@@ -56,6 +56,38 @@ y `calificacion_final`. Crecimiento futuro a notas parciales: tabla aparte `cali
 | Matriculador, Docente_Jefe | Sus cursos (o todo el colegio sin cursos) | Sí | No |
 | Visualizador_Colegio | Su colegio | No | No |
 
+## Suspensión de clases en trámite (oferta-suspensiones)
+Estado: implementado en la rama `oferta-suspensiones`; migración NO aplicada. Permite registrar una suspensión por emergencia
+con el oficio y completar la REX después. Tabla propia: `calendario_modificacion` exige REX NOT NULL y no se toca.
+
+- **Tablas** (`apply_suspension_clases_migration.py`): `calendario_suspension` (colegio, año, fecha, alcance opcional tipo/grado/letra
+  con todo NULL = todo el colegio, motivo, `oficio_numero`, `oficio_fecha`, `estado`, `rex_numero`, `rex_fecha`, `motivo_rechazo`,
+  `resuelta_en`) y `calendario_suspension_recuperacion` (fecha, observación, `realizada`; única por suspensión y fecha). Ambas con RLS y
+  trigger `fn_auditoria_registro`. CHECK: `autorizada` exige `rex_numero`. Índice único parcial: no hay dos suspensiones no rechazadas con
+  el mismo alcance y fecha (409).
+- **Estados**: `en_tramite` -> `autorizada` (con REX) o `rechazada` (con motivo). Cualquier otra transición responde 409. Solo se elimina
+  una `en_tramite` sin recuperaciones (registro por error).
+- **Efecto en el día**: `en_tramite` y `autorizada` hacen el día NO lectivo (motivos `suspension_en_tramite` y `suspension_autorizada`, con
+  etiquetas en `ETIQUETAS_TIPO`; se ven también en las celdas NL de la grilla). `rechazada` no entra al contexto: el día vuelve a ser lectivo.
+  Una modificación con REX con `trabajado=True` gana a una suspensión del mismo día. Asistencia diaria y envío SIGE usan el mismo contexto.
+- **Recuperaciones**: registro solo informativo. No vuelven lectivo el día de recuperación; para eso se sigue usando una modificación con REX.
+- **Plazos** (constantes en `calendario_escolar.py`): `PLAZO_SOLICITUD_DIAS_HABILES = 5` (marca informativa "fuera de plazo de solicitud",
+  lunes a viernes sin feriados, no bloquea) y `PLAZO_REX_DIAS = 15` (una suspensión sin REX se considera atrasada a los 15 días corridos
+  desde la fecha del oficio).
+- **No se bloquea** registrar una suspensión si ya hay asistencia tomada ese día: la asistencia previa queda como está.
+- **Permisos**: escriben Director/a (su colegio) y TI (cualquiera, con `establecimiento_id`), vía `roles.puede_configurar_calendario`.
+  UATP, Planificacion_SLEP, Visualizador_SLEP, Visualizador_Colegio, Matriculador y Docente_Jefe reciben 403 al escribir. El seguimiento
+  (pestaña `seguimiento`) lo leen y exportan TI, UATP, Visualizador_SLEP y Planificacion_SLEP; Colegio recibe 403.
+- **API**: `GET/POST /suspensiones` (`establecimiento_id`, `anio`), `POST /suspensiones/{id}/rex`, `POST /suspensiones/{id}/rechazo`,
+  `DELETE /suspensiones/{id}`, `POST /suspensiones/{id}/recuperaciones`, `PUT|DELETE /suspensiones/{id}/recuperaciones/{rid}`,
+  `GET /suspensiones/seguimiento` y `GET /suspensiones/seguimiento/exportar` (Excel; auditado en `auditoria_exportacion`,
+  tipo `seguimiento_suspensiones`). `id_usuario` siempre del JWT.
+- **Frontend**: sección "Suspensión de clases en trámite" en Calendario y cursos (`SuspensionesClases.tsx`) y pantalla
+  `/seguimiento-suspensiones` (`features/seguimiento`), con tres listas por colegio: sin REX (con días transcurridos y marca de atrasada),
+  rechazadas y recuperaciones pendientes. El selector de colegio del seguimiento es un campo numérico de `id_establecimiento`.
+- **Tolerancia**: escribir sin migración responde 503 nombrando `apply_suspension_clases_migration.py`; `leer_suspensiones` devuelve `[]`
+  sin tabla, así que la asistencia diaria y el envío SIGE siguen funcionando antes de migrar.
+
 ## Tolerancia a migración no aplicada
 `services/modulo_academico.exigir_tablas(cur, *tablas)` consulta `to_regclass` y cachea solo el resultado positivo.
 Si falta una tabla responde 503 "Módulo académico no disponible: falta aplicar la migración X" nombrando el script.
@@ -72,6 +104,9 @@ cd backend
 ./venv/bin/python apply_estructura_academica_migration.py      # y con --apply
 ./venv/bin/python apply_asistencia_diaria_migration.py         # y con --apply
 ./venv/bin/python apply_calificaciones_migration.py            # y con --apply
+./venv/bin/python apply_rol_planificacion_migration.py         # y con --apply (perfil Planificacion_SLEP)
+./venv/bin/python apply_suspension_clases_migration.py         # y con --apply (suspensión en trámite)
+./venv/bin/python apply_oferta_educativa_migration.py          # y con --apply (steering 23)
 # Cargas: DRY-RUN primero, luego --apply. Orden:
 ./venv/bin/python produccion/11_cargar_calendario_2027.py
 ./venv/bin/python produccion/12_cargar_subsectores.py

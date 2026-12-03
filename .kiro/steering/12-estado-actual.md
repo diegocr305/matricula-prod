@@ -122,6 +122,7 @@ igual que la tarjeta de Auditoría (patrón `puedeVerAuditoria`).
 - `.kiro/steering/12-estado-actual.md`: ESTE documento (punto de control).
 - `.kiro/steering/21-nucleo-academico.md`: libro de clases (calendario, cursos, asistencia diaria, calificaciones) y orden de despliegue.
 - `.kiro/steering/22-integracion-sige-ws.md`: cliente del web service SIGE (semilla, validación de alumnos, tipos, cursos, asistencia), bitácora, checklist de aprobación técnica y despliegue.
+- `.kiro/steering/23-oferta-educativa.md`: oferta educativa por curso (reconocimiento oficial, capacidad, cupos, vacantes), monitoreo SLEP, perfil Planificacion_SLEP y despliegue de la rama oferta-suspensiones (incluye suspensión de clases en trámite, steering 21).
 - `backend/produccion/`: herramientas + PLAN_PRODUCCION.md + pasos piloto.
 - `csv pruebas/asistencia/`: análisis exploratorio y cruce (scripts; datos NO versionados).
 
