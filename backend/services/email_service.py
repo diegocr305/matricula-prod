@@ -1,12 +1,13 @@
 import smtplib
-from email.mime.multipart import MIMEMultipart
-from email.mime.text import MIMEText
-from email.mime.application import MIMEApplication
-from email.message import EmailMessage
 import io
 from typing import Union
 from services import correo_limitador
+from services.email_html import construir_correo
 from config import EMAIL_REMITENTE, PASSWORD_APP, SMTP_SERVER, SMTP_PORT, FRONTEND_URL
+
+# Todos los correos usan la plantilla institucional (texto plano + HTML con logo incrustado)
+# y salen por correo_limitador.enviar(msg, urgente=...).
+
 
 def _extract_pdf_bytes(pdf_source: Union[io.BytesIO, bytes, None]) -> bytes:
     if pdf_source is None:
@@ -20,27 +21,25 @@ def _extract_pdf_bytes(pdf_source: Union[io.BytesIO, bytes, None]) -> bytes:
         return pdf_source.read()
     return None
 
+
 # --- 1. FUNCIÓN: Emisión general de certificados ---
 def enviar_certificado_por_correo(destinatarios: list[str], pdf_buffer: Union[io.BytesIO, bytes], titulo_pdf: str, nombre_completo: str, rut_estudiante: str) -> tuple[bool, str]:
     if not EMAIL_REMITENTE or not PASSWORD_APP:
         print("[EMAIL] Credenciales de correo no configuradas. Correo simulado/omitido.")
         return False, "Credenciales SMTP no configuradas."
-
     try:
-        msg = MIMEMultipart()
-        msg['From'] = EMAIL_REMITENTE
-        msg['To'] = ", ".join(destinatarios)
-        msg['Subject'] = f"{titulo_pdf} - {nombre_completo}"
-        
-        cuerpo = f"Estimado/a,\n\nAdjunto enviamos el {titulo_pdf} correspondiente al estudiante {nombre_completo}.\n\nSaludos cordiales,\nSistema RGM SLEP."
-        msg.attach(MIMEText(cuerpo, 'plain'))
-        
         pdf_bytes = _extract_pdf_bytes(pdf_buffer)
-        if pdf_bytes:
-            adjunto = MIMEApplication(pdf_bytes, _subtype="pdf")
-            adjunto.add_header('Content-Disposition', 'attachment', filename=f"Certificado_{rut_estudiante}.pdf")
-            msg.attach(adjunto)
-        
+        msg = construir_correo(
+            asunto=f"{titulo_pdf} - {nombre_completo}",
+            destinatarios=destinatarios,
+            titulo=titulo_pdf,
+            parrafos=[
+                "Estimado/a,",
+                f"Adjuntamos el {titulo_pdf} correspondiente al estudiante {nombre_completo}.",
+                "Saludos cordiales, Sistema RGM SLEP.",
+            ],
+            adjuntos=[(pdf_bytes, f"Certificado_{rut_estudiante}.pdf")] if pdf_bytes else None,
+        )
         correo_limitador.enviar(msg, urgente=False)
         return True, "Certificado enviado correctamente."
     except Exception as e:
@@ -48,31 +47,35 @@ def enviar_certificado_por_correo(destinatarios: list[str], pdf_buffer: Union[io
         print(f"Error al enviar certificado por correo: {error_msg}")
         return False, error_msg
 
+
 # --- 2. FUNCIÓN: Solicitud de Retiro (Envía link de encuesta obligatorio, SIN certificado previo) ---
 def enviar_correo_solicitud_retiro(correo_destino: str, id_matricula: int, nombre_alumno: str, fecha_retiro: str = "") -> tuple[bool, str]:
     if not EMAIL_REMITENTE or not PASSWORD_APP:
         print("[EMAIL] Credenciales de correo no configuradas. Correo de solicitud de retiro simulado/omitido.")
         return False, "Credenciales SMTP no configuradas."
-
     try:
-        msg = EmailMessage()
-        msg['Subject'] = '⚠️ Solicitud de Retiro Escolar - Cuestionario Obligatorio SLEP'
-        msg['From'] = EMAIL_REMITENTE
-        msg['To'] = correo_destino
-        
         link_cuestionario = f"{FRONTEND_URL}/encuesta-retiro/{id_matricula}"
-        
-        cuerpo_correo = (
-            f"Estimado(a) Apoderado(a),\n\n"
-            f"Se ha iniciado un trámite de retiro escolar para el estudiante {nombre_alumno}" + (f" con fecha efectiva {fecha_retiro}." if fecha_retiro else ".") + "\n\n"
-            f"IMPORTANTE: Para que este retiro se haga efectivo y se oficialice la baja en los registros del establecimiento y del SLEP, es un requisito legal y obligatorio que complete el siguiente cuestionario confidencial:\n\n"
-            f"🔗 Enlace al Cuestionario Obligatorio:\n"
-            f"{link_cuestionario}\n\n"
-            f"Una vez que complete y envíe sus respuestas, el retiro quedará automáticamente confirmado en la plataforma y se le remitirá de inmediato su Certificado Oficial de Retiro.\n\n"
-            f"Atentamente,\nSistema RGM - SLEP Valparaíso"
+        msg = construir_correo(
+            asunto='⚠️ Solicitud de Retiro Escolar - Cuestionario Obligatorio SLEP',
+            destinatarios=correo_destino,
+            titulo="Solicitud de retiro escolar",
+            parrafos=[
+                "Estimado(a) Apoderado(a),",
+                f"Se ha iniciado un trámite de retiro escolar para el estudiante {nombre_alumno}" + (f" con fecha efectiva {fecha_retiro}." if fecha_retiro else "."),
+                "IMPORTANTE: Para que este retiro se haga efectivo y se oficialice la baja en los registros del establecimiento y del SLEP, es un requisito legal y obligatorio que complete el cuestionario confidencial del siguiente enlace.",
+                "Una vez que complete y envíe sus respuestas, el retiro quedará automáticamente confirmado en la plataforma y se le remitirá de inmediato su Certificado Oficial de Retiro.",
+            ],
+            texto_plano=(
+                f"Estimado(a) Apoderado(a),\n\n"
+                f"Se ha iniciado un trámite de retiro escolar para el estudiante {nombre_alumno}" + (f" con fecha efectiva {fecha_retiro}." if fecha_retiro else ".") + "\n\n"
+                f"IMPORTANTE: Para que este retiro se haga efectivo y se oficialice la baja en los registros del establecimiento y del SLEP, es un requisito legal y obligatorio que complete el siguiente cuestionario confidencial:\n\n"
+                f"Enlace al Cuestionario Obligatorio:\n"
+                f"{link_cuestionario}\n\n"
+                f"Una vez que complete y envíe sus respuestas, el retiro quedará automáticamente confirmado en la plataforma y se le remitirá de inmediato su Certificado Oficial de Retiro.\n\n"
+                f"Atentamente,\nSistema RGM - SLEP Valparaíso"
+            ),
+            boton=("Completar cuestionario obligatorio", link_cuestionario),
         )
-        msg.set_content(cuerpo_correo)
-
         correo_limitador.enviar(msg, urgente=False)
         return True, "Correo de solicitud de retiro enviado correctamente."
     except Exception as e:
@@ -80,36 +83,26 @@ def enviar_correo_solicitud_retiro(correo_destino: str, id_matricula: int, nombr
         print(f"No se pudo enviar el correo de solicitud de retiro: {error_msg}")
         return False, error_msg
 
+
 # --- 2b. FUNCIÓN: Confirmación de Retiro Formalizado (Con Certificado Oficial) ---
 def enviar_correo_confirmacion_retiro(correo_destino: str, id_matricula: int, nombre_alumno: str, pdf_buffer: Union[io.BytesIO, bytes] = None) -> tuple[bool, str]:
     if not EMAIL_REMITENTE or not PASSWORD_APP:
         print("[EMAIL] Credenciales de correo no configuradas. Correo de confirmación de retiro simulado/omitido.")
         return False, "Credenciales SMTP no configuradas."
-
     try:
-        msg = EmailMessage()
-        msg['Subject'] = '✅ Retiro Confirmado y Certificado Oficial - SLEP Valparaíso'
-        msg['From'] = EMAIL_REMITENTE
-        msg['To'] = correo_destino
-        
-        cuerpo_correo = (
-            f"Estimado(a) Apoderado(a),\n\n"
-            f"Hemos recibido exitosamente sus respuestas al cuestionario de retiro.\n\n"
-            f"El retiro del estudiante {nombre_alumno} ha sido formalizado y procesado en el sistema oficial RGM.\n\n"
-            f"📄 Adjunto a este correo encontrará el Certificado Oficial de Retiro con su respectivo código de validación institucional.\n\n"
-            f"Atentamente,\nSistema RGM - SLEP Valparaíso"
-        )
-        msg.set_content(cuerpo_correo)
-        
         pdf_bytes = _extract_pdf_bytes(pdf_buffer)
-        if pdf_bytes:
-            msg.add_attachment(
-                pdf_bytes, 
-                maintype='application', 
-                subtype='pdf', 
-                filename=f"Certificado_Retiro_{nombre_alumno.replace(' ', '_')}.pdf"
-            )
-
+        msg = construir_correo(
+            asunto='✅ Retiro Confirmado y Certificado Oficial - SLEP Valparaíso',
+            destinatarios=correo_destino,
+            titulo="Retiro confirmado",
+            parrafos=[
+                "Estimado(a) Apoderado(a),",
+                "Hemos recibido exitosamente sus respuestas al cuestionario de retiro.",
+                f"El retiro del estudiante {nombre_alumno} ha sido formalizado y procesado en el sistema oficial RGM.",
+                "Adjunto a este correo encontrará el Certificado Oficial de Retiro con su respectivo código de validación institucional.",
+            ],
+            adjuntos=[(pdf_bytes, f"Certificado_Retiro_{nombre_alumno.replace(' ', '_')}.pdf")] if pdf_bytes else None,
+        )
         correo_limitador.enviar(msg, urgente=False)
         return True, "Correo de confirmación de retiro con certificado enviado correctamente."
     except Exception as e:
@@ -117,34 +110,39 @@ def enviar_correo_confirmacion_retiro(correo_destino: str, id_matricula: int, no
         print(f"No se pudo enviar el correo de confirmación de retiro: {error_msg}")
         return False, error_msg
 
+
 # Alias de compatibilidad
 enviar_correo_retiro = enviar_correo_solicitud_retiro
+
 
 # --- 3. FUNCIÓN: Solicitud de Traslado de Curso (Envía link de justificación, SIN certificado previo) ---
 def enviar_correo_solicitud_cambio_curso(correo_destino: str, id_matricula: int, nombre_alumno: str, nuevo_curso: str) -> tuple[bool, str]:
     if not EMAIL_REMITENTE or not PASSWORD_APP:
         print("[EMAIL] Credenciales de correo no configuradas. Correo de solicitud de traslado simulado/omitido.")
         return False, "Credenciales SMTP no configuradas."
-
     try:
-        msg = EmailMessage()
-        msg['Subject'] = '⚠️ Solicitud de Cambio de Curso - Justificación Obligatoria SLEP'
-        msg['From'] = EMAIL_REMITENTE
-        msg['To'] = correo_destino
-        
         link_cuestionario = f"{FRONTEND_URL}/encuesta-cambio-curso/{id_matricula}"
-        
-        cuerpo_correo = (
-            f"Estimado(a) Apoderado(a),\n\n"
-            f"Se ha solicitado el cambio de curso del estudiante {nombre_alumno} hacia el curso {nuevo_curso}.\n\n"
-            f"IMPORTANTE: Para que este cambio de curso se HAGA EFECTIVO y se formalice la reasignación de sala, es un requisito obligatorio que justifique los motivos completando el siguiente formulario:\n\n"
-            f"🔗 Enlace a la Justificación de Traslado:\n"
-            f"{link_cuestionario}\n\n"
-            f"Una vez que envíe el formulario con su justificación, el traslado se aplicará inmediatamente en el sistema y se le remitirá su comprobante oficial.\n\n"
-            f"Atentamente,\nSistema RGM - SLEP Valparaíso"
+        msg = construir_correo(
+            asunto='⚠️ Solicitud de Cambio de Curso - Justificación Obligatoria SLEP',
+            destinatarios=correo_destino,
+            titulo="Solicitud de cambio de curso",
+            parrafos=[
+                "Estimado(a) Apoderado(a),",
+                f"Se ha solicitado el cambio de curso del estudiante {nombre_alumno} hacia el curso {nuevo_curso}.",
+                "IMPORTANTE: Para que este cambio de curso se HAGA EFECTIVO y se formalice la reasignación de sala, es un requisito obligatorio que justifique los motivos completando el formulario del siguiente enlace.",
+                "Una vez que envíe el formulario con su justificación, el traslado se aplicará inmediatamente en el sistema y se le remitirá su comprobante oficial.",
+            ],
+            texto_plano=(
+                f"Estimado(a) Apoderado(a),\n\n"
+                f"Se ha solicitado el cambio de curso del estudiante {nombre_alumno} hacia el curso {nuevo_curso}.\n\n"
+                f"IMPORTANTE: Para que este cambio de curso se HAGA EFECTIVO y se formalice la reasignación de sala, es un requisito obligatorio que justifique los motivos completando el siguiente formulario:\n\n"
+                f"Enlace a la Justificación de Traslado:\n"
+                f"{link_cuestionario}\n\n"
+                f"Una vez que envíe el formulario con su justificación, el traslado se aplicará inmediatamente en el sistema y se le remitirá su comprobante oficial.\n\n"
+                f"Atentamente,\nSistema RGM - SLEP Valparaíso"
+            ),
+            boton=("Completar justificación de traslado", link_cuestionario),
         )
-        msg.set_content(cuerpo_correo)
-
         correo_limitador.enviar(msg, urgente=False)
         return True, "Correo de solicitud de traslado enviado correctamente."
     except Exception as e:
@@ -152,36 +150,26 @@ def enviar_correo_solicitud_cambio_curso(correo_destino: str, id_matricula: int,
         print(f"No se pudo enviar el correo de solicitud de traslado: {error_msg}")
         return False, error_msg
 
+
 # --- 3b. FUNCIÓN: Confirmación de Traslado de Curso Formalizado (Con Comprobante Oficial) ---
 def enviar_correo_confirmacion_cambio_curso(correo_destino: str, id_matricula: int, nombre_alumno: str, nuevo_curso: str, pdf_buffer: Union[io.BytesIO, bytes] = None) -> tuple[bool, str]:
     if not EMAIL_REMITENTE or not PASSWORD_APP:
         print("[EMAIL] Credenciales de correo no configuradas. Correo de confirmación de traslado simulado/omitido.")
         return False, "Credenciales SMTP no configuradas."
-
     try:
-        msg = EmailMessage()
-        msg['Subject'] = '✅ Traslado de Curso Confirmado y Comprobante Oficial - SLEP Valparaíso'
-        msg['From'] = EMAIL_REMITENTE
-        msg['To'] = correo_destino
-        
-        cuerpo_correo = (
-            f"Estimado(a) Apoderado(a),\n\n"
-            f"Hemos recibido exitosamente la justificación del traslado.\n\n"
-            f"El estudiante {nombre_alumno} ha sido asignado oficialmente al curso {nuevo_curso}.\n\n"
-            f"📄 Adjunto a este correo encontrará el Comprobante Oficial de Traslado de Curso.\n\n"
-            f"Atentamente,\nSistema RGM - SLEP Valparaíso"
-        )
-        msg.set_content(cuerpo_correo)
-        
         pdf_bytes = _extract_pdf_bytes(pdf_buffer)
-        if pdf_bytes:
-            msg.add_attachment(
-                pdf_bytes, 
-                maintype='application', 
-                subtype='pdf', 
-                filename=f"Traslado_Curso_{nombre_alumno.replace(' ', '_')}.pdf"
-            )
-
+        msg = construir_correo(
+            asunto='✅ Traslado de Curso Confirmado y Comprobante Oficial - SLEP Valparaíso',
+            destinatarios=correo_destino,
+            titulo="Traslado de curso confirmado",
+            parrafos=[
+                "Estimado(a) Apoderado(a),",
+                "Hemos recibido exitosamente la justificación del traslado.",
+                f"El estudiante {nombre_alumno} ha sido asignado oficialmente al curso {nuevo_curso}.",
+                "Adjunto a este correo encontrará el Comprobante Oficial de Traslado de Curso.",
+            ],
+            adjuntos=[(pdf_bytes, f"Traslado_Curso_{nombre_alumno.replace(' ', '_')}.pdf")] if pdf_bytes else None,
+        )
         correo_limitador.enviar(msg, urgente=False)
         return True, "Correo de confirmación de traslado enviado correctamente."
     except Exception as e:
@@ -189,30 +177,39 @@ def enviar_correo_confirmacion_cambio_curso(correo_destino: str, id_matricula: i
         print(f"No se pudo enviar el correo de confirmación de traslado: {error_msg}")
         return False, error_msg
 
+
 # Alias de compatibilidad
 enviar_correo_cambio_curso = enviar_correo_solicitud_cambio_curso
 
 
 # --- 8. FUNCIÓN: Confirmación de matrícula al apoderado (no bloqueante, nunca lanza) ---
 def enviar_correo_confirmacion_matricula(correo_destino: str, nombre_alumno: str, colegio: str, curso: str, anio) -> tuple[bool, str]:
-    """Aviso institucional de que la matrícula quedó registrada. Texto plano, sin RUN, domicilio ni datos de salud."""
+    """Aviso institucional de que la matrícula quedó registrada. Sin RUN, domicilio ni datos de salud."""
     try:
         if not correo_destino:
             return False, "Sin correo de destino."
         if not EMAIL_REMITENTE or not PASSWORD_APP:
             print("[EMAIL] Credenciales de correo no configuradas. Confirmación de matrícula omitida.")
             return False, "Credenciales SMTP no configuradas."
-        msg = EmailMessage()
-        msg['Subject'] = f"Confirmación de matrícula {anio} - {nombre_alumno}"
-        msg['From'] = EMAIL_REMITENTE
-        msg['To'] = correo_destino
-        msg.set_content(
-            f"Estimado(a) Apoderado(a),\n\n"
-            f"Le informamos que la matrícula del estudiante {nombre_alumno} quedó registrada para el año escolar {anio}.\n\n"
-            f"Establecimiento: {colegio}\n"
-            f"Curso: {curso}\n\n"
-            f"Si algún dato no corresponde, comuníquese con el establecimiento.\n\n"
-            f"Atentamente,\nSistema RGM - SLEP Valparaíso"
+        msg = construir_correo(
+            asunto=f"Confirmación de matrícula {anio} - {nombre_alumno}",
+            destinatarios=correo_destino,
+            titulo=f"Matrícula {anio} registrada",
+            parrafos=[
+                "Estimado(a) Apoderado(a),",
+                f"Le informamos que la matrícula del estudiante {nombre_alumno} quedó registrada para el año escolar {anio}.",
+                f"Establecimiento: {colegio}",
+                f"Curso: {curso}",
+                "Si algún dato no corresponde, comuníquese con el establecimiento.",
+            ],
+            texto_plano=(
+                f"Estimado(a) Apoderado(a),\n\n"
+                f"Le informamos que la matrícula del estudiante {nombre_alumno} quedó registrada para el año escolar {anio}.\n\n"
+                f"Establecimiento: {colegio}\n"
+                f"Curso: {curso}\n\n"
+                f"Si algún dato no corresponde, comuníquese con el establecimiento.\n\n"
+                f"Atentamente,\nSistema RGM - SLEP Valparaíso"
+            ),
         )
         correo_limitador.enviar(msg, urgente=False)
         return True, "Confirmación de matrícula enviada."
@@ -226,15 +223,19 @@ def enviar_correo_prueba(correo_destino: str) -> tuple[bool, str]:
     try:
         if not EMAIL_REMITENTE or not PASSWORD_APP:
             return False, "Credenciales SMTP no configuradas."
-        msg = EmailMessage()
-        msg['Subject'] = "Prueba de correo - Sistema RGM"
-        msg['From'] = EMAIL_REMITENTE
-        msg['To'] = correo_destino
-        msg.set_content("Este es un correo de prueba del Sistema RGM - SLEP Valparaíso. Si lo recibió, el envío de correos funciona.")
+        texto = "Este es un correo de prueba del Sistema RGM - SLEP Valparaíso. Si lo recibió, el envío de correos funciona."
+        msg = construir_correo(
+            asunto="Prueba de correo - Sistema RGM",
+            destinatarios=correo_destino,
+            titulo="Prueba de correo",
+            parrafos=[texto],
+            texto_plano=texto,
+        )
         correo_limitador.enviar(msg, urgente=True)
         return True, "Correo de prueba enviado."
     except Exception as e:
         return False, str(e)
+
 
 # --- 10. FUNCION: Codigo de un solo uso para recuperar el PIN ---
 def enviar_correo_codigo_pin(correo_destino: str, codigo: str, vigencia_minutos: int) -> tuple[bool, str]:
@@ -242,16 +243,23 @@ def enviar_correo_codigo_pin(correo_destino: str, codigo: str, vigencia_minutos:
     try:
         if not EMAIL_REMITENTE or not PASSWORD_APP:
             return False, "Credenciales SMTP no configuradas."
-        msg = EmailMessage()
-        msg['Subject'] = "Código para recuperar su PIN - Sistema RGM"
-        msg['From'] = EMAIL_REMITENTE
-        msg['To'] = correo_destino
-        msg.set_content(
-            "Recibimos una solicitud para recuperar su PIN del Sistema RGM - SLEP Valparaíso.\n\n"
-            f"Su código de un solo uso es: {codigo}\n\n"
-            f"Vence en {vigencia_minutos} minutos y solo sirve una vez. No lo comparta con nadie: TI nunca se lo pedirá.\n"
-            "Si usted no lo solicitó, ignore este correo y avise a tecnologia@slepvalparaiso.cl.\n\n"
-            "Sistema RGM - SLEP Valparaíso"
+        aviso = f"Vence en {vigencia_minutos} minutos y solo sirve una vez. No lo comparta con nadie: TI nunca se lo pedirá."
+        msg = construir_correo(
+            asunto="Código para recuperar su PIN - Sistema RGM",
+            destinatarios=correo_destino,
+            titulo="Recuperación de PIN",
+            parrafos=[
+                "Recibimos una solicitud para recuperar su PIN del Sistema RGM - SLEP Valparaíso.",
+                f"Su código de un solo uso es: {codigo}",
+                aviso,
+                "Si usted no lo solicitó, ignore este correo y avise a tecnologia@slepvalparaiso.cl.",
+            ],
+            texto_plano=(
+                "Recibimos una solicitud para recuperar su PIN del Sistema RGM - SLEP Valparaíso.\n\n"
+                f"Su código de un solo uso es: {codigo}\n\n"
+                f"{aviso}\n"
+                "Si usted no lo solicitó, ignore este correo y avise a tecnologia@slepvalparaiso.cl."
+            ),
         )
         correo_limitador.enviar(msg, urgente=True)
         return True, "Código enviado."

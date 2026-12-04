@@ -26,6 +26,7 @@ Reglas:
   - Las matrículas 'Anuladas' (errores administrativos) no forman parte del libro.
 """
 import io
+import os
 import re
 from datetime import date, datetime
 
@@ -267,7 +268,7 @@ def generar_pdf_libro(filas: list, meta: dict) -> io.BytesIO:
     buffer = io.BytesIO()
     doc = SimpleDocTemplate(
         buffer, pagesize=landscape(legal),
-        leftMargin=8 * mm, rightMargin=8 * mm, topMargin=10 * mm, bottomMargin=12 * mm,
+        leftMargin=8 * mm, rightMargin=8 * mm, topMargin=14 * mm, bottomMargin=12 * mm,
         title="Libro de Matrícula", author="SLEP Valparaíso",
     )
     st_celda = ParagraphStyle("celda", fontName="Helvetica", fontSize=5.6, leading=6.6)
@@ -309,10 +310,26 @@ def generar_pdf_libro(filas: list, meta: dict) -> io.BytesIO:
     ]
 
     def pie(canvas, documento):
+        from services import pdf_institucional as inst
+        ancho_pag, alto_pag = documento.pagesize
         canvas.saveState()
+        # Encabezado institucional: banda de color y servicio
+        canvas.setFillColorRGB(*inst.AZUL)
+        canvas.rect(0, alto_pag - 4 * mm, ancho_pag, 4 * mm, stroke=0, fill=1)
+        canvas.setFillColorRGB(*inst.ROJO)
+        canvas.rect(0, alto_pag - 4 * mm, 30 * mm, 4 * mm, stroke=0, fill=1)
+        canvas.setFont("Helvetica-Bold", 6.5)
+        canvas.setFillColorRGB(*inst.AZUL)
+        canvas.drawRightString(ancho_pag - 8 * mm, alto_pag - 8 * mm, "SERVICIO LOCAL DE EDUCACIÓN PÚBLICA VALPARAÍSO")
+        # Pie institucional: logo E02 centrado, referencia normativa y página
+        canvas.setFillColorRGB(0, 0, 0)
         canvas.setFont("Helvetica", 6.5)
         canvas.drawString(8 * mm, 6 * mm, "SLEP Valparaíso · Contenido mínimo según Resolución Exenta N° 0030/2021, punto 5.2.")
-        canvas.drawRightString(documento.pagesize[0] - 8 * mm, 6 * mm, f"Página {documento.page}")
+        canvas.drawRightString(ancho_pag - 8 * mm, 6 * mm, f"Página {documento.page}")
+        if os.path.exists(inst.RUTA_LOGO_E02):
+            ancho_logo = 26 * mm
+            canvas.drawImage(inst.RUTA_LOGO_E02, (ancho_pag - ancho_logo) / 2.0, 2 * mm, width=ancho_logo,
+                             height=ancho_logo * 1223 / 3862, mask="auto")
         canvas.restoreState()
 
     doc.build(historia, onFirstPage=pie, onLaterPages=pie)

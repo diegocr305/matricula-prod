@@ -45,7 +45,7 @@ def test_cuerpo_sin_datos_sensibles(monkeypatch):
     ok, _ = email_service.enviar_correo_confirmacion_matricula("apoderado@correo.cl", "Ana Pérez Soto", "Liceo Marítimo", "1° Medio A", 2027)
     assert ok is True
     msg = _SMTPFalso.enviados[0]
-    cuerpo = msg.get_content()
+    cuerpo = msg.get_body(('plain',)).get_content()
     for esperado in ("Ana Pérez Soto", "Liceo Marítimo", "1° Medio A", "2027"):
         assert esperado in cuerpo
     for prohibido in ("RUN", "RUT", "domicilio", "Domicilio", "salud", "Salud"):
