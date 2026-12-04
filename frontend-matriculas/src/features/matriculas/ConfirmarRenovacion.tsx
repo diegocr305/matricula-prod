@@ -96,6 +96,7 @@ export default function ConfirmarRenovacion() {
   const [actualizarSalud, setActualizarSalud] = useState(false);
 
   const [modalQR, setModalQR] = useState(false);
+  const [invitacion, setInvitacion] = useState<{ estado: string; destinos?: string[] } | null>(null);
   const [datosQR, setDatosQR] = useState<{ rut: string; anio: string | number }>({ rut: '', anio: '' });
 
   const token = localStorage.getItem('token');
@@ -338,6 +339,7 @@ export default function ConfirmarRenovacion() {
         throw new Error(err.detail || 'No se pudo confirmar la renovación.');
       }
       const conf = await resConf.json();
+      setInvitacion(conf.invitacion_firma || null);
       setDatosQR({ rut: conf.rut_alumno || rutEstudiante, anio: conf.anio_escolar || anio });
       setAnio(conf.anio_escolar || anio);
       setModalQR(true);
@@ -706,6 +708,7 @@ export default function ConfirmarRenovacion() {
         onVolver={() => navigate('/matriculas')}
         rutAlumno={datosQR.rut}
         anioEscolar={datosQR.anio}
+        invitacionFirma={invitacion}
       />
     </div>
   );

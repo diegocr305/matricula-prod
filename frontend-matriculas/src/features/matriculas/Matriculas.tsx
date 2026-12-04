@@ -57,6 +57,25 @@ export default function Matriculas() {
   const puedeAnular = puedeAnularMatricula(rolUsuario);
   const puedeSolicitar = puedeSolicitarAnulacion(rolUsuario);
   const [anulando, setAnulando] = useState<{ id: number; nombre: string } | null>(null);
+  // Reenvío de la invitación a firmar en SIMPLE (al titular y suplente, o a otro correo).
+  const reenviarInvitacion = async (id: number, otroCorreo: boolean) => {
+    let correo: string | null = null;
+    if (otroCorreo) {
+      correo = (window.prompt('Correo al que enviar la invitación a firmar:') || '').trim();
+      if (!correo) return;
+    }
+    try {
+      const resp = await fetch(`${API_BASE_URL}/matriculas/${id}/invitacion-firma`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${localStorage.getItem('token')}` },
+        body: JSON.stringify({ correo }),
+      });
+      const datos = await resp.json().catch(() => ({}));
+      window.alert(resp.ok ? `Invitación a firmar en cola de envío a: ${(datos.destinos || []).join(', ')}` : (datos.detail || 'No se pudo reenviar la invitación.'));
+    } catch {
+      window.alert('No se pudo reenviar la invitación. Revise su conexión.');
+    }
+  };
   const [modalSolicitudesAbierto, setModalSolicitudesAbierto] = useState(false);
   const [pendientesAnulacion, setPendientesAnulacion] = useState(0);
   const cargarPendientesAnulacion = React.useCallback(async () => {
@@ -225,6 +244,18 @@ export default function Matriculas() {
         texto: 'Ver QR / enlace de firma',
         onClick: () => setQrFirma({ nombre: `${mat.estudiante_nombre} · ${mat.curso}`, rut: mat.estudiante_rut, anio: mat.anio_escolar }),
         oculto: !firmaDigitalPendiente(mat),
+      },
+      {
+        clave: 'reenviar-invitacion',
+        texto: 'Reenviar invitación a firmar',
+        onClick: () => reenviarInvitacion(mat.id_matricula, false),
+        oculto: !(puedeEditar && mat.estado !== 'Anulada' && (mat.estado_renovacion === 'Pendiente firma' || firmaDigitalPendiente(mat))),
+      },
+      {
+        clave: 'reenviar-invitacion-otro',
+        texto: 'Enviar invitación a otro correo',
+        onClick: () => reenviarInvitacion(mat.id_matricula, true),
+        oculto: !(puedeEditar && mat.estado !== 'Anulada' && (mat.estado_renovacion === 'Pendiente firma' || firmaDigitalPendiente(mat))),
       },
       {
         clave: 'respaldos',
@@ -567,6 +598,7 @@ export default function Matriculas() {
                           {br && <Badge tono={br.tono} titulo={br.titulo}>{br.texto}</Badge>}
                           {bf && <Badge tono={bf.tono} titulo={bf.titulo}>{bf.texto}</Badge>}
                           {mat.resolucion_pendiente && mat.estado !== 'Anulada' && <Badge tono="aviso" titulo="Matrícula en sobrecupo sin la resolución adjunta. Súbala desde Documentos de la matrícula.">Resolución pendiente</Badge>}
+                          {mat.correo_estado_enviado_en && mat.estado !== 'Anulada' && <Badge tono="exito" titulo={`Certificado enviado por correo al apoderado titular el ${new Date(mat.correo_estado_enviado_en).toLocaleDateString('es-CL')}`}>Correo enviado al apoderado</Badge>}
                           {mat.anulacion_solicitada && <Badge tono="aviso" titulo="Un funcionario solicitó anular esta matrícula; el Director/a debe resolverla.">Anulación solicitada</Badge>}
                           {mat.estado === 'Anulada' && mat.motivo_anulacion && <p className="text-[11px] text-gray-500 max-w-[180px] truncate" title={mat.motivo_anulacion}>Motivo: {mat.motivo_anulacion}</p>}
                         </div>

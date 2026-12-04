@@ -1,10 +1,11 @@
+import asyncio
 import logging
 from services import firma_otp_mineduc
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from contextlib import asynccontextmanager
-from config import CORS_ORIGINS
+from config import CORS_ORIGINS, CORREO_ESTADO_AUTOMATICO, CORREO_ESTADO_BARRIDO_SEGUNDOS
 from database import get_db_pool, close_db_pool
 from contexto_auditoria import MiddlewareContextoAuditoria
 
@@ -22,13 +23,25 @@ def _advertir_configuracion_correo():
         pass
 
 
+async def _bucle_correo_estado():
+    """Barrido periodico del correo al quedar Firmada (steering 26). Nunca termina por un error."""
+    from services import correo_estado_service
+    while True:
+        await asyncio.sleep(CORREO_ESTADO_BARRIDO_SEGUNDOS)
+        try:
+            await asyncio.to_thread(correo_estado_service.barrer)
+        except Exception as e:
+            logging.getLogger("uvicorn.error").warning("[CORREO_ESTADO] %s", e)
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     # Startup: Inicializar pool de conexiones
     get_db_pool()
     firma_otp_mineduc.validar_configuracion()
     _advertir_configuracion_correo()
+    tarea_correo = asyncio.create_task(_bucle_correo_estado()) if CORREO_ESTADO_AUTOMATICO else None
     yield
+    if tarea_correo:
+        tarea_correo.cancel()
     # Shutdown: Cerrar conexiones del pool de manera limpia
     close_db_pool()
 

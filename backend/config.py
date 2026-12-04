@@ -71,6 +71,20 @@ SMTP_PORT = int(os.getenv("SMTP_PORT", "465"))
 FRONTEND_URL = os.getenv("FRONTEND_URL", "http://localhost:5173").strip().rstrip("/")  # sin barra final: los enlaces se arman con f"{FRONTEND_URL}/..."
 # Interruptor del correo de confirmacion al apoderado al crear una matricula (apagar con false en .env).
 CORREO_CONFIRMACION_MATRICULA = os.getenv("CORREO_CONFIRMACION_MATRICULA", "false").strip().lower() in ("1", "true", "si", "yes")
+# Correo automatico al apoderado cuando la matricula queda Firmada (barrido periodico, steering 26). Apagado por defecto.
+CORREO_ESTADO_AUTOMATICO = os.getenv("CORREO_ESTADO_AUTOMATICO", "false").strip().lower() in ("1", "true", "si", "yes")
+def _entero_env(nombre, defecto, minimo, maximo=None):
+    try:
+        v = int(os.getenv(nombre, str(defecto)).strip())
+    except ValueError:
+        v = defecto
+    v = max(minimo, v)
+    return min(v, maximo) if maximo else v
+CORREO_ESTADO_BARRIDO_SEGUNDOS = _entero_env("CORREO_ESTADO_BARRIDO_SEGUNDOS", 300, 60)
+CORREO_ESTADO_LOTE = _entero_env("CORREO_ESTADO_LOTE", 20, 1, 200)
+# Invitacion a firmar en SIMPLE al pasar a 'Pendiente firma'. Apagada por defecto; el reenvio manual siempre funciona.
+CORREO_INVITACION_FIRMA = os.getenv("CORREO_INVITACION_FIRMA", "false").strip().lower() in ("1", "true", "si", "yes")
+SIMPLE_URL_FIRMA = os.getenv("SIMPLE_URL_FIRMA", "https://tramites.slepvalparaiso.gob.cl/login/claveunica?redirect=https://tramites.slepvalparaiso.gob.cl/tramites/iniciar/59").strip()
 _cors_raw = os.getenv("CORS_ORIGINS", "http://localhost:5173,http://127.0.0.1:5173")
 CORS_ORIGINS = [origin.strip() for origin in _cors_raw.split(",") if origin.strip()]
 

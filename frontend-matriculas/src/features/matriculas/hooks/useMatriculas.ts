@@ -34,6 +34,8 @@ export interface Matricula {
   motivo_anulacion?: string | null;
   anulada_en?: string | null;
   anulacion_solicitada?: boolean;
+  correo_estado_enviado_en?: string | null;
+  invitacion_firma_enviada_en?: string | null;
   resolucion_pendiente?: boolean;
   suplente_rut?: string | null;
   suplente_nombre?: string | null;

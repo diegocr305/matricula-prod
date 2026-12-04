@@ -52,7 +52,7 @@ export default function NuevaMatricula() {
     busquedaGlobal, toggleBusquedaGlobal, buscarEstudianteDirecto, buscandoSugerencias, buscandoDirecto,
     situacion, sinResultados, modoEstudianteNuevo, registrarComoNuevo, alCrearseEstudiante, reiniciarBusqueda,
     esMigrante, setEsMigrante, idEstudianteCreado, archivoPromocion, setArchivoPromocion,
-    subidas, reintentarSubida, idMatriculaCreada,
+    subidas, reintentarSubida, idMatriculaCreada, invitacionFirma,
     aniosDisponibles,
     tipoRespaldo, cambiarTipoRespaldo, archivoRespaldo, setArchivoRespaldo,
     noPresento, setNoPresento, motivoPendiente, setMotivoPendiente, respaldoCompleto,
@@ -642,6 +642,7 @@ export default function NuevaMatricula() {
         rutAlumno={estudiante?.run || estudiante?.run_ipe}
         anioEscolar={formulario.anio_escolar}
         documentosPendientes={pendientes}
+        invitacionFirma={invitacionFirma}
         onReintentarDocumento={(clave) => reintentarSubida(clave as 'resolucion' | 'traslado' | 'promocion')}
       />
 

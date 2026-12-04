@@ -38,6 +38,7 @@ from services.utils import determinar_nivel_backend, normalizar_texto_curso
 from services import storage_service
 from services.establecimientos_service import obtener_capacidad_curso
 import unicodedata
+import reglas_correo_estado
 import re
 
 import roles as roles_catalogo
@@ -194,6 +195,27 @@ def formatear_nombre_apoderado_resumido(nombres: str, apellido_paterno: str) -> 
     resultado = f"{primer_nombre} {primer_apellido}".strip()
     return resultado if resultado else "Pendiente"
 
+def estado_para_invitacion_db(id_matricula: int):
+    """(estado_renovacion, estado, metodo_firma) de la matricula; 404 si no existe."""
+    conn = get_db_connection()
+    cur = conn.cursor()
+    try:
+        cur.execute("SELECT estado_renovacion, estado, metodo_firma FROM matricula WHERE id_matricula = %s", (id_matricula,))
+        fila = cur.fetchone()
+        if not fila:
+            raise HTTPException(status_code=404, detail="Matrícula no encontrada.")
+        return fila[0], fila[1], fila[2]
+    finally:
+        cur.close()
+        conn.close()
+def _columna_correo_lista(cur) -> bool:
+    """True si la migracion apply_correo_estado_migration.py esta aplicada (cache positivo)."""
+    from services import correo_estado_service
+    try:
+        return (correo_estado_service._columna_existe(cur, "correo_estado_enviado_en")
+                and correo_estado_service._columna_existe(cur, "invitacion_firma_enviada_en"))
+    except Exception:
+        return False
 def obtener_todas_matriculas_db(
     establecimiento_id: int = None,
     page: int = 1,
@@ -300,6 +322,11 @@ def obtener_todas_matriculas_db(
                         "WHERE s.id_matricula = m.id_matricula AND s.estado = 'pendiente')")
         else:
             sql_anul = ", NULL, NULL, false"
+        # Correo por estado (steering 26): solo si la migracion esta aplicada (si no, NULL).
+        if _columna_correo_lista(cur):
+            sql_anul += ", m.correo_estado_enviado_en, m.invitacion_firma_enviada_en"
+        else:
+            sql_anul += ", NULL, NULL"
         data_query = data_query.replace("m.estado_firma, m.metodo_firma", "m.estado_firma, m.metodo_firma" + sql_anul, 1)
         cur.execute(data_query, tuple(parametros) + (page_size, offset))
 
@@ -326,6 +353,8 @@ def obtener_todas_matriculas_db(
             "motivo_anulacion": f[32],
             "anulada_en": f[33].isoformat() if f[33] else None,
             "anulacion_solicitada": bool(f[34]),
+            "correo_estado_enviado_en": f[35].isoformat() if f[35] else None,
+            "invitacion_firma_enviada_en": f[36].isoformat() if f[36] else None,
             "resolucion_pendiente": resolucion_pendiente(f[17], f[20]),
         } for f in cur.fetchall()]
 
@@ -411,11 +440,14 @@ def confirmar_renovacion_db(id_matricula: int, usuario_actual: dict):
                 nuevo = siguiente_correlativo_ede(cur, id_est, anio, cod_actual)
                 cur.execute("UPDATE matricula SET numero_correlativo = %s, fecha_matricula = CURRENT_DATE "
                             "WHERE id_matricula = %s", (nuevo, id_matricula))
+        from services import correo_estado_service  # import diferido (evita ciclo)
+        invitacion = correo_estado_service.preparar_invitacion(cur, id_matricula)
         conn.commit()
         return {
             "ok": True, "id_matricula": id_matricula,
             "estado_renovacion": "Pendiente firma", "rut_alumno": run_ipe,
-            "anio_escolar": anio, "mensaje": "Renovación confirmada. Envíe a firma al apoderado."
+            "anio_escolar": anio, "mensaje": "Renovación confirmada. Envíe a firma al apoderado.",
+            "invitacion_firma": invitacion,
         }
     except HTTPException:
         conn.rollback()
@@ -790,8 +822,12 @@ def crear_nueva_matricula_db(matricula):
             cursor, matriculas_previas, matricula.anio_escolar, matricula.id_establecimiento, matricula.id_estudiante,
             nuevo_id, matricula.curso, nombre_est_dest, matricula.id_usuario_ejecutor)
 
+        invitacion = None
+        if reglas_correo_estado.puede_invitar(None, getattr(matricula, 'estado', None), matricula.metodo_firma):
+            from services import correo_estado_service  # import diferido (evita ciclo)
+            invitacion = correo_estado_service.preparar_invitacion(cursor, nuevo_id)
         conn.commit()
-        return {"mensaje": f"Matrícula creada. Se asignó automáticamente el folio #{nuevo_correlativo}.", "id_matricula": nuevo_id, "correlativo_asignado": nuevo_correlativo, "alertas_origen": alertas_origen}
+        return {"mensaje": f"Matrícula creada. Se asignó automáticamente el folio #{nuevo_correlativo}.", "id_matricula": nuevo_id, "correlativo_asignado": nuevo_correlativo, "alertas_origen": alertas_origen, "invitacion_firma": invitacion}
     except HTTPException:
         conn.rollback()
         raise
@@ -1259,6 +1295,10 @@ def registrar_cambio_curso_db(id_matricula: int, req, usuario_actual: dict = Non
 
 
 def generar_pdf_certificado_db(id_matricula: int, tipo: str, usuario_actual: dict = None):
+    pdf_buffer, rut, _codigo = generar_pdf_certificado_con_codigo_db(id_matricula, tipo, usuario_actual)
+    return pdf_buffer, rut
+def generar_pdf_certificado_con_codigo_db(id_matricula: int, tipo: str, usuario_actual: dict = None):
+    """Igual que generar_pdf_certificado_db pero devuelve tambien el codigo de verificacion: (pdf, rut, codigo)."""
     conn = get_db_connection()
     cur = conn.cursor()
     try:
@@ -1310,7 +1350,7 @@ def generar_pdf_certificado_db(id_matricula: int, tipo: str, usuario_actual: dic
         codigo_verificacion = registrar_certificado(tipo, id_matricula, datos_alumno)
 
         pdf_buffer, _ = generar_certificado_pdf(datos_alumno, tipo, codigo_verificacion)
-        return pdf_buffer, datos_alumno['rut']
+        return pdf_buffer, datos_alumno['rut'], codigo_verificacion
     finally:
         cur.close()
         conn.close()

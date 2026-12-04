@@ -72,6 +72,7 @@ export const useNuevaMatricula = () => {
   const [sinResultados, setSinResultados] = useState(false);
   // Matrícula ya creada y subidas de respaldos (un fallo de subida no deshace la matrícula).
   const [idMatriculaCreada, setIdMatriculaCreada] = useState<number | null>(null);
+  const [invitacionFirma, setInvitacionFirma] = useState<{ estado: string; destinos?: string[] } | null>(null);
   const [subidas, setSubidas] = useState<SubidaDoc[]>([]);
   // Control del Wizard (5 pasos: Buscar, Situación, Datos y curso, Respaldos, Confirmar)
   const irSiguientePaso = () => {
@@ -1263,6 +1264,7 @@ export const useNuevaMatricula = () => {
       
       // La matrícula ya existe: desde aquí un fallo de subida NO la deshace, queda "pendiente" con opción de reintentar.
       setIdMatriculaCreada(datos.id_matricula);
+      setInvitacionFirma(datos.invitacion_firma || null);
 
       const lista: SubidaDoc[] = [];
       if (formulario.es_excedente && archivoResolucion) {
@@ -1375,7 +1377,7 @@ export const useNuevaMatricula = () => {
     // Asistente unificado: situación, estudiante nuevo y respaldos
     situacion, sinResultados, modoEstudianteNuevo, registrarComoNuevo, alCrearseEstudiante, reiniciarBusqueda,
     esMigrante, setEsMigrante, idEstudianteCreado, archivoPromocion, setArchivoPromocion,
-    subidas, reintentarSubida, idMatriculaCreada, setPasoActual,
+    subidas, reintentarSubida, idMatriculaCreada, invitacionFirma, setPasoActual,
     aniosDisponibles,
     tipoRespaldo, cambiarTipoRespaldo, archivoRespaldo, setArchivoRespaldo,
     noPresento, setNoPresento, motivoPendiente, setMotivoPendiente, respaldoCompleto,

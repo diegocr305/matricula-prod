@@ -396,3 +396,76 @@ def enviar_aviso_alerta_otro_colegio(destinos, nombre_alumno: str, colegio_desti
     except Exception as e:
         print(f"Error al enviar aviso de otro colegio: {e}")
         return False, str(e)
+
+# --- Correo por estado de la matricula (steering 26) ---
+def enviar_correo_matricula_firmada(correo_destino: str, nombre_alumno: str, colegio: str, curso: str, anio,
+                                    pdf_bytes: bytes, codigo: str, id_matricula, registrada: bool = False) -> tuple[bool, str]:
+    """Certificado de matricula al apoderado titular con codigo RGM- y enlace al verificador publico.
+    Sin RUN, domicilio ni salud en el cuerpo. Sale por correo_limitador. Nunca lanza."""
+    try:
+        if not correo_destino:
+            return False, "Sin correo de destino."
+        if not EMAIL_REMITENTE or not PASSWORD_APP:
+            print("[EMAIL] Credenciales de correo no configuradas. Correo de matricula omitido.")
+            return False, "Credenciales SMTP no configuradas."
+        if registrada:
+            asunto, titulo = f"Matrícula {anio} registrada - {nombre_alumno}", f"Matrícula {anio} registrada"
+            primera = f"La matrícula del estudiante {nombre_alumno} quedó registrada para el año escolar {anio}."
+        else:
+            asunto, titulo = f"Matrícula {anio} firmada - {nombre_alumno}", f"Matrícula {anio} firmada"
+            primera = f"La matrícula del estudiante {nombre_alumno} quedó firmada para el año escolar {anio}."
+        parrafos = [
+            "Estimado(a) Apoderado(a),",
+            primera,
+            f"Establecimiento: {colegio}",
+            f"Curso: {curso}",
+            "Adjuntamos el certificado de matrícula en PDF.",
+        ]
+        if codigo:
+            parrafos.append(f"Código de verificación: {codigo}. Puede comprobar su autenticidad con el código QR del documento "
+                            f"o en {FRONTEND_URL}/verificar?c={codigo}")
+        msg = construir_correo(
+            asunto=asunto,
+            destinatarios=correo_destino,
+            titulo=titulo,
+            parrafos=parrafos,
+            boton=("Verificar el documento", f"{FRONTEND_URL}/verificar?c={codigo}") if codigo else None,
+            adjuntos=[(pdf_bytes, f"Certificado_Matricula_{id_matricula}.pdf")] if pdf_bytes else None,
+        )
+        correo_limitador.enviar(msg, urgente=False)
+        return True, "Correo de matrícula enviado."
+    except Exception as e:
+        print(f"Error al enviar el correo de matrícula: {e}")
+        return False, str(e)
+def enviar_invitacion_firma(destinos, nombre_alumno: str, rut_alumno: str, colegio: str, curso: str, anio,
+                            url_firma: str) -> tuple[bool, str]:
+    """Invita al apoderado a firmar en SIMPLE con Clave Unica. Incluye el RUT del alumno porque SIMPLE no lo
+    precarga y el apoderado debe escribirlo; no incluye domicilio ni salud. Nunca lanza."""
+    try:
+        destinos = [d for d in (destinos or []) if d]
+        if not destinos:
+            return False, "Sin correo de destino."
+        if not EMAIL_REMITENTE or not PASSWORD_APP:
+            print("[EMAIL] Credenciales de correo no configuradas. Invitacion a firmar omitida.")
+            return False, "Credenciales SMTP no configuradas."
+        msg = construir_correo(
+            asunto=f"Firme la matrícula {anio} de {nombre_alumno}",
+            destinatarios=destinos,
+            titulo=f"Firme la matrícula {anio}",
+            parrafos=[
+                "Estimado(a) Apoderado(a),",
+                f"El establecimiento {colegio} registró la matrícula {anio} de {nombre_alumno} ({curso}) y necesita su firma.",
+                "Para firmar ingrese con su Clave Única en el trámite de matrícula (botón más abajo). El trámite no carga los datos "
+                f"del estudiante: escriba el RUT del alumno {rut_alumno} y el año escolar {anio}.",
+                "Con su firma electrónica simple usted declara: la opción de religión, la aceptación del Reglamento Interno del "
+                "establecimiento, la autorización de entrevistas y la autorización de uso de imagen.",
+                "Le recomendamos firmar a la brevedad. Si no tiene Clave Única o tiene dudas, comuníquese con el establecimiento "
+                "para firmar en papel.",
+            ],
+            boton=("Firmar con Clave Única", url_firma),
+        )
+        correo_limitador.enviar(msg, urgente=False)
+        return True, "Invitación a firmar enviada."
+    except Exception as e:
+        print(f"Error al enviar la invitación a firmar: {e}")
+        return False, str(e)

@@ -6,8 +6,14 @@ import { QRCodeSVG } from 'qrcode.react';
 export const URL_FIRMA_SIMPLE =
   'https://tramites.slepvalparaiso.gob.cl/login/claveunica?redirect=https://tramites.slepvalparaiso.gob.cl/tramites/iniciar/59';
 
+/** Resultado de la invitación a firmar que envía el servidor al pasar a «Pendiente firma». */
+export interface InvitacionFirma {
+  estado: 'programada' | 'desactivada' | 'sin_correo' | 'ya_enviada' | 'no_disponible' | string;
+  destinos?: string[];
+}
 interface ModalExitoProps {
   isOpen: boolean;
+  invitacionFirma?: InvitacionFirma | null;
   metodoFirma: string;
   generarComprobantePDF: () => void;
   onVolver: () => void;
@@ -28,6 +34,7 @@ export const ModalExito: React.FC<ModalExitoProps> = ({
   anioEscolar,
   documentosPendientes = [],
   onReintentarDocumento,
+  invitacionFirma,
 }) => {
   const [copiado, setCopiado] = useState(false);
 
@@ -108,6 +115,14 @@ export const ModalExito: React.FC<ModalExitoProps> = ({
                 {copiado ? (<><Check size={16} className="text-emerald-600" /> Enlace copiado</>) : (<><Copy size={16} /> Copiar enlace de firma</>)}
               </button>
 
+              {invitacionFirma && (
+                <div role="status" className={`border p-3 rounded-lg text-xs ${invitacionFirma.estado === 'programada' || invitacionFirma.estado === 'ya_enviada' ? 'bg-emerald-50 border-emerald-200 text-emerald-800' : 'bg-gray-50 border-gray-200 text-gray-700'}`}>
+                  {invitacionFirma.estado === 'programada' && <p><span className="font-bold">Invitación a firmar enviada</span> a {(invitacionFirma.destinos || []).join(', ')}.</p>}
+                  {invitacionFirma.estado === 'ya_enviada' && <p><span className="font-bold">La invitación a firmar ya se había enviado</span> a {(invitacionFirma.destinos || []).join(', ')}.</p>}
+                  {invitacionFirma.estado === 'sin_correo' && <p><span className="font-bold">No se pudo enviar la invitación:</span> el apoderado no tiene correo registrado. Use el QR o el enlace.</p>}
+                  {invitacionFirma.estado === 'desactivada' && <p><span className="font-bold">La invitación automática por correo está desactivada.</span> Use el QR o «Reenviar invitación a firmar» en Admisión Escolar.</p>}
+                </div>
+              )}
               <div className="bg-blue-50 border border-blue-200 p-3 rounded-lg flex items-start gap-2">
                 <Mail className="text-blue-600 mt-0.5 shrink-0" size={16} />
                 <p className="text-xs text-blue-700">

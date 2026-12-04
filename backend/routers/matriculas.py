@@ -6,7 +6,9 @@ from pydantic import BaseModel
 from schemas import MatriculaCreate, MatriculaUpdate, CuestionarioRetiro
 from security import obtener_usuario_actual, verificar_escritura, validar_acceso_colegio
 import roles
-from config import CORREO_CONFIRMACION_MATRICULA
+from config import CORREO_CONFIRMACION_MATRICULA, CORREO_ESTADO_AUTOMATICO, CORREO_INVITACION_FIRMA
+import reglas_correo_estado
+from services import correo_estado_service
 from alcance_cursos import exigir_curso_en_alcance
 from services import matricula_service
 from services.matricula_service import exportar_matriculas_excel_service
@@ -91,7 +93,15 @@ def crear_matricula(matricula: MatriculaCreate, background_tasks: BackgroundTask
     resultado = matricula_service.crear_nueva_matricula_db(matricula)
     # Correo de confirmación al apoderado titular: en segundo plano; un fallo no afecta la respuesta.
     if CORREO_CONFIRMACION_MATRICULA and isinstance(resultado, dict) and resultado.get("id_matricula"):
-        background_tasks.add_task(matricula_service.enviar_confirmacion_matricula_bg, resultado["id_matricula"])
+        if CORREO_ESTADO_AUTOMATICO and matricula.metodo_firma == "Manual" and (getattr(matricula, "estado", None) or "Activa") == "Activa":
+            # Matricula en papel ya Activa: el correo lleva el certificado con codigo RGM- y QR (una sola vez).
+            background_tasks.add_task(correo_estado_service.enviar_registrada_bg, resultado["id_matricula"])
+        else:
+            background_tasks.add_task(matricula_service.enviar_confirmacion_matricula_bg, resultado["id_matricula"])
+    # Invitacion a firmar en SIMPLE (steering 26): solo si quedo programada (interruptor, SMTP y correo del apoderado).
+    inv = resultado.get("invitacion_firma") if isinstance(resultado, dict) else None
+    if inv and inv.get("estado") == "programada":
+        background_tasks.add_task(correo_estado_service.enviar_invitacion_bg, resultado["id_matricula"], inv["destinos"])
     # Aviso al colegio de origen si el alumno tenía matrícula vigente en otro establecimiento (steering 26).
     if isinstance(resultado, dict) and resultado.get("alertas_origen"):
         background_tasks.add_task(alerta_otro_colegio_service.notificar_origen, resultado["alertas_origen"])
@@ -110,11 +120,36 @@ def actualizar_matricula(
     return matricula_service.actualizar_estado_matricula_db(id_matricula, matricula, usuario_actual, background_tasks=background_tasks)
 
 @router.put("/{id_matricula}/confirmar-renovacion")
-def confirmar_renovacion(id_matricula: int, usuario_actual: dict = Depends(verificar_escritura)):
+def confirmar_renovacion(id_matricula: int, background_tasks: BackgroundTasks, usuario_actual: dict = Depends(verificar_escritura)):
     """Confirma la renovación de una matrícula pre-creada (estado_renovacion
     'Por renovar' -> 'Pendiente firma'). Los datos de estudiante/apoderado/ficha
     deben guardarse antes con PUT /estudiante/{rut}. No crea matrícula nueva."""
-    return matricula_service.confirmar_renovacion_db(id_matricula, usuario_actual)
+    resultado = matricula_service.confirmar_renovacion_db(id_matricula, usuario_actual)
+    inv = resultado.get("invitacion_firma") if isinstance(resultado, dict) else None
+    if inv and inv.get("estado") == "programada":
+        background_tasks.add_task(correo_estado_service.enviar_invitacion_bg, id_matricula, inv["destinos"])
+    return resultado
+
+
+class ReenviarInvitacionRequest(BaseModel):
+    correo: Optional[str] = None
+
+
+@router.post("/{id_matricula}/invitacion-firma")
+def reenviar_invitacion_firma(id_matricula: int, req: ReenviarInvitacionRequest, background_tasks: BackgroundTasks,
+                              usuario_actual: dict = Depends(verificar_escritura)):
+    """Reenvia la invitacion a firmar en SIMPLE al titular y suplente, o solo a `correo`. Errores de dato: 404/403/409/422."""
+    matricula_service.verificar_acceso_matricula_db(id_matricula, usuario_actual)
+    if req.correo and not reglas_correo_estado.correo_valido(req.correo):
+        raise HTTPException(status_code=422, detail="El correo indicado no es válido.")
+    estado = matricula_service.estado_para_invitacion_db(id_matricula)
+    if not reglas_correo_estado.puede_invitar(*estado):
+        raise HTTPException(status_code=409, detail="La matrícula no está pendiente de firma.")
+    destinos = correo_estado_service.destinos_para_reenvio(id_matricula, req.correo)
+    if not destinos:
+        raise HTTPException(status_code=422, detail="El apoderado no tiene un correo registrado. Indique un correo de destino.")
+    background_tasks.add_task(correo_estado_service.enviar_invitacion_bg, id_matricula, destinos, True)
+    return {"ok": True, "destinos": destinos, "mensaje": "Invitación a firmar en cola de envío."}
 
 @router.put("/{id_matricula}/cuestionario")
 def responder_cuestionario(id_matricula: int, payload: CuestionarioRetiro):
