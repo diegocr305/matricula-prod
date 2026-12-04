@@ -61,6 +61,16 @@ def _es_usuario_acotado(usuario_actual) -> bool:
 ESTADOS_PREMATRICULA_PENDIENTE = ("Por renovar", "Pendiente firma")
 
 
+LOCK_CLASE_ESTUDIANTE = 7301  # espacio propio de pg_advisory_xact_lock(int, int): no choca con los locks por texto
+
+
+def bloquear_estudiante(cursor, id_estudiante) -> None:
+    """Serializa, dentro de la transacción, las operaciones que crean matrícula para un mismo alumno."""
+    if id_estudiante is None:
+        return
+    cursor.execute("SELECT pg_advisory_xact_lock(%s, %s)", (LOCK_CLASE_ESTUDIANTE, int(id_estudiante)))
+
+
 def detectar_prematricula_pendiente(matriculas_previas, anio_escolar, id_establecimiento):
     """Devuelve un mensaje si existe una pre-matrícula pendiente del MISMO año y
     establecimiento (filas de crear_nueva_matricula_db: [0]=id, [1]=curso, [4]=año,
@@ -573,6 +583,10 @@ def crear_nueva_matricula_db(matricula):
         # entre la matrícula manual y la carga masiva SIGE (ambas comparten el canónico).
         if getattr(matricula, 'curso', None):
             matricula.curso = normalizar_texto_curso(matricula.curso)
+        # Bloqueo POR ALUMNO (primero, siempre en este orden para evitar interbloqueos): dos funcionarios que
+        # matriculan al mismo alumno a la vez en cursos o colegios distintos quedan en fila; el segundo ve la
+        # matrícula del primero en matriculas_previas y es rechazado por las validaciones de continuidad.
+        bloquear_estudiante(cursor, matricula.id_estudiante)
         # Bloqueo a nivel de transacción para prevenir carreras concurrentes en el mismo curso/colegio/año
         clave_bloqueo = f"{matricula.id_establecimiento}-{matricula.anio_escolar}-{matricula.curso}"
         cursor.execute("SELECT pg_advisory_xact_lock(hashtext(%s))", (clave_bloqueo,))
