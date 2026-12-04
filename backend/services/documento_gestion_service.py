@@ -351,6 +351,9 @@ def firmar(usuario: dict, id_documento: int, via: str, codigo: str) -> dict:
         raise HTTPException(status_code=403, detail="Su perfil no firma documentos.")
     if not any(f["id_usuario"] == _uid(usuario) and f["estado"] == reglas.FIRMANTE_PENDIENTE for f in fm):
         raise HTTPException(status_code=409, detail="Usted no tiene una firma pendiente en este documento.")
+    # El respaldo TOTP no firma documentos: el cierre es inmutable y no hay ratificacion (steering 25).
+    if via != "mineduc":
+        raise HTTPException(status_code=422, detail="Los documentos se firman solo con el código del verificador OTP del Mineduc.")
     # Fuera de la transaccion de escritura. Un codigo incorrecto es 422 (nunca 401).
     ok = firma_service.verificar_firma(usuario, via, codigo)
     res = repo.registrar_firma(id_documento, _uid(usuario), ok["via"], ok["run"], _cierre)
@@ -442,14 +445,16 @@ def eventos(usuario: dict, id_documento: int) -> list:
 # --------------------------------------------------------------------------- distribucion del memorandum
 def _enviar_correos(doc: dict, destinatarios: list, pdf: Optional[bytes]) -> None:
     from services.email_service import enviar_memorandum
-    materia = (doc["contenido"] or {}).get("materia") or doc["titulo"] or ""
+    # Documento sensible: el correo no lleva materia ni codigo, solo folio, remitente y el enlace al sistema.
+    materia = "" if (doc["sensible"] or pdf is None) else ((doc["contenido"] or {}).get("materia") or doc["titulo"] or "")
+    codigo = "" if (doc["sensible"] or pdf is None) else (doc["codigo_verificacion"] or "")
     for d in destinatarios:
         if not d.get("correo"):
             repo.marcar_envio(d["id"], "Sin correo registrado.")
             continue
         ok, msg = enviar_memorandum([d["correo"]], doc["folio_texto"], materia, doc["nombre_redactor"], doc["nombre_establecimiento"],
                                     pdf_bytes=pdf, url_sistema=f"{FRONTEND_URL}/documentos/{doc['id']}",
-                                    codigo=doc["codigo_verificacion"] or "")
+                                    codigo=codigo)
         repo.marcar_envio(d["id"], None if ok else (msg or "Error de envío.")[:300])
 
 

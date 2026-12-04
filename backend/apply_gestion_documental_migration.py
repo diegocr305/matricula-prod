@@ -225,19 +225,19 @@ CREATE TRIGGER trg_documento_evento_append_only BEFORE UPDATE OR DELETE ON matri
     ("triggers de auditoria", """
 DROP TRIGGER IF EXISTS trg_auditoria_registro ON matriculas.documento;
 CREATE TRIGGER trg_auditoria_registro AFTER INSERT OR UPDATE OR DELETE ON matriculas.documento
-    FOR EACH ROW EXECUTE FUNCTION matriculas.fn_auditoria_registro('id');
+    FOR EACH ROW EXECUTE FUNCTION matriculas.fn_auditoria_registro('id', 'ocultar');
 DROP TRIGGER IF EXISTS trg_auditoria_registro ON matriculas.documento_firmante;
 CREATE TRIGGER trg_auditoria_registro AFTER INSERT OR UPDATE OR DELETE ON matriculas.documento_firmante
     FOR EACH ROW EXECUTE FUNCTION matriculas.fn_auditoria_registro('id');
 DROP TRIGGER IF EXISTS trg_auditoria_registro ON matriculas.documento_destinatario;
 CREATE TRIGGER trg_auditoria_registro AFTER INSERT OR UPDATE OR DELETE ON matriculas.documento_destinatario
-    FOR EACH ROW EXECUTE FUNCTION matriculas.fn_auditoria_registro('id');
+    FOR EACH ROW EXECUTE FUNCTION matriculas.fn_auditoria_registro('id', 'ocultar');
 DROP TRIGGER IF EXISTS trg_auditoria_registro ON matriculas.documento_acceso;
 CREATE TRIGGER trg_auditoria_registro AFTER INSERT OR UPDATE OR DELETE ON matriculas.documento_acceso
     FOR EACH ROW EXECUTE FUNCTION matriculas.fn_auditoria_registro('id');
 DROP TRIGGER IF EXISTS trg_auditoria_registro ON matriculas.documento_acuerdo;
 CREATE TRIGGER trg_auditoria_registro AFTER INSERT OR UPDATE OR DELETE ON matriculas.documento_acuerdo
-    FOR EACH ROW EXECUTE FUNCTION matriculas.fn_auditoria_registro('id');
+    FOR EACH ROW EXECUTE FUNCTION matriculas.fn_auditoria_registro('id', 'ocultar');
 DROP TRIGGER IF EXISTS trg_auditoria_registro ON matriculas.documento_verificacion;
 CREATE TRIGGER trg_auditoria_registro AFTER INSERT OR UPDATE OR DELETE ON matriculas.documento_verificacion
     FOR EACH ROW EXECUTE FUNCTION matriculas.fn_auditoria_registro('codigo');"""),

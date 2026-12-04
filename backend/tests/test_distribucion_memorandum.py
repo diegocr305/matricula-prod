@@ -162,3 +162,19 @@ def test_destinatarios_validados_al_crear(mundo):
 def test_las_actas_no_llevan_destinatarios(mundo):
     d = svc.crear_borrador(JEFE, "acta_compromiso", mundo.acta_valida(), False, [EXTERNO], 2027)
     assert d["destinatarios"] == []
+
+
+def test_sensible_el_correo_no_lleva_materia_cuerpo_ni_codigo(mundo, correos):
+    id_doc = memo_firmado(mundo, sensible=True, destinatarios=[INTERNO])
+    svc.distribuir_memorandum(DIRECTOR, id_doc)
+    msg = correos[0][0]
+    texto = msg.get_body(("plain",)).get_content() + msg.get_body(("html",)).get_content() + str(msg["Subject"])
+    assert "Suspensión de clases" not in texto and "Materia" not in texto and "Se informa que" not in texto
+    assert "verificar" not in texto.lower()
+    assert "MEM-1520-2027-0001" in texto and f"/documentos/{id_doc}" in texto
+
+
+def test_no_sensible_si_lleva_la_materia(mundo, correos):
+    id_doc = memo_firmado(mundo, destinatarios=[EXTERNO])
+    svc.distribuir_memorandum(DIRECTOR, id_doc)
+    assert "Suspensión de clases" in correos[0][0].get_body(("plain",)).get_content()

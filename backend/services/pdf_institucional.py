@@ -23,12 +23,11 @@ BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 RUTA_LOGO_E02 = os.path.join(BASE_DIR, "static", "logo-valparaiso-linea-negro.png")
 RUTA_LOGO_MINEDUC = os.path.join(BASE_DIR, "static", "mineduc.monocromo.png")
 
-# Leyenda breve. El número y año del decreto de la norma técnica de documentos y expedientes
-# electrónicos no está confirmado: se deja la referencia genérica (ver steering 25, PENDIENTE).
+# Leyenda breve. Norma técnica: Decreto 10 de 2023 (SEGPRES), igual a reglas_documental.NORMA_TECNICA.
 LEYENDA_LEGAL = (
     "Documento emitido electrónicamente en el marco de la Ley N° 21.180 de Transformación Digital del Estado, "
     "la Ley N° 19.799 sobre documentos electrónicos y firma electrónica (firma electrónica simple), la Ley N° 19.880 "
-    "y la norma técnica de documentos y expedientes electrónicos dictada en el marco de la Ley N° 21.180. "
+    "y el Decreto N° 10 de 2023 (SEGPRES), norma técnica de documentos y expedientes electrónicos. "
     "Su autenticidad puede verificarse con el código o el QR de este documento."
 )
 

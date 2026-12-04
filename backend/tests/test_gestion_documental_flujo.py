@@ -302,3 +302,10 @@ def test_descarga_detecta_pdf_alterado(mundo):
     mundo.firmar_todos(d["id"])
     mundo.archivos[mundo.docs[d["id"]]["ruta_pdf"]] = b"%PDF-alterado"
     assert codigo_http(svc.descargar_pdf, JEFE, d["id"]) == 500
+
+
+def test_el_respaldo_totp_no_firma_documentos(mundo):
+    d = mundo.crear_y_enviar(JEFE)
+    assert codigo_http(svc.firmar, JEFE, d["id"], "totp_rgm", "123456") == 422  # 422, nunca 401
+    assert mundo.docs[d["id"]]["estado"] == "en_firma"
+    assert all(f["estado"] == "pendiente" for f in mundo.r_firmantes(d["id"]))

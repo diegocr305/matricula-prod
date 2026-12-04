@@ -18,8 +18,8 @@ def vlp(id_mat=77):
 
 
 class _Cursor:
-    def __init__(self, tabla_existe, sql_ejecutado, rowcount=1, falla=None):
-        self.tabla_existe, self.sql, self.rowcount, self.falla = tabla_existe, sql_ejecutado, rowcount, falla
+    def __init__(self, tabla_existe, sql_ejecutado, rowcount=1, falla=None, previo=None):
+        self.tabla_existe, self.sql, self.rowcount, self.falla, self.previo = tabla_existe, sql_ejecutado, rowcount, falla, previo
 
     def execute(self, sql, params=None):
         self.sql.append((" ".join(sql.split()), params))
@@ -27,6 +27,8 @@ class _Cursor:
             raise self.falla
 
     def fetchone(self):
+        if self.sql and self.sql[-1][0].startswith('SELECT codigo, huella'):
+            return self.previo
         return (self.tabla_existe,)
 
     def close(self):
@@ -36,7 +38,7 @@ class _Cursor:
 class _Conn:
     def __init__(self, **kw):
         self.sql = []
-        self.cur = _Cursor(kw.get("tabla_existe", False), self.sql, kw.get("rowcount", 1), kw.get("falla"))
+        self.cur = _Cursor(kw.get("tabla_existe", False), self.sql, kw.get("rowcount", 1), kw.get("falla"), kw.get("previo"))
         self.commits = 0
 
     def cursor(self):
@@ -67,7 +69,7 @@ def test_sin_tabla_el_legado_vlp_sigue_validando(monkeypatch):
     monkeypatch.setattr(vps, "get_db_connection", lambda: _Conn(tabla_existe=False))
     monkeypatch.setattr(documento_service, "obtener_datos_bd", lambda i: DATOS)
     j = vps.verificar_codigo(vlp())
-    assert j["valido"] is True and j["legado"] is True and j["colegio"] == "Liceo"
+    assert j["valido"] is True and j["legado"] is True and "colegio" not in j and "iniciales" not in j
 
 
 def test_endpoint_publico_sin_migracion_no_falla(monkeypatch):
@@ -127,3 +129,21 @@ def test_la_emision_de_certificados_funciona_sin_migracion(monkeypatch):
     import pymupdf
     texto = "".join(p.get_text() for p in pymupdf.open(stream=enviados[0]["pdf_buffer"], filetype="pdf"))
     assert vlp() in texto
+
+def test_registrar_certificado_reutiliza_el_codigo_del_mismo_dia_si_los_datos_no_cambiaron(monkeypatch):
+    previo_codigo = "RGM-AAAA-BBBB-CCCC"
+    huella = pdf_institucional.huella_datos(DATOS, "RETIRO", previo_codigo)
+    conn = _Conn(tabla_existe=True, previo=(previo_codigo, huella))
+    monkeypatch.setattr(vps, "get_db_connection", lambda: conn)
+    assert vps.registrar_certificado("RETIRO", 77, DATOS) == previo_codigo
+    assert not any("INSERT" in s for s, _ in conn.sql) and conn.commits == 0
+
+
+def test_registrar_certificado_no_reutiliza_si_los_datos_cambiaron(monkeypatch):
+    previo_codigo = "RGM-AAAA-BBBB-CCCC"
+    huella_vieja = pdf_institucional.huella_datos({**DATOS, "curso": "2 Medio B"}, "RETIRO", previo_codigo)
+    conn = _Conn(tabla_existe=True, previo=(previo_codigo, huella_vieja))
+    monkeypatch.setattr(vps, "get_db_connection", lambda: conn)
+    nuevo = vps.registrar_certificado("RETIRO", 77, DATOS)
+    assert nuevo != previo_codigo and nuevo.startswith("RGM-")
+    assert any("INSERT" in s for s, _ in conn.sql)

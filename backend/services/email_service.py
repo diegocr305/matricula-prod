@@ -279,13 +279,14 @@ def enviar_memorandum(destinatarios: list[str], folio: str, materia: str, remite
         parrafos = [
             "Estimado(a),",
             f"{remitente} ({colegio}) le comunica el memorándum {folio}.",
-            f"Materia: {materia}",
         ]
+        # Sin adjunto (documento sensible) el correo no revela la materia ni el codigo.
         if pdf_bytes:
+            parrafos.append(f"Materia: {materia}")
             parrafos.append("Encontrará el documento firmado adjunto en formato PDF.")
         else:
             parrafos.append("Este documento es de carácter reservado y no se adjunta. Ingrese al sistema con su cuenta institucional para verlo.")
-        if codigo:
+        if codigo and pdf_bytes:
             parrafos.append(f"Código de verificación: {codigo}. Puede comprobar su autenticidad en {FRONTEND_URL}/verificar")
         msg = construir_correo(
             asunto=f"Memorándum {folio} - {colegio}",

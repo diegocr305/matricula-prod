@@ -8,7 +8,7 @@ Todo vive en el schema `matriculas`.
 ## Qué incluye
 - **Motor único** `matriculas.documento` para actas y memorándum (el tipo define el esquema de `contenido` JSONB). Tipos: `acta_entrevista_apoderado`,
   `acta_consejo_profesores`, `acta_reunion_apoderados`, `acta_consejo_escolar`, `acta_compromiso`, `memorandum`.
-- **Firma** con la OTP del Mineduc (reutiliza `services/firma_service.verificar_firma`, steering 24), con respaldo TOTP provisorio.
+- **Firma** con la OTP del Mineduc (reutiliza `services/firma_service.verificar_firma`, steering 24), solo por la vía Mineduc: el respaldo TOTP NO firma documentos (el cierre es inmutable y no hay ratificación; via=totp_rgm responde 422). El respaldo sigue vigente solo para la asistencia (steering 24).
 - **Verificador público** `/verificar` (sin sesión) y registro de certificados con código `RGM-XXXX-XXXX-XXXX`.
 - **Certificados rediseñados** (matrícula, retiro, cambio de curso, comprobante): logo E02 al pie, QR, sello «Firma electrónica simple», negritas, «Dirección» y nombre del establecimiento, sin marca de agua.
 - **Correos HTML** multipart con logo SLEP por CID (`services/email_html.py`); todos salen por `correo_limitador.enviar`.
@@ -26,7 +26,7 @@ Código: `backend/reglas_documental.py` (reglas puras), `services/documento_gest
 ## Flujo y estados
 `borrador` -> `en_firma` -> `firmado` (cerrado, inmutable). `en_firma` -> `rechazado` (cualquier firmante, con motivo).
 `borrador|en_firma|firmado` -> `anulado` (solo Director/a del colegio, con motivo). `en_firma` bloquea el contenido; el redactor puede retirar de firma a borrador si nadie firmó.
-Un `rechazado` o `anulado` no se reabre: se duplica como borrador nuevo. Un borrador solo lo ve su redactor.
+Un `rechazado` o `anulado` no se reabre: no se duplica desde el sistema: el redactor crea un borrador nuevo y copia el contenido (no existe endpoint de duplicar). Un borrador solo lo ve su redactor.
 - **Folio**: se asigna al enviar a firma (los borradores no consumen folio, sin huecos). Contador atómico `documento_folio_contador (id_establecimiento, anio, tipo)`
   con `INSERT ... ON CONFLICT DO UPDATE ... RETURNING`. Formato `{SIGLA}-{RBD}-{AÑO}-{NNNN}`: `ACT-ENT-1520-2027-0001`, `MEM-1520-2027-0003`.
 - **Cierre** (al firmar el último firmante, en una transacción): estado `firmado`, `huella_contenido` (SHA-256 de JSON canónico), PDF final con sello y QR,
@@ -59,9 +59,9 @@ Las descargas internas pasan por un endpoint autenticado que transmite el PDF; n
 - Código mal formado o inexistente: misma respuesta (HTTP 200, `valido=false`, mismo mensaje y cuerpo): sin enumeración.
 - Límite de tasa por IP en memoria (15/min y 120/hora, tope global 600/min; 429 con `Retry-After`). IP desde `CF-Connecting-IP`, luego `X-Real-IP`, luego `request.client.host`.
 - Cabeceras `Cache-Control: no-store` y `X-Robots-Tag: noindex, nofollow`. Nunca 401.
-- Datos mínimos: tipo, colegio, fecha de emisión, estado (vigente/anulado), huella y, solo en certificados, iniciales del alumno. Un documento sensible solo devuelve `valido`, `estado` y huella.
+- Datos mínimos: tipo, colegio, fecha de emisión, estado (vigente/anulado), huella y, solo en certificados, iniciales del alumno. Los códigos legados VLP- devuelven solo válido, estado y tipo (sin colegio ni iniciales). Un documento sensible solo devuelve `valido`, `estado` y huella.
 - `GET /documentos/verificar?rut&codigo` (devuelve el PDF) sigue existiendo, con 404 uniforme y el mismo limitador, pero ya no tiene UI.
-- Limitaciones: el código legado `VLP-` tiene solo 24 bits (mitigado por el limitador; solo expone colegio e iniciales); el limitador es por proceso (un solo uvicorn); la IP es confiable solo si el origen no es alcanzable sin pasar por Cloudflare/Nginx.
+- Limitaciones: el código legado `VLP-` tiene solo 24 bits (mitigado por el limitador; no expone colegio ni iniciales); el limitador es por proceso (un solo uvicorn). CF-Connecting-IP y X-Real-IP solo se aceptan si la conexión llega de 127.0.0.1 (Nginx); una conexión directa usa su IP de socket.
 
 ## Correos y PDF
 - `services/email_html.py`: `EmailMessage` multipart/alternative (texto + HTML), logo por CID, colores #25306B/#006BB9/#FF1D3D, pie con tecnologia@slepvalparaiso.cl y aviso de correo automático. Migradas las 9 funciones de `email_service.py`; PIN y prueba siguen urgentes.
@@ -92,7 +92,10 @@ La leyenda del pie de los PDF usa hoy la referencia genérica a esa norma; puede
 
 ## Pendientes
 - Aplicar la migración y probar el flujo completo contra una BD con ella (el SQL de `documento_repo.py` y el trigger solo se probaron con DRY-RUN del DDL y repositorio en memoria).
-- Ratificación de firmas `totp_rgm` en documentos (no implementada; se registra `via=totp_rgm`).
+- Ratificación de firmas de respaldo en documentos: no aplica, el respaldo TOTP no firma documentos.
+- Correo de memorándum sensible: lleva solo folio, remitente y botón al sistema (sin materia, cuerpo ni código).
+- Auditoría: documento, documento_destinatario y documento_acuerdo usan fn_auditoria_registro(..., 'ocultar') (solo nombres de campo, no el contenido).
+- Un certificado reutiliza su código si se emite el mismo día, con el mismo tipo y los mismos datos. «Vigente» en el verificador significa emitido por el sistema y no anulado; no informa la situación actual del alumno.
 - Un funcionario que nunca inició sesión no existe en `usuario` y no puede ser firmante.
 - Expediente electrónico V2; logo por establecimiento; confirmación jurídica de la firma electrónica simple.
 
@@ -108,3 +111,17 @@ sudo journalctl -u matriculas-backend -n 30
 cd ../frontend-matriculas && npm ci && npm run build
 ```
 Requisitos previos: `apply_auditoria_registro_migration.py` y `apply_firma_docente_migration.py` aplicadas; `FRONTEND_URL` definido en `backend/.env` (el QR apunta a `{FRONTEND_URL}/verificar?c=<codigo>`).
+
+## Nginx: IP real para el limitador del verificador
+El backend solo confía en `CF-Connecting-IP` / `X-Real-IP` cuando la conexión viene de 127.0.0.1. En el server block de matricula, antes del `location /api/`:
+```
+# rangos de https://www.cloudflare.com/ips-v4 y ips-v6 (uno por línea)
+set_real_ip_from 173.245.48.0/20;   # ... resto de rangos de Cloudflare
+real_ip_header CF-Connecting-IP;
+location /api/ {
+    proxy_set_header X-Real-IP $remote_addr;    # IP ya resuelta por real_ip
+    proxy_set_header CF-Connecting-IP $remote_addr;
+    proxy_pass http://127.0.0.1:8000/;
+}
+```
+Así una cabecera enviada por el cliente nunca llega al backend sin pasar por Nginx. Validar con `sudo /opt/bitnami/nginx/sbin/nginx -t` antes de reiniciar.

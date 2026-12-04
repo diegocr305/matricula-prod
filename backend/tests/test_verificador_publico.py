@@ -23,6 +23,12 @@ def _limpio():
 
 
 @pytest.fixture
+def proxy_local(monkeypatch):
+    # TestClient llega con host 'testclient': se lo trata como el proxy local (Nginx en 127.0.0.1).
+    monkeypatch.setattr(limitador_publico, 'PROXIES_CONFIABLES', ('127.0.0.1', '::1', 'testclient'))
+
+
+@pytest.fixture
 def cliente(monkeypatch):
     from main import app
     registro = {CODIGO: FILA_NORMAL}
@@ -120,7 +126,7 @@ def test_nunca_401(cliente, monkeypatch):
         assert consulta(cliente, codigo).status_code != 401
 
 
-def test_429_al_exceder_con_retry_after_y_cabeceras(cliente):
+def test_429_al_exceder_con_retry_after_y_cabeceras(cliente, proxy_local):
     ip = {"x-real-ip": "203.0.113.9"}
     for _ in range(limitador_publico.POR_MINUTO):
         assert consulta(cliente, CODIGO, headers=ip).status_code == 200
@@ -133,7 +139,7 @@ def test_429_al_exceder_con_retry_after_y_cabeceras(cliente):
     assert consulta(cliente, CODIGO, headers={"x-real-ip": "198.51.100.7"}).status_code == 200
 
 
-def test_la_ip_sale_de_cf_connecting_ip_antes_que_x_real_ip(cliente):
+def test_la_ip_sale_de_cf_connecting_ip_antes_que_x_real_ip(cliente, proxy_local):
     for _ in range(limitador_publico.POR_MINUTO):
         consulta(cliente, CODIGO, headers={"cf-connecting-ip": "203.0.113.50", "x-real-ip": "10.0.0.1"})
     assert consulta(cliente, CODIGO, headers={"cf-connecting-ip": "203.0.113.50", "x-real-ip": "10.0.0.2"}).status_code == 429
@@ -184,7 +190,8 @@ def test_codigo_legado_vlp_valido_por_recalculo_sin_pedir_rut(cliente, monkeypat
     r = consulta(cliente, f"VLP-77-{_hash6(datos, 77)}")
     assert r.status_code == 200
     j = r.json()
-    assert j["valido"] is True and j["colegio"] == "Liceo Marítimo" and j["iniciales"] == "A.P.S." and j["legado"] is True
+    assert j["valido"] is True and j["legado"] is True and j["tipo"]
+    assert "colegio" not in j and "iniciales" not in j and "Liceo" not in json.dumps(j) and "A.P.S." not in json.dumps(j)
     assert "12345678" not in json.dumps(j)
     assert consulta(cliente, f"vlp-77-{_hash6(datos, 77).lower()}").json()["valido"] is True
 
@@ -236,3 +243,20 @@ def test_documentos_verificar_con_codigo_rgm_y_limitador(cliente, monkeypatch):
         cliente.get("/documentos/verificar", params={"rut": "1-9", "codigo": "x"}, headers=ip)
     r = cliente.get("/documentos/verificar", params={"rut": "1-9", "codigo": "x"}, headers=ip)
     assert r.status_code == 429 and "retry-after" in r.headers
+
+
+def test_cabeceras_de_ip_se_ignoran_si_la_conexion_no_viene_del_proxy_local(cliente):
+    # Rotar X-Real-IP / CF-Connecting-IP desde una conexion directa no evade el limite por IP.
+    for i in range(limitador_publico.POR_MINUTO):
+        assert consulta(cliente, CODIGO, headers={"cf-connecting-ip": f"203.0.113.{i}", "x-real-ip": f"10.0.0.{i}"}).status_code == 200
+    r = consulta(cliente, CODIGO, headers={"cf-connecting-ip": "198.51.100.200"})
+    assert r.status_code == 429
+
+
+def test_ip_cliente_usa_cabecera_solo_desde_loopback():
+    class Req:
+        headers = {"cf-connecting-ip": "203.0.113.5"}
+        client = type("C", (), {"host": "127.0.0.1"})()
+    assert limitador_publico.ip_cliente(Req()) == "203.0.113.5"
+    Req.client = type("C", (), {"host": "192.0.2.9"})()
+    assert limitador_publico.ip_cliente(Req()) == "192.0.2.9"

@@ -61,11 +61,17 @@ class LimitadorPublico:
 limitador = LimitadorPublico()
 
 
+PROXIES_CONFIABLES = ("127.0.0.1", "::1")
+
+
 def ip_cliente(request) -> str:
-    """CF-Connecting-IP (Cloudflare), luego X-Real-IP (Nginx), luego la direccion del socket."""
-    for cabecera in ("cf-connecting-ip", "x-real-ip"):
-        valor = (request.headers.get(cabecera) or "").strip()
-        if valor:
-            return valor[:64]
+    """IP para el limitador. CF-Connecting-IP / X-Real-IP solo se creen si la conexion llega del proxy local
+    (Nginx en 127.0.0.1): si el origen se alcanza directo, esas cabeceras son falsificables y se ignoran."""
     cliente: Optional[object] = getattr(request, "client", None)
-    return (getattr(cliente, "host", None) or "desconocida")[:64]
+    socket_host = (getattr(cliente, "host", None) or "desconocida")[:64]
+    if socket_host in PROXIES_CONFIABLES:
+        for cabecera in ("cf-connecting-ip", "x-real-ip"):
+            valor = (request.headers.get(cabecera) or "").strip()
+            if valor:
+                return valor[:64]
+    return socket_host

@@ -60,7 +60,7 @@ export default function ModalFirmarDocumento({ abierto, firmando, folio, error, 
           <div className="rounded-lg border border-amber-200 bg-amber-50 text-amber-800 text-sm px-3 py-2">
             {respaldo
               ? 'El verificador de Mineduc no responde. Puede firmar con el código RGM de respaldo; la firma queda provisoria.'
-              : <>El verificador de Mineduc no responde y no tiene el respaldo activo. Intente más tarde o actívelo en <Link to="/academico/mi-firma" className="underline font-medium">Mi firma</Link>.</>}
+              : <>El verificador de Mineduc no responde. Los documentos se firman solo con ese código: intente de nuevo más tarde.</>}
           </div>
         )}
 

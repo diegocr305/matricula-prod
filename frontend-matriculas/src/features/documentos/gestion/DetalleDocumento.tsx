@@ -136,7 +136,8 @@ export default function DetalleDocumento() {
       const err = e as Error & { status?: number; detalle?: any };
       if (err.status === 429) setBloqueado(true);
       if (err.status === 503 && err.detalle?.codigo === 'MINEDUC_NO_DISPONIBLE') {
-        setMineducCaido({ respaldoDisponible: !!err.detalle.respaldo_disponible });
+        // Los documentos se firman solo con Mineduc: el respaldo TOTP no se ofrece aqui.
+        setMineducCaido({ respaldoDisponible: false });
       }
       // Un 422 (codigo incorrecto) deja el modal abierto para reintentar. Nunca es 401, asi que no cierra la sesion.
       setErrorFirma(err.message || 'No se pudo firmar.');

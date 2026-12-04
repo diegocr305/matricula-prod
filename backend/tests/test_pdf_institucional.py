@@ -86,3 +86,13 @@ def test_libro_pdf_usa_pie_institucional():
     texto = doc[0].get_text()
     assert "SERVICIO LOCAL DE EDUCACIÓN PÚBLICA VALPARAÍSO" in texto and "0030/2021" in texto
     assert len(doc[0].get_images()) == 1
+
+
+def test_leyenda_cita_el_decreto_10_de_2023_y_cabe_sobre_el_logo():
+    from reportlab.platypus import Paragraph
+    assert "Decreto N° 10 de 2023" in inst.LEYENDA_LEGAL
+    doc, _ = _doc("MATRICULA")
+    assert "Decreto N° 10 de 2023" in " ".join(doc[0].get_text().split())
+    st = inst.estilo("ley", tam=6.2, color=(0.3, 0.3, 0.3), alinear=4)
+    _, alto = Paragraph(inst.LEYENDA_LEGAL, st).wrap(595.27 - 100, 100)
+    assert 68 - alto > 6 + 100 * 1223 / 3862  # termina por encima del logo (y=6 + alto del logo)

@@ -51,6 +51,7 @@ function Resultado({ r }: { r: ResultadoVerificacion }) {
         <Fila etiqueta="Estado" valor={anulado ? 'Anulado' : 'Vigente'} />
         <Fila etiqueta="Huella SHA-256" valor={r.huella} mono />
       </dl>
+      {!anulado && <p className="text-xs text-gray-600">«Vigente» significa que el documento fue emitido por el sistema y no ha sido anulado. No informa la situación actual del estudiante.</p>}
       {r.legado && <p className="text-xs text-gray-600">Certificado emitido antes del nuevo sistema de verificación: se confirma su autenticidad, con menos datos.</p>}
     </div>
   );

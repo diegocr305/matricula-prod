@@ -82,7 +82,7 @@ def test_rls_en_todas_y_auditoria_en_las_tablas_con_datos():
         assert f"ALTER TABLE matriculas.{t} ENABLE ROW LEVEL SECURITY" in TODO, t
     for t, pk in (("documento", "id"), ("documento_firmante", "id"), ("documento_destinatario", "id"), ("documento_acceso", "id"),
                   ("documento_acuerdo", "id"), ("documento_verificacion", "codigo")):
-        assert re.search(rf"ON matriculas\.{t}\n\s+FOR EACH ROW EXECUTE FUNCTION matriculas\.fn_auditoria_registro\('{pk}'\)", TODO), t
+        assert re.search(rf"ON matriculas\.{t}\n\s+FOR EACH ROW EXECUTE FUNCTION matriculas\.fn_auditoria_registro\('{pk}'(, 'ocultar')?\)", TODO), t
 
 
 def test_aborta_sin_funcion_de_auditoria():
@@ -93,3 +93,9 @@ def test_modulo_nombra_su_migracion():
     from services import documento_repo
     assert documento_repo.MIGRACION == "apply_gestion_documental_migration.py"
     assert set(documento_repo.TABLAS) == set(TABLAS)
+
+
+def test_auditoria_oculta_los_valores_de_documentos_y_destinatarios():
+    # documento.contenido (actas sensibles) y correos de destinatarios no se copian a auditoria_registro.
+    for tabla in ("documento", "documento_destinatario", "documento_acuerdo"):
+        assert (f"ON matriculas.{tabla}\n    FOR EACH ROW EXECUTE FUNCTION matriculas.fn_auditoria_registro('id', 'ocultar');") in TODO, tabla

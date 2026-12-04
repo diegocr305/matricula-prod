@@ -79,9 +79,9 @@ def _verificar_legado(id_matricula: int, hash_ingresado: str) -> Optional[dict]:
     hash_real = hashlib.sha256(hash_base.encode("utf-8")).hexdigest()[:6].upper()
     if not hmac.compare_digest(hash_real, hash_ingresado):
         return None
+    # El codigo VLP- tiene solo 24 bits: se confirma autenticidad y tipo, sin colegio ni iniciales del alumno.
     return {"valido": True, "estado": "vigente", "tipo": "Certificado emitido por el establecimiento",
-            "colegio": datos["nombre_colegio"], "fecha_emision": None, "huella": None,
-            "iniciales": iniciales(datos["nombre_completo"]), "sensible": False, "legado": True}
+            "fecha_emision": None, "huella": None, "sensible": False, "legado": True}
 
 
 def verificar_codigo(codigo) -> dict:
@@ -116,6 +116,14 @@ def registrar_certificado(tipo: str, id_matricula: int, datos_alumno: dict) -> s
         try:
             if not existe_tabla(cur, "documento_verificacion"):
                 return legado
+            # Reutiliza el codigo del mismo dia, matricula y tipo si los datos no cambiaron (misma huella).
+            cur.execute("SELECT codigo, huella FROM matriculas.documento_verificacion WHERE ref_tipo = 'matricula' "
+                        "AND ref_id = %s AND tipo = %s AND estado = 'vigente' AND fecha_emision = CURRENT_DATE "
+                        "ORDER BY codigo LIMIT 1", (id_matricula, tipo))
+            previo = cur.fetchone()
+            if previo and (previo[1] or "").strip() == inst.huella_datos(datos_alumno, tipo, previo[0]):
+                conn.rollback()
+                return previo[0]
             codigo = reglas.generar_codigo_publico()
             huella = inst.huella_datos(datos_alumno, tipo, codigo)
             cur.execute(
