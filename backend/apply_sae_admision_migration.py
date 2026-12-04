@@ -83,7 +83,7 @@ CREATE INDEX IF NOT EXISTS idx_sae_excepcion_colegio ON matriculas.sae_excepcion
 ALTER TABLE matriculas.sae_excepcion ENABLE ROW LEVEL SECURITY;
 DROP TRIGGER IF EXISTS trg_auditoria_registro ON matriculas.sae_excepcion;
 CREATE TRIGGER trg_auditoria_registro AFTER INSERT OR UPDATE OR DELETE ON matriculas.sae_excepcion
-    FOR EACH ROW EXECUTE FUNCTION matriculas.fn_auditoria_registro('id');"""),
+    FOR EACH ROW EXECUTE FUNCTION matriculas.fn_auditoria_registro('id', 'ocultar');"""),
 ]
 def main():
     aplicar = "--apply" in sys.argv

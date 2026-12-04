@@ -92,3 +92,9 @@ cd ../frontend-matriculas && npm ci && npm run build
 - Las reglas no cubren el cambio de curso ni la carga masiva SIGE.
 - Selector de colegio por nombre (hoy ID numérico) en la carga y el resumen del nivel central.
 - La precarga no preselecciona el curso (solo muestra el grado sugerido).
+
+## Brechas conocidas y decisiones pendientes del dueño
+- **SIMPLE no consulta el SAE.** La Edge Function `sync-matricula` no se toca. Una pre-matrícula «se va» que siga en «Por renovar» puede ser firmada por el apoderado con Clave Única directamente en SIMPLE hasta que el Director/a la marque «No renueva». `confirmar_renovacion_db` sí la bloquea, pero no impide la firma directa. Decisión pendiente: marcar «No renueva» a los «se va» al cargar la lista, o validar el SAE en la Edge Function.
+- **Fuera de las reglas por decisión del plan (decisión 4):** `actualizar_estado_matricula_db`, el cambio de curso y la carga masiva SIGE no evalúan la lista SAE.
+- **Listas nominales de menores.** El resumen por colegio y su Excel incluyen RUN y nombre del alumno (sin contactos) y los pueden ver los perfiles centrales (Visualizador_SLEP, Planificacion_SLEP, UATP) y Visualizador_Colegio, como permite la decisión 7 del plan. Los steering 10 y 12 piden una decisión de privacidad para listas nominales de menores. Decisión pendiente del dueño: aceptar este alcance o limitar a conteos a los perfiles centrales que no actúan sobre la lista (no se cambió el comportamiento).
+- **Auditoría:** `sae_resultado` y `sae_excepcion` usan `fn_auditoria_registro('id', 'ocultar')` (solo nombres de campo, sin RUN, nombre ni motivo). El script 19 no imprime RUN de filas inválidas.

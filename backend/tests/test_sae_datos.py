@@ -119,7 +119,8 @@ def test_migracion_idempotente_aditiva_y_con_rls():
     for prohibido in ("INSERT INTO", "DELETE FROM", "DROP TABLE", "TRUNCATE", "PUBLIC."):
         assert prohibido not in TODO.upper()
     assert TODO.count("ENABLE ROW LEVEL SECURITY") == 3
-    assert "fn_auditoria_registro('id', 'ocultar')" in TODO
+    assert TODO.count("fn_auditoria_registro('id', 'ocultar')") == 2
+    assert TODO.count("fn_auditoria_registro('id')") == 1
     assert "uq_sae_resultado_run UNIQUE (anio, id_establecimiento, run)" in TODO
     assert "WHERE estado IN ('solicitada','autorizada')" in TODO
     assert "fn_auditoria_registro" in mig.SQL_EXISTE_FN_AUDITORIA

@@ -239,3 +239,81 @@ def test_confirmar_renovacion_bloquea_al_se_va(bd, monkeypatch):
         ms.confirmar_renovacion_db(300, usuario())
     assert e.value.status_code == 409
     assert not bd.ejecutado("SET estado_renovacion = 'Pendiente firma'")
+
+
+# ---- confirmar_renovacion_db: caminos restantes ----
+@pytest.fixture
+def renov(bd, monkeypatch):
+    from _sae_fake import Conn, Cur
+
+    class CurRenov(Cur):
+        def execute(self, sql, params=None):
+            s = " ".join(sql.split())
+            if s.startswith("SELECT m.id_establecimiento, m.estado_renovacion, m.anio_escolar"):
+                self.bd.sqls.append(s)
+                self.bd.params.append(params)
+                self._res = [(EST, "Por renovar", ANIO, RUN, 1, None, "1° medio A")]
+                return
+            super().execute(sql, params)
+
+    class ConnRenov(Conn):
+        def cursor(self):
+            return CurRenov(self.bd)
+
+    monkeypatch.setattr(ms, "get_db_connection", lambda: ConnRenov(bd))
+    monkeypatch.setattr(ms, "usa_correlativo_ede", lambda a: False)
+    from services import correo_estado_service
+    monkeypatch.setattr(correo_estado_service, "preparar_invitacion", lambda cur, i: None)
+    bd.previas = [(EST, ANIO, "Activa", "Por renovar")]
+    return bd
+
+
+def test_confirmar_renovacion_sin_lista_o_sin_tabla_no_cambia_y_no_escribe_sae(renov):
+    renov.lista = False
+    r = ms.confirmar_renovacion_db(300, usuario())
+    assert r["estado_renovacion"] == "Pendiente firma"
+    assert not renov.ejecutado("SET apoderado_celular")
+    assert not renov.ejecutado("SET estado = 'usada'")
+    renov.tablas.clear()
+    from services import modulo_academico
+    modulo_academico._TABLAS_EXISTENTES.clear()
+    renov.sqls.clear(); renov.params.clear()
+    assert ms.confirmar_renovacion_db(300, usuario())["estado_renovacion"] == "Pendiente firma"
+    assert not renov.ejecutado("sae_")
+
+
+def test_confirmar_renovacion_se_va_con_excepcion_autorizada_confirma_y_usa_la_excepcion(renov):
+    renov.resultados[RUN] = fila_resultado(RUN, "se_va")
+    renov.exc_abierta = (5, "autorizada", "Familia vuelve al colegio por traslado")
+    r = ms.confirmar_renovacion_db(300, usuario())
+    assert r["estado_renovacion"] == "Pendiente firma" and renov.commits == 1
+    usada = renov.ejecutado("SET estado = 'usada'")
+    assert usada and usada[0][1] == (300, 5)
+    obs = renov.ejecutado("UPDATE matricula SET observaciones")
+    assert obs and "[Excepción SAE]" in obs[0][1][0]
+
+
+def test_confirmar_renovacion_se_va_con_excepcion_solo_solicitada_409(renov):
+    renov.resultados[RUN] = fila_resultado(RUN, "se_va")
+    renov.exc_abierta = (5, "solicitada", "motivo largo suficiente")
+    with pytest.raises(HTTPException) as e:
+        ms.confirmar_renovacion_db(300, usuario())
+    assert e.value.status_code == 409 and renov.rollbacks == 1 and renov.commits == 0
+    assert not renov.ejecutado("SET estado_renovacion = 'Pendiente firma'")
+
+
+def test_confirmar_renovacion_anula_contactos_del_resultado(renov):
+    renov.resultados[RUN] = fila_resultado(RUN, "continua")
+    ms.confirmar_renovacion_db(300, usuario())
+    q = renov.ejecutado("SET apoderado_celular = NULL, apoderado_email = NULL")
+    assert q and RUN in q[0][1][2] and renov.commits == 1
+
+
+def test_crear_matricula_con_excepcion_autorizada_inserta_y_consume(crear):
+    crear.resultados[RUN] = fila_resultado(RUN, "se_va")
+    crear.exc_abierta = (5, "autorizada", "Familia vuelve al colegio por traslado")
+    r = ms.crear_nueva_matricula_db(_matricula(), usuario())
+    assert r["id_matricula"] == 900 and crear.commits == 1
+    usada = crear.ejecutado("SET estado = 'usada'")
+    assert usada and usada[0][1] == (900, 5)
+    assert crear.ejecutado("UPDATE matricula SET observaciones")

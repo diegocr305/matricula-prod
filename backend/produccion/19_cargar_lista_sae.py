@@ -41,7 +41,7 @@ def _imprimir(nombre: str, parsed: dict) -> None:
     for t, n in r["estados_desconocidos"].items():
         print(f"  Estado no reconocido: {t!r} x {n}")
     for i in parsed["invalidas"][:20]:
-        print(f"  Fila {i['fila']} invalida ({i['run']}): {i['motivo']}")
+        print(f"  Fila {i['fila']} invalida: {i['motivo']}")
 
 
 def _purgar(anio: int, aplicar: bool) -> None:
