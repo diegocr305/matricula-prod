@@ -65,6 +65,14 @@ def _correo(usuario: dict) -> str:
     return (usuario.get("sub") or "").strip().lower()
 
 
+def _registrar_ingreso(cur, correo: str) -> None:
+    """Registra el último ingreso en todas las vías que entregan el token completo (verificar PIN, crear PIN,
+    recuperar PIN, ingreso sin PIN). Antes solo se registraba al verificar el PIN, por lo que con el PIN
+    desactivado o al crearlo por primera vez la columna quedaba vacía («Nunca» en Usuarios y perfiles)."""
+    cur.execute("""INSERT INTO matriculas.usuario_seguridad (correo, ultimo_ingreso) VALUES (%s, now())
+                   ON CONFLICT (correo) DO UPDATE SET ultimo_ingreso = now()""", (correo,))
+
+
 def _token_completo(usuario: dict) -> str:
     datos = {k: v for k, v in usuario.items() if k not in ("exp", "mfa")}
     datos["mfa"] = True
@@ -101,9 +109,11 @@ def aceptar_aviso(usuario: dict, version: str, user_agent: str) -> dict:
                        VALUES (%s, %s, %s, %s, %s)""",
                     (_correo(usuario), usuario.get("id_usuario"), version,
                      contexto.get().get("ip") or None, (user_agent or "")[:300]))
-        conn.commit()
         if not pin_ingreso_obligatorio():
+            _registrar_ingreso(cur, _correo(usuario))
+            conn.commit()
             return {"ok": True, "access_token": _token_completo(usuario), "token_type": "bearer"}
+        conn.commit()
         return {"ok": True}
     finally:
         cur.close()
@@ -118,6 +128,8 @@ def continuar_sin_pin(usuario: dict) -> dict:
     cur = conn.cursor()
     try:
         _exigir_aviso(cur, _correo(usuario))
+        _registrar_ingreso(cur, _correo(usuario))
+        conn.commit()
         return {"access_token": _token_completo(usuario), "token_type": "bearer"}
     finally:
         cur.close()
@@ -150,6 +162,7 @@ def crear_pin(usuario: dict, pin: str, confirmacion: str) -> dict:
                        RETURNING correo""", (correo, _hash_pin(pin)))
         if cur.fetchone() is None:
             raise HTTPException(status_code=409, detail="Ya tiene un PIN. Ingréselo o pida a TI reiniciarlo.")
+        _registrar_ingreso(cur, correo)
         conn.commit()
         return {"access_token": _token_completo(usuario), "token_type": "bearer"}
     except HTTPException:
@@ -266,6 +279,7 @@ def confirmar_recuperacion(usuario: dict, codigo: str, pin: str, confirmacion: s
                            ON CONFLICT (correo) DO UPDATE SET pin_hash = EXCLUDED.pin_hash, pin_creado_en = now(),
                                intentos_fallidos = 0, bloqueado_hasta = NULL, actualizado_en = now()""",
                         (correo, _hash_pin(pin)))
+            _registrar_ingreso(cur, correo)
         pin_recuperacion.confirmar_codigo(pin_recuperacion.RepoBD(conn, cur), correo, codigo.strip(), SECRET_KEY, aplicar)
         return {"access_token": _token_completo(usuario), "token_type": "bearer"}
     except HTTPException:
