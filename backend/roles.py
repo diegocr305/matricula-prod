@@ -269,6 +269,27 @@ def puede_anular_matricula(rol) -> bool:
     return canonico(rol) in (COLEGIO, ADMIN_SLEP)
 
 
+def puede_cargar_lista_sae(rol) -> bool:
+    """Carga la lista de resultados SAE: Director/a (su colegio), UATP y TI."""
+    return canonico(rol) in (COLEGIO, UATP, ADMIN_SLEP)
+
+
+def puede_ver_resumen_sae(rol) -> bool:
+    """Ve el resumen SAE y lo exporta (sin contactos)."""
+    return canonico(rol) in (COLEGIO, VISUALIZADOR_COLEGIO, MATRICULADOR, UATP, PLANIFICACION_SLEP,
+                             VISUALIZADOR_SLEP, ADMIN_SLEP)
+
+
+def puede_autorizar_excepcion_sae(rol) -> bool:
+    """Autoriza directamente una excepcion SAE y resuelve solicitudes."""
+    return canonico(rol) in (COLEGIO, ADMIN_SLEP)
+
+
+def puede_solicitar_excepcion_sae(rol) -> bool:
+    """Solicita una excepcion SAE (la resuelve el Director/a)."""
+    return canonico(rol) in (MATRICULADOR, DOCENTE_JEFE)
+
+
 def puede_solicitar_anulacion(rol) -> bool:
     """Solicita la anulacion (el Director/a la resuelve): Matriculador y Profesor jefe."""
     return canonico(rol) in (MATRICULADOR, DOCENTE_JEFE)
