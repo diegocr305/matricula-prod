@@ -47,7 +47,7 @@ export default function NuevaMatricula() {
     pasoActual, irSiguientePaso, irPasoAnterior,
     modalSalidaAbierto, confirmarSalida, cancelarSalida,
     fichaConfirmada, estadoActualizacion, mensajeAntiguedad, fechaUltimaActualizacion,
-    formFaltantes, handleFaltantesChange, guardarDatosFaltantes, guardandoFaltantes, copiarDomicilio,
+    formFaltantes, setFormFaltantes, handleFaltantesChange, guardarDatosFaltantes, guardandoFaltantes, copiarDomicilio,
     cargandoPreseleccion,
     busquedaGlobal, toggleBusquedaGlobal, buscarEstudianteDirecto, buscandoSugerencias, buscandoDirecto,
     situacion, sinResultados, modoEstudianteNuevo, registrarComoNuevo, alCrearseEstudiante, reiniciarBusqueda,
@@ -69,6 +69,13 @@ export default function NuevaMatricula() {
   const necesitaTraslado = situacion.situacion === 'traslado' || (!!estudiante && !modoEstudianteNuevo && idEstablecimientoPrevio !== null && idEstablecimientoPrevio !== String(formulario.id_establecimiento));
   const etiquetaPromocion = modoEstudianteNuevo && esMigrante ? 'Convalidación de estudios' : 'Certificado de promoción';
   const pendientes = subidas.filter(s => s.estado === 'error');
+  // Sobrecupo: al entrar al paso 4 se lleva al funcionario al bloque de la resolución (obligatoria).
+  const panelResolucionRef = React.useRef<HTMLDivElement | null>(null);
+  React.useEffect(() => {
+    if (pasoActual === 4 && formulario.es_excedente) {
+      panelResolucionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+  }, [pasoActual, formulario.es_excedente]);
   const mostrarFormNuevo = pasoActual === 3 && modoEstudianteNuevo && !idEstudianteCreado;
   const sinCoincidencias = mostrarSugerencias && !estudiante && !buscandoSugerencias && !buscandoDirecto && sugerencias.length === 0 && rutBusqueda.trim() !== '';
 
@@ -454,7 +461,10 @@ export default function NuevaMatricula() {
                           <label htmlFor="nm-res-fecha" className="mb-1 block text-xs font-bold text-gray-700">Fecha de emisión <span className="text-red-500">*</span></label>
                           <input id="nm-res-fecha" required type="date" name="fecha_resolucion_excedente" value={formulario.fecha_resolucion_excedente} onChange={handleChange} className={CLASE_CAMPO} />
                         </div>
-                        <p className="text-xs text-gray-500 sm:col-span-2">El PDF de la resolución se adjunta en el paso «Respaldos» (obligatorio para el sobrecupo).</p>
+                        <div role="note" className="sm:col-span-2 flex items-start gap-2 border-2 border-orange-400 bg-white p-3 text-sm font-bold text-orange-900">
+                          <AlertTriangle size={18} className="mt-0.5 shrink-0" aria-hidden="true" />
+                          <span>Deberá adjuntar el PDF de la resolución en el paso 4 (obligatorio). Sin el archivo no podrá continuar ni confirmar la matrícula.</span>
+                        </div>
                       </div>
                     )}
                   </div>
@@ -518,8 +528,11 @@ export default function NuevaMatricula() {
             </div>
 
             {formulario.es_excedente && (
-              <div className="space-y-2 border border-orange-200 bg-orange-50 p-4">
-                <h4 className="text-sm font-bold text-orange-900">Resolución de sobrecupo (obligatoria) <span className="text-red-600">*</span></h4>
+              <div ref={panelResolucionRef} className={`space-y-2 border-2 p-4 ${archivoResolucion ? 'border-green-500 bg-green-50' : 'border-orange-500 bg-orange-50'}`}>
+                <h4 className="flex items-center gap-2 text-sm font-bold text-orange-900">
+                  <AlertTriangle size={18} aria-hidden="true" /> Resolución de sobrecupo obligatoria <span className="text-red-600">*</span>
+                </h4>
+                <p className="text-xs text-orange-900">Esta matrícula se registra como sobrecupo: adjunte el PDF de la resolución indicada en el paso anterior para continuar.</p>
                 <SubirArchivo
                   etiqueta="Resolución de sobrecupo" accept=".pdf" maxBytes={MAX_FILE_SIZE_BYTES} ayuda="Formato PDF. Máximo 5 MB."
                   archivos={archivoResolucion ? [{ archivo: archivoResolucion }] : []}
@@ -600,7 +613,7 @@ export default function NuevaMatricula() {
 
             <div className="flex justify-between border-t border-gray-100 pt-4">
               <button type="button" onClick={irPasoAnterior} disabled={cargando || !!idMatriculaCreada} className={CLASE_SECUNDARIO}><ChevronLeft size={18} aria-hidden="true" /> Volver</button>
-              <button type="submit" disabled={cargando} className={CLASE_PRIMARIO}>
+              <button type="submit" disabled={cargando || (formulario.es_excedente && !archivoResolucion && !idMatriculaCreada)} className={CLASE_PRIMARIO}>
                 {cargando ? 'Procesando...' : idMatriculaCreada ? 'Reintentar subida de documentos' : (formulario.metodo_firma === 'Digital' ? 'Registrar y enviar a firma' : 'Generar documentos para firma')}
               </button>
             </div>
@@ -615,6 +628,7 @@ export default function NuevaMatricula() {
         estudiante={estudiante}
         formFaltantes={formFaltantes}
         handleFaltantesChange={handleFaltantesChange}
+        setFormFaltantes={setFormFaltantes}
         guardarDatosFaltantes={guardarDatosFaltantes}
         guardandoFaltantes={guardandoFaltantes}
         copiarDomicilio={copiarDomicilio}

@@ -11,6 +11,7 @@ from fastapi import HTTPException
 from database import get_db_connection
 from catalogo_ensenanza import nombre_tipo_ensenanza, PLACEHOLDER_SIGE
 from reglas_estudiante import FECHA_NACIMIENTO_PENDIENTE
+from reglas_sobrecupo import resolucion_pendiente
 from services.correlativo_service import (
     usa_correlativo_ede, siguiente_correlativo_ede, correlativo_tras_cambio_curso,
 )
@@ -325,6 +326,7 @@ def obtener_todas_matriculas_db(
             "motivo_anulacion": f[32],
             "anulada_en": f[33].isoformat() if f[33] else None,
             "anulacion_solicitada": bool(f[34]),
+            "resolucion_pendiente": resolucion_pendiente(f[17], f[20]),
         } for f in cur.fetchall()]
 
         import math

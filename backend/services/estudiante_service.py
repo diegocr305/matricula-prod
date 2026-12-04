@@ -5,7 +5,7 @@ from fastapi import HTTPException
 from database import get_db_connection
 import json
 from services import storage_service
-from services.utils import normalizar_rut, exigir_run_valido
+from services.utils import normalizar_rut, exigir_run_valido, validar_rut
 from telefonos import validar_telefono_cl, normalizar_telefono_cl
 from services import ficha_ede_service
 from services.modulo_academico import existe_tabla
@@ -922,6 +922,34 @@ def crear_estudiante_db(payload: dict):
         cur.close()
         conn.close()
 
+def _exigir_run_apoderado_nuevo(cur, rut_original, rut_normalizado, etiqueta):
+    """422 si el RUN del apoderado no es válido. Un RUN que ya está registrado como apoderado
+    se acepta tal cual (la base histórica tiene DV inconsistentes que no se deben rechazar al
+    editar la ficha); la validación aplica a personas nuevas."""
+    if validar_rut(rut_original):
+        return
+    cur.execute("SELECT 1 FROM apoderado WHERE rut_pasaporte = %s LIMIT 1", (rut_normalizado,))
+    if cur.fetchone():
+        return
+    raise HTTPException(status_code=422, detail=f"El RUN {etiqueta} no es válido.")
+
+
+def _telefono_fijo_apoderado(cur, id_apoderado) -> str:
+    """Teléfono fijo del apoderado; '' si la columna aún no existe (migración sin aplicar)."""
+    try:
+        cur.execute("SAVEPOINT sp_tel_fijo")
+        cur.execute("SELECT telefono_fijo FROM apoderado WHERE id_apoderado = %s", (id_apoderado,))
+        f = cur.fetchone()
+        cur.execute("RELEASE SAVEPOINT sp_tel_fijo")
+        return (f[0] if f and f[0] else "") or ""
+    except Exception:
+        try:
+            cur.execute("ROLLBACK TO SAVEPOINT sp_tel_fijo")
+        except Exception:
+            pass
+        return ""
+
+
 def buscar_apoderado_por_rut_db(rut_apoderado: str):
     conn = get_db_connection()
     cur = conn.cursor()
@@ -953,6 +981,8 @@ def buscar_apoderado_por_rut_db(rut_apoderado: str):
             "telefono_apoderado": fila[6] or "",
             "correo_apoderado": fila[7] or "",
             "n_estudiantes": fila[8],
+            "telefono_fijo": _telefono_fijo_apoderado(cur, fila[0]),
+            "correo": fila[7] or "",
         }
     finally:
         cur.close()
@@ -1229,6 +1259,7 @@ def actualizar_datos_estudiante_db(rut: str, req, id_usuario: int, usuario_actua
         # 3. Procesar Apoderado Principal
         if req.rut_apoderado:
             rut_nuevo = normalizar_rut(req.rut_apoderado)
+            _exigir_run_apoderado_nuevo(cur, req.rut_apoderado, rut_nuevo, "del apoderado titular")
             nom_a = req.nombres_apoderado or "Apoderado"
             pat_a = req.apellido_paterno_apoderado or "Titular"
             mat_a = req.apellido_materno_apoderado or ""
@@ -1311,6 +1342,7 @@ def actualizar_datos_estudiante_db(rut: str, req, id_usuario: int, usuario_actua
         modificar_supl = getattr(req, "modificar_suplente", False)
         if getattr(req, "tiene_suplente", False) and getattr(req, "rut_suplente", None):
             rut_supl_norm = normalizar_rut(req.rut_suplente)
+            _exigir_run_apoderado_nuevo(cur, req.rut_suplente, rut_supl_norm, "del apoderado suplente")
             nom_s = req.nombres_suplente or "Apoderado"
             pat_s = req.apellido_paterno_suplente or "Suplente"
             mat_s = req.apellido_materno_suplente or ""

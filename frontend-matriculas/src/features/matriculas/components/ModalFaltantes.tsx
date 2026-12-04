@@ -1,5 +1,6 @@
 import React from 'react';
 import SelectParentesco from '../../../components/SelectParentesco';
+import CampoDomicilio from '../../../components/CampoDomicilio';
 
 interface ModalFaltantesProps {
   isOpen: boolean;
@@ -7,6 +8,7 @@ interface ModalFaltantesProps {
   estudiante: any;
   formFaltantes: any;
   handleFaltantesChange: (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => void;
+  setFormFaltantes: (fn: (prev: any) => any) => void;
   guardarDatosFaltantes: (e: React.FormEvent) => void;
   guardandoFaltantes: boolean;
   copiarDomicilio: () => void;
@@ -18,6 +20,7 @@ export const ModalFaltantes: React.FC<ModalFaltantesProps> = ({
   estudiante,
   formFaltantes,
   handleFaltantesChange,
+  setFormFaltantes,
   guardarDatosFaltantes,
   guardandoFaltantes,
   copiarDomicilio,
@@ -49,20 +52,12 @@ export const ModalFaltantes: React.FC<ModalFaltantesProps> = ({
             <h4 className="text-xs font-black text-gray-700 uppercase tracking-wider mb-3 pb-1 border-b border-gray-200">
               1. Domicilio Actual del Estudiante
             </h4>
-            <div>
-              <label className="block text-xs font-bold text-gray-700 mb-1">
-                Dirección Completa (Calle, Número, Sector, Comuna) <span className="text-red-500">*</span>
-              </label>
-              <input
-                type="text"
-                name="domicilio_estudiante"
-                value={formFaltantes.domicilio_estudiante}
-                onChange={handleFaltantesChange}
-                required
-                placeholder="Ej: Av. Argentina 1234, Cerro Barón, Valparaíso"
-                className="w-full border border-gray-300 rounded-lg p-2.5 text-sm outline-none focus:ring-2 focus:ring-blue-500 bg-gray-50 focus:bg-white transition-colors"
-              />
-            </div>
+            <CampoDomicilio
+              titulo="Domicilio del estudiante"
+              idBase="faltantes-est"
+              value={{ calle: formFaltantes.calle || '', numero: formFaltantes.numero || '', sector: formFaltantes.sector || '', comuna: formFaltantes.comuna || '' }}
+              onChange={(d) => setFormFaltantes((prev: any) => ({ ...prev, ...d }))}
+            />
             <div className="mt-3">
               <label htmlFor="faltantes-correo-personal" className="block text-xs font-bold text-gray-700 mb-1">
                 Correo personal del estudiante{' '}

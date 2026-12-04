@@ -1,11 +1,14 @@
 import InputTelefono from '../../components/InputTelefono';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useParams, useLocation, useNavigate } from 'react-router-dom';
-import { UserCheck, Home, HeartPulse, Loader2, AlertTriangle, ChevronLeft, Copy, Users } from 'lucide-react';
+import { UserCheck, Home, HeartPulse, Loader2, AlertTriangle, ChevronLeft, Copy, Users, Search } from 'lucide-react';
 import { API_BASE_URL } from '../../config/api';
 import { ModalExito } from './components/ModalExito';
 import Stepper from '../../components/Stepper';
 import SelectParentesco from '../../components/SelectParentesco';
+import SelectComuna from '../../components/SelectComuna';
+import { formatearRun, mensajeRun } from '../../utils/rut';
+import { normalizarTelefono, validarTelefono } from '../../utils/telefono';
 import { correoPersonalEsObligatorio, validarCorreoPersonal } from '../../config/reglasEstudiante';
 import SeccionFichaEde from '../../components/SeccionFichaEde';
 import { type FichaEde, fichaEdeDesdeApi, fichaEdeParaEnviar, validarFichaEde } from '../../config/catalogosEde';
@@ -78,6 +81,16 @@ export default function ConfirmarRenovacion() {
   const [apoderado, setApoderado] = useState<ApoderadoForm>(apoderadoVacio);
   const [suplente, setSuplente] = useState<ApoderadoForm>({ ...apoderadoVacio, relacion: '' });
   const [tieneSuplente, setTieneSuplente] = useState(false);
+  // Búsqueda de apoderado por RUT: 'bloqueado' = persona registrada (sus nombres no se modifican desde aquí).
+  type RolApod = 'titular' | 'suplente';
+  type EstadoBusqueda = { buscando: boolean; bloqueado: boolean; rutBuscado: string; aviso: string | null };
+  const busquedaVacia: EstadoBusqueda = { buscando: false, bloqueado: false, rutBuscado: '', aviso: null };
+  const [busqTitular, setBusqTitular] = useState<EstadoBusqueda>(busquedaVacia);
+  const [busqSuplente, setBusqSuplente] = useState<EstadoBusqueda>(busquedaVacia);
+  const [rutTocado, setRutTocado] = useState({ titular: false, suplente: false });
+  const [intentoEnvio, setIntentoEnvio] = useState(false);
+  // RUT tal como vino de la base: un valor histórico idéntico no se rechaza (el servidor tampoco).
+  const rutOriginal = useRef({ titular: '', suplente: '' });
   const [salud, setSalud] = useState<SaludForm>(saludVacia);
   const [fichaEde, setFichaEde] = useState<FichaEde>(fichaEdeDesdeApi(null));
   const [actualizarSalud, setActualizarSalud] = useState(false);
@@ -112,13 +125,14 @@ export default function ConfirmarRenovacion() {
           calle: p.calle || '', numero: p.numero || '', sector: p.sector || '', comuna: p.comuna || '',
         });
         setCorreoPersonal(p.correo_personal || '');
+        rutOriginal.current.titular = a.rut_raw || a.rut || '';
         setApoderado({
           rut: a.rut_raw || a.rut || '',
           nombres: a.nombres || '',
           apellido_paterno: a.apellido_paterno || '',
           apellido_materno: a.apellido_materno || '',
-          telefono: a.telefono_raw || (a.telefono !== '-' ? a.telefono : '') || '',
-          telefono_fijo: a.telefono_fijo || '',
+          telefono: normalizarTelefono(a.telefono_raw || (a.telefono !== '-' ? a.telefono : '') || ''),
+          telefono_fijo: normalizarTelefono(a.telefono_fijo || ''),
           correo: a.correo_raw || (a.correo !== '-' ? a.correo : '') || '',
           relacion: a.relacion || 'Madre',
           calle: a.calle || '', numero: a.numero || '', sector: a.sector || '', comuna: a.comuna || '',
@@ -126,12 +140,13 @@ export default function ConfirmarRenovacion() {
         const sup = data.apoderado_suplente;
         if (sup && (sup.rut || sup.nombres)) {
           setTieneSuplente(true);
+          rutOriginal.current.suplente = (sup.rut && sup.rut !== 'Sin registrar') ? sup.rut : '';
           setSuplente({
             rut: (sup.rut && sup.rut !== 'Sin registrar') ? sup.rut : '',
             nombres: sup.nombres || '',
             apellido_paterno: sup.apellido_paterno || '',
             apellido_materno: sup.apellido_materno || '',
-            telefono: (sup.telefono && sup.telefono !== '-') ? sup.telefono : '',
+            telefono: normalizarTelefono((sup.telefono && sup.telefono !== '-') ? sup.telefono : ''),
             correo: (sup.correo && sup.correo !== '-') ? sup.correo : '',
             relacion: sup.relacion || '',
             calle: sup.calle || '', numero: sup.numero || '', sector: sup.sector || '', comuna: sup.comuna || '',
@@ -160,6 +175,66 @@ export default function ConfirmarRenovacion() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  const sinPuntuacion = (v: string) => v.replace(/[^0-9kK]/g, '').toUpperCase();
+  /** Mensaje de error del RUT del apoderado ('' si es válido, vacío o idéntico al histórico ya guardado). */
+  const errorRut = (rol: RolApod): string => {
+    const valor = rol === 'titular' ? apoderado.rut : suplente.rut;
+    if (valor.trim() && sinPuntuacion(valor) === sinPuntuacion(rutOriginal.current[rol])) return '';
+    return mensajeRun(valor, rol === 'titular' ? 'RUT del apoderado titular' : 'RUT del apoderado suplente');
+  };
+  const mostrarErrorRut = (rol: RolApod) => (rutTocado[rol] || intentoEnvio) ? errorRut(rol) : '';
+
+  const cambiarRut = (rol: RolApod, valor: string) => {
+    const set = rol === 'titular' ? setApoderado : setSuplente;
+    const busq = rol === 'titular' ? busqTitular : busqSuplente;
+    const setBusq = rol === 'titular' ? setBusqTitular : setBusqSuplente;
+    // Si el RUT cambia después de buscar, se desbloquea y se limpian los datos de esa persona.
+    if (busq.bloqueado && sinPuntuacion(valor) !== sinPuntuacion(busq.rutBuscado)) {
+      set((prev) => ({ ...prev, rut: valor, nombres: '', apellido_paterno: '', apellido_materno: '' }));
+      setBusq(busquedaVacia);
+      return;
+    }
+    set((prev) => ({ ...prev, rut: valor }));
+    if (busq.aviso) setBusq({ ...busq, aviso: null });
+  };
+
+  const salirRut = (rol: RolApod) => {
+    setRutTocado((t) => ({ ...t, [rol]: true }));
+    const set = rol === 'titular' ? setApoderado : setSuplente;
+    set((prev) => (prev.rut.trim() ? { ...prev, rut: formatearRun(prev.rut) } : prev));
+  };
+
+  const buscarApoderado = async (rol: RolApod) => {
+    const rutBuscar = (rol === 'titular' ? apoderado.rut : suplente.rut).trim();
+    const setBusq = rol === 'titular' ? setBusqTitular : setBusqSuplente;
+    const set = rol === 'titular' ? setApoderado : setSuplente;
+    if (!rutBuscar) { setBusq({ ...busquedaVacia, aviso: 'Ingrese un RUT para buscar.' }); return; }
+    const err = mensajeRun(rutBuscar, 'RUT');
+    if (err) { setRutTocado((t) => ({ ...t, [rol]: true })); setBusq({ ...busquedaVacia, aviso: err }); return; }
+    setBusq({ ...busquedaVacia, buscando: true });
+    try {
+      const res = await fetch(`${API_BASE_URL}/estudiante/apoderado/buscar/${encodeURIComponent(rutBuscar)}`, { headers: authHeaders });
+      if (!res.ok) { setBusq({ ...busquedaVacia, aviso: 'No se pudo verificar el apoderado.' }); return; }
+      const d = await res.json();
+      if (!d.existe) {
+        setBusq({ ...busquedaVacia, aviso: 'No registrado, complete los datos.' });
+        return;
+      }
+      set((prev) => ({
+        ...prev,
+        nombres: d.nombres_apoderado || '',
+        apellido_paterno: d.apellido_paterno_apoderado || '',
+        apellido_materno: d.apellido_materno_apoderado || '',
+        telefono: normalizarTelefono(d.telefono_apoderado || '') || prev.telefono,
+        ...(rol === 'titular' ? { telefono_fijo: normalizarTelefono(d.telefono_fijo || '') || prev.telefono_fijo } : {}),
+        correo: d.correo_apoderado || d.correo || prev.correo,
+      }));
+      setBusq({ buscando: false, bloqueado: true, rutBuscado: rutBuscar, aviso: 'Apoderado encontrado y datos precargados.' });
+    } catch {
+      setBusq({ ...busquedaVacia, aviso: 'Error al conectar con el servidor.' });
+    }
+  };
+
   // Validacion: domicilio estudiante y apoderado (obligatorios para georreferenciar y firmar).
   const validar = (): string | null => {
     if (!domEstudiante.calle.trim() || !domEstudiante.numero.trim() || !domEstudiante.comuna.trim()) {
@@ -168,10 +243,17 @@ export default function ConfirmarRenovacion() {
     const errCorreo = validarCorreoPersonal(correoPersonal, curso);
     if (errCorreo) return errCorreo;
     if (!apoderado.rut.trim()) return 'Ingrese el RUT del apoderado.';
+    const errRutTit = errorRut('titular');
+    if (errRutTit) return errRutTit;
     if (!apoderado.nombres.trim() || !apoderado.apellido_paterno.trim()) {
       return 'Complete nombres y apellido paterno del apoderado.';
     }
     if (!apoderado.telefono.trim()) return 'Ingrese el teléfono del apoderado.';
+    const errTelTit = validarTelefono(apoderado.telefono, 'movil');
+    if (errTelTit) return `Teléfono del apoderado: ${errTelTit}`;
+    if (apoderado.telefono_fijo && validarTelefono(apoderado.telefono_fijo, 'fijo')) {
+      return `Teléfono fijo del apoderado: ${validarTelefono(apoderado.telefono_fijo, 'fijo')}`;
+    }
     if (!apoderado.correo.trim()) return 'Ingrese el correo del apoderado.';
     if (!apoderado.calle.trim() || !apoderado.numero.trim() || !apoderado.comuna.trim()) {
       return 'Complete el domicilio del apoderado: calle, número y comuna son obligatorios.';
@@ -180,6 +262,12 @@ export default function ConfirmarRenovacion() {
     if (errEde) return errEde;
     if (tieneSuplente) {
       if (!suplente.rut.trim()) return 'Ingrese el RUT del apoderado suplente (o desmarque "Registrar suplente").';
+      const errRutSup = errorRut('suplente');
+      if (errRutSup) return errRutSup;
+      if (suplente.telefono.trim()) {
+        const errTelSup = validarTelefono(suplente.telefono, 'movil');
+        if (errTelSup) return `Teléfono del suplente: ${errTelSup}`;
+      }
       if (!suplente.nombres.trim() || !suplente.apellido_paterno.trim()) {
         return 'Complete nombres y apellido paterno del apoderado suplente.';
       }
@@ -188,6 +276,7 @@ export default function ConfirmarRenovacion() {
   };
 
   const handleConfirmar = async () => {
+    setIntentoEnvio(true);
     const errValidacion = validar();
     if (errValidacion) { setError(errValidacion); window.scrollTo({ top: 0, behavior: 'smooth' }); return; }
     setError(null);
@@ -339,7 +428,7 @@ export default function ConfirmarRenovacion() {
           </div>
           <div>
             <label className={labelCls}>Comuna <span className="text-red-500">*</span></label>
-            <input className={inputCls} value={domEstudiante.comuna} onChange={(e) => setDomEstudiante({ ...domEstudiante, comuna: e.target.value })} placeholder="Ej: Valparaíso" />
+            <SelectComuna className={inputCls} required value={domEstudiante.comuna} onChange={(c) => setDomEstudiante({ ...domEstudiante, comuna: c })} />
           </div>
           <div className="md:col-span-2">
             <label className={labelCls} htmlFor="correo-personal-estudiante">
@@ -372,7 +461,20 @@ export default function ConfirmarRenovacion() {
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <div>
             <label className={labelCls}>RUT <span className="text-red-500">*</span></label>
-            <input className={inputCls} value={apoderado.rut} onChange={(e) => setApoderado({ ...apoderado, rut: e.target.value })} placeholder="12.345.678-9 o 123456789" />
+            <div className="flex gap-2">
+              <input id="rut-titular" className={`${inputCls} ${mostrarErrorRut('titular') ? 'border-red-400' : ''}`} value={apoderado.rut}
+                onChange={(e) => cambiarRut('titular', e.target.value)} onBlur={() => salirRut('titular')}
+                aria-invalid={!!mostrarErrorRut('titular')} aria-describedby="rut-titular-msg" placeholder="12.345.678-9 o 123456789" />
+              <button type="button" onClick={() => buscarApoderado('titular')} disabled={busqTitular.buscando}
+                className="shrink-0 flex items-center gap-1 px-3 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold disabled:opacity-50">
+                {busqTitular.buscando ? <Loader2 size={14} className="animate-spin" /> : <Search size={14} />} Buscar apoderado por RUT
+              </button>
+            </div>
+            <div id="rut-titular-msg" aria-live="polite">
+              {mostrarErrorRut('titular') && <p className="text-xs text-red-600 mt-1">{mostrarErrorRut('titular')}</p>}
+              {busqTitular.aviso && <p className="text-xs text-blue-700 mt-1">{busqTitular.aviso}</p>}
+              {busqTitular.bloqueado && <p className="text-xs text-gray-600 mt-1">Persona registrada: los nombres no se modifican desde aquí.</p>}
+            </div>
           </div>
           <div>
             <label className={labelCls}>Parentesco</label>
@@ -380,19 +482,19 @@ export default function ConfirmarRenovacion() {
           </div>
           <div>
             <label className={labelCls}>Nombres <span className="text-red-500">*</span></label>
-            <input className={inputCls} value={apoderado.nombres} onChange={(e) => setApoderado({ ...apoderado, nombres: e.target.value })} />
+            <input className={`${inputCls} ${busqTitular.bloqueado ? 'bg-gray-100 text-gray-600' : ''}`} value={apoderado.nombres} readOnly={busqTitular.bloqueado} onChange={(e) => setApoderado({ ...apoderado, nombres: e.target.value })} />
           </div>
           <div>
             <label className={labelCls}>Apellido Paterno <span className="text-red-500">*</span></label>
-            <input className={inputCls} value={apoderado.apellido_paterno} onChange={(e) => setApoderado({ ...apoderado, apellido_paterno: e.target.value })} />
+            <input className={`${inputCls} ${busqTitular.bloqueado ? 'bg-gray-100 text-gray-600' : ''}`} value={apoderado.apellido_paterno} readOnly={busqTitular.bloqueado} onChange={(e) => setApoderado({ ...apoderado, apellido_paterno: e.target.value })} />
           </div>
           <div>
             <label className={labelCls}>Apellido Materno</label>
-            <input className={inputCls} value={apoderado.apellido_materno} onChange={(e) => setApoderado({ ...apoderado, apellido_materno: e.target.value })} />
+            <input className={`${inputCls} ${busqTitular.bloqueado ? 'bg-gray-100 text-gray-600' : ''}`} value={apoderado.apellido_materno} readOnly={busqTitular.bloqueado} onChange={(e) => setApoderado({ ...apoderado, apellido_materno: e.target.value })} />
           </div>
           <div>
             <label className={labelCls}>Teléfono <span className="text-red-500">*</span></label>
-            <input className={inputCls} value={apoderado.telefono} onChange={(e) => setApoderado({ ...apoderado, telefono: e.target.value })} placeholder="+56 9 ..." />
+            <InputTelefono id="tel-movil-renovacion" tipo="movil" required mostrarErrores={intentoEnvio} value={apoderado.telefono} onChange={(v) => setApoderado({ ...apoderado, telefono: v })} />
           </div>
           <div>
             <label className={labelCls}>Teléfono fijo <span className="text-gray-400 font-normal">(opcional)</span></label>
@@ -432,7 +534,7 @@ export default function ConfirmarRenovacion() {
             </div>
             <div>
               <label className={labelCls}>Comuna <span className="text-red-500">*</span></label>
-              <input className={inputCls} value={apoderado.comuna} onChange={(e) => setApoderado({ ...apoderado, comuna: e.target.value })} />
+              <SelectComuna className={inputCls} required value={apoderado.comuna} onChange={(c) => setApoderado({ ...apoderado, comuna: c })} />
             </div>
           </div>
         </div>
@@ -459,7 +561,20 @@ export default function ConfirmarRenovacion() {
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div>
                 <label className={labelCls}>RUT <span className="text-red-500">*</span></label>
-                <input className={inputCls} value={suplente.rut} onChange={(e) => setSuplente({ ...suplente, rut: e.target.value })} placeholder="12.345.678-9 o 123456789" />
+                <div className="flex gap-2">
+                  <input id="rut-suplente" className={`${inputCls} ${mostrarErrorRut('suplente') ? 'border-red-400' : ''}`} value={suplente.rut}
+                    onChange={(e) => cambiarRut('suplente', e.target.value)} onBlur={() => salirRut('suplente')}
+                    aria-invalid={!!mostrarErrorRut('suplente')} aria-describedby="rut-suplente-msg" placeholder="12.345.678-9 o 123456789" />
+                  <button type="button" onClick={() => buscarApoderado('suplente')} disabled={busqSuplente.buscando}
+                    className="shrink-0 flex items-center gap-1 px-3 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold disabled:opacity-50">
+                    {busqSuplente.buscando ? <Loader2 size={14} className="animate-spin" /> : <Search size={14} />} Buscar apoderado por RUT
+                  </button>
+                </div>
+                <div id="rut-suplente-msg" aria-live="polite">
+                  {mostrarErrorRut('suplente') && <p className="text-xs text-red-600 mt-1">{mostrarErrorRut('suplente')}</p>}
+                  {busqSuplente.aviso && <p className="text-xs text-blue-700 mt-1">{busqSuplente.aviso}</p>}
+                  {busqSuplente.bloqueado && <p className="text-xs text-gray-600 mt-1">Persona registrada: los nombres no se modifican desde aquí.</p>}
+                </div>
               </div>
               <div>
                 <label className={labelCls}>Parentesco</label>
@@ -467,19 +582,19 @@ export default function ConfirmarRenovacion() {
               </div>
               <div>
                 <label className={labelCls}>Nombres <span className="text-red-500">*</span></label>
-                <input className={inputCls} value={suplente.nombres} onChange={(e) => setSuplente({ ...suplente, nombres: e.target.value })} />
+                <input className={`${inputCls} ${busqSuplente.bloqueado ? 'bg-gray-100 text-gray-600' : ''}`} value={suplente.nombres} readOnly={busqSuplente.bloqueado} onChange={(e) => setSuplente({ ...suplente, nombres: e.target.value })} />
               </div>
               <div>
                 <label className={labelCls}>Apellido Paterno <span className="text-red-500">*</span></label>
-                <input className={inputCls} value={suplente.apellido_paterno} onChange={(e) => setSuplente({ ...suplente, apellido_paterno: e.target.value })} />
+                <input className={`${inputCls} ${busqSuplente.bloqueado ? 'bg-gray-100 text-gray-600' : ''}`} value={suplente.apellido_paterno} readOnly={busqSuplente.bloqueado} onChange={(e) => setSuplente({ ...suplente, apellido_paterno: e.target.value })} />
               </div>
               <div>
                 <label className={labelCls}>Apellido Materno</label>
-                <input className={inputCls} value={suplente.apellido_materno} onChange={(e) => setSuplente({ ...suplente, apellido_materno: e.target.value })} />
+                <input className={`${inputCls} ${busqSuplente.bloqueado ? 'bg-gray-100 text-gray-600' : ''}`} value={suplente.apellido_materno} readOnly={busqSuplente.bloqueado} onChange={(e) => setSuplente({ ...suplente, apellido_materno: e.target.value })} />
               </div>
               <div>
                 <label className={labelCls}>Teléfono</label>
-                <input className={inputCls} value={suplente.telefono} onChange={(e) => setSuplente({ ...suplente, telefono: e.target.value })} placeholder="+56 9 ..." />
+                <InputTelefono id="tel-movil-suplente" tipo="movil" mostrarErrores={intentoEnvio} value={suplente.telefono} onChange={(v) => setSuplente({ ...suplente, telefono: v })} />
               </div>
               <div className="md:col-span-2">
                 <label className={labelCls}>Correo Electrónico</label>
@@ -513,7 +628,7 @@ export default function ConfirmarRenovacion() {
                 </div>
                 <div>
                   <label className={labelCls}>Comuna</label>
-                  <input className={inputCls} value={suplente.comuna} onChange={(e) => setSuplente({ ...suplente, comuna: e.target.value })} />
+                  <SelectComuna className={inputCls} value={suplente.comuna} onChange={(c) => setSuplente({ ...suplente, comuna: c })} />
                 </div>
               </div>
             </div>

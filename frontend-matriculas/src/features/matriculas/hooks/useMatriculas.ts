@@ -34,6 +34,7 @@ export interface Matricula {
   motivo_anulacion?: string | null;
   anulada_en?: string | null;
   anulacion_solicitada?: boolean;
+  resolucion_pendiente?: boolean;
   suplente_rut?: string | null;
   suplente_nombre?: string | null;
   ruta_documento_traslado?: string | null;

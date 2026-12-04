@@ -1,5 +1,6 @@
 import { Copy } from 'lucide-react';
 import type { Domicilio } from '../utils/domicilio';
+import SelectComuna from './SelectComuna';
 
 interface Props {
   titulo: string;
@@ -43,7 +44,7 @@ export default function CampoDomicilio({ titulo, value, onChange, onCopiar, text
         </div>
         <div>
           <label htmlFor={`${idBase}-comuna`} className={lbl}>Comuna <span className="text-red-500">*</span></label>
-          <input id={`${idBase}-comuna`} required className={inp} value={value.comuna} onChange={(e) => set('comuna', e.target.value)} placeholder="Ej: Valparaíso" />
+          <SelectComuna id={`${idBase}-comuna`} required className={inp} value={value.comuna} onChange={(c) => set('comuna', c)} />
         </div>
       </div>
     </div>

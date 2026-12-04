@@ -566,6 +566,7 @@ export default function Matriculas() {
                           <Badge tono={be.tono} titulo={be.titulo}>{be.texto}</Badge>
                           {br && <Badge tono={br.tono} titulo={br.titulo}>{br.texto}</Badge>}
                           {bf && <Badge tono={bf.tono} titulo={bf.titulo}>{bf.texto}</Badge>}
+                          {mat.resolucion_pendiente && mat.estado !== 'Anulada' && <Badge tono="aviso" titulo="Matrícula en sobrecupo sin la resolución adjunta. Súbala desde Documentos de la matrícula.">Resolución pendiente</Badge>}
                           {mat.anulacion_solicitada && <Badge tono="aviso" titulo="Un funcionario solicitó anular esta matrícula; el Director/a debe resolverla.">Anulación solicitada</Badge>}
                           {mat.estado === 'Anulada' && mat.motivo_anulacion && <p className="text-[11px] text-gray-500 max-w-[180px] truncate" title={mat.motivo_anulacion}>Motivo: {mat.motivo_anulacion}</p>}
                         </div>

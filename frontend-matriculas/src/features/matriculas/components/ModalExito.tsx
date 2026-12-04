@@ -66,7 +66,7 @@ export const ModalExito: React.FC<ModalExitoProps> = ({
                   <li key={d.clave} className="flex items-center justify-between gap-2 text-xs">
                     <span>{d.etiqueta}{d.mensaje ? `: ${d.mensaje}` : ''}</span>
                     {onReintentarDocumento && (
-                      <button type="button" onClick={() => onReintentarDocumento(d.clave)} className="font-semibold text-[#0F69C4] underline">Reintentar</button>
+                      <button type="button" onClick={() => onReintentarDocumento(d.clave)} className="font-semibold text-[#0F69C4] underline">Reintentar subida</button>
                     )}
                   </li>
                 ))}

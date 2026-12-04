@@ -11,6 +11,7 @@ import { enviarConProgreso } from '../../../utils/subirArchivo';
 import { clasificarSituacion, type ProcedenciaMatricula } from '../utils/situacionMatricula';
 import { aniosPermitidos } from '../../../utils/anioMatricula';
 import { useAlcanceCursos, filtrarCursosPorAlcance } from '../../../utils/alcanceCursos';
+import { componerDomicilio, domicilioValido } from '../../../utils/domicilio';
 import { ocupacionDesdeApi, resolverOcupacion, type OcupacionOferta } from '../../../utils/ocupacionCurso';
 
 export type TipoRespaldo = 'certificado_promocion' | 'certificado_traslado' | 'convalidacion_estudios';
@@ -197,6 +198,11 @@ export const useNuevaMatricula = () => {
 
   const [formFaltantes, setFormFaltantes] = useState({
     domicilio_estudiante: '',
+    // Domicilio desglosado del estudiante (georreferenciable): calle, número y comuna obligatorios.
+    calle: '',
+    numero: '',
+    sector: '',
+    comuna: '',
     // Correo personal del estudiante + si es obligatorio por nivel (lo informa el backend).
     correo_personal: '',
     correo_personal_obligatorio: false,
@@ -851,6 +857,10 @@ export const useNuevaMatricula = () => {
 
     setFormFaltantes({
       domicilio_estudiante: domEst,
+      calle: personal.calle || '',
+      numero: personal.numero || '',
+      sector: personal.sector || '',
+      comuna: personal.comuna || '',
       correo_personal: personal.correo_personal || '',
       correo_personal_obligatorio: Boolean(personal.correo_personal_obligatorio),
       rut_apoderado: rutAp !== 'Sin registrar' ? rutAp : '',
@@ -1016,6 +1026,10 @@ export const useNuevaMatricula = () => {
       return;
     }
 
+    if (!domicilioValido(formFaltantes)) {
+      toast.warning('Complete el domicilio del estudiante: calle, número y comuna son obligatorios.');
+      return;
+    }
     setGuardandoFaltantes(true);
 
     try {
@@ -1030,7 +1044,7 @@ export const useNuevaMatricula = () => {
           'Content-Type': 'application/json',
           'Authorization': `Bearer ${token}` 
         },
-        body: JSON.stringify({ ...payload, correo_personal: correoPersonal })
+        body: JSON.stringify({ ...payload, domicilio_estudiante: componerDomicilio(formFaltantes), correo_personal: correoPersonal })
       });
 
       if (!respuesta.ok) {
@@ -1061,7 +1075,7 @@ export const useNuevaMatricula = () => {
   };
 
   const copiarDomicilio = () => {
-    setFormFaltantes(prev => ({ ...prev, domicilio_apoderado: prev.domicilio_estudiante }));
+    setFormFaltantes(prev => ({ ...prev, domicilio_apoderado: componerDomicilio(prev) || prev.domicilio_estudiante }));
   };
 
   const colegioSeleccionadoObj = establecimientosDb.find(e => String(e.id_establecimiento) === String(formulario.id_establecimiento));

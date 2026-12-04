@@ -22,6 +22,7 @@ import { API_BASE_URL } from '../../config/api';
 import ModalDetalleMotivo from '../matriculas/components/ModalDetalleMotivo';
 import CalificacionesAlumno from './components/CalificacionesAlumno';
 import SelectParentesco from '../../components/SelectParentesco';
+import SelectComuna from '../../components/SelectComuna';
 import { PARENTESCO_REQUIERE_DOCUMENTO } from '../../config/parentescos';
 
 export default function Estudiantes() {
@@ -591,12 +592,11 @@ export default function Estudiantes() {
                         </div>
                         <div>
                           <label className="block text-xs font-medium text-gray-500 mb-1">Comuna <span className="text-red-500">*</span></label>
-                          <input 
-                            type="text" 
-                            placeholder="Ej: Valparaíso" 
-                            value={datosEdicion.comuna || ''} 
-                            onChange={(e) => setDatosEdicion({...datosEdicion, comuna: e.target.value})} 
-                            className="w-full border border-blue-300 bg-blue-50/50 rounded-lg p-2 text-sm outline-none focus:ring-2 focus:ring-blue-500 font-medium" 
+                          <SelectComuna
+                            required
+                            value={datosEdicion.comuna || ''}
+                            onChange={(c) => setDatosEdicion({...datosEdicion, comuna: c})}
+                            className="w-full border border-blue-300 bg-blue-50/50 rounded-lg p-2 text-sm outline-none focus:ring-2 focus:ring-blue-500 font-medium"
                           />
                         </div>
                         <div className="pt-2 border-t border-blue-100">
