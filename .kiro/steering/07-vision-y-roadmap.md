@@ -94,3 +94,9 @@ proyección de cupos). Referencia conceptual: asignación territorial por domici
 5. "Habilita **continuidad del servicio, protección de subvención y planificación territorial**."
 6. "Geolocalización con **tecnología open source**, sin costo de licencias ni exposición de
    datos de menores a terceros."
+
+## Backlog futuro: caracterizacion del establecimiento (idea del duenio, dic 2026)
+- Ficha del colegio con catalogos propios: equipo directivo (cargo, nombre, contacto, vigencia), docentes y asistentes de la educacion (funcion, jornada, cursos).
+- Registro de visitas de infraestructura (fecha, quien visita, hallazgos, fotos/documentos, seguimiento).
+- Relacion con: oferta educativa (steering 23), profesor jefe de cada curso (steering 21), firma docente (steering 24), envio de cursos a SIGE (steering 22).
+- Pendiente de priorizar. Antes: gestion documental (actas y expedientes).
