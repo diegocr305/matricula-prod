@@ -90,7 +90,7 @@ def crear_matricula(matricula: MatriculaCreate, background_tasks: BackgroundTask
     # confía en este valor y un cliente podría falsear quién hizo el cambio.
     if usuario_actual.get("id_usuario"):
         matricula.id_usuario_ejecutor = usuario_actual.get("id_usuario")
-    resultado = matricula_service.crear_nueva_matricula_db(matricula)
+    resultado = matricula_service.crear_nueva_matricula_db(matricula, usuario_actual)
     # Correo de confirmación al apoderado titular: en segundo plano; un fallo no afecta la respuesta.
     if CORREO_CONFIRMACION_MATRICULA and isinstance(resultado, dict) and resultado.get("id_matricula"):
         if CORREO_ESTADO_AUTOMATICO and matricula.metodo_firma == "Manual" and (getattr(matricula, "estado", None) or "Activa") == "Activa":

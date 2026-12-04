@@ -101,7 +101,7 @@ def _cliente():
 
 def test_crear_matricula_responde_200_aunque_falle_el_envio(monkeypatch):
     monkeypatch.setattr(matricula_service, "crear_nueva_matricula_db",
-                        lambda m: {"mensaje": "ok", "id_matricula": 123, "correlativo_asignado": 1})
+                        lambda m, u=None: {"mensaje": "ok", "id_matricula": 123, "correlativo_asignado": 1})
 
     # Se usa la tarea real: la BD y el SMTP fallan y la tarea lo absorbe (no propaga).
     def _bd_caida():
@@ -115,7 +115,7 @@ def test_crear_matricula_responde_200_aunque_falle_el_envio(monkeypatch):
 
 def test_interruptor_apaga_el_envio(monkeypatch):
     llamadas = []
-    monkeypatch.setattr(matricula_service, "crear_nueva_matricula_db", lambda m: {"mensaje": "ok", "id_matricula": 7})
+    monkeypatch.setattr(matricula_service, "crear_nueva_matricula_db", lambda m, u=None: {"mensaje": "ok", "id_matricula": 7})
     monkeypatch.setattr(matricula_service, "enviar_confirmacion_matricula_bg", lambda i: llamadas.append(i))
     monkeypatch.setattr(router_matriculas, "CORREO_CONFIRMACION_MATRICULA", False)
     assert _cliente().post("/matriculas", json=MATRICULA).status_code == 200

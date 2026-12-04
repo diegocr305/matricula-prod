@@ -1,4 +1,4 @@
-﻿"""AplicaciÃ³n del alcance por curso en routers y servicios (sin BD).
+"""AplicaciÃ³n del alcance por curso en routers y servicios (sin BD).
 
 Los servicios se simulan con monkeypatch y la sesiÃ³n con dependency_overrides: ningÃºn test
 abre una conexiÃ³n.
@@ -222,21 +222,21 @@ def test_exigir_estudiante_en_alcance_403(monkeypatch):
 # ---------------------------------------------------------------- routers
 def test_crear_matricula_fuera_de_curso_403(monkeypatch):
     llamado = []
-    monkeypatch.setattr(matricula_service, "crear_nueva_matricula_db", lambda m: llamado.append(m) or {"ok": 1})
+    monkeypatch.setattr(matricula_service, "crear_nueva_matricula_db", lambda m, u=None: llamado.append(m) or {"ok": 1})
     r = _cliente(_docente()).post("/matriculas", json={**MATRICULA_OK, "curso": "3Â° Medio A"})
     assert r.status_code == 403 and llamado == []
 
 
 def test_crear_matricula_en_curso_pasa(monkeypatch):
     llamado = []
-    monkeypatch.setattr(matricula_service, "crear_nueva_matricula_db", lambda m: llamado.append(m) or {"ok": 1})
+    monkeypatch.setattr(matricula_service, "crear_nueva_matricula_db", lambda m, u=None: llamado.append(m) or {"ok": 1})
     r = _cliente(_docente()).post("/matriculas", json=MATRICULA_OK)
     assert r.status_code == 200 and len(llamado) == 1
 
 
 def test_crear_matricula_matriculador_sin_alcance_no_cambia(monkeypatch):
     llamado = []
-    monkeypatch.setattr(matricula_service, "crear_nueva_matricula_db", lambda m: llamado.append(m) or {"ok": 1})
+    monkeypatch.setattr(matricula_service, "crear_nueva_matricula_db", lambda m, u=None: llamado.append(m) or {"ok": 1})
     r = _cliente(_docente(alcance=None, rol="Matriculador")).post("/matriculas", json={**MATRICULA_OK, "curso": "3Â° Medio A"})
     assert r.status_code == 200
 

@@ -81,3 +81,50 @@ def dividir_nombre_sugerido(nombre_completo) -> dict:
     if len(tokens) == 2:
         return {"nombres": tokens[0], "apellido_paterno": tokens[1], "apellido_materno": ""}
     return {"nombres": " ".join(tokens), "apellido_paterno": "", "apellido_materno": ""}
+
+
+MSG_NO_FIGURA_DEL_COLEGIO = ("Este estudiante pertenece al establecimiento pero no figura en la lista de resultados SAE cargada. "
+                             "Puede matricularse; revise la lista.")
+MSG_GRADO_DISTINTO = "El curso elegido no coincide con el que indica la lista SAE ({sae}). Verifique antes de continuar."
+MSG_CONTINUA_SIN_PRE = "Figura como continúa en la lista SAE pero no tiene pre-matrícula del año. Puede matricularse."
+MSG_EXCEPCION = "Excepción SAE autorizada por la Dirección. Bloqueo original: {bloqueo}"
+ACCION_PERMITIR = "permitir"
+ACCION_ADVERTIR = "advertir"
+ACCION_BLOQUEAR = "bloquear"
+
+
+def evaluar(estado_sae, es_del_colegio, lista_cargada, grado_sae=None, grado_elegido=None, tiene_excepcion=False,
+            tiene_prematricula=None, estado_original=None) -> dict:
+    """Decision de las reglas SAE (plan sae-admision, decisiones 1 a 4). Pura.
+    estado_sae: continua|nuevo|se_va|desconocido, o None si el alumno no figura en la lista.
+    tiene_prematricula: None = no aplica; False con 'continua' agrega un aviso (no bloquea).
+    Devuelve {accion: permitir|advertir|bloquear, codigo, mensaje, avisos[], bloqueo_original?}."""
+    def res(accion, codigo, mensaje="", avisos=None, **extra):
+        return {"accion": accion, "codigo": codigo, "mensaje": mensaje, "avisos": list(avisos or []), **extra}
+
+    if not lista_cargada:
+        return res(ACCION_PERMITIR, "lista_no_cargada", "", [MSG_LISTA_NO_CARGADA])
+    if estado_sae is None:
+        if es_del_colegio:
+            return res(ACCION_ADVERTIR, "no_figura_del_colegio", MSG_NO_FIGURA_DEL_COLEGIO, [MSG_NO_FIGURA_DEL_COLEGIO])
+        bloqueo = (MSG_NO_POSTULO, "no_postulo")
+    elif estado_sae == ESTADO_SE_VA:
+        bloqueo = (MSG_SE_VA, "se_va")
+    elif estado_sae not in (ESTADO_NUEVO, ESTADO_CONTINUA):
+        bloqueo = (MSG_DESCONOCIDO.format(estado=estado_original or "sin dato"), "desconocido")
+    else:
+        bloqueo = None
+    if bloqueo:
+        if tiene_excepcion:
+            msg = MSG_EXCEPCION.format(bloqueo=bloqueo[0])
+            return res(ACCION_PERMITIR, "excepcion_autorizada", msg, [msg], bloqueo_original=bloqueo[1])
+        return res(ACCION_BLOQUEAR, bloqueo[1], bloqueo[0], [bloqueo[0]])
+    avisos = []
+    codigo = "ok"
+    if grado_sae is not None and grado_elegido is not None and grado_sae != grado_elegido:
+        codigo = "grado_distinto"
+        avisos.append(MSG_GRADO_DISTINTO.format(sae=grado_sae if not isinstance(grado_sae, tuple) else grado_sae[-1]))
+    if estado_sae == ESTADO_CONTINUA and tiene_prematricula is False:
+        codigo = codigo if codigo != "ok" else "continua_sin_prematricula"
+        avisos.append(MSG_CONTINUA_SIN_PRE)
+    return res(ACCION_ADVERTIR if avisos else ACCION_PERMITIR, codigo, avisos[0] if avisos else "", avisos)

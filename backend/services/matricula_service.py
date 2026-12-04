@@ -426,6 +426,10 @@ def confirmar_renovacion_db(id_matricula: int, usuario_actual: dict):
                 detail="El estudiante no tiene apoderado registrado. Actualice la ficha del apoderado antes de enviar a firma."
             )
 
+        # Reglas de la lista SAE (steering 27): un alumno que el SAE marca como 'se va' no se confirma sin excepcion.
+        from services import sae_service  # import diferido (evita ciclo)
+        ev_sae = sae_service.exigir_permiso_matricula(cur, usuario_actual, anio, id_est, id_matricula=id_matricula, run=run_ipe)
+
         cur.execute(
             "UPDATE matricula SET estado_renovacion = 'Pendiente firma' WHERE id_matricula = %s",
             (id_matricula,),
@@ -440,6 +444,7 @@ def confirmar_renovacion_db(id_matricula: int, usuario_actual: dict):
                 nuevo = siguiente_correlativo_ede(cur, id_est, anio, cod_actual)
                 cur.execute("UPDATE matricula SET numero_correlativo = %s, fecha_matricula = CURRENT_DATE "
                             "WHERE id_matricula = %s", (nuevo, id_matricula))
+        sae_service.cerrar_tras_matricula(cur, ev_sae, anio, id_est, id_matricula)
         from services import correo_estado_service  # import diferido (evita ciclo)
         invitacion = correo_estado_service.preparar_invitacion(cur, id_matricula)
         conn.commit()
@@ -613,7 +618,7 @@ def info_anios_matricula(hoy=None, siguiente_abierto=None) -> dict:
     return {"anio_actual": hoy.year, "anios_permitidos": permitidos, "siguiente_abierto": len(permitidos) > 1}
 
 
-def crear_nueva_matricula_db(matricula):
+def crear_nueva_matricula_db(matricula, usuario_actual=None):
     # Reglas que no necesitan la BD: se validan antes de abrir conexión.
     validar_anio_matricula(matricula.anio_escolar)
     from services.respaldo_service import observacion_documento_pendiente  # import diferido (evita ciclo)
@@ -663,6 +668,14 @@ def crear_nueva_matricula_db(matricula):
         )
         if conflicto:
             raise HTTPException(status_code=409, detail=conflicto)
+
+        # Reglas de la lista SAE (steering 27): sin lista cargada o sin tabla no cambia nada; con lista bloquea (409)
+        # al alumno que se va o no postulo, salvo excepcion autorizada por la Direccion.
+        from services import sae_service  # import diferido (evita ciclo)
+        ev_sae = sae_service.exigir_permiso_matricula(
+            cursor, usuario_actual or {}, matricula.anio_escolar, matricula.id_establecimiento, matricula.id_estudiante,
+            getattr(matricula, 'cod_tipo_ensenanza', None), getattr(matricula, 'cod_grado', None),
+            previas=[(mp[6], mp[4], mp[5], mp[11] if len(mp) > 11 else None) for mp in matriculas_previas])
 
         rank_solicitado = obtener_rango_curso(
             matricula.curso, 
@@ -813,6 +826,7 @@ def crear_nueva_matricula_db(matricula):
         )
         cursor.execute(query, valores)
         nuevo_id = cursor.fetchone()[0]
+        sae_service.cerrar_tras_matricula(cursor, ev_sae, matricula.anio_escolar, matricula.id_establecimiento, nuevo_id)
         cursor.execute("UPDATE matricula SET tipo_matricula = %s WHERE id_matricula = %s",
                        (getattr(matricula, 'tipo_matricula', None) or 'Definitiva', nuevo_id))
         
