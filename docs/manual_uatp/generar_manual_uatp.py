@@ -102,7 +102,7 @@ def contenido():
                  "6. Cambiar perfil o cursos", "7. Desactivar y reactivar un acceso", "8. Ver el historial",
                  "9. Carga masiva desde planilla", "10. Mensajes de error frecuentes",
                  "11. Seguimiento de suspensiones de clases", "12. Vista de Oferta educativa",
-                 "13. Preguntas frecuentes"]),
+                 "13. Gestión documental: qué ve UATP", "14. Preguntas frecuentes"]),
         PageBreak(),
     ]
 
@@ -335,7 +335,20 @@ def contenido():
                "Si ve un curso en rojo, contáctese con el Director/a: UATP no corrige la oferta del colegio."),
           PageBreak()]
 
-    h += [P("13. Preguntas frecuentes", "h1")]
+    h += [P("13. Gestión documental: qué ve UATP", "h1"),
+          P("El módulo <b>Documentos</b> (actas y memorándum de cada colegio) es propio de cada establecimiento. "
+            "UATP <b>no ve ningún documento por defecto</b>: solo accede a los que el Director/a o un destinatario interno le comparten."),
+          vinetas(["<b>Cómo se le comparte:</b> el colegio usa <b>Compartir</b> sobre el documento y elige a una persona de UATP o al perfil UATP completo. "
+                   "La solicitud llega por el mismo canal de siempre; UATP no puede concederse acceso a sí misma.",
+                   "<b>Qué puede hacer:</b> leer y descargar el PDF de lo compartido. No firma, no anula ni modifica.",
+                   "<b>Documentos sensibles:</b> también se pueden compartir, pero solo con decisión expresa del Director/a o de la cadena de distribución.",
+                   "<b>Trazabilidad:</b> cada vez que se ve o descarga un documento queda un registro con usuario y fecha; el acceso puede revocarse.",
+                   "<b>Verificador abierto:</b> cualquier persona puede comprobar un certificado o documento en https://matricula.slepvalparaiso.gob.cl/verificar con el código RGM- o el QR. "
+                   "Solo muestra datos mínimos (tipo, colegio, fecha, estado, huella)."]),
+          nota("La validez jurídica de la firma electrónica simple por tipo de documento la confirma el área jurídica del SLEP. "
+               "Marco: Ley 21.180, Ley 19.799, Ley 19.880 y Decreto 10 de 2023 (SEGPRES)."),
+          PageBreak()]
+    h += [P("14. Preguntas frecuentes", "h1")]
     for pregunta, respuesta in [
         ("La persona dice que no puede entrar.",
          "Revise en la lista que el acceso esté <b>Activo</b>, en el colegio correcto, y que ingrese con su cuenta "

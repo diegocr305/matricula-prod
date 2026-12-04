@@ -111,7 +111,8 @@ def contenido():
                          "9. Cómo pedir accesos para su personal",
                          "10. Firmar la asistencia con código OTP (firma docente)",
                          "11. Mi cuenta / Seguridad: cambiar o recuperar su PIN",
-                         "12. Preguntas frecuentes y soporte"]),
+                         "12. Gestión documental: actas y memorándum",
+                         "13. Preguntas frecuentes y soporte"]),
         PageBreak(),
     ]
 
@@ -595,7 +596,37 @@ def contenido():
           nota("Si el correo no llega (revise «Correo no deseado») o el sistema dice que la recuperación no está disponible, "
                "escriba a tecnologia@slepvalparaiso.cl: TI puede reiniciar el PIN y usted crea uno nuevo en su próximo ingreso."),
           PageBreak()]
-    h += [P("12. Preguntas frecuentes y soporte", "h1")]
+    h += [P("12. Gestión documental: actas y memorándum", "h1"),
+          P("El menú <b>Documentos</b> permite redactar actas (entrevista con apoderado, consejo de profesores, reunión de "
+            "apoderados, Consejo Escolar, acta de compromiso) y memorándum, firmarlos con su código OTP y verificar su autenticidad. "
+            "Cada documento pertenece a su colegio: solo lo ven los funcionarios de su establecimiento (más lo que usted decida compartir)."),
+          P("Crear y firmar un acta o memorándum", "h2"),
+          pasos(["Entre a <b>Documentos</b> y elija <b>Nueva acta</b> o <b>Nuevo memorándum</b>. Cualquier funcionario con acceso de escritura puede redactar.",
+                 "Complete fecha, lugar, asistentes, temas y acuerdos (con responsable y plazo). En el memorándum indique materia, cuerpo y destinatarios (internos o correos externos).",
+                 "Si el contenido es reservado, marque <b>Documento sensible</b>. Solo lo verán el redactor, los firmantes, los destinatarios internos y el Director/a.",
+                 "Guarde el borrador. Un borrador solo lo ve quien lo redactó y no consume folio.",
+                 "Pulse <b>Enviar a firma</b>. El sistema asigna el folio (ej. ACT-ENT-1520-2027-0001) y bloquea el contenido. Firman el redactor y el Director/a; usted puede sumar a otros funcionarios.",
+                 "Cada firmante ingresa a <b>Firmar</b> y escribe el código de 6 dígitos de su verificador OTP del Mineduc. Un código incorrecto no cierra la sesión: puede reintentar.",
+                 "Al firmar la última persona, el documento queda cerrado con su PDF, un código de verificación RGM-XXXX-XXXX-XXXX y un QR."]),
+          nota("Para firmar, cada firmante debe tener su RUN registrado en <b>Mi firma</b> (sección 10). Si falta alguien, el sistema indica quién antes de enviar a firma. "
+               "Los asistentes externos (apoderados, etc.) constan como lista de texto: no firman en el sistema."),
+          P("Qué pasa después de firmar", "h2"),
+          vinetas(["<b>Un documento firmado no se edita.</b> Para corregirlo cree una <b>adenda</b>: un documento nuevo con folio propio (ej. ACT-ENT-1520-2027-0001-A1) que cita al original.",
+                   "<b>Anular</b>: solo el Director/a, con un motivo. El documento y su PDF se conservan y el verificador lo muestra como «anulado». Un documento rechazado o anulado no se reabre: se duplica como borrador nuevo.",
+                   "<b>Rechazar</b>: cualquier firmante puede rechazar con un motivo mientras el documento está en firma.",
+                   "<b>Acuerdos</b>: al cerrar un acta, cada acuerdo pasa a <b>Acuerdos pendientes</b>. El responsable (o el Director/a) lo marca como cumplido.",
+                   "<b>Memorándum</b>: una vez firmado, <b>Distribuir</b> lo envía por correo con el PDF adjunto. Un memorándum sensible solo puede ir a destinatarios internos y el correo no adjunta el PDF: avisa que debe ingresar al sistema."]),
+          P("Compartir con el nivel central", "h2"),
+          P("UATP, Planificación SLEP, Visualizador SLEP y TI <b>no ven ningún documento por defecto</b>. Si el Director/a o un destinatario interno "
+            "necesita que lo revisen, usa <b>Compartir</b> y elige la persona o el perfil central. Cada acceso (ver, descargar, compartir, revocar) queda registrado y se puede revocar."),
+          P("Verificar la autenticidad de un documento", "h2"),
+          P("Cualquier persona (por ejemplo un apoderado) puede verificar un certificado o documento en <b>https://matricula.slepvalparaiso.gob.cl/verificar</b>, "
+            "sin iniciar sesión: escanea el QR del PDF o escribe el código RGM-. El verificador muestra solo tipo, colegio, fecha, estado (vigente o anulado) y la huella; "
+            "en certificados, las iniciales del alumno. De un documento sensible solo confirma que es auténtico. Si el código no se puede verificar, el mensaje es siempre el mismo."),
+          nota("Los certificados (matrícula, retiro, cambio de curso, comprobante) ahora indican «Dirección» y el nombre del establecimiento, llevan el sello "
+               "«Firma electrónica simple» y un QR. La validez jurídica de la firma electrónica simple para cada tipo de documento la confirma el área jurídica del SLEP."),
+          PageBreak()]
+    h += [P("13. Preguntas frecuentes y soporte", "h1")]
 
     for pregunta, respuesta in [
         ("No puedo guardar la asistencia de un día anterior.",

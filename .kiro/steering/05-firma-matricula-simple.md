@@ -102,3 +102,6 @@ En `NuevaMatricula.tsx` (paso 3), método **Digital**:
 - Robustez futura: como SIMPLE no pre-carga datos, el riesgo es un typo del RUT del alumno.
   La mejora sería un `token_tramite` opaco por matrícula, pero requiere que SIMPLE acepte
   parámetros por URL (hoy no). Limpiar el código muerto `abrirPortalPrueba`.
+
+## Documentos firmados: QR y verificador (steering 25)
+Los certificados y documentos emitidos por el RGM llevan sello «Firma electrónica simple», código `RGM-XXXX-XXXX-XXXX` y un QR a `{FRONTEND_URL}/verificar?c=<codigo>`, verificable sin sesión. Esto es independiente de la firma del apoderado en SIMPLE descrita arriba.

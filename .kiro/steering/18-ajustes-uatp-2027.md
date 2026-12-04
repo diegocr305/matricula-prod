@@ -75,3 +75,6 @@ primero para que el correo funcione. Ambas son aditivas (columnas NULL / tabla n
 - Trigger de auditoría de `matricula` no está versionado en el schema `matriculas`; verificar en BD.
 - La columna `apoderado.calle/numero/sector/comuna` existe por migración previa pero el backend
   solo guarda el domicilio compuesto en `apoderado.domicilio`.
+
+## Certificado rediseñado (steering 25)
+El certificado de matrícula (y retiro, cambio de curso y comprobante) se rediseñó: logo E02 al pie, QR, sello «Firma electrónica simple», negritas en los datos clave, «Dirección» + nombre del establecimiento y sin marca de agua. El código nuevo es `RGM-XXXX-XXXX-XXXX` (registrado en `documento_verificacion`); los certificados ya emitidos con `VLP-` se siguen validando.

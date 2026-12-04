@@ -53,3 +53,6 @@ Dominios objetivo (producción): `matricula.slepvalparaiso.gob.cl` y `rgm.slepva
 - `apply_indexes.py`: crea índices de rendimiento (idempotente).
 - Regla: cualquier columna nueva que el código asuma DEBE quedar en uno de estos scripts,
   no aplicarse solo a mano en Supabase. Correrlos en cada deploy que toque el esquema.
+
+## Gestión documental (steering 25)
+Tablas nuevas en `matriculas` (migración `apply_gestion_documental_migration.py`, NO aplicada): `documento`, `documento_firmante`, `documento_destinatario`, `documento_acceso`, `documento_evento`, `documento_acuerdo`, `documento_folio_contador`, `documento_verificacion`. Detalle en `25-gestion-documental.md`.

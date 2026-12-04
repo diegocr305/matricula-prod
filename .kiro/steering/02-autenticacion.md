@@ -147,3 +147,7 @@ directivos del establecimiento (NO se llama "Administrador"; ese término queda 
 ## PIN opcional en el ingreso y limitador de correos (dic 2026)
 - PIN_INGRESO_OBLIGATORIO=false en backend/.env: el ingreso exige solo el aviso de proteccion de datos y entrega el token completo (POST /seguridad/continuar o la respuesta de /seguridad/aviso/aceptar). El PIN guardado se conserva; volver a true lo exige de nuevo. Decision del duenio: la identidad la acredita Google y la firma usa la OTP del Mineduc.
 - Todos los correos pasan por services/correo_limitador.py: pausa aleatoria entre envios (CORREO_PAUSA_MIN_S/MAX_S, 3-8 s), tope por hora y dia (200/1500), sin reenvio del mismo asunto al mismo destinatario en 10 min. Codigo de PIN y correo de prueba son urgentes (1 s, sin dedupe).
+
+## Gestión documental y verificador público (steering 25)
+- `GET /publico/verificar` y la página `/verificar` son PÚBLICOS (sin sesión ni JWT; nunca responden 401). Limitador por IP y datos mínimos.
+- Pestaña nueva `documentos` (`roles.TAB_DOCUMENTOS`): la tienen los 8 roles; el nivel central (UATP, Planificacion_SLEP, Visualizador_SLEP, admin_slep) solo ve lo que el colegio le comparte. Un código OTP incorrecto al firmar un documento responde 422.

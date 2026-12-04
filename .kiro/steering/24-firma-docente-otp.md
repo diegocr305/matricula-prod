@@ -72,3 +72,6 @@ Requisito previo: `apply_auditoria_registro_migration.py` y las migraciones del 
 - Exigir la firma en el envío a SIGE si se decide.
 - Enlace «Mi firma» en el menú (hoy se llega desde Asistencia del día).
 - Manual de directores: sección 10 (regenerar con `docs/manual_directores/generar_manual_directores.py`).
+
+## Firma documental (steering 25)
+La firma de actas y memorándum reutiliza `firma_service.verificar_firma`: OTP Mineduc obligatoria, respaldo TOTP provisorio (la ratificación aún no está implementada para documentos), RUN en `firma_docente_perfil`, verificación fuera de la transacción de escritura y 422 (nunca 401) ante un código incorrecto.

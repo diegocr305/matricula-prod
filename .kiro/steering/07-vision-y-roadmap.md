@@ -100,3 +100,6 @@ proyección de cupos). Referencia conceptual: asignación territorial por domici
 - Registro de visitas de infraestructura (fecha, quien visita, hallazgos, fotos/documentos, seguimiento).
 - Relacion con: oferta educativa (steering 23), profesor jefe de cada curso (steering 21), firma docente (steering 24), envio de cursos a SIGE (steering 22).
 - Pendiente de priorizar. Antes: gestion documental (actas y expedientes).
+
+## Gestión documental (dic 2026, steering 25)
+Implementado: actas, memorándum, verificador público, certificados rediseñados y correos HTML (marco: Ley 21.180, Ley 19.799, Ley 19.880, Decreto 10/2023 SEGPRES). Roadmap: expediente electrónico del estudiante (V2, `documento.id_estudiante`), logo por establecimiento. La caracterización del establecimiento (equipo directivo, docentes, visitas de infraestructura) SIGUE PENDIENTE.

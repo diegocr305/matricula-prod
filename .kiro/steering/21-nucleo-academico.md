@@ -142,3 +142,6 @@ El archivo de notas no se versiona (datos de menores): copiarlo al servidor solo
 - Notas parciales por período (`calificacion_parcial`).
 - Parseo del acta PDF (situación final P/R/Y y profesores por asignatura).
 - Planes de estudio con datos reales (hoy solo existen las tablas).
+
+## Actas relacionadas (steering 25)
+Las actas de consejo de profesores, reunión de apoderados, entrevista con apoderado, Consejo Escolar y compromiso se gestionan en el módulo Documentos (steering 25), no en el libro de clases. Comparten la firma OTP con la asistencia.

@@ -1,0 +1,110 @@
+# Gestión documental (actas, memorándum, verificador público y documentos institucionales)
+
+Estado: IMPLEMENTADO en la rama `gestion-documental`. La migración `apply_gestion_documental_migration.py` NO está aplicada
+(la ejecuta el dueño en el deploy); solo se corrió en DRY-RUN. Hasta aplicarla, `/gestion-documental/*` responde 503 nombrando el script,
+los certificados siguen emitiéndose con el código legado `VLP-` y `/publico/verificar` solo valida códigos `VLP-`.
+Todo vive en el schema `matriculas`.
+
+## Qué incluye
+- **Motor único** `matriculas.documento` para actas y memorándum (el tipo define el esquema de `contenido` JSONB). Tipos: `acta_entrevista_apoderado`,
+  `acta_consejo_profesores`, `acta_reunion_apoderados`, `acta_consejo_escolar`, `acta_compromiso`, `memorandum`.
+- **Firma** con la OTP del Mineduc (reutiliza `services/firma_service.verificar_firma`, steering 24), con respaldo TOTP provisorio.
+- **Verificador público** `/verificar` (sin sesión) y registro de certificados con código `RGM-XXXX-XXXX-XXXX`.
+- **Certificados rediseñados** (matrícula, retiro, cambio de curso, comprobante): logo E02 al pie, QR, sello «Firma electrónica simple», negritas, «Dirección» y nombre del establecimiento, sin marca de agua.
+- **Correos HTML** multipart con logo SLEP por CID (`services/email_html.py`); todos salen por `correo_limitador.enviar`.
+- **Seguimiento de acuerdos** de actas.
+
+## Modelo de datos y metadatos mínimos
+Tablas (migración aditiva, RLS, `fn_auditoria_registro`, trigger `fn_documento_inmutable`): `documento`, `documento_firmante`, `documento_destinatario`,
+`documento_acceso`, `documento_evento` (bitácora append-only), `documento_acuerdo`, `documento_folio_contador`, `documento_verificacion`.
+Metadatos mínimos por documento: identificador (id + folio), tipo, fecha, autor (redactor), firmantes, estado, huella (`huella_contenido`, `huella_pdf`), versión.
+`documento.id_estudiante` queda NULL en V1 (preparación del expediente, ver más abajo).
+Código: `backend/reglas_documental.py` (reglas puras), `services/documento_gestion_service.py`, `services/documento_repo.py`,
+`services/pdf_documento_service.py`, `services/pdf_institucional.py`, `services/verificacion_publica_service.py`, `services/limitador_publico.py`,
+`routers/gestion_documental.py` (`/gestion-documental`), `routers/publico.py` (`/publico/verificar`).
+
+## Flujo y estados
+`borrador` -> `en_firma` -> `firmado` (cerrado, inmutable). `en_firma` -> `rechazado` (cualquier firmante, con motivo).
+`borrador|en_firma|firmado` -> `anulado` (solo Director/a del colegio, con motivo). `en_firma` bloquea el contenido; el redactor puede retirar de firma a borrador si nadie firmó.
+Un `rechazado` o `anulado` no se reabre: se duplica como borrador nuevo. Un borrador solo lo ve su redactor.
+- **Folio**: se asigna al enviar a firma (los borradores no consumen folio, sin huecos). Contador atómico `documento_folio_contador (id_establecimiento, anio, tipo)`
+  con `INSERT ... ON CONFLICT DO UPDATE ... RETURNING`. Formato `{SIGLA}-{RBD}-{AÑO}-{NNNN}`: `ACT-ENT-1520-2027-0001`, `MEM-1520-2027-0003`.
+- **Cierre** (al firmar el último firmante, en una transacción): estado `firmado`, `huella_contenido` (SHA-256 de JSON canónico), PDF final con sello y QR,
+  `huella_pdf`, PDF a `storage_service` (`documentos/{rbd}/{anio}/{folio}.pdf`), código público, evento de bitácora. El trigger SQL impide UPDATE de
+  contenido, huellas, folio, tipo y colegio con estado `firmado` o `anulado`.
+- **Firmantes**: personas del mismo colegio con rol que firma (`roles.puede_tomar_asistencia`: Colegio, Matriculador, Docente_Jefe) y RUN en `firma_docente_perfil`.
+  Por defecto redactor + Director/a (si es el mismo, firma solo él). Se validan al enviar a firma (422 con quienes no tienen RUN). El código se verifica FUERA de la transacción de escritura.
+  Un código incorrecto responde 422, nunca 401 (el frontend cierra sesión ante cualquier 401).
+- **Adenda**: documento nuevo con `id_documento_origen` y `es_adenda`, mismo flujo, solo desde un original `firmado`. Folio `<folio origen>-A1`, `-A2` (no consume folio de tipo). El PDF cita folio, código y huella del original.
+- **Anulación y retención**: nada se borra salvo un borrador sin folio (por su redactor). Un anulado conserva contenido y PDF; el verificador lo muestra «anulado».
+- **Acuerdos**: al cerrar el acta cada acuerdo (responsable, plazo) se copia a `documento_acuerdo`; `GET /gestion-documental/acuerdos` y marcar cumplido (responsable o Director/a).
+
+## Permisos y visibilidad
+Pestaña `documentos` (`roles.TAB_DOCUMENTOS`, espejo en `roles.ts`; NO está en `PESTANAS_SIN_ALCANCE`: Matriculador y Docente_Jefe acotados usan el módulo, los documentos son por colegio).
+Crear: Colegio, Matriculador, Docente_Jefe. Firmar: los mismos. Anular: solo Colegio (Director/a). Visualizador_Colegio lee.
+- Colegio ajeno: 404 uniforme («Documento no encontrado.»).
+- **No sensible**: lo ve todo funcionario del colegio con la pestaña.
+- **Sensible** (casilla «documento sensible»): solo redactor, firmantes, destinatarios internos, accesos explícitos y el Director/a.
+- **Nivel central** (UATP, Planificacion_SLEP, Visualizador_SLEP, admin_slep): NO ve nada por defecto. Solo ve lo compartido mediante `documento_acceso` (por usuario o por rol central),
+  concedido por el Director/a o un destinatario interno. `documento_acceso` es el punto de extensión para reglas finas futuras.
+- Todo acceso (ver, descargar, compartir, revocar) queda en `documento_evento` y en la auditoría. La bitácora la leen solo redactor y Director/a.
+
+## Distribución de memorándum
+Memorándum firmado: `POST /{id}/distribuir`. No sensible: correo HTML con PDF adjunto (hasta 5 MB) a internos y externos, en segundo plano vía `email_service` -> `correo_limitador`.
+Sensible: solo destinatarios internos y sin adjunto (el correo pide ingresar al sistema, enlace `{FRONTEND_URL}/documentos/{id}`); con un destinatario externo responde 422.
+Las descargas internas pasan por un endpoint autenticado que transmite el PDF; no hay enlaces públicos de descarga.
+
+## Verificador público
+`GET /publico/verificar?codigo=` sin autenticación, y la página `/verificar` del frontend (fuera del Layout, lee `?c=` del QR).
+- Código mal formado o inexistente: misma respuesta (HTTP 200, `valido=false`, mismo mensaje y cuerpo): sin enumeración.
+- Límite de tasa por IP en memoria (15/min y 120/hora, tope global 600/min; 429 con `Retry-After`). IP desde `CF-Connecting-IP`, luego `X-Real-IP`, luego `request.client.host`.
+- Cabeceras `Cache-Control: no-store` y `X-Robots-Tag: noindex, nofollow`. Nunca 401.
+- Datos mínimos: tipo, colegio, fecha de emisión, estado (vigente/anulado), huella y, solo en certificados, iniciales del alumno. Un documento sensible solo devuelve `valido`, `estado` y huella.
+- `GET /documentos/verificar?rut&codigo` (devuelve el PDF) sigue existiendo, con 404 uniforme y el mismo limitador, pero ya no tiene UI.
+- Limitaciones: el código legado `VLP-` tiene solo 24 bits (mitigado por el limitador; solo expone colegio e iniciales); el limitador es por proceso (un solo uvicorn); la IP es confiable solo si el origen no es alcanzable sin pasar por Cloudflare/Nginx.
+
+## Correos y PDF
+- `services/email_html.py`: `EmailMessage` multipart/alternative (texto + HTML), logo por CID, colores #25306B/#006BB9/#FF1D3D, pie con tecnologia@slepvalparaiso.cl y aviso de correo automático. Migradas las 9 funciones de `email_service.py`; PIN y prueba siguen urgentes.
+- PDF con reportlab (QR con `reportlab.graphics.barcode.qr`, sin dependencias nuevas). Logo E02 en `backend/static/logo-valparaiso-linea-negro.png` y `frontend-matriculas/public/images/`.
+- **Punto de extensión del logo por establecimiento**: `pdf_institucional.logo_establecimiento(id_establecimiento)` devuelve hoy `None` (se usa el logo genérico del SLEP). Para usar el logo de cada colegio, devolver su ruta/bytes ahí.
+- La fecha del sello del pie es la de generación del PDF final.
+- Muestras con datos ficticios: `python produccion/generar_muestras_documentos.py <carpeta> --png` (sin BD ni correo; salidas no versionadas).
+
+## Marco legal
+Ley 21.180 (Transformación Digital del Estado), Ley 19.799 (documentos electrónicos y firma electrónica; aquí firma electrónica **simple**), Ley 19.880 (procedimiento administrativo) y la norma técnica de documentos y expedientes electrónicos:
+**Decreto 10 de 2023 del Ministerio Secretaría General de la Presidencia** (promulgado 19-may-2023, publicado 17-ago-2023, Diario Oficial 43629), verificado en el XML de bcn.cl (idNorma 1195123,
+«Establece norma técnica de documentos y expedientes electrónicos para la gestión de procedimientos administrativos»). El Decreto 7 es la norma de seguridad de la información y ciberseguridad (no es esta). Constante `reglas_documental.NORMA_TECNICA`.
+La leyenda del pie de los PDF usa hoy la referencia genérica a esa norma; puede citar «Decreto 10 de 2023 (SEGPRES)».
+**La validez jurídica de la firma electrónica simple para cada tipo de documento debe confirmarla el área jurídica del SLEP.**
+
+## Preparación del expediente del estudiante (V2, no implementado)
+`documento.id_estudiante` (NULL en V1) permitirá vincular documentos a un alumno. En V2: tabla `expediente` (documentos ordenados, foliación e índice electrónico del expediente según la norma técnica). Hoy solo está documentado.
+
+## Decisiones (no re-decidir)
+1. Cualquier funcionario con escritura crea y envía a firmar; firman redactor + Director/a (más los que se agreguen).
+2. Memorándum externo se firma igual que uno interno: firma solo el remitente; los destinatarios no firman.
+3. Formato de folio `{SIGLA}-{RBD}-{AÑO}-{NNNN}`; la adenda agrega `-A{n}`.
+4. Los asistentes externos (apoderados) constan como texto y no firman en el sistema; su firma en papel se adjunta fuera de V1.
+5. Retención: nada se borra (salvo un borrador sin folio); anulado conserva el PDF.
+6. Sin enlaces públicos de descarga; el verificador solo confirma autenticidad.
+7. El nivel central no ve documentos por defecto: solo lo compartido.
+8. Logo institucional genérico del SLEP; el logo por establecimiento queda como extensión.
+
+## Pendientes
+- Aplicar la migración y probar el flujo completo contra una BD con ella (el SQL de `documento_repo.py` y el trigger solo se probaron con DRY-RUN del DDL y repositorio en memoria).
+- Ratificación de firmas `totp_rgm` en documentos (no implementada; se registra `via=totp_rgm`).
+- Un funcionario que nunca inició sesión no existe en `usuario` y no puede ser firmante.
+- Expediente electrónico V2; logo por establecimiento; confirmación jurídica de la firma electrónica simple.
+
+## ORDEN DE DESPLIEGUE (migración ANTES del restart)
+```
+cd /opt/bitnami/nginx/apps/matriculas
+git pull origin main
+cd backend
+./venv/bin/python apply_gestion_documental_migration.py          # DRY-RUN
+./venv/bin/python apply_gestion_documental_migration.py --apply
+sudo systemctl restart matriculas-backend
+sudo journalctl -u matriculas-backend -n 30
+cd ../frontend-matriculas && npm ci && npm run build
+```
+Requisitos previos: `apply_auditoria_registro_migration.py` y `apply_firma_docente_migration.py` aplicadas; `FRONTEND_URL` definido en `backend/.env` (el QR apunta a `{FRONTEND_URL}/verificar?c=<codigo>`).
