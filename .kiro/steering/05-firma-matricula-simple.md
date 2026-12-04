@@ -73,8 +73,8 @@ En `NuevaMatricula.tsx` (paso 3), método **Digital**:
   - Enlace copiable y el **RUT del alumno + año** (SIMPLE no los pre-carga: el apoderado
     los escribe a mano; debe saber el RUT del pupilo).
 - **URL de firma en SIMPLE** (constante `URL_FIRMA_SIMPLE` en `ModalExito.tsx`):
-  `https://tramites.slepvalparaiso.gob.cl/login/claveunica?redirect=https://tramites.slepvalparaiso.gob.cl/tramites/iniciar/27`
-  Si cambia el número de trámite (27), actualizar esa constante.
+  `https://tramites.slepvalparaiso.gob.cl/login/claveunica?redirect=https://tramites.slepvalparaiso.gob.cl/tramites/iniciar/59`
+  Si cambia el número de trámite (59), actualizar esa constante.
 - La firma es acto personal del apoderado (su celular / su Clave Única). El PC del
   funcionario NO debe usarse para firmar por él; para quien no tiene celular está el método
   **Manual (Papel)**.
@@ -105,3 +105,6 @@ En `NuevaMatricula.tsx` (paso 3), método **Digital**:
 
 ## Documentos firmados: QR y verificador (steering 25)
 Los certificados y documentos emitidos por el RGM llevan sello «Firma electrónica simple», código `RGM-XXXX-XXXX-XXXX` y un QR a `{FRONTEND_URL}/verificar?c=<codigo>`, verificable sin sesión. Esto es independiente de la firma del apoderado en SIMPLE descrita arriba.
+
+## Cambio de trámite en SIMPLE (marcha blanca RBD 1520)
+La URL de firma vigente usa el trámite **59** (antes 27): `/tramites/iniciar/59`. Se actualizó `URL_FIRMA_SIMPLE` en `ModalExito.tsx`. El apoderado entra con Clave Única, el trámite detecta la matrícula por el RUT del apoderado titular o suplente y firma con firma electrónica simple religión, aceptación del Reglamento Interno del establecimiento, autorización de entrevistas y de uso de imagen. Verificar que el JS del formulario del trámite 59 siga usando los nombres de campo de este documento.

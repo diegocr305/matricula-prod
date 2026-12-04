@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { FolderOpen, Users, Activity, PieChart, CalendarCheck, UserPlus, ClipboardCheck, UserCog, BookOpen, CalendarX, School, Gauge } from 'lucide-react';
+import { FolderOpen, Users, Activity, PieChart, CalendarCheck, UserPlus, ClipboardCheck, UserCog, BookOpen, CalendarX, School, Gauge, LifeBuoy } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { useInicio } from './hooks/useInicio';
 import { etiquetaColegio } from '../../utils/colegio';
@@ -33,6 +33,7 @@ export default function Inicio() {
     ...(puedeVerAuditoria ? [{ ruta: '/auditoria', texto: 'Trazabilidad y Auditoría', icono: Activity }] : []),
     ...(puedeVerUsuarios ? [{ ruta: '/usuarios', texto: 'Usuarios y perfiles', icono: UserCog }] : []),
     { ruta: '/presentacion', texto: 'Presentación del sistema', icono: BookOpen },
+    { ruta: '/ayuda', texto: 'Ayuda y manuales', icono: LifeBuoy },
   ];
 
   return (

@@ -1,0 +1,264 @@
+"""Genera el PDF «Guía rápida: renovación de matrícula 2027» (marcha blanca RBD 1520).
+Uso (desde la raíz del repo):  python docs/guia_marcha_blanca/generar_guia_marcha_blanca.py
+Salida: docs/guia_marcha_blanca/Guia_Rapida_Renovacion_2027_RGM.pdf
+Describe lo que el sistema hace hoy (ver .kiro/steering 05, 06, 12, 18, 20, 21, 23, 24 y 25). Si cambia una
+pantalla, actualizar aquí. Helvetica no tiene flechas ni puntos suspensivos medios: no usarlos.
+El PDF se publica en la app (/ayuda) con el script npm «prebuild» (frontend-matriculas/scripts/copiar-manuales.mjs).
+"""
+import os
+from reportlab.lib import colors
+from reportlab.lib.enums import TA_CENTER
+from reportlab.lib.pagesizes import letter
+from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
+from reportlab.lib.units import cm
+from reportlab.platypus import (Image, ListFlowable, ListItem, PageBreak, Paragraph,
+                                SimpleDocTemplate, Spacer, Table, TableStyle)
+
+AQUI = os.path.dirname(os.path.abspath(__file__))
+RAIZ = os.path.abspath(os.path.join(AQUI, "..", ".."))
+LOGO = os.path.join(RAIZ, "frontend-matriculas", "public", "images", "logo-slep.negro.png")
+SALIDA = os.path.join(AQUI, "Guia_Rapida_Renovacion_2027_RGM.pdf")
+URL_SIMPLE = ("https://tramites.slepvalparaiso.gob.cl/login/claveunica?redirect="
+              "https://tramites.slepvalparaiso.gob.cl/tramites/iniciar/59")
+AZUL, CELESTE, ROJO, GRIS = colors.HexColor("#25306B"), colors.HexColor("#006BB9"), colors.HexColor("#FF1D3D"), colors.HexColor("#EDF0F5")
+
+base = getSampleStyleSheet()
+E = {
+    "titulo": ParagraphStyle("t", parent=base["Title"], textColor=AZUL, fontSize=22, leading=27),
+    "sub": ParagraphStyle("s", parent=base["Normal"], textColor=CELESTE, fontSize=13, alignment=TA_CENTER, leading=17),
+    "h1": ParagraphStyle("h1", parent=base["Heading1"], textColor=AZUL, fontSize=15, spaceBefore=10, spaceAfter=6, keepWithNext=1),
+    "h2": ParagraphStyle("h2", parent=base["Heading2"], keepWithNext=1, textColor=CELESTE, fontSize=12, spaceBefore=8, spaceAfter=4),
+    "p": ParagraphStyle("p", parent=base["Normal"], fontSize=10, leading=14, spaceAfter=5),
+    "celda": ParagraphStyle("c", parent=base["Normal"], fontSize=9, leading=12),
+    "celda_b": ParagraphStyle("cb", parent=base["Normal"], fontSize=9, leading=12, fontName="Helvetica-Bold"),
+    "nota": ParagraphStyle("n", parent=base["Normal"], fontSize=9.5, leading=13, textColor=colors.HexColor("#7A4B00"),
+                           backColor=colors.HexColor("#FFF7E0"), borderColor=colors.HexColor("#E8C766"),
+                           borderWidth=0.6, borderPadding=6, spaceBefore=4, spaceAfter=8),
+}
+
+
+def P(t, e="p"):
+    return Paragraph(t, E[e])
+
+
+def pasos(items):
+    return ListFlowable([ListItem(P(i), leftIndent=12) for i in items], bulletType="1", leftIndent=16, bulletFontSize=10)
+
+
+def vinetas(items):
+    return ListFlowable([ListItem(P(i), leftIndent=12) for i in items], bulletType="bullet", start="•", leftIndent=16)
+
+
+def tabla(filas, anchos, cabecera=True):
+    datos = [[P(c, "celda_b" if (cabecera and i == 0) else "celda") for c in f] for i, f in enumerate(filas)]
+    t = Table(datos, colWidths=anchos, repeatRows=1 if cabecera else 0)
+    estilo = [("GRID", (0, 0), (-1, -1), 0.4, colors.HexColor("#C8CFDB")),
+              ("VALIGN", (0, 0), (-1, -1), "TOP"),
+              ("LEFTPADDING", (0, 0), (-1, -1), 5), ("RIGHTPADDING", (0, 0), (-1, -1), 5)]
+    if cabecera:
+        estilo += [("BACKGROUND", (0, 0), (-1, 0), GRIS)]
+    t.setStyle(TableStyle(estilo))
+    return t
+
+
+def nota(t):
+    return P(t, "nota")
+
+
+def pie_pagina(canvas, doc):
+    canvas.saveState()
+    canvas.setFillColor(CELESTE)
+    canvas.rect(0, letter[1] - 6, letter[0] / 2, 6, stroke=0, fill=1)
+    canvas.setFillColor(ROJO)
+    canvas.rect(letter[0] / 2, letter[1] - 6, letter[0] / 2, 6, stroke=0, fill=1)
+    canvas.setFont("Helvetica", 8)
+    canvas.setFillColor(colors.grey)
+    canvas.drawString(2 * cm, 1.2 * cm, "SLEP Valparaíso · RGM 2027 · Guía rápida: renovación de matrícula 2027")
+    canvas.drawRightString(letter[0] - 2 * cm, 1.2 * cm, f"Página {doc.page}")
+    canvas.restoreState()
+
+
+def contenido():
+    h = []
+    if os.path.exists(LOGO):
+        img = Image(LOGO)
+        img.drawWidth, img.drawHeight = 6 * cm, 6 * cm * img.imageHeight / img.imageWidth
+        h += [img, Spacer(1, 0.5 * cm)]
+    h += [
+        P("Guía rápida", "titulo"),
+        P("Renovación de matrícula 2027<br/>Registro General de Matrícula (RGM) · Marcha blanca", "sub"),
+        Spacer(1, 0.6 * cm),
+        tabla([
+            ["Dirigida a", "Funcionarios del colegio: Director/a, Matriculador, Profesor jefe y Visualizador colegio"],
+            ["Sistema", "https://matricula.slepvalparaiso.gob.cl"],
+            ["Firma del apoderado", "SIMPLE con Clave Única (trámite 59)"],
+            ["Ayuda", "Menú «Ayuda y manuales» · tecnologia@slepvalparaiso.cl"],
+        ], [3.5 * cm, 12.5 * cm], cabecera=False),
+        Spacer(1, 0.5 * cm),
+        P("En una mirada", "h2"),
+        pasos([
+            "Usted entra al sistema con su correo institucional de Google.",
+            "En <b>Admisión Escolar</b> busca al estudiante con estado <b>Por renovar</b> y pulsa <b>Confirmar renovación</b>.",
+            "Con el apoderado presente, revisa y completa domicilio, apoderado titular y suplente, y pulsa <b>Confirmar y Enviar a Firma</b>.",
+            "El apoderado entra a SIMPLE con su <b>Clave Única</b> y firma los consentimientos con firma electrónica simple.",
+            "El estado pasa solo a <b>Firmada</b>. Ya puede emitir el certificado de matrícula.",
+        ]),
+        nota("<b>Importante:</b> la firma es un acto personal del apoderado, con su propia Clave Única. "
+             "El funcionario no firma por él ni usa su Clave Única en el computador del colegio."),
+        P("1. Ingreso al sistema", "h1"),
+        pasos([
+            "Abra https://matricula.slepvalparaiso.gob.cl y use <b>Iniciar sesión con Google</b>, con su correo "
+            "<b>@slepvalparaiso.cl</b>. Otro dominio no ingresa.",
+            "En la pantalla de seguridad lea y <b>acepte el aviso de protección de datos</b>. Solo con ese paso aceptado se habilita el resto del sistema.",
+            "Si TI activó el PIN de 6 dígitos, el sistema lo pedirá en esa misma pantalla. Si lo olvidó, use «¿Olvidó su PIN?» "
+            "(llega un código a su correo). Puede cambiarlo en <b>Mi cuenta / Seguridad</b>.",
+        ]),
+        P("Si ve «Tu acceso fue desactivado» o no puede entrar, su acceso no está activo: escriba a UATP o a "
+          "tecnologia@slepvalparaiso.cl. Los directores no crean accesos; los registra UATP."),
+        P("2. Perfiles del colegio", "h1"),
+        tabla([
+            ["Perfil", "Qué puede hacer"],
+            ["Director/a", "Todo lo de su establecimiento: matricular, confirmar renovaciones, emitir documentos, Panel de Control, Asistencia, "
+                           "Oferta educativa y Documentos (anula solo el Director/a)."],
+            ["Matriculador", "Matricular y confirmar renovaciones en su colegio (o solo en los cursos asignados). Ve Panel de Control reducido por curso."],
+            ["Profesor jefe", "Igual que el Matriculador, pero siempre limitado a los cursos que UATP le asignó (al menos uno). Panel reducido por curso."],
+            ["Visualizador colegio", "Solo consulta. No matricula ni confirma renovaciones."],
+        ], [3.6 * cm, 12.4 * cm]),
+        P("Cada perfil ve únicamente su establecimiento. Un Matriculador o Profesor jefe con cursos asignados "
+          "solo ve y modifica a los estudiantes de esos cursos."),
+    ]
+
+    h += [
+        P("3. Confirmar la renovación 2027 (con el apoderado presente)", "h1"),
+        P("Las pre-matrículas 2027 del colegio ya están creadas con estado <b>Por renovar</b>. No hay que matricular de nuevo "
+          "a quien ya está en el colegio: se <b>confirma</b> la renovación."),
+        pasos([
+            "Entre a <b>Admisión Escolar</b> (menú lateral o Inicio). Elija el año <b>2027</b> y, si quiere, el curso.",
+            "Ubique al estudiante. En su fila verá la insignia <b>Por renovar</b> y el botón <b>Confirmar renovación</b>.",
+            "Se abre «Confirmar Renovación de Matrícula». Con el apoderado al lado, revise cada sección y corrija lo que haya cambiado.",
+            "Al terminar, pulse <b>Confirmar y Enviar a Firma</b>.",
+        ]),
+        P("Datos que pide la pantalla", "h2"),
+        tabla([
+            ["Sección", "Obligatorio", "Opcional"],
+            ["Domicilio del estudiante", "Calle, número y comuna (el desglose sirve para ubicar el domicilio en el mapa). Si no tiene número, escriba S/N.",
+             "Sector / cerro. Correo propio del estudiante (en 4° medio es obligatorio)."],
+            ["Apoderado titular", "RUT, nombres, apellido paterno, teléfono, correo electrónico y su domicilio desglosado (calle, número y comuna).",
+             "Parentesco, apellido materno, teléfono fijo."],
+            ["Apoderado suplente", "Solo si se agrega: RUT, nombres y apellido paterno.", "Parentesco, teléfono, correo y domicilio."],
+            ["Ficha médica", "Nada.", "Sistema de salud, tramo FONASA, CESFAM, alergias y otros."],
+        ], [3.6 * cm, 7.2 * cm, 5.2 * cm]),
+        nota("<b>Por qué importa el RUT del apoderado:</b> SIMPLE reconoce la matrícula por el RUT del apoderado titular o suplente. "
+             "Si el RUT está mal escrito o la persona que firma no es ninguno de los dos, la firma no se puede asociar. "
+             "Verifique el RUT con la cédula del apoderado. Elija el parentesco de la lista; si alguien ya tenía un valor antiguo, se muestra tal cual."),
+        P("Si falta un dato obligatorio, el sistema lo indica en rojo y no deja continuar. Si el nombre escrito no calza con el RUT "
+          "ya registrado de esa persona, el sistema avisa (409) para evitar mezclar identidades: revise el RUT."),
+        P("4. Firma del apoderado en SIMPLE con Clave Única", "h1"),
+        P("Al confirmar, la matrícula queda en <b>Pendiente firma</b> y aparece una ventana con un <b>código QR</b>, el enlace de firma y el "
+          "<b>RUT del estudiante y el año</b>. SIMPLE no los trae cargados: el apoderado debe escribirlos."),
+        pasos([
+            "El apoderado escanea el QR con su celular (o abre el enlace): "
+            f"<font size=8>{URL_SIMPLE}</font>",
+            "Ingresa con su <b>Clave Única</b>.",
+            "Escribe el <b>RUT del estudiante</b> y el <b>año escolar</b> (2027).",
+            "SIMPLE detecta la matrícula porque el RUT de quien firma es el del apoderado titular o suplente registrado.",
+            "El apoderado responde y firma con <b>firma electrónica simple</b>: (a) opción de <b>religión</b>; (b) aceptación del "
+            "<b>Reglamento Interno</b> del establecimiento (no es el PME); (c) <b>autorización de entrevistas</b>; "
+            "(d) <b>autorización de uso de imagen</b>.",
+            "SIMPLE le envía una copia por correo. El sistema recibe el resultado y la matrícula pasa sola a <b>Firmada</b>.",
+        ]),
+        P("Si cerró la ventana del QR, vuelva a Admisión Escolar y abra en el menú de la fila (botón de acciones) la opción "
+          "<b>Ver QR / enlace de firma</b> mientras la matrícula siga pendiente."),
+        P("Si SIMPLE rechaza la firma", "h2"),
+        tabla([
+            ["Mensaje o situación", "Qué hacer"],
+            ["No hay matrícula para ese RUT y año", "Revisar el RUT del estudiante y que el año sea 2027."],
+            ["El firmante no coincide con el apoderado", "Firmó otra persona. Corregir en la ficha el apoderado titular o suplente y volver a firmar."],
+            ["El alumno no tiene apoderado cargado", "Confirmar la renovación con los datos del apoderado antes de enviar a firma."],
+        ], [6.4 * cm, 9.6 * cm]),
+        PageBreak(),
+    ]
+
+    h += [
+        P("5. Apoderado sin Clave Única", "h1"),
+        P("Hay apoderados que no tienen Clave Única (adultos mayores, recién llegados, sin celular). Hoy el sistema funciona así:"),
+        vinetas([
+            "<b>Matrícula nueva</b> (asistente «Matricular estudiante»): en el último paso puede elegir <b>Firma presencial (papel)</b>. "
+            "El sistema genera un PDF con los documentos para imprimir y firmar en el establecimiento.",
+            "<b>Renovación 2027</b> (pantalla Confirmar renovación): solo envía a firma digital. La subida del escaneo de una ficha firmada "
+            "en papel para renovaciones está <b>pendiente de decisión</b> (falta confirmar la validez legal con el área jurídica del SLEP).",
+        ]),
+        nota("Mientras tanto, no marque ni fuerce estados: si un apoderado no puede firmar en SIMPLE, deje la matrícula en <b>Pendiente firma</b> "
+             "y avise a UATP o a tecnologia@slepvalparaiso.cl con el curso y el motivo, para coordinar la alternativa."),
+        P("6. Estados y insignias de la grilla", "h1"),
+        tabla([
+            ["Insignia", "Qué significa", "Qué hacer"],
+            ["Por renovar", "Pre-matrícula 2027 creada; falta confirmar.", "Pulsar «Confirmar renovación» con el apoderado."],
+            ["Pendiente firma", "Renovación confirmada; espera la firma del apoderado en SIMPLE.", "Avisar al apoderado; ver QR / enlace de firma."],
+            ["Firmada", "El apoderado firmó. La matrícula quedó formalizada.", "Emitir el certificado si lo piden."],
+            ["No renueva / Egresado", "El estudiante no continúa en el colegio o egresó.", "Sin acción de renovación."],
+            ["Promovido / Repitente / Trasladado", "Resultado respecto del año anterior, o traslado a otro colegio.", "Informativo."],
+        ], [3.6 * cm, 6.6 * cm, 5.8 * cm]),
+        P("El botón <b>Emitir documento</b> aparece solo en matrículas activas que no estén en renovación (es decir, no «Por renovar» ni «Pendiente firma»). "
+          "En el menú de cada fila hay además acciones como Respaldos, Mover de curso y Retirar."),
+        P("7. Matricular a un estudiante nuevo", "h1"),
+        P("Para quien no tiene pre-matrícula (nuevo, o llega de otro colegio) use <b>Matricular estudiante</b> (botón destacado en Inicio). "
+          "El asistente tiene cinco pasos:"),
+        tabla([
+            ["Paso", "Qué se hace"],
+            ["1. Buscar", "Buscar por RUN o IPE. Si el estudiante ya existe se carga su ficha."],
+            ["2. Situación", "Ficha y procedencia. Si viene de otro colegio, el sistema avisa y registra el traslado. "
+                             "Si tiene una renovación pendiente en este colegio, indica usar «Confirmar renovación»."],
+            ["3. Datos y curso", "Colegio, plan y curso. El sistema avisa, sin bloquear, si el curso no tiene reconocimiento oficial o "
+                                 "está en o sobre su capacidad (Oferta educativa)."],
+            ["4. Respaldos", "Documentos de apoyo. Si hay sobrecupo se adjunta la resolución."],
+            ["5. Confirmar", "Elegir «Envío digital (Clave Única)» o «Firma presencial (papel)» y registrar."],
+        ], [3.2 * cm, 12.8 * cm]),
+        P("Los años de matrícula permitidos dependen de que el período de admisión esté abierto: el año siguiente solo se habilita cuando "
+          "TI lo activa. Si el sistema responde que el período aún no está abierto, consulte a TI."),
+        PageBreak(),
+    ]
+
+    h += [
+        P("8. Certificados y verificador público", "h1"),
+        pasos([
+            "En Admisión Escolar, en una matrícula activa y sin renovación pendiente, pulse <b>Emitir documento</b> y elija el tipo.",
+            "El PDF lleva el sello «Firma electrónica simple», un código <b>RGM-XXXX-XXXX-XXXX</b> y un <b>código QR</b>.",
+            "Cualquier persona (por ejemplo un apoderado) puede comprobar su autenticidad, <b>sin iniciar sesión</b>, escaneando el QR o "
+            "ingresando el código en https://matricula.slepvalparaiso.gob.cl/verificar.",
+        ]),
+        P("El verificador solo confirma que el documento fue emitido por el sistema y no está anulado; muestra datos mínimos. "
+          "No informa la situación actual del estudiante."),
+        P("9. Panel de Control", "h1"),
+        vinetas([
+            "<b>Director/a:</b> Panel de Control completo, con el proceso de renovación (por renovar, pendiente de firma, firmadas, "
+            "egresa o no renueva) y el semáforo de calidad del dato.",
+            "<b>Matriculador y Profesor jefe:</b> Panel reducido, con el proceso de renovación y el semáforo de calidad solo de sus cursos.",
+            "<b>Visualizador colegio:</b> consulta el Panel de su colegio.",
+        ]),
+        P("Úselo cada día durante la marcha blanca para ver cuántas renovaciones faltan por confirmar y cuántas esperan firma."),
+        P("10. Cómo pedir ayuda", "h1"),
+        vinetas([
+            "Dentro del sistema: menú <b>Ayuda y manuales</b> (en el menú lateral y en Inicio). Ahí están esta guía, el Manual de Directores "
+            "y la presentación del sistema.",
+            "Soporte técnico: Área de Tecnología e Informática, <b>tecnologia@slepvalparaiso.cl</b>.",
+            "Accesos de funcionarios (altas, cursos, desactivar): UATP.",
+        ]),
+        P("Al reportar un problema indique: su correo, el RBD, el RUT del estudiante (no su ficha completa), la pantalla, qué pulsó y el mensaje "
+          "que apareció (idealmente con una captura sin datos sensibles). Esto acelera la respuesta."),
+        nota("<b>Cuidado con los datos:</b> el sistema trata datos de menores. No comparta capturas con datos personales por medios abiertos, "
+             "no preste su sesión y cierre sesión en computadores compartidos."),
+    ]
+    return h
+
+
+def generar():
+    doc = SimpleDocTemplate(SALIDA, pagesize=letter, leftMargin=2 * cm, rightMargin=2 * cm, topMargin=1.8 * cm,
+                            bottomMargin=2 * cm, title="Guía rápida: renovación de matrícula 2027",
+                            author="SLEP Valparaíso · Área de Tecnología e Informática")
+    doc.build(contenido(), onFirstPage=pie_pagina, onLaterPages=pie_pagina)
+    print("Generado:", SALIDA)
+
+
+if __name__ == "__main__":
+    generar()

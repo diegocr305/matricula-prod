@@ -22,3 +22,6 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# PDF copiados desde docs/ por scripts/copiar-manuales.mjs (prebuild)
+public/manuales/

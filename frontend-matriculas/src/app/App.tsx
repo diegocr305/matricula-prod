@@ -26,6 +26,7 @@ import SeguimientoSuspensiones from '../features/seguimiento/SeguimientoSuspensi
 import OfertaColegio from '../features/oferta/OfertaColegio';
 import MonitoreoOferta from '../features/oferta/MonitoreoOferta';
 import Presentacion from '../features/presentacion/Presentacion';
+import Ayuda from '../features/ayuda/Ayuda';
 import VerificacionSeguridad from '../features/auth/VerificacionSeguridad';
 import Layout from '../components/Layout';
 import EncuestaCambioCurso from '../features/matriculas/CuestionarioCambio';
@@ -135,6 +136,7 @@ export default function App() {
           <Route path="documentos/:id/editar" element={<RutaPorRol pestana="documentos"><EditarDocumento /></RutaPorRol>} />
           <Route path="documentos/:id" element={<RutaPorRol pestana="documentos"><DetalleDocumento /></RutaPorRol>} />
           <Route path="presentacion" element={<Presentacion />} />
+          <Route path="ayuda" element={<Ayuda />} />
             <Route path="mi-cuenta" element={<MiCuenta />} />
           <Route path="auditoria" element={<RutaPorRol pestana="auditoria"><Auditoria /></RutaPorRol>} />
           {/* Módulo exclusivo de TI: el servidor valida el permiso (lista de correos autorizados) */}

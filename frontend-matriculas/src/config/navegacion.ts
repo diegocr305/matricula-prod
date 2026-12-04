@@ -1,4 +1,4 @@
-import { Home, FolderOpen, Users, PieChart, CalendarCheck, Activity, UploadCloud, UserCog, BookOpen, CalendarDays, ClipboardCheck, Table2, CalendarX, School, Gauge, ShieldCheck, PenLine, FileText, FilePlus2, Mail, ListChecks, BadgeCheck } from 'lucide-react';
+import { Home, FolderOpen, Users, PieChart, CalendarCheck, Activity, UploadCloud, UserCog, BookOpen, CalendarDays, ClipboardCheck, Table2, CalendarX, School, Gauge, ShieldCheck, PenLine, FileText, FilePlus2, Mail, ListChecks, BadgeCheck, LifeBuoy } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { puedeVerPestana, puedeVerPanelDeControl, esSlep, puedeRegistrarOferta, puedeTomarAsistencia, puedeCrearDocumento } from './roles';
 import type { Pestana } from './roles';
@@ -33,6 +33,7 @@ export const GRUPOS_NAVEGACION: GrupoNavegacion[] = [
       { ruta: '/matriculas', texto: 'Admisión Escolar', icono: FolderOpen },
       { ruta: '/estudiantes', texto: 'Estudiantes', icono: Users },
       { ruta: '/presentacion', texto: 'Presentación del sistema', icono: BookOpen },
+      { ruta: '/ayuda', texto: 'Ayuda y manuales', icono: LifeBuoy },
     ],
   },
   {

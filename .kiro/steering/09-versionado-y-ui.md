@@ -113,3 +113,8 @@ cd frontend-matriculas && npm ci && npm run build
 ```
 No reiniciar backend ni Nginx (dist estático). Ctrl+F5 / incógnito por caché de Cloudflare.
 Ver steering 03 y 04 para el detalle de operación y servidor.
+
+## Estado: marcha blanca RBD 1520 (dic 2026)
+- Versión del frontend: **`1.2.0-beta.1`** (marcha blanca con el Liceo Bicentenario Marítimo, RBD 1520, que ya hizo el piloto). Sigue en beta: no se pasa a `1.0.0` estable hasta el escalado a los demás colegios.
+- Centro de ayuda `/ayuda` («Ayuda y manuales»): los PDF se sirven desde `frontend-matriculas/public/manuales/`, que NO se versiona; el script `scripts/copiar-manuales.mjs` (`prebuild` de npm) los copia desde `docs/` en cada build. Hay que regenerar los PDF (`docs/*/generar_*.py`) antes del build si cambian.
+- Checklist del dueño: `docs/MARCHA_BLANCA_1520.md`.

@@ -2,9 +2,9 @@ import React, { useState } from 'react';
 import { CheckCircle, Mail, Download, ArrowRight, Copy, Check, QrCode } from 'lucide-react';
 import { QRCodeSVG } from 'qrcode.react';
 
-// URL del trámite de firma en SIMPLE (login con Clave Única -> inicia el trámite 27).
+// URL del trámite de firma en SIMPLE (login con Clave Única -> inicia el trámite 59).
 export const URL_FIRMA_SIMPLE =
-  'https://tramites.slepvalparaiso.gob.cl/login/claveunica?redirect=https://tramites.slepvalparaiso.gob.cl/tramites/iniciar/27';
+  'https://tramites.slepvalparaiso.gob.cl/login/claveunica?redirect=https://tramites.slepvalparaiso.gob.cl/tramites/iniciar/59';
 
 interface ModalExitoProps {
   isOpen: boolean;
