@@ -266,3 +266,37 @@ def enviar_correo_codigo_pin(correo_destino: str, codigo: str, vigencia_minutos:
     except Exception as e:
         print(f"[EMAIL] No se pudo enviar el código de recuperación de PIN: {type(e).__name__}")
         return False, "No se pudo enviar el correo."
+
+
+# --- 11. FUNCION: Distribucion de un memorandum firmado (gestion documental, steering 25) ---
+def enviar_memorandum(destinatarios: list[str], folio: str, materia: str, remitente: str, colegio: str,
+                      pdf_bytes: bytes = None, url_sistema: str = "", codigo: str = "") -> tuple[bool, str]:
+    """Memorandum firmado a destinatarios internos y externos. Con pdf_bytes lo adjunta; sin adjunto (documento
+    sensible) el correo solo avisa y pide ingresar al sistema. Sale por correo_limitador como el resto."""
+    try:
+        if not EMAIL_REMITENTE or not PASSWORD_APP:
+            return False, "Credenciales SMTP no configuradas."
+        parrafos = [
+            "Estimado(a),",
+            f"{remitente} ({colegio}) le comunica el memorándum {folio}.",
+            f"Materia: {materia}",
+        ]
+        if pdf_bytes:
+            parrafos.append("Encontrará el documento firmado adjunto en formato PDF.")
+        else:
+            parrafos.append("Este documento es de carácter reservado y no se adjunta. Ingrese al sistema con su cuenta institucional para verlo.")
+        if codigo:
+            parrafos.append(f"Código de verificación: {codigo}. Puede comprobar su autenticidad en {FRONTEND_URL}/verificar")
+        msg = construir_correo(
+            asunto=f"Memorándum {folio} - {colegio}",
+            destinatarios=destinatarios,
+            titulo=f"Memorándum {folio}",
+            parrafos=parrafos,
+            boton=("Ingresar al sistema", url_sistema) if (url_sistema and not pdf_bytes) else None,
+            adjuntos=[(pdf_bytes, f"{folio}.pdf")] if pdf_bytes else None,
+        )
+        correo_limitador.enviar(msg, urgente=False)
+        return True, "Memorándum enviado."
+    except Exception as e:
+        print(f"Error al enviar memorándum: {e}")
+        return False, str(e)

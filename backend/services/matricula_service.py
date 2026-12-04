@@ -24,6 +24,7 @@ def _cod_actual_matricula(cur, id_matricula):
 
 # Importamos las herramientas desacopladas
 from services.pdf_service import generar_certificado_pdf
+from services.verificacion_publica_service import registrar_certificado
 from services.email_service import (
     enviar_correo_retiro, 
     enviar_correo_cambio_curso,
@@ -972,9 +973,8 @@ def guardar_respuesta_cuestionario_db(id_matricula: int, payload):
         "nombre_apoderado": nom_apod, "domicilio": domicilio
     }
 
-    hash_base = f"{datos_alumno['rut']}-{id_matricula}-SLEP{datos_alumno['anio']}"
-    hash_corto = hashlib.sha256(hash_base.encode('utf-8')).hexdigest()[:6].upper()
-    codigo_verificacion = f"VLP-{id_matricula}-{hash_corto}"
+    # Codigo RGM-... del registro publico (cae al historico VLP- si la migracion no esta aplicada)
+    codigo_verificacion = registrar_certificado("RETIRO", id_matricula, datos_alumno)
 
     pdf_buffer, _ = generar_certificado_pdf(datos_alumno, "RETIRO", codigo_verificacion)
     pdf_bytes = pdf_buffer.getvalue() if hasattr(pdf_buffer, 'getvalue') else pdf_buffer.read()
@@ -1101,9 +1101,7 @@ def guardar_respuesta_cuestionario_curso_db(id_matricula: int, payload):
         "nombre_apoderado": nom_apod, "domicilio": domicilio
     }
 
-    hash_base = f"{datos_alumno['rut']}-{id_matricula}-SLEP{datos_alumno['anio']}"
-    hash_corto = hashlib.sha256(hash_base.encode('utf-8')).hexdigest()[:6].upper()
-    codigo_verificacion = f"VLP-{id_matricula}-{hash_corto}"
+    codigo_verificacion = registrar_certificado("CAMBIO_CURSO", id_matricula, datos_alumno)
 
     pdf_buffer, _ = generar_certificado_pdf(datos_alumno, "CAMBIO_CURSO", codigo_verificacion)
     pdf_bytes = pdf_buffer.getvalue() if hasattr(pdf_buffer, 'getvalue') else pdf_buffer.read()
@@ -1290,10 +1288,8 @@ def generar_pdf_certificado_db(id_matricula: int, tipo: str, usuario_actual: dic
             "rut_apoderado": rut_apod, "nombre_apoderado": nom_apod, "domicilio": domicilio
         }
         
-        hash_base = f"{datos_alumno['rut']}-{id_matricula}-SLEP{datos_alumno['anio']}"
-        hash_corto = hashlib.sha256(hash_base.encode('utf-8')).hexdigest()[:6].upper()
-        codigo_verificacion = f"VLP-{id_matricula}-{hash_corto}"
-        
+        codigo_verificacion = registrar_certificado(tipo, id_matricula, datos_alumno)
+
         pdf_buffer, _ = generar_certificado_pdf(datos_alumno, tipo, codigo_verificacion)
         return pdf_buffer, datos_alumno['rut']
     finally:

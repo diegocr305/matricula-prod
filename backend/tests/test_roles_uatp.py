@@ -34,14 +34,14 @@ def test_matriz_de_gestion(rol, accesos, usuarios_slep):
 
 
 @pytest.mark.parametrize("rol,pestanas", [
-    ("admin_slep", {"inicio", "matriculas", "estudiantes", "panel", "asistencia", "auditoria", "usuarios", "academico", "oferta", "seguimiento"}),
-    ("UATP", {"inicio", "matriculas", "estudiantes", "panel", "asistencia", "auditoria", "usuarios", "academico", "oferta", "seguimiento"}),
-    ("Visualizador_SLEP", {"inicio", "matriculas", "estudiantes", "panel", "asistencia", "auditoria", "academico", "oferta", "seguimiento"}),
-    ("Planificacion_SLEP", {"inicio", "matriculas", "estudiantes", "panel", "asistencia", "auditoria", "academico", "oferta", "seguimiento"}),
-    ("Colegio", {"inicio", "matriculas", "estudiantes", "panel", "asistencia", "academico", "oferta"}),
-    ("Matriculador", {"inicio", "matriculas", "estudiantes", "panel_reducido", "academico"}),
-    ("Docente_Jefe", {"inicio", "matriculas", "estudiantes", "panel_reducido", "academico"}),
-    ("Visualizador_Colegio", {"inicio", "matriculas", "estudiantes", "panel", "asistencia", "academico", "oferta"}),
+    ("admin_slep", {"inicio", "matriculas", "estudiantes", "panel", "asistencia", "auditoria", "usuarios", "academico", "oferta", "seguimiento", "documentos"}),
+    ("UATP", {"inicio", "matriculas", "estudiantes", "panel", "asistencia", "auditoria", "usuarios", "academico", "oferta", "seguimiento", "documentos"}),
+    ("Visualizador_SLEP", {"inicio", "matriculas", "estudiantes", "panel", "asistencia", "auditoria", "academico", "oferta", "seguimiento", "documentos"}),
+    ("Planificacion_SLEP", {"inicio", "matriculas", "estudiantes", "panel", "asistencia", "auditoria", "academico", "oferta", "seguimiento", "documentos"}),
+    ("Colegio", {"inicio", "matriculas", "estudiantes", "panel", "asistencia", "academico", "oferta", "documentos"}),
+    ("Matriculador", {"inicio", "matriculas", "estudiantes", "panel_reducido", "academico", "documentos"}),
+    ("Docente_Jefe", {"inicio", "matriculas", "estudiantes", "panel_reducido", "academico", "documentos"}),
+    ("Visualizador_Colegio", {"inicio", "matriculas", "estudiantes", "panel", "asistencia", "academico", "oferta", "documentos"}),
 ])
 def test_pestanas_por_rol(rol, pestanas):
     assert set(roles.pestanas_de(rol)) == pestanas

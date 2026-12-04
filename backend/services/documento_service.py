@@ -1,11 +1,14 @@
 # services/documento_service.py
 import hashlib
+import hmac
 from fastapi import HTTPException
 from database import get_db_connection
 
 # Importamos los servicios externos necesarios
 from services.pdf_service import generar_certificado_pdf
 from services.email_service import enviar_certificado_por_correo
+from services import verificacion_publica_service
+import reglas_documental
 
 def obtener_datos_bd(id_matricula: int):
     """
@@ -71,7 +74,9 @@ def emitir_documento_service(id_matricula: int, tipo_documento: str, destinatari
     if not datos_alumno: 
         raise HTTPException(status_code=404, detail="Matrícula no encontrada")
 
-    pdf_buffer, titulo_pdf = generar_certificado_pdf(datos_alumno, tipo_documento)
+    # Codigo RGM-... registrado en documento_verificacion (o el historico VLP- si la migracion no esta aplicada)
+    codigo = verificacion_publica_service.registrar_certificado(tipo_documento, id_matricula, datos_alumno)
+    pdf_buffer, titulo_pdf = generar_certificado_pdf(datos_alumno, tipo_documento, codigo)
     pdf_bytes = pdf_buffer.getvalue() if hasattr(pdf_buffer, 'getvalue') else pdf_buffer.read()
     
     if background_tasks:
@@ -98,34 +103,39 @@ def emitir_documento_service(id_matricula: int, tipo_documento: str, destinatari
             print(f"Error emitiendo documento: {e}")
             raise HTTPException(status_code=500, detail=str(e))
 
+NO_VERIFICABLE = "No se pudo verificar el documento. Revise el RUT y el código."
+
+
 def verificar_certificado_service(rut: str, codigo: str):
-    partes = codigo.strip().upper().split('-')
-    if len(partes) != 3 or partes[0] != 'VLP':
-        raise HTTPException(status_code=400, detail="Formato de código inválido.")
-        
-    id_matricula = partes[1]
-    hash_ingresado = partes[2]
-
+    """Valida un certificado con RUT + codigo y devuelve el PDF. Todo fallo (formato, inexistente, RUT que no calza,
+    huella alterada) responde el MISMO 404: no se revela cual fue ni se usa 401 (cerraria la sesion del frontend)."""
+    uniforme = HTTPException(status_code=404, detail=NO_VERIFICABLE)
+    legado = reglas_documental.parsear_codigo_legado(codigo)
+    if legado:
+        id_matricula, hash_ingresado = legado
+        tipo = 'MATRICULA'
+    else:
+        normal = reglas_documental.normalizar_codigo(codigo)
+        ref = verificacion_publica_service.buscar_referencia(normal) if normal else None
+        if not ref or ref[0] != 'matricula' or not ref[1]:
+            raise uniforme
+        id_matricula, tipo, hash_ingresado = ref[1], ref[2], None
     datos_alumno = obtener_datos_bd(id_matricula)
-    if not datos_alumno: 
-        raise HTTPException(status_code=404, detail="El documento no existe en los registros.")
-
-    if datos_alumno['rut'].lower() != rut.strip().lower():
-        raise HTTPException(status_code=401, detail="El RUT ingresado no corresponde a este certificado.")
-
-    hash_base = f"{datos_alumno['rut']}-{id_matricula}-SLEP{datos_alumno['anio']}"
-    hash_real = hashlib.sha256(hash_base.encode('utf-8')).hexdigest()[:6].upper()
-    
-    if hash_real != hash_ingresado:
-        raise HTTPException(status_code=401, detail="El código de verificación ha sido alterado.")
-
-    pdf_buffer, _ = generar_certificado_pdf(
-        datos=datos_alumno, 
-        tipo_documento='MATRICULA', 
-        codigo_verificacion=codigo
-    )
-
+    if not datos_alumno:
+        raise uniforme
+    if str(datos_alumno['rut']).strip().lower() != str(rut or '').strip().lower():
+        raise uniforme
+    if legado:
+        hash_base = f"{datos_alumno['rut']}-{id_matricula}-SLEP{datos_alumno['anio']}"
+        hash_real = hashlib.sha256(hash_base.encode('utf-8')).hexdigest()[:6].upper()
+        if not hmac.compare_digest(hash_real, hash_ingresado):
+            raise uniforme
+        codigo_pdf = f"VLP-{id_matricula}-{hash_real}"
+    else:
+        codigo_pdf = reglas_documental.normalizar_codigo(codigo)
+    pdf_buffer, _ = generar_certificado_pdf(datos=datos_alumno, tipo_documento=tipo, codigo_verificacion=codigo_pdf)
     return pdf_buffer, datos_alumno['rut']
+
 
 def descargar_comprobante_ingreso_service(rut: str, usuario_actual: dict):
     conn = get_db_connection()
@@ -159,6 +169,7 @@ def descargar_comprobante_ingreso_service(rut: str, usuario_actual: dict):
 
     datos_alumno['usuario_ejecutor'] = usuario_actual.get('nombre', 'Administrador del Sistema')
 
-    pdf_buffer, _ = generar_certificado_pdf(datos_alumno, 'COMPROBANTE_INGRESO')
+    codigo = verificacion_publica_service.registrar_certificado('COMPROBANTE_INGRESO', id_matricula_reciente, datos_alumno)
+    pdf_buffer, _ = generar_certificado_pdf(datos_alumno, 'COMPROBANTE_INGRESO', codigo)
 
     return pdf_buffer, rut

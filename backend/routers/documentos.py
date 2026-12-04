@@ -1,14 +1,14 @@
 # routers/documentos.py
 import io
 from typing import List, Optional
-from fastapi import APIRouter, Depends, BackgroundTasks, Query, HTTPException
+from fastapi import APIRouter, Depends, BackgroundTasks, Query, HTTPException, Request
 from pydantic import BaseModel
 from fastapi.responses import StreamingResponse, RedirectResponse
 
 from security import obtener_usuario_actual, verificar_escritura
 
 # Importamos la capa de servicio
-from services import documento_service, matricula_service, estudiante_service, storage_service
+from services import documento_service, matricula_service, estudiante_service, storage_service, limitador_publico
 
 router = APIRouter(prefix="/documentos", tags=["Emisión de Documentos"])
 
@@ -28,7 +28,11 @@ def emitir_documento(
     return documento_service.emitir_documento_service(req.id_matricula, req.tipo_documento, req.destinatarios, background_tasks=background_tasks)
 
 @router.get("/verificar")
-def verificar_certificado_publico(rut: str, codigo: str):
+def verificar_certificado_publico(request: Request, rut: str, codigo: str):
+    permitido, espera = limitador_publico.limitador.intentar(limitador_publico.ip_cliente(request))
+    if not permitido:
+        raise HTTPException(status_code=429, detail="Demasiadas consultas. Intente nuevamente en unos minutos.",
+                            headers={"Retry-After": str(espera)})
     # El servicio valida el hash y nos devuelve el archivo PDF generado en memoria
     pdf_buffer, rut_alumno = documento_service.verificar_certificado_service(rut, codigo)
     

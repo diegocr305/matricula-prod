@@ -35,6 +35,7 @@ TAB_USUARIOS = "usuarios"    # Usuarios y perfiles (administración de accesos)
 TAB_ACADEMICO = "academico"  # Libro de clases: calendario, cursos, asistencia diaria (steering 21)
 TAB_OFERTA = "oferta"            # Oferta educativa: reconocimiento oficial, capacidad, cupos y vacantes
 TAB_SEGUIMIENTO = "seguimiento"  # Seguimiento de suspensiones de clases (REX pendientes)
+TAB_DOCUMENTOS = "documentos"    # Gestion documental: actas y memorandum con firma OTP (steering 25)
 
 # UATP ve Auditoría en solo lectura (punto abierto 3 del plan). Poner False para apagarlo.
 # Espejo: UATP_VE_AUDITORIA en frontend-matriculas/src/config/roles.ts
@@ -42,7 +43,7 @@ UATP_VE_AUDITORIA = True
 
 TODAS_LAS_PESTANAS = [
     TAB_INICIO, TAB_MATRICULAS, TAB_ESTUDIANTES,
-    TAB_PANEL, TAB_ASISTENCIA, TAB_AUDITORIA, TAB_ACADEMICO, TAB_OFERTA, TAB_SEGUIMIENTO,
+    TAB_PANEL, TAB_ASISTENCIA, TAB_AUDITORIA, TAB_ACADEMICO, TAB_OFERTA, TAB_SEGUIMIENTO, TAB_DOCUMENTOS,
 ]
 
 
@@ -70,7 +71,7 @@ ROLES = {
         "alcance": "slep",
         "escribe": False,
         "pestanas": {TAB_INICIO, TAB_MATRICULAS, TAB_ESTUDIANTES, TAB_PANEL, TAB_ASISTENCIA, TAB_USUARIOS, TAB_ACADEMICO,
-                     TAB_OFERTA, TAB_SEGUIMIENTO}
+                     TAB_OFERTA, TAB_SEGUIMIENTO, TAB_DOCUMENTOS}
         | ({TAB_AUDITORIA} if UATP_VE_AUDITORIA else set()),
         "alias": {"uatp"},
     },
@@ -93,7 +94,7 @@ ROLES = {
         "alcance": "colegio",
         "escribe": True,
         # Director / directivo: todo lo de su colegio (incluye Panel y Asistencia)
-        "pestanas": {TAB_INICIO, TAB_MATRICULAS, TAB_ESTUDIANTES, TAB_PANEL, TAB_ASISTENCIA, TAB_ACADEMICO, TAB_OFERTA},
+        "pestanas": {TAB_INICIO, TAB_MATRICULAS, TAB_ESTUDIANTES, TAB_PANEL, TAB_ASISTENCIA, TAB_ACADEMICO, TAB_OFERTA, TAB_DOCUMENTOS},
         "alias": {"colegio", "director", "establecimiento", "director/a", "directora", "director(a)"},
     },
     _norm(MATRICULADOR): {
@@ -101,21 +102,21 @@ ROLES = {
         "alcance": "colegio",
         "escribe": True,
         # Solo el trabajo de matrícula: NO ve Panel ni Asistencia
-        "pestanas": {TAB_INICIO, TAB_MATRICULAS, TAB_ESTUDIANTES, TAB_PANEL_REDUCIDO, TAB_ACADEMICO},
+        "pestanas": {TAB_INICIO, TAB_MATRICULAS, TAB_ESTUDIANTES, TAB_PANEL_REDUCIDO, TAB_ACADEMICO, TAB_DOCUMENTOS},
         "alias": {"matriculador"},
     },
     _norm(VISUALIZADOR_COLEGIO): {
         "canonico": VISUALIZADOR_COLEGIO,
         "alcance": "colegio",
         "escribe": False,
-        "pestanas": {TAB_INICIO, TAB_MATRICULAS, TAB_ESTUDIANTES, TAB_PANEL, TAB_ASISTENCIA, TAB_ACADEMICO, TAB_OFERTA},
+        "pestanas": {TAB_INICIO, TAB_MATRICULAS, TAB_ESTUDIANTES, TAB_PANEL, TAB_ASISTENCIA, TAB_ACADEMICO, TAB_OFERTA, TAB_DOCUMENTOS},
         "alias": {"visualizador_colegio", "visualizador colegio"},
     },
     _norm(DOCENTE_JEFE): {
         "canonico": DOCENTE_JEFE,
         "alcance": "colegio",  # a futuro: acotado a curso vía id_curso
         "escribe": True,
-        "pestanas": {TAB_INICIO, TAB_MATRICULAS, TAB_ESTUDIANTES, TAB_PANEL_REDUCIDO, TAB_ACADEMICO},
+        "pestanas": {TAB_INICIO, TAB_MATRICULAS, TAB_ESTUDIANTES, TAB_PANEL_REDUCIDO, TAB_ACADEMICO, TAB_DOCUMENTOS},
         "alias": {"docente_jefe", "profesor_jefe", "profesor jefe", "profesora jefe", "docente jefe"},
     },
 }
