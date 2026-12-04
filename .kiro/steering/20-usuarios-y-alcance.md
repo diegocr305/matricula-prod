@@ -119,3 +119,13 @@ Los 8 roles tienen la pestaña. Crean y firman Colegio, Matriculador y Docente_J
 | Marcar alerta como gestionada | Sí | No | No | Sí (colegio de origen) | No | No |
 - Helpers en `backend/roles.py` y espejo en `config/roles.ts` (no listas sueltas). Los avisos internos (campana del Layout) llegan al Director/a y a quien corresponda; no hay ruta `/avisos`.
 - Un acceso acotado por curso solo solicita anular matrículas de su alcance (403 fuera de él).
+
+## Lista SAE y excepciones (dic 2026, steering 27)
+| Capacidad | TI | UATP | Visualizadores / Planificacion_SLEP | Colegio (Director/a) | Matriculador | Docente_Jefe |
+|---|---|---|---|---|---|---|
+| Cargar lista SAE | Sí (con colegio) | Sí (con colegio) | No | Sí (su colegio) | No | No |
+| Ver resumen SAE y exportar | Sí | Sí | Sí | Sí (Visualizador_Colegio también) | Sí, solo sin alcance por curso | No (403) |
+| Autorizar excepción SAE y aprobar o rechazar solicitudes | Sí | No | No | Sí (su colegio) | No | No |
+| Solicitar excepción SAE | No aplica | No | No | No aplica | Sí | Sí (solo alumnos de sus cursos) |
+| Marcar «No renueva (SAE)» | Sí | No | No | Sí | No | No |
+Helpers: `puede_cargar_lista_sae`, `puede_ver_resumen_sae`, `puede_autorizar_excepcion_sae`, `puede_solicitar_excepcion_sae` (`roles.py` y `roles.ts`). El resumen no usa pestaña nueva: cuelga de `matriculas`.

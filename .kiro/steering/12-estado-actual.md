@@ -124,6 +124,7 @@ igual que la tarjeta de Auditoría (patrón `puedeVerAuditoria`).
 - `.kiro/steering/22-integracion-sige-ws.md`: cliente del web service SIGE (semilla, validación de alumnos, tipos, cursos, asistencia), bitácora, checklist de aprobación técnica y despliegue.
 - `.kiro/steering/23-oferta-educativa.md`: oferta educativa por curso (reconocimiento oficial, capacidad, cupos, vacantes), monitoreo SLEP, perfil Planificacion_SLEP y despliegue de la rama oferta-suspensiones (incluye suspensión de clases en trámite, steering 21).
 - `.kiro/steering/26-anulacion-alertas-avisos.md`: anulación de matrícula, avisos internos, alerta de matrícula en otro colegio, correo automático al quedar Firmada, términos y privacidad. Migraciones NO aplicadas.
+- `.kiro/steering/27-admision-sae.md`: lista de resultados del SAE (RBD 1520), reglas defensivas de matrícula, excepción del Director/a, «No renueva (SAE)», resumen y carga. Migración NO aplicada.
 - `backend/produccion/`: herramientas + PLAN_PRODUCCION.md + pasos piloto.
 - `csv pruebas/asistencia/`: análisis exploratorio y cruce (scripts; datos NO versionados).
 

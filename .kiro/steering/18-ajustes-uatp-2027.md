@@ -83,3 +83,6 @@ El certificado de matrícula (y retiro, cambio de curso y comprobante) se redise
 - **Confirmar renovación como el wizard**: teléfonos con `InputTelefono` (titular obligatorio; suplente opcional pero validado si se escribe), RUT validado con `utils/rut.ts` (un RUT idéntico al ya guardado no se rechaza), botón «Buscar apoderado por RUT» (nombres de la persona existente en solo lectura; 409 de identidad sin cerrar sesión).
 - **Sobrecupo**: aviso en el paso 3 del wizard, bloque destacado y obligatorio en el paso 4 (`SubirArchivo`), envío bloqueado sin archivo y badge «Resolución pendiente» en la grilla (`reglas_sobrecupo.resolucion_pendiente`: `es_excedente` sin `ruta_documento_resolucion`).
 - Sin migraciones nuevas en este bloque.
+
+## Continuidad y lista SAE (dic 2026, steering 27)
+Las reglas SAE se evalúan antes de la pre-matrícula y de la confirmación de renovación (`crear_nueva_matricula_db` y `confirmar_renovacion_db`), dentro de la misma transacción. Con lista cargada, un alumno que el SAE asignó a otro colegio, o que no figura y no es del colegio, recibe 409; sin lista el comportamiento es el descrito arriba. La continuidad (409 por pre-matrícula pendiente) sigue evaluándose primero. La migración NO está aplicada.

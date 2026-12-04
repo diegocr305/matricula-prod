@@ -103,3 +103,6 @@ proyección de cupos). Referencia conceptual: asignación territorial por domici
 
 ## Gestión documental (dic 2026, steering 25)
 Implementado: actas, memorándum, verificador público, certificados rediseñados y correos HTML (marco: Ley 21.180, Ley 19.799, Ley 19.880, Decreto 10/2023 SEGPRES). Roadmap: expediente electrónico del estudiante (V2, `documento.id_estudiante`), logo por establecimiento. La caracterización del establecimiento (equipo directivo, docentes, visitas de infraestructura) SIGUE PENDIENTE.
+
+## Alerta SAE: implementada para el RBD 1520 (dic 2026, steering 27)
+El punto P1 «Continuidad del servicio y alerta SAE» pasó de roadmap a implementado para el RBD 1520: la fuente de datos es el archivo de resultados del SAE que entrega cada colegio (carga manual, no integración). Con la lista cargada, el servidor bloquea matricular a quien el SAE no asignó al colegio o figura «se va» (con excepción del Director/a, con motivo y trazabilidad). Migración NO aplicada. Falta cargar las listas de los demás colegios y evaluar una integración directa con el SAE. Ver steering 27.

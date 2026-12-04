@@ -72,3 +72,9 @@ Requisito previo: `apply_auditoria_registro_migration.py`. Sin las migraciones e
 - Revisión del texto legal por el área jurídica del SLEP y confirmación de la validez de la firma electrónica simple.
 - Aplicar las 3 migraciones y probar los flujos contra una BD con ellas.
 - Rehacer la redacción de la política de privacidad cuando entren en vigencia las modificaciones de la Ley N° 21.719 (15-oct-2027 según bcn.cl) y se defina el delegado de protección de datos del SLEP.
+
+## Relación con la lista SAE (dic 2026, steering 27)
+- **Avisos internos nuevos** (`aviso_usuario`, mismo mecanismo y campana): `sae_excepcion_solicitada` (al Director/a cuando un Matriculador o Docente_Jefe solicita una excepción) y `sae_excepcion_resuelta` (al solicitante cuando se aprueba o rechaza). Sin la tabla `aviso_usuario` el aviso se omite.
+- **Anulación**: una matrícula creada con excepción SAE puede anularse como cualquier otra; la excepción queda `usada` y no se reutiliza. Anular libera el cupo y no restituye la excepción.
+- **Alerta de otro colegio**: es independiente. El SAE decide si se puede matricular; la alerta informa que el alumno ya tenía matrícula del año en otro colegio.
+- La migración SAE (`apply_sae_admision_migration.py`) no está aplicada y se suma a las migraciones pendientes de despliegue.

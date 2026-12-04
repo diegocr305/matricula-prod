@@ -100,3 +100,6 @@ para que existan los cursos. Dar el perfil `Planificacion_SLEP` es una acción d
 - Integrar la oferta con cupos del SAE (fuente de datos por definir, ver steering 07).
 ## Anulación y ocupación (dic 2026)
 Una matrícula `Anulada` queda fuera de las definiciones de «Matriculado» y «En proceso» (solo cuentan Activa y Pendiente Retiro sin retiro, y las pre-matrículas), así que anular **libera el cupo** en la grilla, el wizard y el monitoreo sin tocar `reglas_oferta`. Ver steering 26.
+
+## Relación con la lista SAE (dic 2026, steering 27)
+La lista SAE aporta, por colegio, los alumnos «nuevo» que deberían matricularse. El resumen SAE los cruza con las matrículas y muestra los **nuevos pendientes** y las **pre-matrículas fuera de la lista**, útiles para anticipar la ocupación. No cambian las definiciones de matriculado, en proceso ni vacantes de esta oferta: los nuevos pendientes no descuentan cupos hasta que se matriculan. Una excepción SAE no altera la capacidad: si el curso queda sobre ella, el aviso de oferta sigue igual (sin bloquear).

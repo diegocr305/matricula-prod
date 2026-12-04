@@ -1,7 +1,7 @@
 """Genera el PDF «Guía rápida: renovación de matrícula 2027» (marcha blanca RBD 1520).
 Uso (desde la raíz del repo):  python docs/guia_marcha_blanca/generar_guia_marcha_blanca.py
 Salida: docs/guia_marcha_blanca/Guia_Rapida_Renovacion_2027_RGM.pdf
-Describe lo que el sistema hace hoy (ver .kiro/steering 05, 06, 12, 18, 20, 21, 23, 24 y 25). Si cambia una
+Describe lo que el sistema hace hoy (ver .kiro/steering 05, 06, 12, 18, 20, 21, 23, 24, 25 y 27). Si cambia una
 pantalla, actualizar aquí. Helvetica no tiene flechas ni puntos suspensivos medios: no usarlos.
 El PDF se publica en la app (/ayuda) con el script npm «prebuild» (frontend-matriculas/scripts/copiar-manuales.mjs).
 """
@@ -220,7 +220,30 @@ def contenido():
     ]
 
     h += [
-        P("8. Certificados y verificador público", "h1"),
+        P("8. Lista SAE: quién puede matricularse", "h1"),
+        P("El Sistema de Admisión Escolar (SAE) entrega a cada colegio una lista con el resultado de sus postulantes. "
+          "Cuando esa lista está cargada en el sistema, el RGM no deja matricular a quien el SAE no asignó al colegio."),
+        tabla([
+            ["Estado en la lista", "Qué hace el sistema"],
+            ["Nuevo o Continúa", "Se puede matricular. Si el curso elegido no es el que indica el SAE, solo avisa."],
+            ["Se va", "<b>Bloquea.</b> El estudiante fue asignado a otro colegio."],
+            ["No figura (y no es alumno del colegio)", "<b>Bloquea.</b> No postuló a este colegio."],
+            ["No figura (pero es alumno del colegio)", "Permite, con un aviso para que revise la lista."],
+            ["Estado no reconocido", "<b>Bloquea</b> hasta que se revise."],
+        ], [5.6 * cm, 10.4 * cm]),
+        P("Qué decirle al apoderado", "h2"),
+        P("Si el sistema bloquea, muestra un mensaje en rojo. Explique que el sistema de admisión indica que el estudiante no continúa "
+          "en este establecimiento (o no figura entre sus resultados), por lo que no corresponde matricularlo aquí. "
+          "Si el apoderado discrepa, debe consultar su resultado en el SAE; el colegio no puede saltarse el bloqueo por su cuenta."),
+        P("Excepción con motivo", "h2"),
+        vinetas([
+            "El <b>Director/a</b> puede autorizar una excepción escribiendo un motivo de 10 a 500 caracteres (por ejemplo, un nivel fuera del SAE). "
+            "Queda registrada y la matrícula muestra la insignia <b>Excepción SAE</b>. Sirve para un solo uso.",
+            "El <b>Matriculador</b> y el <b>Profesor jefe</b> no pueden autorizar: pulsan <b>Solicitar excepción</b> con el motivo y el Director/a "
+            "recibe un aviso para aprobarla o rechazarla.",
+        ]),
+        nota("Si el colegio aún no cargó la lista SAE, el sistema funciona como siempre y solo muestra un aviso informativo."),
+        P("9. Certificados y verificador público", "h1"),
         pasos([
             "En Admisión Escolar, en una matrícula activa y sin renovación pendiente, pulse <b>Emitir documento</b> y elija el tipo.",
             "El PDF lleva el sello «Firma electrónica simple», un código <b>RGM-XXXX-XXXX-XXXX</b> y un <b>código QR</b>.",
@@ -229,7 +252,7 @@ def contenido():
         ]),
         P("El verificador solo confirma que el documento fue emitido por el sistema y no está anulado; muestra datos mínimos. "
           "No informa la situación actual del estudiante."),
-        P("9. Panel de Control", "h1"),
+        P("10. Panel de Control", "h1"),
         vinetas([
             "<b>Director/a:</b> Panel de Control completo, con el proceso de renovación (por renovar, pendiente de firma, firmadas, "
             "egresa o no renueva) y el semáforo de calidad del dato.",
@@ -237,7 +260,7 @@ def contenido():
             "<b>Visualizador colegio:</b> consulta el Panel de su colegio.",
         ]),
         P("Úselo cada día durante la marcha blanca para ver cuántas renovaciones faltan por confirmar y cuántas esperan firma."),
-        P("10. Cómo pedir ayuda", "h1"),
+        P("11. Cómo pedir ayuda", "h1"),
         vinetas([
             "Dentro del sistema: menú <b>Ayuda y manuales</b> (en el menú lateral y en Inicio). Ahí están esta guía, el Manual de Directores "
             "y la presentación del sistema.",

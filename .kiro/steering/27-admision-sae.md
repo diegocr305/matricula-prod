@@ -1,0 +1,94 @@
+# Admisión SAE: lista de resultados y reglas defensivas de matrícula
+
+Estado: IMPLEMENTADO en la rama `sae-admision` (FEAT-001 a FEAT-003). La migración `apply_sae_admision_migration.py` y la carga de la lista **NO están aplicadas** (solo pruebas con cursores simulados y el parser contra el archivo real, sin BD). Todo vive en el schema `matriculas`. Hasta aplicar la migración el sistema se comporta como antes (sin lista = comportamiento actual).
+
+## Origen del pedido
+La directora del RBD 1520 pidió que el sistema impida matricular a quien el Sistema de Admisión Escolar (SAE) no asignó a su colegio: un alumno nuevo que no postuló, o uno propio que figura «alumno se va», no se puede matricular y hoy el colegio debe explicárselo al apoderado en persona.
+
+## Fuente y formato del archivo
+- Archivo de resultados del SAE por colegio, fuera de git: `csv pruebas/libro-digital/lista-sae/ListaResultadoAdmision1520_Año_2027 (6).xlsx`. NO se versiona ni se copia al repo.
+- **RBD y año salen del nombre del archivo** (`...Admision1520_Año_2027...` = 1520 / 2027). Sin ellos: el año se pide como parámetro y el RBD no se puede validar (422 pidiendo no renombrar). El RBD debe coincidir con `establecimiento.rbd` del colegio destino (422 si no).
+- Una hoja (`Table 1`), encabezado detectado buscando `Ens.` y `RUT` (no por índice fijo). **Cada alumno ocupa dos filas**: la segunda solo trae `Email: ...` en la columna Contactos (puede ser «No ingresado»; el celular puede faltar). Columnas: Ens., Nom. Gr./Jornada/Especialidad, SEDE, RUT, Nombre, Estado, Nombre del apoderado, Contactos.
+- RUT: a veces `RUN (IPE-DV)` (se usa el RUN) o un IPE con DV (`100587549-4`), que se guarda como el sistema guarda los IPE: solo dígitos, sin DV. Los RUN se comparan normalizados, y el IPE también sin DV.
+- Grado: `7° básico - mañana tarde - no definido` -> `cod_grado` (número dentro del nivel: 7 y 8 básica, 1 a 4 media), jornada y texto. `cod_tipo_ensenanza` es el valor `Ens.` del archivo (110 básica, 310 media), igual a `catalogo_tipo_ensenanza`.
+- Archivo real de prueba: 615 alumnos, 453 continúa, 146 nuevo, 16 se va, 0 desconocidos, 0 filas inválidas.
+- Parser puro: `services/sae_parser.py` (`leer_lista_sae`); reglas puras: `reglas_sae.py`.
+
+## Tablas (migración `apply_sae_admision_migration.py`, DRY-RUN por defecto, `--apply`; aborta sin `fn_auditoria_registro`)
+| Tabla | Contenido |
+|---|---|
+| `sae_carga` | Bitácora: año, colegio, archivo, `sha256`, estado `vigente`/`reemplazada` (una vigente por año y colegio), conteos por estado, `n_invalidas`, usuario (JWT), fecha. Nunca guarda contactos. |
+| `sae_resultado` | Una fila por alumno de la lista vigente: `run`, nombre, `estado_sae` (CHECK), `estado_original`, `cod_tipo_ensenanza`, `cod_grado`, `grado_texto`, `jornada`, apoderado (nombre, celular, email). `UNIQUE(anio, id_establecimiento, run)`. Auditoría con `fn_auditoria_registro('id','ocultar')`. |
+| `sae_excepcion` | Excepciones del Director/a: `run`, `anio`, colegio, `estado` solicitada/autorizada/rechazada/usada, motivo, solicitante, resolutor, `id_matricula`. Índice único parcial: una abierta (solicitada o autorizada) por año, colegio y RUN. |
+Las tres con RLS (sin políticas) y trigger de auditoría.
+
+## Reglas defensivas (servidor, `reglas_sae.evaluar`)
+Se aplican solo si hay lista vigente para (año, colegio). Sin lista o sin tabla: se permite y se informa `lista_no_cargada` (nunca error).
+| Caso | Resultado |
+|---|---|
+| a. Alumno que no es del colegio y no figura en la lista | **Bloquea** (409, `no_postulo`) |
+| b. Figura `se_va` | **Bloquea** (409, `se_va`) |
+| c. Figura `nuevo` o `continua` | Permite |
+| d. Grado elegido distinto del que indica el SAE | Advierte (`grado_distinto`), no bloquea |
+| e. Figura `continua` sin pre-matrícula del año | Aviso amarillo (`continua_sin_prematricula`), no bloquea |
+| Estado no reconocido (`desconocido`) | **Bloquea** (409) con el texto original |
+| Del colegio y no figura en la lista | Permite con aviso (`no_figura_del_colegio`) |
+«Del colegio» = matrícula no `Anulada` del colegio en año-1, o pre-matrícula del año. Un bloqueo con excepción autorizada vigente se permite (`excepcion_autorizada`). Las reglas viven en `crear_nueva_matricula_db` (después de `detectar_prematricula_pendiente`, antes del correlativo) y `confirmar_renovacion_db` (después del bloque idempotente), dentro de la transacción: el 409 hace rollback. NO se aplican en `actualizar_estado_matricula_db`, cambio de curso ni carga masiva SIGE (histórico).
+
+## Decisiones (no re-decidir)
+1. Estado se normaliza sin tildes ni mayúsculas: contiene `se va` -> `se_va`; `nuevo`; `continua`; cualquier otro -> `desconocido` (bloquea, con la misma excepción). La carga no se rechaza por estados desconocidos: la vista previa los cuenta como advertencia.
+2. `continua` sin pre-matrícula no bloquea; se informa en el wizard y en el resumen.
+3. Un alumno del colegio que no figura en la lista no se bloquea (aviso); las pre-matrículas ausentes salen en el resumen.
+4. Sin segmentación por nivel: lo que queda fuera del SAE (por ejemplo adultos o especial) se resuelve con la excepción (motivo «fuera del SAE»).
+5. Excepción de un solo uso, con trazabilidad: al crear la matrícula o confirmar la renovación pasa a `usada`, guarda `id_matricula` y agrega `[Excepción SAE] <motivo>` a `matricula.observaciones` (sin ALTER de `matricula`). La grilla muestra el badge uniendo `GET /sae/excepciones` por `id_matricula` en el cliente.
+6. Retención de contactos: celular y correo del apoderado solo en `sae_resultado`. Salen únicamente por `GET /sae/precarga` (alumno `nuevo`, usuario con escritura en ese colegio). Se ponen en NULL al crearse la matrícula o confirmarse la renovación, al recargar la lista (las filas viejas se borran) y con `produccion/19_cargar_lista_sae.py --purgar-contactos --anio N` (ejecutarlo a más tardar el 31 de marzo del año escolar). Nunca se listan ni exportan.
+7. Nombre `NOMBRES APELLIDO_P APELLIDO_M` en una sola cadena: la precarga propone nombres y apellidos con heurística (con 3 o más palabras, las dos últimas son apellidos), editable y marcada «sugerido desde SAE». El SAE no trae el RUN del apoderado: el frontend lo sigue pidiendo por el flujo normal de identidad.
+8. Carga con reemplazo en una transacción: la `sae_carga` anterior pasa a `reemplazada`, sus resultados se borran y se insertan los nuevos. Mismo `sha256` vigente = «sin cambios». Filas inválidas (RUT no válido, estado vacío, RUT duplicado) se informan y no se cargan; si todas son inválidas, 422.
+9. **No renueva (SAE)**: `POST /sae/matricula/{id}/no-renueva` deja `estado_renovacion='No renueva'` y agrega `[No renueva - SAE]` a observaciones, solo sobre pre-matrícula `Por renovar` o `Pendiente firma` de un alumno `se_va`. No cambia `estado` ni borra nada.
+10. Errores: bloqueos 409 con mensaje en español pensado para explicar al apoderado; archivo o motivo inválido 422; permisos 403; sin migración en escritura 503 nombrando el script; nunca 401.
+
+## Permisos (helpers en `backend/roles.py` y espejo en `config/roles.ts`)
+| Capacidad | Roles |
+|---|---|
+| Cargar lista (`puede_cargar_lista_sae`) | Colegio (su colegio), UATP y admin_slep (con `establecimiento_id`) |
+| Ver resumen y exportar (`puede_ver_resumen_sae`) | Colegio, Visualizador_Colegio, Matriculador sin alcance por curso, UATP, Planificacion_SLEP, Visualizador_SLEP, admin_slep. Un perfil acotado por curso recibe 403 |
+| Autorizar excepción y aprobar/rechazar (`puede_autorizar_excepcion_sae`) | Colegio (su colegio), admin_slep |
+| Solicitar excepción (`puede_solicitar_excepcion_sae`) | Matriculador, Docente_Jefe (este solo para alumnos de sus cursos) |
+| No renueva (SAE) | Colegio, admin_slep |
+| `GET /sae/evaluar` | Cualquier rol con la pestaña `matriculas` de ese colegio (sin contactos) |
+| `GET /sae/precarga` | Quien escribe en ese colegio y no está acotado por curso |
+
+## API (`routers/sae.py`, prefijo `/sae`, actor siempre del JWT)
+- `POST /carga` (multipart `archivo`, `establecimiento_id`, `anio`, `aplicar=false` vista previa; máx 2 MB; 413 si excede), `GET /cargas`.
+- `GET /resumen` (nivel central sin colegio: conteos por colegio; con colegio: conteos y listas `se_va`, `desconocido`, `nuevos_pendientes`, `se_va_con_prematricula_abierta`, `continua_sin_prematricula`, `prematriculas_fuera_de_lista`), `GET /resumen/exportar` (Excel sin contactos, registrado en `auditoria_exportacion`, tipo `resumen_sae`; 404 si el colegio no tiene lista).
+- `GET /evaluar?rut&anio&establecimiento_id&cod_grado&cod_tipo_ensenanza`: decisión, mensaje, avisos, grado sugerido y excepción.
+- `GET /precarga?rut&anio&establecimiento_id`: solo alumno nuevo; única salida de contactos.
+- `POST /excepciones` (Director/a y TI autorizan directo; Matriculador y Docente_Jefe solicitan y se avisa a los Directores del colegio), `GET /excepciones`, `POST /excepciones/{id}/aprobar` y `/rechazar` (motivo de 10 a 500 caracteres).
+- `POST /matricula/{id}/no-renueva`.
+Avisos internos nuevos (`aviso_service`): `sae_excepcion_solicitada` y `sae_excepcion_resuelta`.
+
+## Frontend
+`features/sae/`: `hooks/useSae.ts` (evaluación con debounce, precarga, grilla), `hooks/useResumenSae.ts`, `BannerSae.tsx` (bloqueo rojo con el mensaje para el apoderado, avisos amarillos, formulario de motivo), `ModalNoRenuevaSae.tsx`, `ModalSolicitudesSae.tsx`, `ModalCargaSae.tsx` (vista previa y luego aplicar), `ResumenSae.tsx` (ruta `/sae`, entrada «Lista SAE» en Trabajo diario; usa la pestaña `matriculas`, no hay pestaña nueva). El wizard consulta `/sae/evaluar` al buscar el RUN (antes de crear al alumno) y al elegir curso; Confirmar renovación evalúa al abrir; el botón de avanzar o confirmar se deshabilita con bloqueo. El servidor sigue siendo la autoridad. La carga del nivel central usa el ID numérico del colegio (como Oferta educativa).
+
+## ORDEN DE DESPLIEGUE (migración ANTES del restart; NO aplicada)
+```
+cd /opt/bitnami/nginx/apps/matriculas
+git pull origin main
+cd backend
+./venv/bin/python apply_sae_admision_migration.py            # DRY-RUN
+./venv/bin/python apply_sae_admision_migration.py --apply
+# copiar el xlsx al servidor solo para la carga (datos de menores; no se versiona)
+./venv/bin/python produccion/19_cargar_lista_sae.py --archivo "<archivo.xlsx>"          # DRY-RUN (READ ONLY)
+./venv/bin/python produccion/19_cargar_lista_sae.py --archivo "<archivo.xlsx>" --apply
+sudo systemctl restart matriculas-backend
+sudo journalctl -u matriculas-backend -n 30
+cd ../frontend-matriculas && npm ci && npm run build
+```
+`19_cargar_lista_sae.py --solo-parser` no abre la BD. Alternativa a la carga por script: pantalla `/sae` (vista previa y aplicar). Requisito previo: `apply_auditoria_registro_migration.py` y, para los avisos, `aviso_usuario` (steering 26). Hasta cargar la lista, el comportamiento es el actual.
+
+## Pendientes
+- Aplicar la migración y probar los flujos contra una BD con ella; ejecutar `--purgar-contactos` a más tardar el 31 de marzo.
+- Listas SAE de los otros colegios (hoy solo el RBD 1520); el nivel central ya tiene su vista.
+- Las reglas no cubren el cambio de curso ni la carga masiva SIGE.
+- Selector de colegio por nombre (hoy ID numérico) en la carga y el resumen del nivel central.
+- La precarga no preselecciona el curso (solo muestra el grado sugerido).

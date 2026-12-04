@@ -114,7 +114,8 @@ def contenido():
                          "12. Gestión documental: actas y memorándum",
                          "13. Anular una matrícula por error y solicitudes de anulación",
                          "14. Alertas, avisos, comuna, sobrecupo, correo al apoderado y Términos y privacidad",
-                         "15. Preguntas frecuentes y soporte"]),
+                         "15. Lista SAE: cargar resultados, bloqueos y excepciones",
+            "16. Preguntas frecuentes y soporte"]),
         PageBreak(),
     ]
 
@@ -675,7 +676,47 @@ def contenido():
             "lo abre en cualquier momento, incluso sin sesión."),
           nota("El texto legal es un borrador y debe ser revisado por el área jurídica del SLEP."),
           PageBreak()]
-    h += [P("15. Preguntas frecuentes y soporte", "h1")]
+    h += [P("15. Lista SAE: cargar resultados, bloqueos y excepciones", "h1"),
+          P("El Sistema de Admisión Escolar (SAE) entrega a cada colegio un archivo Excel con el resultado de sus postulantes. "
+            "Si lo carga en el RGM, el sistema impide matricular a quien el SAE no asignó a su colegio y le ahorra explicarlo en el mesón."),
+          P("Cargar la lista", "h2"),
+          pasos(["Entre a <b>Lista SAE</b> (menú, grupo Trabajo diario). Solo el Director/a de su colegio, UATP y TI pueden cargar.",
+                 "Pulse <b>Cargar lista</b> y elija el archivo <b>sin cambiarle el nombre</b>: el RBD y el año se leen de él "
+                 "(por ejemplo ListaResultadoAdmision1520_Año_2027). Si el RBD no es el de su colegio, el sistema lo rechaza.",
+                 "Revise la <b>vista previa</b>: total de alumnos, cuántos son Continúa, Nuevo y Se va, estados no reconocidos y filas inválidas. "
+                 "Hasta aquí no se ha guardado nada.",
+                 "Pulse <b>Aplicar</b>. Una carga nueva <b>reemplaza</b> la lista anterior del mismo año. Si sube el mismo archivo, el sistema indica «sin cambios»."]),
+          P("Qué significa cada estado", "h2"),
+          tabla([["Estado", "Significado", "Matricular"],
+                 ["Continúa", "El estudiante sigue en su colegio.", "Sí. Si aún no tiene pre-matrícula, el sistema solo avisa."],
+                 ["Nuevo", "Postuló y quedó asignado a su colegio.", "Sí."],
+                 ["Se va", "Fue asignado a otro colegio.", "<b>No.</b> El sistema bloquea."],
+                 ["No figura", "No está en la lista.", "Si no es alumno del colegio, <b>bloquea</b>. Si lo es, permite con aviso."],
+                 ["Estado no reconocido", "El archivo trae un texto que el sistema no entiende.", "<b>Bloquea</b> hasta revisarlo."]],
+                [3.2 * cm, 6.4 * cm, 6.4 * cm]),
+          P("Bloqueos y qué decirle al apoderado", "h2"),
+          P("El bloqueo aparece apenas escribe el RUN del estudiante en el asistente de matrícula, antes de llenar el formulario, y también al abrir "
+            "<b>Confirmar renovación</b>. El mensaje está pensado para leérselo al apoderado: el sistema de admisión indica que el estudiante no "
+            "continúa en este establecimiento, o no figura entre sus resultados, y por eso no corresponde matricularlo aquí. "
+            "Si el apoderado no está de acuerdo, debe revisar su resultado en el SAE."),
+          P("Excepción con motivo", "h2"),
+          vinetas(["El Director/a escribe un motivo (10 a 500 caracteres) y pulsa <b>Autorizar excepción</b>. Vale para un solo uso: al matricular, "
+                   "la excepción queda <b>usada</b>, el motivo se agrega a las observaciones y la grilla muestra la insignia <b>Excepción SAE</b>.",
+                   "El Matriculador y el Profesor jefe (este solo para alumnos de sus cursos) pulsan <b>Solicitar excepción</b>. "
+                   "El Director/a recibe un aviso en la campana y revisa <b>Solicitudes de excepción SAE</b> para aprobar o rechazar (con motivo). "
+                   "Quien solicitó recibe el resultado en la campana."]),
+          P("Otras acciones", "h2"),
+          vinetas(["<b>No renueva (SAE):</b> en la fila de una pre-matrícula de un alumno que figura «Se va», el Director/a puede marcar "
+                   "<b>No renueva (SAE)</b>. No borra nada ni cambia el estado de la matrícula.",
+                   "<b>Resumen:</b> la pantalla Lista SAE muestra los conteos, los alumnos nuevos pendientes de matricular, los que se van y aún tienen "
+                   "pre-matrícula abierta, los que continúan sin pre-matrícula y las pre-matrículas que no están en la lista. Se puede exportar a Excel "
+                   "(sin teléfonos ni correos).",
+                   "<b>Precarga:</b> al registrar un alumno nuevo de la lista, el sistema sugiere nombres, apellidos, curso, jornada y datos del apoderado. "
+                   "Son sugerencias editables y los apellidos pueden venir mal separados: revíselos. El RUT del apoderado se escribe siempre a mano."]),
+          nota("Los teléfonos y correos que trae el SAE se borran del sistema al matricular al estudiante o al recargar la lista. "
+               "Las reglas no se aplican al cambio de curso. Si no cargó la lista, el sistema funciona como siempre."),
+          PageBreak()]
+    h += [P("16. Preguntas frecuentes y soporte", "h1")]
 
     for pregunta, respuesta in [
         ("No puedo guardar la asistencia de un día anterior.",
