@@ -112,7 +112,9 @@ def contenido():
                          "10. Firmar la asistencia con código OTP (firma docente)",
                          "11. Mi cuenta / Seguridad: cambiar o recuperar su PIN",
                          "12. Gestión documental: actas y memorándum",
-                         "13. Preguntas frecuentes y soporte"]),
+                         "13. Anular una matrícula por error y solicitudes de anulación",
+                         "14. Alertas, avisos, comuna, sobrecupo, correo al apoderado y Términos y privacidad",
+                         "15. Preguntas frecuentes y soporte"]),
         PageBreak(),
     ]
 
@@ -626,7 +628,54 @@ def contenido():
           nota("Los certificados (matrícula, retiro, cambio de curso, comprobante) ahora indican «Dirección» y el nombre del establecimiento, llevan el sello "
                "«Firma electrónica simple» y un QR. La validez jurídica de la firma electrónica simple para cada tipo de documento la confirma el área jurídica del SLEP."),
           PageBreak()]
-    h += [P("13. Preguntas frecuentes y soporte", "h1")]
+    h += [P("13. Anular una matrícula por error y solicitudes de anulación", "h1"),
+          P("Si una matrícula se registró por error, no se borra: se <b>anula</b> con un motivo. Quien puede anular es el "
+            "Director/a de su colegio (y TI). El Matriculador y el Profesor jefe, dentro de sus cursos, "
+            "<b>solicitan</b> la anulación y el Director/a la aprueba o la rechaza."),
+          pasos(["En <b>Admisión Escolar</b>, abra el menú de la fila de la matrícula y elija <b>Anular matrícula</b> "
+                 "(Director/a) o <b>Solicitar anulación</b> (Matriculador o Profesor jefe).",
+                 "Escriba el motivo (entre 10 y 500 caracteres) y confirme.",
+                 "El Director/a revisa las solicitudes en <b>Solicitudes de anulación</b> y las aprueba o rechaza. "
+                 "Quien solicitó recibe un aviso en la campana y un correo."]),
+          P("Qué ocurre al anular", "h2"),
+          vinetas(["Solo se pueden anular matrículas Activa, Pendiente Firma o Pendiente Retiro. Las demás son resultados históricos.",
+                   "La matrícula queda con el estado <b>Anulada</b>, con su motivo visible en la grilla y en el historial del alumno. No se borra nada.",
+                   "El cupo del curso se libera.",
+                   "Los certificados emitidos para esa matrícula pasan a figurar como anulados en el verificador público.",
+                   "El número correlativo del registro <b>no se reutiliza</b>.",
+                   "Anular <b>no revierte</b> retiros ni promociones que esa matrícula provocó en otras filas "
+                   "(por ejemplo el retiro del colegio de origen por un traslado). Si hace falta, corríjalos aparte."]),
+          PageBreak()]
+    h += [P("14. Alertas, avisos, comuna, sobrecupo, correo al apoderado y Términos y privacidad", "h1"),
+          P("Campana de avisos", "h2"),
+          P("En el encabezado aparece una campana con los avisos internos (solicitudes de anulación, anulaciones y alertas). "
+            "Cada aviso lleva a Admisión Escolar y se marca como leído."),
+          P("Alerta de matrícula en otro establecimiento", "h2"),
+          P("Si matricula a un alumno que tenía matrícula del mismo año en otro colegio, el sistema avisa al colegio de origen "
+            "con el nombre del alumno, los colegios y el curso (sin RUN). En Admisión Escolar el Director/a ve las alertas de su "
+            "colegio y puede marcarlas como <b>gestionadas</b> dejando una nota. El sistema no anula nada por sí solo."),
+          P("Comuna", "h2"),
+          P("La comuna se elige de una lista con el territorio cercano a Valparaíso (Viña del Mar y otras) o «Otra». "
+            "Aplica al estudiante y a los apoderados en la matrícula, en Confirmar renovación y en la ficha."),
+          P("Confirmar renovación", "h2"),
+          P("Funciona como la matrícula nueva: el teléfono se escribe con el formato +569, el RUT se valida y el botón "
+            "<b>Buscar apoderado por RUT</b> completa los datos de una persona ya registrada (sus nombres quedan solo de lectura). "
+            "Si el nombre no calza con el RUT registrado, el sistema lo informa sin cerrar su sesión."),
+          P("Sobrecupo", "h2"),
+          P("Si marca matrícula por sobrecupo, el paso de respaldos exige subir la <b>resolución</b>; no se puede guardar sin el "
+            "archivo. En la grilla, una matrícula por sobrecupo sin resolución muestra «Resolución pendiente»."),
+          P("Correo automático al apoderado", "h2"),
+          P("Cuando la matrícula queda <b>Firmada</b>, el sistema puede enviar al apoderado titular el certificado con su código de "
+            "verificación y QR (si Soporte lo tiene activado). Los botones <b>Emitir documento</b> y reenviar a otro correo siguen "
+            "disponibles. Al enviar a firma digital también puede llegar una invitación con el enlace de SIMPLE. "
+            "Una matrícula sin correo del apoderado no recibe el envío hasta que se cargue el correo."),
+          P("Términos y privacidad", "h2"),
+          P("Al ingresar se muestra el texto de <b>términos de uso y política de privacidad</b> en secciones plegables, y todas las "
+            "personas deben aceptarlo de nuevo cuando cambia la versión. El enlace <b>Términos y privacidad</b> del pie de página "
+            "lo abre en cualquier momento, incluso sin sesión."),
+          nota("El texto legal es un borrador y debe ser revisado por el área jurídica del SLEP."),
+          PageBreak()]
+    h += [P("15. Preguntas frecuentes y soporte", "h1")]
 
     for pregunta, respuesta in [
         ("No puedo guardar la asistencia de un día anterior.",

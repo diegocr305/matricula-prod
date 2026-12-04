@@ -125,3 +125,8 @@ location /api/ {
 }
 ```
 Así una cabecera enviada por el cliente nunca llega al backend sin pasar por Nginx. Validar con `sudo /opt/bitnami/nginx/sbin/nginx -t` antes de reiniciar.
+## Cambios de dic 2026 (rgm-mejoras)
+- **Certificado adjunto al correo de matrícula firmada** (steering 05 y 26): el PDF lleva código `RGM-` y QR registrados en `documento_verificacion`; verificable en `/verificar`.
+- **Anulación**: al anular una matrícula, sus certificados registrados en `documento_verificacion` pasan a `anulado` en la misma transacción (si la tabla existe) y el verificador los muestra como anulados. Los códigos legados `VLP-` no se tocan.
+- **Texto legal definitivo** del aviso y página pública `/terminos`: ver steering 02 y 26. El marco normativo del texto coincide con el de este documento (Ley 21.180, Ley 19.799, Ley 19.880, Decreto 10/2023).
+- Nota de revisión: el texto legal (aviso, términos y política de privacidad) es un BORRADOR redactado como «este sistema se rige por / se ajusta a» y debe ser revisado por el área jurídica del SLEP antes de darse por definitivo. No afirma certificaciones.

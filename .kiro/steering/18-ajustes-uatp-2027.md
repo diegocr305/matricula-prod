@@ -78,3 +78,8 @@ primero para que el correo funcione. Ambas son aditivas (columnas NULL / tabla n
 
 ## Certificado rediseñado (steering 25)
 El certificado de matrícula (y retiro, cambio de curso y comprobante) se rediseñó: logo E02 al pie, QR, sello «Firma electrónica simple», negritas en los datos clave, «Dirección» + nombre del establecimiento y sin marca de agua. El código nuevo es `RGM-XXXX-XXXX-XXXX` (registrado en `documento_verificacion`); los certificados ya emitidos con `VLP-` se siguen validando.
+## Ajustes de dic 2026 (rgm-mejoras, steering 26)
+- **Comunas**: catálogo `backend/comunas.py` ↔ `frontend/src/config/comunas.ts` con el territorio cercano a Valparaíso y la opción «Otra»; componente `SelectComuna.tsx` en `CampoDomicilio`, Confirmar renovación (estudiante, titular, suplente), edición de ficha y `ModalFaltantes`. Un valor histórico fuera de catálogo se muestra tal cual.
+- **Confirmar renovación como el wizard**: teléfonos con `InputTelefono` (titular obligatorio; suplente opcional pero validado si se escribe), RUT validado con `utils/rut.ts` (un RUT idéntico al ya guardado no se rechaza), botón «Buscar apoderado por RUT» (nombres de la persona existente en solo lectura; 409 de identidad sin cerrar sesión).
+- **Sobrecupo**: aviso en el paso 3 del wizard, bloque destacado y obligatorio en el paso 4 (`SubirArchivo`), envío bloqueado sin archivo y badge «Resolución pendiente» en la grilla (`reglas_sobrecupo.resolucion_pendiente`: `es_excedente` sin `ruta_documento_resolucion`).
+- Sin migraciones nuevas en este bloque.

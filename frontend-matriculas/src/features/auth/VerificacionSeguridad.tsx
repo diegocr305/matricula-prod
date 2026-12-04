@@ -3,7 +3,8 @@ import { useNavigate } from 'react-router-dom';
 import { ShieldCheck, KeyRound, Loader2, LogOut } from 'lucide-react';
 import { API_BASE_URL } from '../../config/api';
 import CodigoOtp from '../../components/CodigoOtp';
-import { AVISO_PARRAFOS, AVISO_TITULO, AVISO_VERSION } from '../../config/avisoPrivacidad';
+import { AVISO_TITULO, AVISO_VERSION } from '../../config/avisoPrivacidad';
+import SeccionesAviso from '../legal/SeccionesAviso';
 
 type Paso = 'cargando' | 'aviso' | 'crear' | 'verificar' | 'recuperar';
 
@@ -112,12 +113,13 @@ export default function VerificacionSeguridad() {
                 <ShieldCheck className="text-blue-700" size={28} />
                 <h1 className="text-xl font-extrabold text-blue-950">{AVISO_TITULO}</h1>
               </div>
-              <div className="max-h-80 overflow-y-auto pr-2 space-y-3 text-sm text-gray-700 leading-relaxed border border-gray-100 rounded-lg p-4 bg-gray-50">
-                {AVISO_PARRAFOS.map((p, i) => <p key={i}>{p}</p>)}
+              <div className="max-h-96 overflow-y-auto pr-1">
+                <SeccionesAviso />
               </div>
+              <p className="text-xs mt-2"><a href="/terminos" target="_blank" rel="noreferrer" className="text-blue-700 underline">Abrir en una página aparte</a></p>
               <label className="flex items-start gap-3 mt-5 text-sm text-gray-800 cursor-pointer">
                 <input type="checkbox" checked={acepto} onChange={e => setAcepto(e.target.checked)} className="mt-1 w-4 h-4" />
-                <span>He leído y acepto las condiciones de uso y confidencialidad de la información.</span>
+                <span>Al continuar declara haber leído y aceptado los términos de uso y la política de privacidad.</span>
               </label>
               <p className="text-xs text-gray-400 mt-1">Versión del aviso: {AVISO_VERSION}</p>
               <button onClick={aceptarAviso} disabled={!acepto || enviando}

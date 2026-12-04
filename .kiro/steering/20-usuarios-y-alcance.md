@@ -110,3 +110,12 @@ plano, apagable con `CORREO_CONFIRMACION_MATRICULA=false`.
 
 ## Pestaña `documentos` (steering 25)
 Los 8 roles tienen la pestaña. Crean y firman Colegio, Matriculador y Docente_Jefe; anula solo Colegio (Director/a); Visualizador_Colegio lee. UATP, Planificacion_SLEP, Visualizador_SLEP y admin_slep NO ven documentos por defecto: solo los compartidos por el Director/a o un destinatario interno (`documento_acceso`).
+## Anulación de matrícula y avisos (dic 2026, steering 26)
+| Capacidad | TI | UATP | Visualizadores | Colegio (Director/a) | Matriculador | Docente_Jefe |
+|---|---|---|---|---|---|---|
+| Anular matrícula | Sí | No | No | Sí (su colegio) | No (solicita) | No (solicita, solo su alcance por curso) |
+| Aprobar o rechazar solicitud | Sí | No | No | Sí | No | No |
+| Ver alertas de otro colegio (seguimiento) | Sí | Sí (lee) | Sí (lee) | Las de su colegio (`/mias`) | No | No |
+| Marcar alerta como gestionada | Sí | No | No | Sí (colegio de origen) | No | No |
+- Helpers en `backend/roles.py` y espejo en `config/roles.ts` (no listas sueltas). Los avisos internos (campana del Layout) llegan al Director/a y a quien corresponda; no hay ruta `/avisos`.
+- Un acceso acotado por curso solo solicita anular matrículas de su alcance (403 fuera de él).

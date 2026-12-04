@@ -82,6 +82,7 @@ export default function Footer() {
           <p className="text-[11px] text-blue-200 text-center sm:text-left">
             © {anio} SLEP Valparaíso · Sistema de Registro General de Matrícula.
             Todos los derechos reservados.
+            {' '}<a href="/terminos" className="underline hover:text-white font-bold">Términos y privacidad</a>
           </p>
           <span className="flex items-center gap-1.5 text-[11px] text-blue-300 shrink-0">
             <Tag size={12} className="shrink-0" />

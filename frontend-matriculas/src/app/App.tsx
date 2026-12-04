@@ -9,6 +9,7 @@ import NuevaMatricula from '../features/matriculas/NuevaMatricula';
 import ConfirmarRenovacion from '../features/matriculas/ConfirmarRenovacion';
 import CuestionarioRetiro from '../features/matriculas/CuestionarioRetiro';
 import Verificador from '../features/documentos/Verificador';
+import TerminosPrivacidad from '../features/legal/TerminosPrivacidad';
 import ListaDocumentos from '../features/documentos/gestion/ListaDocumentos';
 import DetalleDocumento from '../features/documentos/gestion/DetalleDocumento';
 import EditorDocumento, { EditarDocumento } from '../features/documentos/gestion/EditorDocumento';
@@ -98,6 +99,7 @@ export default function App() {
         {/* 1. RUTA PÚBLICA (La única que se puede ver sin iniciar sesión) */}
         <Route path="/login" element={<Login />} />
         <Route path="/verificar" element={<Verificador />} />
+        <Route path="/terminos" element={<TerminosPrivacidad />} />
         <Route path="/seguridad" element={<VerificacionSeguridad />} />
         <Route path="/encuesta-retiro/:id" element={<CuestionarioRetiro />} />
         <Route path="/encuesta-cambio-curso/:id" element={<EncuestaCambioCurso />} />

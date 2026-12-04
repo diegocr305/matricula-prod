@@ -98,3 +98,5 @@ para que existan los cursos. Dar el perfil `Planificacion_SLEP` es una acción d
 - Alertas de reconocimiento oficial por vencimiento de resolución (hoy solo se registra el número y la fecha).
 - Catálogo de colegios para los selectores numéricos de monitoreo y seguimiento.
 - Integrar la oferta con cupos del SAE (fuente de datos por definir, ver steering 07).
+## Anulación y ocupación (dic 2026)
+Una matrícula `Anulada` queda fuera de las definiciones de «Matriculado» y «En proceso» (solo cuentan Activa y Pendiente Retiro sin retiro, y las pre-matrículas), así que anular **libera el cupo** en la grilla, el wizard y el monitoreo sin tocar `reglas_oferta`. Ver steering 26.

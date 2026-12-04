@@ -123,6 +123,7 @@ igual que la tarjeta de Auditoría (patrón `puedeVerAuditoria`).
 - `.kiro/steering/21-nucleo-academico.md`: libro de clases (calendario, cursos, asistencia diaria, calificaciones) y orden de despliegue.
 - `.kiro/steering/22-integracion-sige-ws.md`: cliente del web service SIGE (semilla, validación de alumnos, tipos, cursos, asistencia), bitácora, checklist de aprobación técnica y despliegue.
 - `.kiro/steering/23-oferta-educativa.md`: oferta educativa por curso (reconocimiento oficial, capacidad, cupos, vacantes), monitoreo SLEP, perfil Planificacion_SLEP y despliegue de la rama oferta-suspensiones (incluye suspensión de clases en trámite, steering 21).
+- `.kiro/steering/26-anulacion-alertas-avisos.md`: anulación de matrícula, avisos internos, alerta de matrícula en otro colegio, correo automático al quedar Firmada, términos y privacidad. Migraciones NO aplicadas.
 - `backend/produccion/`: herramientas + PLAN_PRODUCCION.md + pasos piloto.
 - `csv pruebas/asistencia/`: análisis exploratorio y cruce (scripts; datos NO versionados).
 
@@ -139,3 +140,4 @@ igual que la tarjeta de Auditoría (patrón `puedeVerAuditoria`).
 colegio + indicador de variación en KPIs. Todo en `prod/main`. Para que el SERVIDOR lo
 refleje, falta que el dueño corra `git pull origin main` + restart backend
 (si cambió backend) + `npm run build` del frontend + Ctrl+F5 (ver steering 03/04).
+

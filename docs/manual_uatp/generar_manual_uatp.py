@@ -102,7 +102,9 @@ def contenido():
                  "6. Cambiar perfil o cursos", "7. Desactivar y reactivar un acceso", "8. Ver el historial",
                  "9. Carga masiva desde planilla", "10. Mensajes de error frecuentes",
                  "11. Seguimiento de suspensiones de clases", "12. Vista de Oferta educativa",
-                 "13. Gestión documental: qué ve UATP", "14. Preguntas frecuentes"]),
+                 "13. Gestión documental: qué ve UATP",
+                         "14. Seguimiento de matrículas en otro colegio y doble matrícula vigente",
+                         "15. Términos y privacidad", "16. Preguntas frecuentes"]),
         PageBreak(),
     ]
 
@@ -348,7 +350,23 @@ def contenido():
           nota("La validez jurídica de la firma electrónica simple por tipo de documento la confirma el área jurídica del SLEP. "
                "Marco: Ley 21.180, Ley 19.799, Ley 19.880 y Decreto 10 de 2023 (SEGPRES)."),
           PageBreak()]
-    h += [P("14. Preguntas frecuentes", "h1")]
+    h += [P("14. Seguimiento de matrículas en otro colegio y doble matrícula vigente", "h1"),
+          P("En el menú, <b>Seguimiento de matrículas</b> (solo lectura) reúne dos listados para el nivel central:"),
+          vinetas(["<b>Alertas de matrícula en otro colegio</b>: se generan cuando un alumno es matriculado en un colegio distinto "
+                   "al de su matrícula del mismo año. Cada alerta indica los dos colegios, el curso, si sigue abierta o es "
+                   "informativa (el sistema ya cerró el origen por traslado) y la nota con que el colegio de origen la gestionó.",
+                   "<b>Doble matrícula vigente</b>: alumnos con matrícula vigente el mismo año en dos o más colegios. Este listado se "
+                   "calcula al consultarlo e incluye el RUN, porque es para el nivel central."]),
+          nota("UATP solo consulta. Marcar una alerta como gestionada y anular matrículas corresponde al Director/a del colegio de origen "
+               "o a TI; UATP no anula matrículas."),
+          PageBreak()]
+    h += [P("15. Términos y privacidad", "h1"),
+          P("Al ingresar, todas las personas usuarias aceptan el texto de términos de uso y política de privacidad; cuando cambia la "
+            "versión deben aceptarlo de nuevo. Está disponible sin sesión en el enlace <b>Términos y privacidad</b> del pie de página "
+            "(/terminos). Las personas que reciban accesos nuevos pueden consultarlo antes de ingresar."),
+          nota("El texto legal es un borrador y debe ser revisado por el área jurídica del SLEP."),
+          PageBreak()]
+    h += [P("16. Preguntas frecuentes", "h1")]
     for pregunta, respuesta in [
         ("La persona dice que no puede entrar.",
          "Revise en la lista que el acceso esté <b>Activo</b>, en el colegio correcto, y que ingrese con su cuenta "

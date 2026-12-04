@@ -25,7 +25,7 @@ from security import crear_token_acceso
 from services import email_service, pin_recuperacion
 from services.modulo_academico import existe_tabla
 
-AVISO_VERSION = "2026-11-v1"
+AVISO_VERSION = "2026-12-v2"
 
 
 def pin_ingreso_obligatorio() -> bool:
