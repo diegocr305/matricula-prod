@@ -12,6 +12,7 @@ from services import matricula_service
 from services.matricula_service import exportar_matriculas_excel_service
 from services.storage_service import validar_tamano_archivo
 from services import libro_matricula_service
+from services import alerta_otro_colegio_service
 from services.auditoria_exportacion_service import registrar_exportacion
 from datetime import datetime
 
@@ -91,6 +92,9 @@ def crear_matricula(matricula: MatriculaCreate, background_tasks: BackgroundTask
     # Correo de confirmación al apoderado titular: en segundo plano; un fallo no afecta la respuesta.
     if CORREO_CONFIRMACION_MATRICULA and isinstance(resultado, dict) and resultado.get("id_matricula"):
         background_tasks.add_task(matricula_service.enviar_confirmacion_matricula_bg, resultado["id_matricula"])
+    # Aviso al colegio de origen si el alumno tenía matrícula vigente en otro establecimiento (steering 26).
+    if isinstance(resultado, dict) and resultado.get("alertas_origen"):
+        background_tasks.add_task(alerta_otro_colegio_service.notificar_origen, resultado["alertas_origen"])
     return resultado
 
 @router.put("/{id_matricula}")

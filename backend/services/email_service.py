@@ -368,3 +368,31 @@ def enviar_aviso_solicitud_anulacion(destinos, nombre_alumno: str, colegio: str,
     except Exception as e:
         print(f"Error al enviar aviso de solicitud de anulación: {e}")
         return False, str(e)
+
+# --- Alerta al colegio de origen (steering 26): sin RUN, domicilio ni salud ---
+def enviar_aviso_alerta_otro_colegio(destinos, nombre_alumno: str, colegio_destino: str, curso: str, anio) -> tuple[bool, str]:
+    """Avisa al Director/a del colegio de origen que otro establecimiento matriculó a su alumno. Nunca lanza."""
+    try:
+        destinos = [d for d in (destinos or []) if d]
+        if not destinos:
+            return False, "Sin correo de destino."
+        if not EMAIL_REMITENTE or not PASSWORD_APP:
+            print("[EMAIL] Credenciales de correo no configuradas. Aviso de otro colegio omitido.")
+            return False, "Credenciales SMTP no configuradas."
+        msg = construir_correo(
+            asunto=f"Matrícula en otro establecimiento - {nombre_alumno}",
+            destinatarios=destinos,
+            titulo="Matrícula en otro establecimiento",
+            parrafos=[
+                f"{nombre_alumno} fue matriculado/a para el año {anio} en {colegio_destino} ({curso}), "
+                "teniendo matrícula vigente en su establecimiento.",
+                "El sistema no anula ninguna matrícula por este aviso. Revise el caso en Admisión Escolar y, si corresponde, "
+                "coordine con el otro establecimiento.",
+            ],
+            boton=("Ir a Admisión Escolar", f"{FRONTEND_URL}/matriculas"),
+        )
+        correo_limitador.enviar(msg, urgente=False)
+        return True, "Aviso enviado."
+    except Exception as e:
+        print(f"Error al enviar aviso de otro colegio: {e}")
+        return False, str(e)

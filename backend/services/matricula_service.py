@@ -782,8 +782,14 @@ def crear_nueva_matricula_db(matricula):
         cursor.execute("UPDATE matricula SET tipo_matricula = %s WHERE id_matricula = %s",
                        (getattr(matricula, 'tipo_matricula', None) or 'Definitiva', nuevo_id))
         
+        # Alerta al colegio de origen (steering 26): solo registra; no anula ni cambia el traspaso de arriba.
+        from services import alerta_otro_colegio_service  # import diferido (evita ciclo)
+        alertas_origen = alerta_otro_colegio_service.registrar_alertas(
+            cursor, matriculas_previas, matricula.anio_escolar, matricula.id_establecimiento, matricula.id_estudiante,
+            nuevo_id, matricula.curso, nombre_est_dest, matricula.id_usuario_ejecutor)
+
         conn.commit()
-        return {"mensaje": f"Matrícula creada. Se asignó automáticamente el folio #{nuevo_correlativo}.", "id_matricula": nuevo_id, "correlativo_asignado": nuevo_correlativo}
+        return {"mensaje": f"Matrícula creada. Se asignó automáticamente el folio #{nuevo_correlativo}.", "id_matricula": nuevo_id, "correlativo_asignado": nuevo_correlativo, "alertas_origen": alertas_origen}
     except HTTPException:
         conn.rollback()
         raise

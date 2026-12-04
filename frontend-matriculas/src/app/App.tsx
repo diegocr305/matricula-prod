@@ -23,6 +23,7 @@ import GrillaAsistencia from '../features/academico/GrillaAsistencia';
 import MiFirma from '../features/academico/MiFirma';
 import MiCuenta from '../features/cuenta/MiCuenta';
 import SeguimientoSuspensiones from '../features/seguimiento/SeguimientoSuspensiones';
+import SeguimientoMatriculas from '../features/seguimiento/SeguimientoMatriculas';
 import OfertaColegio from '../features/oferta/OfertaColegio';
 import MonitoreoOferta from '../features/oferta/MonitoreoOferta';
 import Presentacion from '../features/presentacion/Presentacion';
@@ -122,6 +123,7 @@ export default function App() {
           <Route path="estudiantes" element={<Estudiantes />} />
           <Route path="asistencia" element={<RutaPorRol pestana="asistencia"><PanelAsistencia /></RutaPorRol>} />
           <Route path="seguimiento-suspensiones" element={<RutaPorRol pestana="seguimiento"><SeguimientoSuspensiones /></RutaPorRol>} />
+          <Route path="seguimiento-matriculas" element={<RutaPorRol pestana="seguimiento"><SeguimientoMatriculas /></RutaPorRol>} />
           <Route path="oferta" element={<RutaPorRol pestana="oferta"><OfertaColegio /></RutaPorRol>} />
           <Route path="oferta/monitoreo" element={<RutaPorRol pestana="oferta"><MonitoreoOferta /></RutaPorRol>} />
           <Route path="usuarios" element={<RutaPorRol pestana="usuarios"><Usuarios /></RutaPorRol>} />

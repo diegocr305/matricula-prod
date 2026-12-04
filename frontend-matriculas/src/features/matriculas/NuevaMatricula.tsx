@@ -479,7 +479,7 @@ export default function NuevaMatricula() {
               <h4 className="text-sm font-bold text-gray-800">Documento de respaldo <span className="text-red-600">*</span></h4>
               <p className="text-xs text-gray-500">
                 {situacion.situacion === 'traslado'
-                  ? 'El estudiante viene de otro colegio durante el año: se pide el certificado de traslado o de alumno regular del colegio de origen.'
+                  ? 'El estudiante viene de otro colegio durante el año: se pide el certificado de traslado o de alumno regular del colegio de origen. El colegio de origen será notificado.'
                   : modoEstudianteNuevo && esMigrante
                     ? 'Reconocimiento de estudios cursados en el extranjero.'
                     : 'Acredita la aprobación o repitencia del último curso (por ejemplo, si viene de otro sostenedor al inicio del año).'}

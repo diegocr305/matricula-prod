@@ -13,9 +13,10 @@ import ModalDescargaExcel from './components/ModalDescargaExcel';
 import ModalLibroMatricula from './components/ModalLibroMatricula';
 import ModalDetalleMotivo from './components/ModalDetalleMotivo';
 import ModalRespaldos from './components/ModalRespaldos';
+import AlertasOtroColegio from './components/AlertasOtroColegio';
 import ModalAnularMatricula from '../../components/ModalAnularMatricula';
 import ModalSolicitudesAnulacion from '../../components/ModalSolicitudesAnulacion';
-import { puedeAnularMatricula, puedeSolicitarAnulacion } from '../../config/roles';
+import { puedeAnularMatricula, puedeSolicitarAnulacion, esSlep } from '../../config/roles';
 import { useMatriculas } from './hooks/useMatriculas'; 
 import { API_BASE_URL } from '../../config/api';
 
@@ -263,6 +264,7 @@ export default function Matriculas() {
   return (
     <div className="space-y-4 relative">
 
+      <AlertasOtroColegio activo={!esSlep(rolUsuario)} puedeResolver={rolUsuario ? puedeAnularMatricula(rolUsuario) : false} />
       <div className="flex flex-col md:flex-row md:justify-between md:items-center gap-3">
         <h1 className="text-xl font-bold text-[#25306B] font-['gobCL',_sans-serif]">Admisión Escolar</h1>
         <div className="flex flex-wrap items-center gap-2">
