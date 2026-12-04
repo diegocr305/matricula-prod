@@ -8,6 +8,7 @@ from services import storage_service
 from services.utils import normalizar_rut, exigir_run_valido
 from telefonos import validar_telefono_cl, normalizar_telefono_cl
 from services import ficha_ede_service
+from services.modulo_academico import existe_tabla
 from services import identidad_persona as identidad
 from parentescos import validar_parentesco
 from reglas_estudiante import correo_personal_es_obligatorio, validar_formato_correo
@@ -629,6 +630,21 @@ def obtener_ficha_estudiante_db(rut: str, usuario_actual: dict = None):
                 for f in historial_db
             ]
         }
+        # Anulaciones (steering 26): motivo y fecha; tolera la migración no aplicada (columnas ausentes).
+        for item in respuesta["historial"]:
+            item.setdefault("motivo_anulacion", None)
+            item.setdefault("anulada_en", None)
+        if any(h[4] == "Anulada" for h in historial_db) and existe_tabla(cur, "matricula_anulacion_solicitud"):
+            cur.execute(
+                "SELECT id_matricula, motivo_anulacion, anulada_en FROM matricula WHERE id_estudiante = %s AND estado = 'Anulada'",
+                (estudiante_db[0],),
+            )
+            por_id = {f[0]: f for f in cur.fetchall()}
+            for item in respuesta["historial"]:
+                f = por_id.get(item["id"])
+                if f:
+                    item["motivo_anulacion"] = f[1]
+                    item["anulada_en"] = f[2].isoformat() if f[2] else None
         # Campos Circular 0030 / EDE (lectura por nombre de columna, módulo aparte)
         cur.execute("SELECT id_estudiante FROM estudiante WHERE run_ipe = %s", (rut,))
         fila_id = cur.fetchone()

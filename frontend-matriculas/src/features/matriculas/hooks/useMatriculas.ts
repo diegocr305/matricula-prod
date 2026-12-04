@@ -31,6 +31,9 @@ export interface Matricula {
   estado_renovacion?: string | null;
   estado_firma?: string | null;
   metodo_firma?: string | null;
+  motivo_anulacion?: string | null;
+  anulada_en?: string | null;
+  anulacion_solicitada?: boolean;
   suplente_rut?: string | null;
   suplente_nombre?: string | null;
   ruta_documento_traslado?: string | null;

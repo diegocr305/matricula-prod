@@ -43,6 +43,7 @@ import roles as roles_catalogo
 from alcance_cursos import exigir_curso_en_alcance, condicion_alcance_matriculas, filtrar_cursos_permitidos
 from alcance_cursos import clave_curso, etiqueta_curso
 from filtros_curso import condicion_curso, cursos_por_anio_y_plan, sql_clave
+from services.modulo_academico import existe_tabla
 
 
 def _es_usuario_acotado(usuario_actual) -> bool:
@@ -292,6 +293,13 @@ def obtener_todas_matriculas_db(
             ORDER BY m.id_matricula DESC
             LIMIT %s OFFSET %s
         """
+        # Anulación (steering 26): columnas nuevas solo si la migración está aplicada (si no, null/false).
+        if existe_tabla(cur, "matricula_anulacion_solicitud"):
+            sql_anul = (", m.motivo_anulacion, m.anulada_en, EXISTS (SELECT 1 FROM matricula_anulacion_solicitud s "
+                        "WHERE s.id_matricula = m.id_matricula AND s.estado = 'pendiente')")
+        else:
+            sql_anul = ", NULL, NULL, false"
+        data_query = data_query.replace("m.estado_firma, m.metodo_firma", "m.estado_firma, m.metodo_firma" + sql_anul, 1)
         cur.execute(data_query, tuple(parametros) + (page_size, offset))
 
         items = [{
@@ -313,7 +321,10 @@ def obtener_todas_matriculas_db(
             "fecha_retiro": str(f[28]) if f[28] else None,
             "observaciones": f[29],
             "estado_firma": f[30],
-            "metodo_firma": f[31]
+            "metodo_firma": f[31],
+            "motivo_anulacion": f[32],
+            "anulada_en": f[33].isoformat() if f[33] else None,
+            "anulacion_solicitada": bool(f[34]),
         } for f in cur.fetchall()]
 
         import math

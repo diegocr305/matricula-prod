@@ -259,3 +259,17 @@ def puede_registrar_oferta(rol) -> bool:
 def puede_ver_oferta_global(rol) -> bool:
     """Ve la oferta de todos los colegios: nivel central con la pestaña oferta."""
     return es_slep(rol) and puede_ver_pestana(rol, TAB_OFERTA)
+
+
+# ---------------------------------------------------------------------------
+# Anulacion de matricula por error de registro (steering 26). Espejo: puedeAnularMatricula / puedeSolicitarAnulacion en roles.ts
+# ---------------------------------------------------------------------------
+def puede_anular_matricula(rol) -> bool:
+    """Anula una matricula de su colegio con motivo: Director/a y TI."""
+    return canonico(rol) in (COLEGIO, ADMIN_SLEP)
+
+
+def puede_solicitar_anulacion(rol) -> bool:
+    """Solicita la anulacion (el Director/a la resuelve): Matriculador y Profesor jefe."""
+    return canonico(rol) in (MATRICULADOR, DOCENTE_JEFE)
+

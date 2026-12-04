@@ -5,6 +5,7 @@ import { useLayout, TEXTO_TODOS_COLEGIOS } from './hooks/useLayout';
 import { useRiel } from './hooks/useRiel';
 import Riel from './Riel';
 import Footer from './Footer';
+import CampanaAvisos from './CampanaAvisos';
 import { usePermisoCargaSige } from '../features/cargaSige/hooks/usePermisoCargaSige';
 import { gruposVisibles } from '../config/navegacion';
 
@@ -75,6 +76,7 @@ export default function Layout() {
                 Perfil: {usuario ? usuario.rol : 'Cargando...'}
               </p>
             </div>
+            <CampanaAvisos />
             <button
               onClick={cerrarSesion}
               className="text-blue-200 hover:text-white bg-[#006BB9] hover:bg-[#FF1D3D] p-2 rounded-full transition-all border border-transparent shadow-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-white"

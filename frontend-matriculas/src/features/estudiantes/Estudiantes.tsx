@@ -733,6 +733,14 @@ export default function Estudiantes() {
                                     <span className="font-semibold text-gray-700">{reg.curso || 'Sin curso'}</span>
                                     <span>·</span>
                                     <span>RBD: {reg.rbd}</span>
+                                    {reg.estado === 'Anulada' && reg.motivo_anulacion && (
+                                      <>
+                                        <span>·</span>
+                                        <span className="text-gray-600 font-sans" title={reg.motivo_anulacion}>
+                                          Anulada{reg.anulada_en ? ` el ${new Date(reg.anulada_en).toLocaleDateString('es-CL')}` : ''}: {reg.motivo_anulacion}
+                                        </span>
+                                      </>
+                                    )}
                                     {reg.fecha_retiro && (
                                       <>
                                         <span>·</span>

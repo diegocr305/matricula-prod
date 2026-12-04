@@ -13,8 +13,13 @@ import ModalDescargaExcel from './components/ModalDescargaExcel';
 import ModalLibroMatricula from './components/ModalLibroMatricula';
 import ModalDetalleMotivo from './components/ModalDetalleMotivo';
 import ModalRespaldos from './components/ModalRespaldos';
+import ModalAnularMatricula from '../../components/ModalAnularMatricula';
+import ModalSolicitudesAnulacion from '../../components/ModalSolicitudesAnulacion';
+import { puedeAnularMatricula, puedeSolicitarAnulacion } from '../../config/roles';
 import { useMatriculas } from './hooks/useMatriculas'; 
 import { API_BASE_URL } from '../../config/api';
+
+const ESTADOS_ANULABLES = ['Activa', 'Pendiente Firma', 'Pendiente Retiro'];
 
 export default function Matriculas() {
   const {
@@ -47,6 +52,20 @@ export default function Matriculas() {
     page, setPage, totalPages, total,
   } = useMatriculas();
   const [modalLibroAbierto, setModalLibroAbierto] = React.useState(false);
+  const rolUsuario = (() => { try { return JSON.parse(localStorage.getItem('usuario') || 'null')?.rol as string | undefined; } catch { return undefined; } })();
+  const puedeAnular = puedeAnularMatricula(rolUsuario);
+  const puedeSolicitar = puedeSolicitarAnulacion(rolUsuario);
+  const [anulando, setAnulando] = useState<{ id: number; nombre: string } | null>(null);
+  const [modalSolicitudesAbierto, setModalSolicitudesAbierto] = useState(false);
+  const [pendientesAnulacion, setPendientesAnulacion] = useState(0);
+  const cargarPendientesAnulacion = React.useCallback(async () => {
+    if (!puedeAnular) return;
+    try {
+      const resp = await fetch(`${API_BASE_URL}/anulaciones`, { headers: { Authorization: `Bearer ${localStorage.getItem('token')}` } });
+      if (resp.ok) setPendientesAnulacion((await resp.json()).length);
+    } catch { /* sin migración o sin red: el botón simplemente no muestra contador */ }
+  }, [puedeAnular]);
+  React.useEffect(() => { cargarPendientesAnulacion(); }, [cargarPendientesAnulacion]);
 
   const [mostrarListaDestino, setMostrarListaDestino] = useState(false);
   const [modalDetalleMotivoAbierto, setModalDetalleMotivoAbierto] = useState(false);
@@ -212,6 +231,19 @@ export default function Matriculas() {
         onClick: () => setRespaldos({ id: mat.id_matricula, nombre: `${mat.estudiante_nombre} · ${mat.curso}`, observaciones: mat.observaciones }),
       },
       {
+        clave: 'anular',
+        texto: puedeAnular ? 'Anular matrícula' : 'Solicitar anulación',
+        onClick: () => setAnulando({ id: mat.id_matricula, nombre: `${mat.estudiante_nombre} · ${mat.curso}` }),
+        peligro: true,
+        oculto: !((puedeAnular || puedeSolicitar) && ESTADOS_ANULABLES.includes(mat.estado) && !mat.anulacion_solicitada),
+      },
+      {
+        clave: 'motivo-anulacion',
+        texto: 'Ver motivo de anulación',
+        onClick: () => window.alert(`Motivo de anulación${mat.anulada_en ? ` (${new Date(mat.anulada_en).toLocaleDateString('es-CL')})` : ''}:\n${mat.motivo_anulacion}`),
+        oculto: !(mat.estado === 'Anulada' && mat.motivo_anulacion),
+      },
+      {
         clave: 'retirar',
         texto: 'Retirar',
         onClick: () => iniciarRetiro(mat.id_matricula),
@@ -269,6 +301,15 @@ export default function Matriculas() {
               { clave: 'libro', texto: 'Libro de Matrícula', onClick: () => setModalLibroAbierto(true) },
             ]}
           />
+          {puedeAnular && pendientesAnulacion > 0 && (
+            <button
+              type="button"
+              onClick={() => setModalSolicitudesAbierto(true)}
+              className="inline-flex items-center h-9 px-3 rounded-md border border-amber-500 text-amber-800 text-sm font-semibold hover:bg-amber-50"
+            >
+              Solicitudes de anulación ({pendientesAnulacion})
+            </button>
+          )}
           {puedeEditar && colegioSeleccionado && (
             <Link
               to="/matriculas/nueva"
@@ -523,6 +564,8 @@ export default function Matriculas() {
                           <Badge tono={be.tono} titulo={be.titulo}>{be.texto}</Badge>
                           {br && <Badge tono={br.tono} titulo={br.titulo}>{br.texto}</Badge>}
                           {bf && <Badge tono={bf.tono} titulo={bf.titulo}>{bf.texto}</Badge>}
+                          {mat.anulacion_solicitada && <Badge tono="aviso" titulo="Un funcionario solicitó anular esta matrícula; el Director/a debe resolverla.">Anulación solicitada</Badge>}
+                          {mat.estado === 'Anulada' && mat.motivo_anulacion && <p className="text-[11px] text-gray-500 max-w-[180px] truncate" title={mat.motivo_anulacion}>Motivo: {mat.motivo_anulacion}</p>}
                         </div>
                       </td>
                       <td className="px-3 py-1.5 text-right">{renderAcciones(mat)}</td>
@@ -882,6 +925,19 @@ export default function Matriculas() {
 
       <ModalQrFirma isOpen={!!qrFirma} onClose={() => setQrFirma(null)} estudiante={qrFirma?.nombre} rutAlumno={qrFirma?.rut} anioEscolar={qrFirma?.anio} />
 
+      <ModalAnularMatricula
+        abierto={!!anulando}
+        onCerrar={() => setAnulando(null)}
+        idMatricula={anulando?.id ?? null}
+        estudiante={anulando?.nombre}
+        directo={puedeAnular}
+        onListo={() => { cargarMatriculas(); cargarPendientesAnulacion(); }}
+      />
+      <ModalSolicitudesAnulacion
+        abierto={modalSolicitudesAbierto}
+        onCerrar={() => setModalSolicitudesAbierto(false)}
+        onCambio={() => { cargarMatriculas(); cargarPendientesAnulacion(); }}
+      />
       <ModalDetalleMotivo
         isOpen={modalDetalleMotivoAbierto}
         onClose={() => setModalDetalleMotivoAbierto(false)}

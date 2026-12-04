@@ -188,3 +188,12 @@ export const rolActual = (): string | null => {
     return null;
   }
 };
+
+/** Anula una matrícula de su colegio con motivo: Director/a y TI. Espejo de roles.puede_anular_matricula. */
+export const puedeAnularMatricula = (rol?: string | null): boolean =>
+  ['Colegio', 'admin_slep'].includes(canonicoDe(rol) ?? '');
+
+/** Solicita la anulación (el Director/a la resuelve): Matriculador y Profesor jefe. Espejo de roles.puede_solicitar_anulacion. */
+export const puedeSolicitarAnulacion = (rol?: string | null): boolean =>
+  ['Matriculador', 'Docente_Jefe'].includes(canonicoDe(rol) ?? '');
+

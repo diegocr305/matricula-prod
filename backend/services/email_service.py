@@ -301,3 +301,70 @@ def enviar_memorandum(destinatarios: list[str], folio: str, materia: str, remite
     except Exception as e:
         print(f"Error al enviar memorándum: {e}")
         return False, str(e)
+
+
+# --- Anulación de matrícula (steering 26): sin RUN, domicilio ni salud ---
+_TITULOS_ANULACION = {
+    "anulada": ("Matrícula anulada", "se anuló"),
+    "aprobada": ("Anulación de matrícula aprobada", "se anuló (solicitud aprobada)"),
+    "rechazada": ("Solicitud de anulación rechazada", "no se anuló (solicitud rechazada)"),
+}
+
+
+def enviar_aviso_anulacion_matricula(destinos, nombre_alumno: str, colegio: str, curso: str, anio, motivo: str, actor: str, tipo: str = "anulada") -> tuple[bool, str]:
+    """Avisa al funcionario que registró la matrícula y al solicitante. tipo: anulada | aprobada | rechazada. Nunca lanza."""
+    try:
+        destinos = [d for d in (destinos or []) if d]
+        if not destinos:
+            return False, "Sin correo de destino."
+        if not EMAIL_REMITENTE or not PASSWORD_APP:
+            print("[EMAIL] Credenciales de correo no configuradas. Aviso de anulación omitido.")
+            return False, "Credenciales SMTP no configuradas."
+        titulo, verbo = _TITULOS_ANULACION.get(tipo, _TITULOS_ANULACION["anulada"])
+        enlace = f"{FRONTEND_URL}/matriculas"
+        parrafos = [
+            f"La matrícula {anio} de {nombre_alumno} ({colegio}, {curso}) {verbo}.",
+            f"Responsable: {actor}",
+            f"Motivo: {motivo}",
+            "La anulación no borra información: el registro queda con su motivo y la auditoría. El correlativo no se reutiliza "
+            "y no se revierten retiros ni promociones que esa matrícula haya provocado en otros registros.",
+        ]
+        msg = construir_correo(
+            asunto=f"{titulo} - {nombre_alumno}",
+            destinatarios=destinos,
+            titulo=titulo,
+            parrafos=parrafos,
+            boton=("Ir a Admisión Escolar", enlace),
+        )
+        correo_limitador.enviar(msg, urgente=False)
+        return True, "Aviso de anulación enviado."
+    except Exception as e:
+        print(f"Error al enviar aviso de anulación: {e}")
+        return False, str(e)
+
+
+def enviar_aviso_solicitud_anulacion(destinos, nombre_alumno: str, colegio: str, curso: str, anio, motivo: str, solicitante: str) -> tuple[bool, str]:
+    """Avisa al Director/a que hay una solicitud de anulación por resolver. Nunca lanza."""
+    try:
+        destinos = [d for d in (destinos or []) if d]
+        if not destinos:
+            return False, "Sin correo de destino."
+        if not EMAIL_REMITENTE or not PASSWORD_APP:
+            print("[EMAIL] Credenciales de correo no configuradas. Aviso de solicitud omitido.")
+            return False, "Credenciales SMTP no configuradas."
+        msg = construir_correo(
+            asunto=f"Solicitud de anulación de matrícula - {nombre_alumno}",
+            destinatarios=destinos,
+            titulo="Solicitud de anulación de matrícula",
+            parrafos=[
+                f"{solicitante} solicita anular la matrícula {anio} de {nombre_alumno} ({colegio}, {curso}).",
+                f"Motivo: {motivo}",
+                "Ingrese a Admisión Escolar para aprobar o rechazar la solicitud.",
+            ],
+            boton=("Revisar solicitud", f"{FRONTEND_URL}/matriculas"),
+        )
+        correo_limitador.enviar(msg, urgente=False)
+        return True, "Aviso de solicitud enviado."
+    except Exception as e:
+        print(f"Error al enviar aviso de solicitud de anulación: {e}")
+        return False, str(e)
