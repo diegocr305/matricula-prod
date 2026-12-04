@@ -1,6 +1,6 @@
-import { Home, FolderOpen, Users, PieChart, CalendarCheck, Activity, UploadCloud, UserCog, BookOpen, CalendarDays, ClipboardCheck, Table2, CalendarX, School, Gauge, ShieldCheck, PenLine } from 'lucide-react';
+import { Home, FolderOpen, Users, PieChart, CalendarCheck, Activity, UploadCloud, UserCog, BookOpen, CalendarDays, ClipboardCheck, Table2, CalendarX, School, Gauge, ShieldCheck, PenLine, FileText, FilePlus2, Mail, ListChecks, BadgeCheck } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
-import { puedeVerPestana, puedeVerPanelDeControl, esSlep, puedeRegistrarOferta, puedeTomarAsistencia } from './roles';
+import { puedeVerPestana, puedeVerPanelDeControl, esSlep, puedeRegistrarOferta, puedeTomarAsistencia, puedeCrearDocumento } from './roles';
 import type { Pestana } from './roles';
 
 export interface ItemNavegacion {
@@ -15,6 +15,8 @@ export interface ItemNavegacion {
   vistaOferta?: 'colegio' | 'central';
   /** Solo perfiles que firman la asistencia (Mi firma). */
   soloFirmantes?: boolean;
+  /** Solo perfiles que crean documentos (Nueva acta / Nuevo memorandum). */
+  soloCreadores?: boolean;
 }
 
 export interface GrupoNavegacion {
@@ -53,6 +55,16 @@ export const GRUPOS_NAVEGACION: GrupoNavegacion[] = [
     ],
   },
   {
+    titulo: 'Documentos',
+    items: [
+      { ruta: '/documentos', texto: 'Mis documentos', icono: FileText, pestana: 'documentos' },
+      { ruta: '/documentos/nueva-acta', texto: 'Nueva acta', icono: FilePlus2, pestana: 'documentos', soloCreadores: true },
+      { ruta: '/documentos/nuevo-memorandum', texto: 'Nuevo memorándum', icono: Mail, pestana: 'documentos', soloCreadores: true },
+      { ruta: '/documentos/acuerdos', texto: 'Acuerdos pendientes', icono: ListChecks, pestana: 'documentos' },
+      { ruta: '/verificar', texto: 'Verificar documento', icono: BadgeCheck, pestana: 'documentos' },
+    ],
+  },
+  {
     titulo: 'Mi cuenta',
     items: [
       { ruta: '/mi-cuenta', texto: 'Mi cuenta / Seguridad', icono: ShieldCheck },
@@ -75,6 +87,7 @@ export function gruposVisibles(rol: string | null | undefined, puedeVerCargaSige
       ...g,
       items: g.items.filter(i => {
         if (i.requierePermisoSige) return puedeVerCargaSige;
+        if (i.soloCreadores && !puedeCrearDocumento(rol)) return false;
         if (i.soloFirmantes && !puedeTomarAsistencia(rol)) return false;
         if (i.ruta === '/inicio') return puedeVerPanelDeControl(rol);
         if (i.vistaOferta === 'colegio') return puedeVerPestana(rol, 'oferta') && (!esSlep(rol) || puedeRegistrarOferta(rol));

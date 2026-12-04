@@ -9,6 +9,10 @@ import NuevaMatricula from '../features/matriculas/NuevaMatricula';
 import ConfirmarRenovacion from '../features/matriculas/ConfirmarRenovacion';
 import CuestionarioRetiro from '../features/matriculas/CuestionarioRetiro';
 import Verificador from '../features/documentos/Verificador';
+import ListaDocumentos from '../features/documentos/gestion/ListaDocumentos';
+import DetalleDocumento from '../features/documentos/gestion/DetalleDocumento';
+import EditorDocumento, { EditarDocumento } from '../features/documentos/gestion/EditorDocumento';
+import AcuerdosPendientes from '../features/documentos/gestion/AcuerdosPendientes';
 import Auditoria from '../features/auditoria/Auditoria';
 import PanelAsistencia from '../features/asistencia/PanelAsistencia';
 import CargaSige from '../features/cargaSige/CargaSige';
@@ -91,6 +95,7 @@ export default function App() {
         
         {/* 1. RUTA PÚBLICA (La única que se puede ver sin iniciar sesión) */}
         <Route path="/login" element={<Login />} />
+        <Route path="/verificar" element={<Verificador />} />
         <Route path="/seguridad" element={<VerificacionSeguridad />} />
         <Route path="/encuesta-retiro/:id" element={<CuestionarioRetiro />} />
         <Route path="/encuesta-cambio-curso/:id" element={<EncuestaCambioCurso />} />
@@ -110,7 +115,6 @@ export default function App() {
           
           <Route index element={<HomeMenu />} />
           <Route path="inicio" element={<RutaPorRol pestana="panel"><Estadisticas/></RutaPorRol>} />
-          <Route path="/verificar" element={<Verificador />} />
           <Route path="matriculas" element={<Matriculas />} />
           <Route path="matriculas/nueva" element={<NuevaMatricula />} />
           <Route path="matriculas/confirmar-renovacion/:idMatricula" element={<ConfirmarRenovacion />} />
@@ -124,6 +128,12 @@ export default function App() {
           <Route path="academico/mi-firma" element={<RutaPorRol pestana="academico"><MiFirma /></RutaPorRol>} />
           <Route path="academico/grilla" element={<RutaPorRol pestana="academico"><GrillaAsistencia /></RutaPorRol>} />
           <Route path="academico/calendario" element={<RutaPorRol pestana="academico"><ConfiguracionCalendario /></RutaPorRol>} />
+          <Route path="documentos" element={<RutaPorRol pestana="documentos"><ListaDocumentos /></RutaPorRol>} />
+          <Route path="documentos/nueva-acta" element={<RutaPorRol pestana="documentos"><EditorDocumento familia="acta" /></RutaPorRol>} />
+          <Route path="documentos/nuevo-memorandum" element={<RutaPorRol pestana="documentos"><EditorDocumento familia="memorandum" /></RutaPorRol>} />
+          <Route path="documentos/acuerdos" element={<RutaPorRol pestana="documentos"><AcuerdosPendientes /></RutaPorRol>} />
+          <Route path="documentos/:id/editar" element={<RutaPorRol pestana="documentos"><EditarDocumento /></RutaPorRol>} />
+          <Route path="documentos/:id" element={<RutaPorRol pestana="documentos"><DetalleDocumento /></RutaPorRol>} />
           <Route path="presentacion" element={<Presentacion />} />
             <Route path="mi-cuenta" element={<MiCuenta />} />
           <Route path="auditoria" element={<RutaPorRol pestana="auditoria"><Auditoria /></RutaPorRol>} />

@@ -18,6 +18,7 @@ export type Pestana =
   | 'auditoria'
   | 'academico'   // Libro de clases: calendario, cursos, asistencia diaria (steering 21)
   | 'oferta'      // Oferta educativa: reconocimiento oficial, capacidad, cupos y vacantes
+  | 'documentos'  // Gestion documental: actas y memorandum con firma (steering 25)
   | 'seguimiento' // Seguimiento de suspensiones de clases (REX pendientes)
   | 'usuarios';   // Usuarios y perfiles (administración de accesos)
 
@@ -32,7 +33,7 @@ interface DefinicionRol {
   alias: string[];     // variantes normalizadas que aparecen en la BD/legado
 }
 
-const TODAS: Pestana[] = ['inicio', 'matriculas', 'estudiantes', 'panel', 'asistencia', 'auditoria', 'academico', 'oferta', 'seguimiento'];
+const TODAS: Pestana[] = ['inicio', 'matriculas', 'estudiantes', 'panel', 'asistencia', 'auditoria', 'academico', 'oferta', 'seguimiento', 'documentos'];
 
 const norm = (rol?: string | null) => String(rol ?? '').trim().toLowerCase();
 
@@ -49,7 +50,7 @@ const ROLES: DefinicionRol[] = [
     esSlep: true,
     escribe: false,
     pestanas: [
-      'inicio', 'matriculas', 'estudiantes', 'panel', 'asistencia', 'usuarios', 'academico', 'oferta', 'seguimiento',
+      'inicio', 'matriculas', 'estudiantes', 'panel', 'asistencia', 'usuarios', 'academico', 'oferta', 'seguimiento', 'documentos',
       ...(UATP_VE_AUDITORIA ? (['auditoria'] as Pestana[]) : []),
     ],
     alias: ['uatp'],
@@ -73,7 +74,7 @@ const ROLES: DefinicionRol[] = [
     esSlep: false,
     escribe: true,
     // Director / directivo: todo lo de su colegio (incluye Panel y Asistencia)
-    pestanas: ['inicio', 'matriculas', 'estudiantes', 'panel', 'asistencia', 'academico', 'oferta'],
+    pestanas: ['inicio', 'matriculas', 'estudiantes', 'panel', 'asistencia', 'academico', 'oferta', 'documentos'],
     alias: ['colegio', 'director', 'establecimiento'],
   },
   {
@@ -81,21 +82,21 @@ const ROLES: DefinicionRol[] = [
     esSlep: false,
     escribe: true,
     // Trabajo de matrícula + Panel REDUCIDO (renovación y semáforo por curso). NO ve Panel completo ni Asistencia
-    pestanas: ['inicio', 'matriculas', 'estudiantes', 'panel_reducido', 'academico'],
+    pestanas: ['inicio', 'matriculas', 'estudiantes', 'panel_reducido', 'academico', 'documentos'],
     alias: ['matriculador'],
   },
   {
     canonico: 'Visualizador_Colegio',
     esSlep: false,
     escribe: false,
-    pestanas: ['inicio', 'matriculas', 'estudiantes', 'panel', 'asistencia', 'academico', 'oferta'],
+    pestanas: ['inicio', 'matriculas', 'estudiantes', 'panel', 'asistencia', 'academico', 'oferta', 'documentos'],
     alias: ['visualizador_colegio'],
   },
   {
     canonico: 'Docente_Jefe',
     esSlep: false,
     escribe: true,
-    pestanas: ['inicio', 'matriculas', 'estudiantes', 'panel_reducido', 'academico'],
+    pestanas: ['inicio', 'matriculas', 'estudiantes', 'panel_reducido', 'academico', 'documentos'],
     alias: ['docente_jefe', 'profesor_jefe'],
   },
 ];
@@ -169,6 +170,14 @@ export const puedeRegistrarOferta = (rol?: string | null): boolean =>
 /** Ve la oferta de todos los colegios: nivel central con la pestaña oferta. Espejo de roles.puede_ver_oferta_global. */
 export const puedeVerOfertaGlobal = (rol?: string | null): boolean =>
   esSlep(rol) && puedeVerPestana(rol, 'oferta');
+
+/** Crea y envia a firma actas y memorandums: Director/a, Matriculador y Profesor jefe. Espejo de reglas_documental.puede_crear. */
+export const puedeCrearDocumento = (rol?: string | null): boolean =>
+  ['Colegio', 'Matriculador', 'Docente_Jefe'].includes(canonicoDe(rol) ?? '');
+/** Firma documentos (misma regla que la asistencia). Espejo de reglas_documental.puede_firmar. */
+export const puedeFirmarDocumento = (rol?: string | null): boolean => puedeTomarAsistencia(rol);
+/** Anula un documento: solo el Director/a del colegio. Espejo de reglas_documental.puede_anular. */
+export const puedeAnularDocumento = (rol?: string | null): boolean => canonicoDe(rol) === 'Colegio';
 
 /** Lee el usuario guardado en localStorage y devuelve su rol (o null). */
 export const rolActual = (): string | null => {
