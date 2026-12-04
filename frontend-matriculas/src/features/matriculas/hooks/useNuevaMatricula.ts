@@ -13,6 +13,7 @@ import { aniosPermitidos } from '../../../utils/anioMatricula';
 import { useAlcanceCursos, filtrarCursosPorAlcance } from '../../../utils/alcanceCursos';
 import { componerDomicilio, domicilioValido } from '../../../utils/domicilio';
 import { ocupacionDesdeApi, resolverOcupacion, type OcupacionOferta } from '../../../utils/ocupacionCurso';
+import { useEvaluacionSae, usePrecargaSae, estaBloqueadoSae } from '../../sae/hooks/useSae';
 
 export type TipoRespaldo = 'certificado_promocion' | 'certificado_traslado' | 'convalidacion_estudios';
 export const ETIQUETAS_RESPALDO: Record<TipoRespaldo, string> = {
@@ -76,6 +77,10 @@ export const useNuevaMatricula = () => {
   const [subidas, setSubidas] = useState<SubidaDoc[]>([]);
   // Control del Wizard (5 pasos: Buscar, Situación, Datos y curso, Respaldos, Confirmar)
   const irSiguientePaso = () => {
+    if (bloqueoSae) {
+      toast.error('El SAE no permite matricular a este alumno en este colegio. Revise el aviso o pida una excepción.');
+      return;
+    }
     if (pasoActual === 1 && !estudiante && !modoEstudianteNuevo) {
       toast.warning("Busque al estudiante por RUN o IPE, o regístrelo como nuevo.");
       return;
@@ -394,6 +399,20 @@ export const useNuevaMatricula = () => {
       .catch(() => { if (vigente) { setAlertasOferta([]); setOcupacionOferta(null); } });
     return () => { vigente = false; };
   }, [formulario.id_establecimiento, formulario.anio_escolar, formulario.cursoSeleccionado]);
+
+  // Evaluacion SAE (lista de resultados de admision): al buscar el RUN (antes de registrar como nuevo) y al elegir curso.
+  const rutSae = (estudiante?.run || estudiante?.run_ipe || rutBusqueda || '').trim();
+  const { evaluacion: evaluacionSae, cargando: cargandoSae, refrescar: refrescarSae } = useEvaluacionSae({
+    rut: rutSae,
+    anio: formulario.anio_escolar,
+    idEstablecimiento: formulario.id_establecimiento || undefined,
+    codGrado: formulario.cursoSeleccionado ? formulario.cod_grado : undefined,
+    codTipo: formulario.cursoSeleccionado ? formulario.cod_tipo_ensenanza : undefined,
+    activo: !matriculaExitosa,
+  });
+  const bloqueoSae = estaBloqueadoSae(evaluacionSae);
+  // Precarga del alumno nuevo desde el SAE (datos sugeridos, siempre editables).
+  const precargaSae = usePrecargaSae(rutBusqueda, formulario.anio_escolar, formulario.id_establecimiento || undefined, modoEstudianteNuevo && !idEstudianteCreado);
 
   const [cuposReferenciales, setCuposOcupados] = useState<number>(0);
 
@@ -1148,6 +1167,10 @@ export const useNuevaMatricula = () => {
 
   // Caso (c): el estudiante no existe en el RGM, se registra dentro del mismo asistente.
   const registrarComoNuevo = () => {
+    if (bloqueoSae) {
+      toast.error('El SAE no permite matricular a este alumno en este colegio: no se puede registrar como estudiante nuevo.');
+      return;
+    }
     setModoEstudianteNuevo(true);
     setEstudiante(null);
     setEstudianteCompleto(null);
@@ -1199,6 +1222,11 @@ export const useNuevaMatricula = () => {
       for (const s of subidas.filter(x => x.estado !== 'completado')) await subirDocumento(s);
       setCargando(false);
       setMatriculaExitosa(true);
+      return;
+    }
+
+    if (bloqueoSae) {
+      setError(evaluacionSae?.mensaje || 'El SAE no permite matricular a este alumno en este colegio.');
       return;
     }
 
@@ -1379,6 +1407,8 @@ export const useNuevaMatricula = () => {
     esMigrante, setEsMigrante, idEstudianteCreado, archivoPromocion, setArchivoPromocion,
     subidas, reintentarSubida, idMatriculaCreada, invitacionFirma, setPasoActual,
     aniosDisponibles,
+    // SAE (lista de resultados de admision)
+    rutSae, evaluacionSae, cargandoSae, refrescarSae, bloqueoSae, precargaSae,
     tipoRespaldo, cambiarTipoRespaldo, archivoRespaldo, setArchivoRespaldo,
     noPresento, setNoPresento, motivoPendiente, setMotivoPendiente, respaldoCompleto,
   };

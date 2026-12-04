@@ -1,6 +1,6 @@
 import { Home, FolderOpen, Users, PieChart, CalendarCheck, Activity, UploadCloud, UserCog, BookOpen, CalendarDays, ClipboardCheck, Table2, CalendarX, School, Gauge, ShieldCheck, PenLine, FileText, FilePlus2, Mail, ListChecks, BadgeCheck, LifeBuoy } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
-import { puedeVerPestana, puedeVerPanelDeControl, esSlep, puedeRegistrarOferta, puedeTomarAsistencia, puedeCrearDocumento } from './roles';
+import { puedeVerPestana, puedeVerPanelDeControl, esSlep, puedeRegistrarOferta, puedeTomarAsistencia, puedeCrearDocumento, puedeVerResumenSae } from './roles';
 import type { Pestana } from './roles';
 
 export interface ItemNavegacion {
@@ -17,6 +17,8 @@ export interface ItemNavegacion {
   soloFirmantes?: boolean;
   /** Solo perfiles que crean documentos (Nueva acta / Nuevo memorandum). */
   soloCreadores?: boolean;
+  /** Solo perfiles que ven el resumen de la lista SAE (espejo de roles.puede_ver_resumen_sae). */
+  soloResumenSae?: boolean;
 }
 
 export interface GrupoNavegacion {
@@ -32,6 +34,7 @@ export const GRUPOS_NAVEGACION: GrupoNavegacion[] = [
       { ruta: '/', texto: 'Inicio', icono: Home },
       { ruta: '/matriculas', texto: 'Admisión Escolar', icono: FolderOpen },
       { ruta: '/estudiantes', texto: 'Estudiantes', icono: Users },
+      { ruta: '/sae', texto: 'Lista SAE', icono: ListChecks, pestana: 'matriculas', soloResumenSae: true },
       { ruta: '/presentacion', texto: 'Presentación del sistema', icono: BookOpen },
       { ruta: '/ayuda', texto: 'Ayuda y manuales', icono: LifeBuoy },
     ],
@@ -91,6 +94,7 @@ export function gruposVisibles(rol: string | null | undefined, puedeVerCargaSige
         if (i.requierePermisoSige) return puedeVerCargaSige;
         if (i.soloCreadores && !puedeCrearDocumento(rol)) return false;
         if (i.soloFirmantes && !puedeTomarAsistencia(rol)) return false;
+        if (i.soloResumenSae && !puedeVerResumenSae(rol)) return false;
         if (i.ruta === '/inicio') return puedeVerPanelDeControl(rol);
         if (i.vistaOferta === 'colegio') return puedeVerPestana(rol, 'oferta') && (!esSlep(rol) || puedeRegistrarOferta(rol));
         if (i.vistaOferta === 'central') return puedeVerPestana(rol, 'oferta') && esSlep(rol);

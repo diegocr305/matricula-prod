@@ -196,4 +196,15 @@ export const puedeAnularMatricula = (rol?: string | null): boolean =>
 /** Solicita la anulación (el Director/a la resuelve): Matriculador y Profesor jefe. Espejo de roles.puede_solicitar_anulacion. */
 export const puedeSolicitarAnulacion = (rol?: string | null): boolean =>
   ['Matriculador', 'Docente_Jefe'].includes(canonicoDe(rol) ?? '');
-
+/** Carga la lista de resultados SAE de un colegio: Director/a, UATP y TI. Espejo de roles.puede_cargar_lista_sae. */
+export const puedeCargarListaSae = (rol?: string | null): boolean =>
+  ['Colegio', 'UATP', 'admin_slep'].includes(canonicoDe(rol) ?? '');
+/** Ve el resumen SAE (el servidor niega a quien esta acotado por curso). Espejo de roles.puede_ver_resumen_sae. */
+export const puedeVerResumenSae = (rol?: string | null): boolean =>
+  ['Colegio', 'Visualizador_Colegio', 'Matriculador', 'UATP', 'Planificacion_SLEP', 'Visualizador_SLEP', 'admin_slep'].includes(canonicoDe(rol) ?? '');
+/** Autoriza directamente una excepcion SAE y marca No renueva: Director/a y TI. Espejo de roles.puede_autorizar_excepcion_sae. */
+export const puedeAutorizarExcepcionSae = (rol?: string | null): boolean =>
+  ['Colegio', 'admin_slep'].includes(canonicoDe(rol) ?? '');
+/** Solicita una excepcion SAE (el Director/a la resuelve): Matriculador y Profesor jefe. Espejo de roles.puede_solicitar_excepcion_sae. */
+export const puedeSolicitarExcepcionSae = (rol?: string | null): boolean =>
+  ['Matriculador', 'Docente_Jefe'].includes(canonicoDe(rol) ?? '');

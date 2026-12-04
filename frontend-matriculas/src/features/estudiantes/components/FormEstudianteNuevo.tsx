@@ -13,15 +13,19 @@ import { MAX_FILE_SIZE_BYTES } from '../../../utils/fileValidation';
 import { PARENTESCO_REQUIERE_DOCUMENTO } from '../../../config/parentescos';
 import { esIpe, formatearRun } from '../../../utils/rut';
 import { useCrearEstudiante } from '../hooks/useCrearEstudiante';
+import type { PrecargaSae } from '../../sae/hooks/useSae';
+import { normalizarTelefono } from '../../../utils/telefono';
 
 interface Props {
   rutInicial?: string;
   onCreado: (res: { id_estudiante: number | null; run: string }) => void;
   onCancelar?: () => void;
   ocultarCabecera?: boolean;
+  /** Datos sugeridos desde la lista SAE (alumno nuevo): completan solo campos vacios y siempre son editables. */
+  precarga?: PrecargaSae | null;
 }
 
-export default function FormEstudianteNuevo({ rutInicial, onCreado, onCancelar, ocultarCabecera = false }: Props) {
+export default function FormEstudianteNuevo({ rutInicial, onCreado, onCancelar, ocultarCabecera = false, precarga = null }: Props) {
   const {
     pasoCrear, irSiguientePasoCrear, irPasoAnteriorCrear,
     nuevoEstudiante, setNuevoEstudiante, handleCrearEstudiante, creando,
@@ -35,6 +39,24 @@ export default function FormEstudianteNuevo({ rutInicial, onCreado, onCancelar, 
     if (rutInicial) setNuevoEstudiante(prev => (prev.run ? prev : { ...prev, run: formatearRun(rutInicial) }));
   }, [rutInicial]);
 
+  // Precarga SAE: nunca sobrescribe lo que el funcionario ya escribio.
+  useEffect(() => {
+    if (!precarga?.aplica || precarga.ya_existe_en_rgm) return;
+    const al = precarga.nombre_sugerido;
+    const ap = precarga.apoderado;
+    setNuevoEstudiante(prev => ({
+      ...prev,
+      nombres: prev.nombres || al?.nombres || '',
+      apellido_paterno: prev.apellido_paterno || al?.apellido_paterno || '',
+      apellido_materno: prev.apellido_materno || al?.apellido_materno || '',
+      nombres_apoderado: prev.nombres_apoderado || ap?.nombre_sugerido?.nombres || '',
+      apellido_paterno_apoderado: prev.apellido_paterno_apoderado || ap?.nombre_sugerido?.apellido_paterno || '',
+      apellido_materno_apoderado: prev.apellido_materno_apoderado || ap?.nombre_sugerido?.apellido_materno || '',
+      telefono_apoderado: prev.telefono_apoderado || (ap?.celular ? normalizarTelefono(ap.celular) : ''),
+      correo_apoderado: prev.correo_apoderado || ap?.email || '',
+    }));
+  }, [precarga]);
+
   const esIpeEstudiante = esIpe(nuevoEstudiante.run);
   const esIpaApoderado = esIpe(nuevoEstudiante.run_apoderado);
 
@@ -45,6 +67,12 @@ export default function FormEstudianteNuevo({ rutInicial, onCreado, onCancelar, 
 
   return (
     <div className="space-y-4">
+      {precarga?.aplica && !precarga.ya_existe_en_rgm && (
+        <div role="status" className="border border-blue-200 bg-blue-50 p-3 text-xs text-blue-900" data-testid="sae-precarga">
+          <p className="font-bold">Datos sugeridos desde la lista SAE</p>
+          <p>Nombre en el SAE: {precarga.nombre_completo}{precarga.apoderado?.nombre_completo ? ` · Apoderado: ${precarga.apoderado.nombre_completo}` : ''}. La separación de nombres y apellidos es una sugerencia: revísela y corríjala. El RUN del apoderado debe ingresarse manualmente.</p>
+        </div>
+      )}
       {!ocultarCabecera && (
         <div className="flex items-center justify-between">
           <h3 className="text-xl font-bold text-gray-800">Registrar estudiante nuevo</h3>

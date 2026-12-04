@@ -16,7 +16,10 @@ import ModalRespaldos from './components/ModalRespaldos';
 import AlertasOtroColegio from './components/AlertasOtroColegio';
 import ModalAnularMatricula from '../../components/ModalAnularMatricula';
 import ModalSolicitudesAnulacion from '../../components/ModalSolicitudesAnulacion';
-import { puedeAnularMatricula, puedeSolicitarAnulacion, esSlep } from '../../config/roles';
+import { puedeAnularMatricula, puedeSolicitarAnulacion, puedeAutorizarExcepcionSae, esSlep } from '../../config/roles';
+import { useSaeGrilla, claveRunSae } from '../sae/hooks/useSae';
+import ModalNoRenuevaSae from '../sae/ModalNoRenuevaSae';
+import ModalSolicitudesSae from '../sae/ModalSolicitudesSae';
 import { useMatriculas } from './hooks/useMatriculas'; 
 import { API_BASE_URL } from '../../config/api';
 
@@ -57,6 +60,17 @@ export default function Matriculas() {
   const puedeAnular = puedeAnularMatricula(rolUsuario);
   const puedeSolicitar = puedeSolicitarAnulacion(rolUsuario);
   const [anulando, setAnulando] = useState<{ id: number; nombre: string } | null>(null);
+  // SAE: excepciones usadas (badge), alumnos que se van con pre-matricula abierta (No renueva) y solicitudes pendientes.
+  const puedeAutorizarSae = puedeAutorizarExcepcionSae(rolUsuario);
+  const { excepciones: excepcionesSae, seVa: seVaSae, recargar: recargarSae } = useSaeGrilla(Number(filtroAnio) || anioActual, colegioSeleccionado, puedeAutorizarSae);
+  const excepcionPorMatricula = React.useMemo(() => {
+    const m = new Map<number, string>();
+    excepcionesSae.forEach(e => { if (e.estado === 'usada' && e.id_matricula != null) m.set(e.id_matricula, e.motivo); });
+    return m;
+  }, [excepcionesSae]);
+  const pendientesSae = excepcionesSae.filter(e => e.estado === 'solicitada').length;
+  const [noRenueva, setNoRenueva] = useState<{ id: number; nombre: string } | null>(null);
+  const [modalSaeAbierto, setModalSaeAbierto] = useState(false);
   // Reenvío de la invitación a firmar en SIMPLE (al titular y suplente, o a otro correo).
   const reenviarInvitacion = async (id: number, otroCorreo: boolean) => {
     let correo: string | null = null;
@@ -160,7 +174,7 @@ export default function Matriculas() {
       primaria = (
         <Link
           to={`/matriculas/confirmar-renovacion/${mat.id_matricula}`}
-          state={{ rut: mat.estudiante_rut, curso: mat.curso, anio: mat.anio_escolar }}
+          state={{ rut: mat.estudiante_rut, curso: mat.curso, anio: mat.anio_escolar, idEstablecimiento: colegioSeleccionado }}
           className={`${clasePrimaria} bg-[#006BB9] text-white hover:bg-[#25306B]`}
           title="Actualizar datos del apoderado y estudiante y enviar a firma"
         >
@@ -263,6 +277,13 @@ export default function Matriculas() {
         onClick: () => setRespaldos({ id: mat.id_matricula, nombre: `${mat.estudiante_nombre} · ${mat.curso}`, observaciones: mat.observaciones }),
       },
       {
+        clave: 'no-renueva-sae',
+        texto: 'No renueva (SAE)',
+        onClick: () => setNoRenueva({ id: mat.id_matricula, nombre: `${mat.estudiante_nombre} · ${mat.curso}` }),
+        peligro: true,
+        oculto: !(puedeAutorizarSae && enRenovacion && mat.estado !== 'Anulada' && seVaSae.has(claveRunSae(mat.estudiante_rut))),
+      },
+      {
         clave: 'anular',
         texto: puedeAnular ? 'Anular matrícula' : 'Solicitar anulación',
         onClick: () => setAnulando({ id: mat.id_matricula, nombre: `${mat.estudiante_nombre} · ${mat.curso}` }),
@@ -341,6 +362,15 @@ export default function Matriculas() {
               className="inline-flex items-center h-9 px-3 rounded-md border border-amber-500 text-amber-800 text-sm font-semibold hover:bg-amber-50"
             >
               Solicitudes de anulación ({pendientesAnulacion})
+            </button>
+          )}
+          {puedeAutorizarSae && pendientesSae > 0 && colegioSeleccionado && (
+            <button
+              type="button"
+              onClick={() => setModalSaeAbierto(true)}
+              className="inline-flex items-center h-9 px-3 rounded-md border border-amber-500 text-amber-800 text-sm font-semibold hover:bg-amber-50"
+            >
+              Solicitudes de excepción SAE ({pendientesSae})
             </button>
           )}
           {puedeEditar && colegioSeleccionado && (
@@ -599,6 +629,7 @@ export default function Matriculas() {
                           {bf && <Badge tono={bf.tono} titulo={bf.titulo}>{bf.texto}</Badge>}
                           {mat.resolucion_pendiente && mat.estado !== 'Anulada' && <Badge tono="aviso" titulo="Matrícula en sobrecupo sin la resolución adjunta. Súbala desde Documentos de la matrícula.">Resolución pendiente</Badge>}
                           {mat.correo_estado_enviado_en && mat.estado !== 'Anulada' && <Badge tono="exito" titulo={`Certificado enviado por correo al apoderado titular el ${new Date(mat.correo_estado_enviado_en).toLocaleDateString('es-CL')}`}>Correo enviado al apoderado</Badge>}
+                          {excepcionPorMatricula.has(mat.id_matricula) && <Badge tono="aviso" titulo={`Matrícula autorizada por excepción del Director/a pese a la lista SAE. Motivo: ${excepcionPorMatricula.get(mat.id_matricula)}`}>Excepción SAE</Badge>}
                           {mat.anulacion_solicitada && <Badge tono="aviso" titulo="Un funcionario solicitó anular esta matrícula; el Director/a debe resolverla.">Anulación solicitada</Badge>}
                           {mat.estado === 'Anulada' && mat.motivo_anulacion && <p className="text-[11px] text-gray-500 max-w-[180px] truncate" title={mat.motivo_anulacion}>Motivo: {mat.motivo_anulacion}</p>}
                         </div>
@@ -968,6 +999,22 @@ export default function Matriculas() {
         directo={puedeAnular}
         onListo={() => { cargarMatriculas(); cargarPendientesAnulacion(); }}
       />
+      {noRenueva && (
+        <ModalNoRenuevaSae
+          idMatricula={noRenueva.id}
+          estudiante={noRenueva.nombre}
+          onCerrar={() => setNoRenueva(null)}
+          onListo={() => { cargarMatriculas(); recargarSae(); }}
+        />
+      )}
+      {modalSaeAbierto && colegioSeleccionado && (
+        <ModalSolicitudesSae
+          anio={Number(filtroAnio) || anioActual}
+          idEstablecimiento={colegioSeleccionado}
+          onCerrar={() => setModalSaeAbierto(false)}
+          onCambio={() => { cargarMatriculas(); recargarSae(); }}
+        />
+      )}
       <ModalSolicitudesAnulacion
         abierto={modalSolicitudesAbierto}
         onCerrar={() => setModalSolicitudesAbierto(false)}

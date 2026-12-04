@@ -27,6 +27,7 @@ import SeguimientoSuspensiones from '../features/seguimiento/SeguimientoSuspensi
 import SeguimientoMatriculas from '../features/seguimiento/SeguimientoMatriculas';
 import OfertaColegio from '../features/oferta/OfertaColegio';
 import MonitoreoOferta from '../features/oferta/MonitoreoOferta';
+import ResumenSae from '../features/sae/ResumenSae';
 import Presentacion from '../features/presentacion/Presentacion';
 import Ayuda from '../features/ayuda/Ayuda';
 import VerificacionSeguridad from '../features/auth/VerificacionSeguridad';
@@ -123,6 +124,7 @@ export default function App() {
           <Route path="matriculas/nueva" element={<NuevaMatricula />} />
           <Route path="matriculas/confirmar-renovacion/:idMatricula" element={<ConfirmarRenovacion />} />
           <Route path="estudiantes" element={<Estudiantes />} />
+          <Route path="sae" element={<RutaPorRol pestana="matriculas"><ResumenSae /></RutaPorRol>} />
           <Route path="asistencia" element={<RutaPorRol pestana="asistencia"><PanelAsistencia /></RutaPorRol>} />
           <Route path="seguimiento-suspensiones" element={<RutaPorRol pestana="seguimiento"><SeguimientoSuspensiones /></RutaPorRol>} />
           <Route path="seguimiento-matriculas" element={<RutaPorRol pestana="seguimiento"><SeguimientoMatriculas /></RutaPorRol>} />

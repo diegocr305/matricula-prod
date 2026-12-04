@@ -7,6 +7,8 @@ import { etiquetaPlan } from '../../config/ensenanza';
 import { useNuevaMatricula, ETIQUETAS_RESPALDO, MOTIVO_PENDIENTE_MIN } from './hooks/useNuevaMatricula';
 import type { TipoRespaldo } from './hooks/useNuevaMatricula';
 import Stepper from '../../components/Stepper';
+import BannerSae from '../sae/BannerSae';
+import { rolActual } from '../../config/roles';
 import { ModalFaltantes } from './components/ModalFaltantes';
 import { ModalExito } from './components/ModalExito';
 import { ModalSalida } from './components/ModalSalida';
@@ -54,6 +56,7 @@ export default function NuevaMatricula() {
     esMigrante, setEsMigrante, idEstudianteCreado, archivoPromocion, setArchivoPromocion,
     subidas, reintentarSubida, idMatriculaCreada, invitacionFirma,
     aniosDisponibles,
+    rutSae, evaluacionSae, cargandoSae, refrescarSae, bloqueoSae, precargaSae,
     tipoRespaldo, cambiarTipoRespaldo, archivoRespaldo, setArchivoRespaldo,
     noPresento, setNoPresento, motivoPendiente, setMotivoPendiente, respaldoCompleto,
   } = useNuevaMatricula();
@@ -82,7 +85,7 @@ export default function NuevaMatricula() {
   const irAConfirmarRenovacion = () => {
     const fila = situacion.filaRelacionada;
     if (!fila?.id) return;
-    navigate(`/matriculas/confirmar-renovacion/${fila.id}`, { state: { rut: estudiante?.run, curso: fila.curso, anio: fila.anio } });
+    navigate(`/matriculas/confirmar-renovacion/${fila.id}`, { state: { rut: estudiante?.run, curso: fila.curso, anio: fila.anio, idEstablecimiento: formulario.id_establecimiento } });
   };
 
   const tarjetaEstudiante = estudiante && (
@@ -131,7 +134,7 @@ export default function NuevaMatricula() {
         <div className={CLASE_TARJETA}>
           <h3 className="font-semibold text-gray-700 border-b pb-2">Paso 3: Datos del estudiante nuevo y curso</h3>
           <p className="text-sm text-gray-600">Registre al estudiante con sus apoderados y ficha médica. Luego elegirá el curso.</p>
-          <FormEstudianteNuevo rutInicial={rutBusqueda} onCreado={alCrearseEstudiante} ocultarCabecera />
+          <FormEstudianteNuevo rutInicial={rutBusqueda} onCreado={alCrearseEstudiante} ocultarCabecera precarga={precargaSae} />
           <div className="pt-2">
             <button type="button" onClick={irPasoAnterior} className={CLASE_SECUNDARIO}><ChevronLeft size={18} aria-hidden="true" /> Volver</button>
           </div>
@@ -225,14 +228,20 @@ export default function NuevaMatricula() {
 
             {error && <div role="alert" className="border border-red-200 bg-red-50 p-3 text-sm text-red-700">{error}</div>}
 
+            <BannerSae
+                evaluacion={evaluacionSae} cargando={cargandoSae} rut={rutSae} anio={formulario.anio_escolar}
+                idEstablecimiento={formulario.id_establecimiento} rol={rolActual()} onCambio={refrescarSae}
+                nombreAlumno={estudiante ? `${estudiante.nombres ?? ''} ${estudiante.apellidos ?? ''}`.trim() : undefined}
+              />
+
             {sinResultados && !estudiante && (
               <div className="flex flex-col gap-3 border border-blue-200 bg-blue-50 p-4 sm:flex-row sm:items-center sm:justify-between">
                 <p className="text-sm text-blue-900">No encontramos a este estudiante en el SLEP Valparaíso. Si viene de otro sostenedor, de un colegio particular o del extranjero, regístrelo aquí y quedará matriculado al terminar.</p>
-                <button type="button" onClick={registrarComoNuevo} className={CLASE_PRIMARIO}><UserPlus size={18} aria-hidden="true" /> Registrar como estudiante nuevo</button>
+                <button type="button" onClick={registrarComoNuevo} disabled={bloqueoSae} className={`${CLASE_PRIMARIO} disabled:opacity-50`}><UserPlus size={18} aria-hidden="true" /> Registrar como estudiante nuevo</button>
               </div>
             )}
             {!estudiante && !sinResultados && (
-              <button type="button" onClick={registrarComoNuevo} className="text-sm font-semibold text-[#006BB9] underline hover:text-[#25306B]">
+              <button type="button" onClick={registrarComoNuevo} disabled={bloqueoSae} className="text-sm font-semibold text-[#006BB9] underline hover:text-[#25306B] disabled:opacity-50">
                 El estudiante no está en el RGM: registrarlo como estudiante nuevo
               </button>
             )}
@@ -240,7 +249,7 @@ export default function NuevaMatricula() {
             {tarjetaEstudiante}
 
             <div className="flex justify-end border-t border-gray-100 pt-4">
-              <button type="button" onClick={irSiguientePaso} disabled={!estudiante} className={CLASE_PRIMARIO}>Continuar <ChevronRight size={18} aria-hidden="true" /></button>
+              <button type="button" onClick={irSiguientePaso} disabled={!estudiante || bloqueoSae} className={CLASE_PRIMARIO}>Continuar <ChevronRight size={18} aria-hidden="true" /></button>
             </div>
           </div>
         )}
@@ -315,7 +324,7 @@ export default function NuevaMatricula() {
               <button type="button" onClick={irPasoAnterior} className={CLASE_SECUNDARIO}><ChevronLeft size={18} aria-hidden="true" /> Volver</button>
               <button
                 type="button" onClick={irSiguientePaso}
-                disabled={situacion.situacion === 'renovacion' || (!!estudiante && !fichaConfirmada)}
+                disabled={situacion.situacion === 'renovacion' || bloqueoSae || (!!estudiante && !fichaConfirmada)}
                 className={CLASE_PRIMARIO}
               >Continuar <ChevronRight size={18} aria-hidden="true" /></button>
             </div>
@@ -397,6 +406,17 @@ export default function NuevaMatricula() {
               </div>
             )}
 
+            {evaluacionSae?.grado_sugerido?.texto && (
+              <p className="text-xs text-gray-600" data-testid="sae-grado-sugerido">
+                Según el SAE, el alumno postuló a <strong>{evaluacionSae.grado_sugerido.texto}</strong>{evaluacionSae.grado_sugerido.jornada ? ` (${evaluacionSae.grado_sugerido.jornada})` : ''}. Es una referencia: usted elige el curso.
+              </p>
+            )}
+            <BannerSae
+                evaluacion={evaluacionSae} cargando={cargandoSae} rut={rutSae} anio={formulario.anio_escolar}
+                idEstablecimiento={formulario.id_establecimiento} rol={rolActual()} onCambio={refrescarSae}
+                nombreAlumno={estudiante ? `${estudiante.nombres ?? ''} ${estudiante.apellidos ?? ''}`.trim() : undefined}
+              />
+
             {alertasOferta.length > 0 && (
               <div className="flex flex-col gap-2" data-testid="alertas-oferta">
                 {alertasOferta.map((alerta) => (
@@ -474,7 +494,7 @@ export default function NuevaMatricula() {
 
             <div className="flex justify-between border-t border-gray-100 pt-4">
               <button type="button" onClick={irPasoAnterior} className={CLASE_SECUNDARIO}><ChevronLeft size={18} aria-hidden="true" /> Volver</button>
-              <button type="button" onClick={irSiguientePaso} disabled={hayPeligro || !formulario.cursoSeleccionado} className={CLASE_PRIMARIO}>Continuar <ChevronRight size={18} aria-hidden="true" /></button>
+              <button type="button" onClick={irSiguientePaso} disabled={hayPeligro || bloqueoSae || !formulario.cursoSeleccionado} className={CLASE_PRIMARIO}>Continuar <ChevronRight size={18} aria-hidden="true" /></button>
             </div>
           </div>
         )}
@@ -613,7 +633,7 @@ export default function NuevaMatricula() {
 
             <div className="flex justify-between border-t border-gray-100 pt-4">
               <button type="button" onClick={irPasoAnterior} disabled={cargando || !!idMatriculaCreada} className={CLASE_SECUNDARIO}><ChevronLeft size={18} aria-hidden="true" /> Volver</button>
-              <button type="submit" disabled={cargando || (formulario.es_excedente && !archivoResolucion && !idMatriculaCreada)} className={CLASE_PRIMARIO}>
+              <button type="submit" disabled={cargando || bloqueoSae || (formulario.es_excedente && !archivoResolucion && !idMatriculaCreada)} className={CLASE_PRIMARIO}>
                 {cargando ? 'Procesando...' : idMatriculaCreada ? 'Reintentar subida de documentos' : (formulario.metodo_firma === 'Digital' ? 'Registrar y enviar a firma' : 'Generar documentos para firma')}
               </button>
             </div>

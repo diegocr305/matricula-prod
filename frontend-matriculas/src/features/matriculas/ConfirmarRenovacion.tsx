@@ -11,6 +11,9 @@ import { formatearRun, mensajeRun } from '../../utils/rut';
 import { normalizarTelefono, validarTelefono } from '../../utils/telefono';
 import { correoPersonalEsObligatorio, validarCorreoPersonal } from '../../config/reglasEstudiante';
 import SeccionFichaEde from '../../components/SeccionFichaEde';
+import BannerSae from '../sae/BannerSae';
+import { useEvaluacionSae, estaBloqueadoSae } from '../sae/hooks/useSae';
+import { rolActual } from '../../config/roles';
 import { type FichaEde, fichaEdeDesdeApi, fichaEdeParaEnviar, validarFichaEde } from '../../config/catalogosEde';
 
 // Pantalla de "Confirmar Renovación" (Opcion A del piloto):
@@ -65,7 +68,7 @@ export default function ConfirmarRenovacion() {
   const { idMatricula } = useParams();
   const location = useLocation();
   const navigate = useNavigate();
-  const stateNav = (location.state || {}) as { rut?: string; curso?: string; anio?: number | string };
+  const stateNav = (location.state || {}) as { rut?: string; curso?: string; anio?: number | string; idEstablecimiento?: number | string };
 
   const [cargando, setCargando] = useState(true);
   const [guardando, setGuardando] = useState(false);
@@ -98,6 +101,12 @@ export default function ConfirmarRenovacion() {
   const [modalQR, setModalQR] = useState(false);
   const [invitacion, setInvitacion] = useState<{ estado: string; destinos?: string[] } | null>(null);
   const [datosQR, setDatosQR] = useState<{ rut: string; anio: string | number }>({ rut: '', anio: '' });
+
+  // Evaluacion SAE al abrir: si el alumno se va o no figura, no se puede confirmar sin excepcion autorizada.
+  const { evaluacion: evaluacionSae, cargando: cargandoSae, refrescar: refrescarSae } = useEvaluacionSae({
+    rut: rutEstudiante || stateNav.rut || '', anio, idEstablecimiento: stateNav.idEstablecimiento,
+  });
+  const bloqueoSae = estaBloqueadoSae(evaluacionSae);
 
   const token = localStorage.getItem('token');
   const authHeaders = { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` };
@@ -277,6 +286,10 @@ export default function ConfirmarRenovacion() {
   };
 
   const handleConfirmar = async () => {
+    if (bloqueoSae) {
+      setError(evaluacionSae?.mensaje || 'El SAE no permite confirmar esta renovación.');
+      return;
+    }
     setIntentoEnvio(true);
     const errValidacion = validar();
     if (errValidacion) { setError(errValidacion); window.scrollTo({ top: 0, behavior: 'smooth' }); return; }
@@ -387,6 +400,14 @@ export default function ConfirmarRenovacion() {
           <span className="px-3 py-1 bg-gray-100 rounded-lg"><strong>Estudiante:</strong> {nombreEstudiante || '—'}</span>
           <span className="px-3 py-1 bg-gray-100 rounded-lg"><strong>RUT:</strong> {rutEstudiante}</span>
           {curso && <span className="px-3 py-1 bg-blue-50 text-blue-800 rounded-lg"><strong>Curso {anio}:</strong> {curso}</span>}
+        </div>
+
+        <div className="mt-4">
+          <BannerSae
+            evaluacion={evaluacionSae} cargando={cargandoSae} rut={rutEstudiante || stateNav.rut || ''} anio={anio}
+            idEstablecimiento={stateNav.idEstablecimiento} nombreAlumno={nombreEstudiante || undefined}
+            rol={rolActual()} onCambio={refrescarSae}
+          />
         </div>
 
         <div className="mt-6 pt-5 border-t border-gray-100">
@@ -694,7 +715,7 @@ export default function ConfirmarRenovacion() {
         </button>
         <button
           onClick={handleConfirmar}
-          disabled={guardando}
+          disabled={guardando || bloqueoSae}
           className="flex items-center gap-2 px-8 py-2.5 bg-blue-700 hover:bg-blue-800 text-white rounded-lg font-black shadow-md disabled:opacity-50"
         >
           {guardando ? (<><Loader2 className="animate-spin" size={18} /> Guardando...</>) : 'Confirmar y Enviar a Firma'}
