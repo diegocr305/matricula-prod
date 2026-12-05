@@ -387,7 +387,8 @@ def confirmar_renovacion_db(id_matricula: int, usuario_actual: dict):
     try:
         cur.execute("""
             SELECT m.id_establecimiento, m.estado_renovacion, m.anio_escolar,
-                   e.run_ipe, e.id_apoderado_principal, e.id_apoderado_suplente, m.curso
+                   e.run_ipe, e.id_apoderado_principal, e.id_apoderado_suplente, m.curso,
+                   m.cod_tipo_ensenanza
             FROM matricula m
             JOIN estudiante e ON e.id_estudiante = m.id_estudiante
             WHERE m.id_matricula = %s
@@ -396,7 +397,8 @@ def confirmar_renovacion_db(id_matricula: int, usuario_actual: dict):
         if not fila:
             raise HTTPException(status_code=404, detail="Matrícula no encontrada.")
 
-        id_est, estado_renov, anio, run_ipe, id_apod_ppal, id_apod_supl, curso_mat = fila
+        id_est, estado_renov, anio, run_ipe, id_apod_ppal, id_apod_supl, curso_mat = fila[:7]
+        cod_tipo_mat = fila[7] if len(fila) > 7 else None
 
         # Permisos: un colegio solo confirma matriculas de su establecimiento.
         if _es_usuario_acotado(usuario_actual):
@@ -428,7 +430,7 @@ def confirmar_renovacion_db(id_matricula: int, usuario_actual: dict):
 
         # Proceso anual (steering 28): con la bandera activa, el colegio debe tener el proceso activo y el curso en la estructura.
         from services import proceso_anual_service  # import diferido (evita ciclo)
-        proceso_anual_service.exigir_proceso_activo(cur, usuario_actual, anio, id_est, curso_texto=curso_mat)
+        proceso_anual_service.exigir_proceso_activo(cur, usuario_actual, anio, id_est, cod_tipo=cod_tipo_mat, curso_texto=curso_mat)
         # Reglas de la lista SAE (steering 27): un alumno que el SAE marca como 'se va' no se confirma sin excepcion.
         from services import sae_service  # import diferido (evita ciclo)
         ev_sae = sae_service.exigir_permiso_matricula(cur, usuario_actual, anio, id_est, id_matricula=id_matricula, run=run_ipe)
