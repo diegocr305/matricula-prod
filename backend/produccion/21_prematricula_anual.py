@@ -37,7 +37,7 @@ from services.modulo_academico import existe_tabla  # noqa: E402
 ID_USUARIO_EJECUTOR = 9  # admin SLEP (diego.cabrera) como ejecutor del sistema, igual que el script original
 ANIO_ORIGEN_DEFECTO = 2026
 
-ESTADOS_RENOV_SIN_MARCAR = ("Egresado", "No renueva")
+ESTADOS_RENOV_SIN_MARCAR = ("Egresado", "No renueva", "Pendiente firma", "Firmada")
 
 
 def _tipos_impartidos(cur, id_est, anio_origen, anio_destino):

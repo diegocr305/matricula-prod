@@ -227,3 +227,9 @@ def test_apply_prematricula_2027_delega_en_rbd_1520(monkeypatch):
     assert envoltorio.main([]) == 0 and envoltorio.main(["--apply"]) == 0
     assert llamadas[0][:2] == ["--rbd", "1520"] and "--apply" not in llamadas[0]
     assert "--apply" in llamadas[1]
+
+
+def test_egreso_no_pisa_estados_de_firma_del_origen(bd):
+    bd.alumnos[EST] = [fila(1, 100, 4, 310, "A", renov="Pendiente firma"), fila(2, 101, 4, 310, "A", renov="Firmada")]
+    r = correr(bd, True)
+    assert r["egresan"] == 0 and bd.escritos() == []
