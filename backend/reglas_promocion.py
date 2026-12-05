@@ -1,0 +1,95 @@
+"""Reglas puras de promocion de curso entre anios escolares (sin BD).
+
+Mapa por (cod_tipo_ensenanza, cod_grado) del curso de origen. No se inventan codigos: un par sin regla
+(por ejemplo sala cuna o nivel medio de parvularia, que son VTF) devuelve 'sin_regla' y el script lo informa.
+Los codigos de parvularia (10, grados 4 y 5) deben confirmarse con el diagnostico del DRY-RUN antes de --apply
+(plan proceso-anual-2027, decision 11).
+
+Uso: destino_promocion(cod_tipo, cod_grado, tipos_impartidos) -> dict con 'accion':
+  promueve | egresa | egresa_establecimiento | excluido | sin_regla
+"""
+from catalogo_ensenanza import codigos_grupo_nivel
+from services.utils import normalizar_texto_curso
+
+ACCION_PROMUEVE = "promueve"
+ACCION_EGRESA = "egresa"
+ACCION_EGRESA_ESTABLECIMIENTO = "egresa_establecimiento"
+ACCION_EXCLUIDO = "excluido"
+ACCION_SIN_REGLA = "sin_regla"
+
+OBS_EGRESA_ESTABLECIMIENTO = "[Egresa del establecimiento]"
+
+NIVEL_PARVULARIA = "Educación Parvularia"
+NIVEL_BASICA = "Educación Básica"
+NIVEL_MEDIA = "Educación Media"
+
+TIPOS_PARVULARIA = (10,)
+TIPOS_BASICA = (110,)
+TIPOS_MEDIA_HC = (310,)
+TIPOS_MEDIA_TP = (410, 510, 610, 810)
+TIPOS_MEDIA = TIPOS_MEDIA_HC + TIPOS_MEDIA_TP
+
+# Tipos que no entran a la pre-matricula ni a la proyeccion (adultos y especial, steering 08).
+TIPOS_EXCLUIDOS = frozenset((codigos_grupo_nivel("adultos") or []) + (codigos_grupo_nivel("especial") or []))
+
+# Tipos con Sistema de Admision Escolar (decision 5 del plan).
+TIPOS_CON_SAE = frozenset(TIPOS_BASICA + TIPOS_MEDIA)
+
+_NOMBRE_NIVEL = {10: NIVEL_PARVULARIA, 110: NIVEL_BASICA}
+
+
+def nivel_de_tipo(cod_tipo):
+    if cod_tipo in TIPOS_MEDIA:
+        return NIVEL_MEDIA
+    return _NOMBRE_NIVEL.get(cod_tipo)
+
+
+def _destino(tipo, grado, label):
+    return {"cod_tipo_ensenanza": tipo, "cod_grado": grado, "nivel": nivel_de_tipo(tipo), "label": label}
+
+
+def _construir_mapa():
+    mapa = {}
+    # Parvularia: solo los pares reales conocidos (NT1 = 4, NT2 = 5). Grados 1 a 3 (sala cuna/medio) no tienen regla.
+    mapa[(10, 4)] = _destino(10, 5, "Kínder")
+    mapa[(10, 5)] = _destino(110, 1, "1° básico")
+    # Basica 1..7 -> siguiente; 8 -> 1 medio HC (si el colegio no imparte 310, egresa del establecimiento).
+    for g in range(1, 8):
+        mapa[(110, g)] = _destino(110, g + 1, f"{g + 1}° básico")
+    mapa[(110, 8)] = _destino(310, 1, "1° medio")
+    # Media HC y TP: 1..3 -> siguiente del mismo tipo; 4 egresa.
+    for tipo in TIPOS_MEDIA:
+        for g in range(1, 4):
+            mapa[(tipo, g)] = _destino(tipo, g + 1, f"{g + 1}° medio")
+        mapa[(tipo, 4)] = None
+    return mapa
+
+
+MAPA_PROMOCION = _construir_mapa()
+
+
+def destino_promocion(cod_tipo, cod_grado, tipos_impartidos=None):
+    """Decide que pasa con un alumno del curso (cod_tipo, cod_grado).
+
+    tipos_impartidos: conjunto de tipos que el colegio imparte (None = no verificar).
+    Si el tipo de destino no se imparte, el alumno egresa del establecimiento."""
+    try:
+        tipo, grado = int(cod_tipo), int(cod_grado)
+    except (TypeError, ValueError):
+        return {"accion": ACCION_SIN_REGLA}
+    if tipo in TIPOS_EXCLUIDOS:
+        return {"accion": ACCION_EXCLUIDO}
+    if (tipo, grado) not in MAPA_PROMOCION:
+        return {"accion": ACCION_SIN_REGLA}
+    destino = MAPA_PROMOCION[(tipo, grado)]
+    if destino is None:
+        return {"accion": ACCION_EGRESA}
+    if tipos_impartidos is not None and destino["cod_tipo_ensenanza"] not in tipos_impartidos:
+        return {"accion": ACCION_EGRESA_ESTABLECIMIENTO}
+    return {"accion": ACCION_PROMUEVE, **destino}
+
+
+def construir_curso(label: str, letra: str) -> str:
+    """'8° básico' + 'A' -> '8° Básico A': texto canonico (services.utils.normalizar_texto_curso), el mismo del wizard."""
+    letra = (letra or "").strip()
+    return normalizar_texto_curso(f"{label} {letra}".strip() if letra else label)
