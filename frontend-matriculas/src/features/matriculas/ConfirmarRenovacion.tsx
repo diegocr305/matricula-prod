@@ -15,6 +15,7 @@ import BannerSae from '../sae/BannerSae';
 import { useEvaluacionSae, estaBloqueadoSae } from '../sae/hooks/useSae';
 import { rolActual } from '../../config/roles';
 import { type FichaEde, fichaEdeDesdeApi, fichaEdeParaEnviar, validarFichaEde } from '../../config/catalogosEde';
+import { useEstructuraCursos } from '../proceso-anual/hooks/useEstructuraCursos';
 
 // Pantalla de "Confirmar Renovación" (Opcion A del piloto):
 // El apoderado viene presencialmente, el funcionario ACTUALIZA sus datos y los del
@@ -78,6 +79,7 @@ export default function ConfirmarRenovacion() {
   const [rutEstudiante, setRutEstudiante] = useState(stateNav.rut || '');
   const [curso] = useState(stateNav.curso || '');
   const [anio, setAnio] = useState<number | string>(stateNav.anio || '');
+  const estructuraCursos = useEstructuraCursos(stateNav.idEstablecimiento, anio);
 
   const [domEstudiante, setDomEstudiante] = useState<DomicilioForm>(domicilioVacio);
   const [correoPersonal, setCorreoPersonal] = useState('');
@@ -402,6 +404,11 @@ export default function ConfirmarRenovacion() {
           {curso && <span className="px-3 py-1 bg-blue-50 text-blue-800 rounded-lg"><strong>Curso {anio}:</strong> {curso}</span>}
         </div>
 
+        {estructuraCursos.noConfirmado(curso) && (
+          <p role="status" className="mt-4 border border-yellow-300 bg-yellow-50 p-3 text-sm font-medium text-yellow-900" data-testid="aviso-curso-no-confirmado">
+            Este curso no está en la estructura de cursos confirmada por el Director/a para el año. Pida que lo confirme antes de continuar.
+          </p>
+        )}
         <div className="mt-4">
           <BannerSae
             evaluacion={evaluacionSae} cargando={cargandoSae} rut={rutEstudiante || stateNav.rut || ''} anio={anio}

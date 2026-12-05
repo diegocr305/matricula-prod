@@ -103,3 +103,6 @@ Una matrícula `Anulada` queda fuera de las definiciones de «Matriculado» y «
 
 ## Relación con la lista SAE (dic 2026, steering 27)
 La lista SAE aporta, por colegio, los alumnos «nuevo» que deberían matricularse. El resumen SAE los cruza con las matrículas y muestra los **nuevos pendientes** y las **pre-matrículas fuera de la lista**, útiles para anticipar la ocupación. No cambian las definiciones de matriculado, en proceso ni vacantes de esta oferta: los nuevos pendientes no descuentan cupos hasta que se matriculan. Una excepción SAE no altera la capacidad: si el curso queda sobre ella, el aviso de oferta sigue igual (sin bloquear).
+
+## Estructura confirmada del proceso anual (dic 2026, steering 28)
+La estructura de cursos y cupos que el Director/a confirma para el año se guarda en `oferta_educativa` (capacidad y cupos obligatorios al confirmar; reconocimiento oficial sigue opcional). La pantalla `/proceso-anual` precarga la estructura desde el año anterior y, al confirmar, las filas pasan a ser la oferta vigente del año: alimentan la grilla, el aviso del wizard y el monitoreo de esta oferta sin cambiar las definiciones de matriculado, en proceso ni vacantes.

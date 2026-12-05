@@ -56,3 +56,4 @@ Dominios objetivo (producción): `matricula.slepvalparaiso.gob.cl` y `rgm.slepva
 
 ## Gestión documental (steering 25)
 Tablas nuevas en `matriculas` (migración `apply_gestion_documental_migration.py`, NO aplicada): `documento`, `documento_firmante`, `documento_destinatario`, `documento_acceso`, `documento_evento`, `documento_acuerdo`, `documento_folio_contador`, `documento_verificacion`. Detalle en `25-gestion-documental.md`.
+- **Proceso anual (steering 28)**: tablas nuevas en `matriculas` (migración `apply_proceso_anual_migration.py`, NO aplicada): `proceso_anual` y `proceso_anual_evento`. La estructura confirmada reutiliza `oferta_educativa` y `curso`.

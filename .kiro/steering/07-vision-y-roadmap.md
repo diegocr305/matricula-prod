@@ -106,3 +106,6 @@ Implementado: actas, memorándum, verificador público, certificados rediseñado
 
 ## Alerta SAE: implementada para el RBD 1520 (dic 2026, steering 27)
 El punto P1 «Continuidad del servicio y alerta SAE» pasó de roadmap a implementado para el RBD 1520: la fuente de datos es el archivo de resultados del SAE que entrega cada colegio (carga manual, no integración). Con la lista cargada, el servidor bloquea matricular a quien el SAE no asignó al colegio o figura «se va» (con excepción del Director/a, con motivo y trazabilidad). Migración NO aplicada. Falta cargar las listas de los demás colegios y evaluar una integración directa con el SAE. Ver steering 27.
+
+## Proceso anual 2027: pre-matrícula generalizada y activación por colegio (dic 2026, steering 28)
+Implementado en la rama `proceso-anual-2027`: la pre-matrícula deja de ser solo del RBD 1520 (`produccion/21_prematricula_anual.py`), el Director/a confirma los cursos y cupos del año con un acto auditado y activa el proceso, y el sistema proyecta demanda (continuidad + nuevos SAE) contra cupos con alertas y una vista SLEP de monitoreo. Migración y cargas NO aplicadas. Pendiente: confirmar con datos reales los códigos de parvularia, OTP en la confirmación y activar la bandera `PROCESO_ANUAL_EXIGE_ACTIVACION` solo tras la activación del 1520.

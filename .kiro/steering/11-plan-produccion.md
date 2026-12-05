@@ -61,3 +61,6 @@ Regla de oro: ventana de mantención entre respaldo y limpieza.
 - Revisar `matriculas_2026_no_en_excel.csv` (2.239) y los 596 solo-2026 sin Excel.
 - Decidir limpieza de usuarios de prueba.
 - Confirmar dónde se guarda el pg_dump y la ventana de mantención.
+
+## Pre-matrícula generalizada (dic 2026, steering 28)
+`backend/produccion/21_prematricula_anual.py` (DRY-RUN por defecto, `--apply`; `--rbd` repetible, `--todos`, `--excluir-rbd`, `--anio-origen`, `--anio-destino`) reemplaza a `apply_prematricula_2027.py`, que queda como envoltorio con `--rbd 1520`. Cada colegio va en una transacción; el DRY-RUN hace rollback. Idempotente por estudiante, nunca toca estados avanzados y omite a quien el SAE marca «se va». Imprime un diagnóstico de pares (tipo, grado) reales con su regla: confirmar los códigos de parvularia con ese DRY-RUN antes de `--apply`.

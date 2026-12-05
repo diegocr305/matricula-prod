@@ -14,6 +14,7 @@ import ModalLibroMatricula from './components/ModalLibroMatricula';
 import ModalDetalleMotivo from './components/ModalDetalleMotivo';
 import ModalRespaldos from './components/ModalRespaldos';
 import AlertasOtroColegio from './components/AlertasOtroColegio';
+import ChecklistProceso from '../proceso-anual/ChecklistProceso';
 import ModalAnularMatricula from '../../components/ModalAnularMatricula';
 import ModalSolicitudesAnulacion from '../../components/ModalSolicitudesAnulacion';
 import { puedeAnularMatricula, puedeSolicitarAnulacion, puedeAutorizarExcepcionSae, esSlep } from '../../config/roles';
@@ -317,6 +318,7 @@ export default function Matriculas() {
     <div className="space-y-4 relative">
 
       <AlertasOtroColegio activo={!esSlep(rolUsuario)} puedeResolver={rolUsuario ? puedeAnularMatricula(rolUsuario) : false} />
+      {rolUsuario && (!esSlep(rolUsuario) || colegioSeleccionado) && <ChecklistProceso colegio={colegioSeleccionado} rol={rolUsuario} />}
       <div className="flex flex-col md:flex-row md:justify-between md:items-center gap-3">
         <h1 className="text-xl font-bold text-[#25306B] font-['gobCL',_sans-serif]">Admisión Escolar</h1>
         <div className="flex flex-wrap items-center gap-2">

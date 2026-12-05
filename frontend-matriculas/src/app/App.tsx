@@ -27,6 +27,8 @@ import SeguimientoSuspensiones from '../features/seguimiento/SeguimientoSuspensi
 import SeguimientoMatriculas from '../features/seguimiento/SeguimientoMatriculas';
 import OfertaColegio from '../features/oferta/OfertaColegio';
 import MonitoreoOferta from '../features/oferta/MonitoreoOferta';
+import ProcesoAnual from '../features/proceso-anual/ProcesoAnual';
+import MonitoreoProcesoAnual from '../features/proceso-anual/MonitoreoProcesoAnual';
 import ResumenSae from '../features/sae/ResumenSae';
 import Presentacion from '../features/presentacion/Presentacion';
 import Ayuda from '../features/ayuda/Ayuda';
@@ -130,6 +132,8 @@ export default function App() {
           <Route path="seguimiento-matriculas" element={<RutaPorRol pestana="seguimiento"><SeguimientoMatriculas /></RutaPorRol>} />
           <Route path="oferta" element={<RutaPorRol pestana="oferta"><OfertaColegio /></RutaPorRol>} />
           <Route path="oferta/monitoreo" element={<RutaPorRol pestana="oferta"><MonitoreoOferta /></RutaPorRol>} />
+          <Route path="proceso-anual" element={<RutaPorRol pestana="matriculas"><ProcesoAnual /></RutaPorRol>} />
+          <Route path="proceso-anual/monitoreo" element={<RutaPorRol pestana="oferta"><MonitoreoProcesoAnual /></RutaPorRol>} />
           <Route path="usuarios" element={<RutaPorRol pestana="usuarios"><Usuarios /></RutaPorRol>} />
           <Route path="academico/asistencia" element={<RutaPorRol pestana="academico"><AsistenciaDia /></RutaPorRol>} />
           <Route path="academico/mi-firma" element={<RutaPorRol pestana="academico"><MiFirma /></RutaPorRol>} />

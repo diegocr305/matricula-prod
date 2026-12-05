@@ -171,6 +171,14 @@ export const puedeRegistrarOferta = (rol?: string | null): boolean =>
 export const puedeVerOfertaGlobal = (rol?: string | null): boolean =>
   esSlep(rol) && puedeVerPestana(rol, 'oferta');
 
+/** Confirma la estructura de cursos y cupos y activa el proceso anual de su colegio: Director/a y TI. Espejo de roles.puede_confirmar_proceso_anual. */
+export const puedeConfirmarProcesoAnual = (rol?: string | null): boolean =>
+  ['Colegio', 'admin_slep'].includes(canonicoDe(rol) ?? '');
+
+/** Ve el editor, la proyeccion y los avisos del proceso anual de un colegio: Director/a, Visualizador_Colegio y TI. */
+export const puedeVerProcesoAnualColegio = (rol?: string | null): boolean =>
+  ['Colegio', 'Visualizador_Colegio', 'admin_slep'].includes(canonicoDe(rol) ?? '');
+
 /** Crea y envia a firma actas y memorandums: Director/a, Matriculador y Profesor jefe. Espejo de reglas_documental.puede_crear. */
 export const puedeCrearDocumento = (rol?: string | null): boolean =>
   ['Colegio', 'Matriculador', 'Docente_Jefe'].includes(canonicoDe(rol) ?? '');

@@ -115,7 +115,8 @@ def contenido():
                          "13. Anular una matrícula por error y solicitudes de anulación",
                          "14. Alertas, avisos, comuna, sobrecupo, correo al apoderado y Términos y privacidad",
                          "15. Lista SAE: cargar resultados, bloqueos y excepciones",
-            "16. Preguntas frecuentes y soporte"]),
+                         "16. Proceso de matrícula 2027: confirmar cursos y cupos, y seguir la proyección",
+            "17. Preguntas frecuentes y soporte"]),
         PageBreak(),
     ]
 
@@ -716,7 +717,40 @@ def contenido():
           nota("Los teléfonos y correos que trae el SAE se borran del sistema al matricular al estudiante o al recargar la lista. "
                "Las reglas no se aplican al cambio de curso. Si no cargó la lista, el sistema funciona como siempre."),
           PageBreak()]
-    h += [P("16. Preguntas frecuentes y soporte", "h1")]
+    h += [P("16. Proceso de matrícula 2027: confirmar cursos y cupos, y seguir la proyección", "h1"),
+          P("Antes de matricular para 2027, el Director/a confirma la estructura de cursos y cupos del colegio. El sistema la precarga desde "
+            "este año y usted confirma, agrega o quita. Así el nivel central sabe con qué oferta trabaja cada colegio y el sistema puede avisar si falta o sobra cupo."),
+          P("El checklist al inicio de Admisión Escolar", "h2"),
+          P("En la parte superior de <b>Admisión Escolar</b> aparece el recuadro <b>Proceso de matrícula 2027</b> con su estado "
+            "(No iniciado, En configuración, Activo) y lo que falta. El Matriculador y el Profesor jefe solo ven el estado."),
+          tabla([["Paso", "Qué debe hacer"],
+                 ["Cursos y cupos confirmados", "Entre a <b>Configurar cursos y cupos</b>, complete la capacidad y los cupos de cada curso y pulse <b>Confirmar estructura</b>."],
+                 ["Lista del SAE", "Cargue la lista en <b>Lista SAE</b>. Si el SAE no aplica a su colegio (por ejemplo jardín, adultos o especial), "
+                                   "use <b>El SAE no aplica a este colegio</b> y escriba el motivo (10 caracteres o más)."],
+                 ["Régimen del calendario", "Regístrelo en <b>Calendario y cursos</b> (sección 2 de este manual)."],
+                 ["Reconocimiento oficial", "Es opcional. Puede registrarlo en la misma tabla de cursos."]],
+                [4.6 * cm, 11.4 * cm]),
+          P("Confirmar la estructura", "h2"),
+          pasos(["Entre a <b>Proceso de matrícula 2027</b> (menú, grupo Trabajo diario) o pulse <b>Configurar cursos y cupos</b> en el recuadro.",
+                 "Revise la lista precargada. Puede <b>agregar</b> un curso (tipo, grado y letra) o <b>quitar</b> uno con el icono del tacho.",
+                 "Complete la <b>capacidad autorizada</b> y los <b>cupos que ofrece</b> de cada curso. Los cupos no pueden superar la capacidad.",
+                 "Mire los avisos de color: <b>agregó de más</b> (sobran cupos respecto de la demanda proyectada), <b>agregó de menos</b> "
+                 "(faltan cupos) y grados con alumnos y sin cursos. Corrija los avisos en rojo antes de confirmar.",
+                 "Pulse <b>Confirmar estructura</b>, marque la declaración y confirme. Queda registrado quién confirmó y cuándo.",
+                 "Con todos los pasos completos, pulse <b>Activar proceso 2027</b>."]),
+          nota("Una vez activo el proceso, cada cambio de la estructura pide un motivo y queda registrado; el nivel central recibe un aviso. "
+               "No se puede quitar un curso que tiene alumnos: primero reasígnelos."),
+          P("La proyección del Director/a", "h2"),
+          P("La pantalla muestra, por grado, los alumnos que continúan, los nuevos del SAE que aún no se matriculan, la demanda total, los cupos y la diferencia. "
+            "Cada grado se marca como <b>Déficit de cupos</b>, <b>Cupos de sobra</b> o <b>Equilibrado</b>. Al hacer clic en un grado ve el detalle por curso "
+            "y el avance (matriculados, pendientes de firma y firmados). Las alertas críticas aparecen primero."),
+          P("Cambiar a los alumnos de letra", "h2"),
+          P("En el detalle de un grado, <b>Reasignar</b> mueve las pre-matrículas «Por renovar» de una letra a otra. Pulse <b>Ver cuántos se mueven</b> y "
+            "luego <b>Confirmar el cambio</b>. Las matrículas ya enviadas a firma o firmadas no se mueven."),
+          nota("Si un curso que no está confirmado aparece en el asistente de matrícula, el sistema muestra un aviso amarillo. Cuando el servidor exige la "
+               "activación, solo se ofrecen los cursos confirmados y, si el proceso aún no está activo, el sistema explica qué falta."),
+          PageBreak()]
+    h += [P("17. Preguntas frecuentes y soporte", "h1")]
 
     for pregunta, respuesta in [
         ("No puedo guardar la asistencia de un día anterior.",

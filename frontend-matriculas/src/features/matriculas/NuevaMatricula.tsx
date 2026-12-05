@@ -40,7 +40,7 @@ export default function NuevaMatricula() {
     codigosDisponibles, cursosDisponibles, seleccionarCurso,
     colegioProcedencia, esTraslado, idEstablecimientoPrevio,
     alertasTransicion,
-    alertasOferta,
+    alertasOferta, cursoNoConfirmado,
     checkCertNotas, setCheckCertNotas, checkCertRetiro, setCheckCertRetiro,
     handleSubmit, generarComprobantePDF,
     cuposOcupados, limiteCupos, capacidadDeOferta,
@@ -417,6 +417,12 @@ export default function NuevaMatricula() {
                 nombreAlumno={estudiante ? `${estudiante.nombres ?? ''} ${estudiante.apellidos ?? ''}`.trim() : undefined}
               />
 
+            {cursoNoConfirmado && (
+              <div className="flex items-start gap-2 border border-yellow-300 bg-yellow-50 p-3 text-sm font-medium text-yellow-900" data-testid="aviso-curso-no-confirmado">
+                <span aria-hidden="true">⚠</span>
+                <p>Este curso no está en la estructura de cursos confirmada por el Director/a para el año. Pida que lo confirme antes de matricular.</p>
+              </div>
+            )}
             {alertasOferta.length > 0 && (
               <div className="flex flex-col gap-2" data-testid="alertas-oferta">
                 {alertasOferta.map((alerta) => (

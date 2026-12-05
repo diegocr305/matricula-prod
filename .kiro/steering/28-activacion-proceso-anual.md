@@ -1,0 +1,82 @@
+# Activación del proceso anual de matrícula (pre-matrícula generalizada, proyección y alertas)
+
+Estado: IMPLEMENTADO en la rama `proceso-anual-2027` (FEAT-001 a FEAT-003). La migración `apply_proceso_anual_migration.py` y los scripts de carga **NO están aplicados** (el worktree no tiene `backend/.env`; ningún DRY-RUN contra la BD se ejecutó). Todo vive en el schema `matriculas`. Con la bandera `PROCESO_ANUAL_EXIGE_ACTIVACION=false` (defecto) el comportamiento de matrícula no cambia.
+
+## Origen del pedido
+El dueño pidió ser más rígido: el sistema debe pedir al Director/a la confirmación de los cursos y cupos del año siguiente antes de matricular. La estructura es volátil (por ejemplo el RBD 1520 informó 7° A; 8° A y B; 1° y 2° medio A-E; 3° y 4° medio A-D). La estructura se precarga desde el año anterior, el Director/a confirma, agrega o quita, y el sistema alerta si agregó de más o de menos calculando continuidad + nuevos del SAE. Además: alertas si falta la lista SAE, y una proyección para el Director/a con vista SLEP para monitorear.
+
+## Qué incluye
+1. **Pre-matrícula generalizada** (`reglas_promocion.py`, `produccion/21_prematricula_anual.py`; `apply_prematricula_2027.py` queda como envoltorio con `--rbd 1520`).
+2. **Activación por colegio** (`proceso_anual`, `proceso_anual_evento`; servicio `proceso_anual_service.py`; router `/proceso-anual`).
+3. **Proyección demanda contra cupos y alertas** (`reglas_proyeccion.py`, `proyeccion_service.py`).
+4. **Gate de matrícula** con bandera (409 que lista lo que falta).
+5. **Avisos internos** (Director/a y UATP) y barrido manual `produccion/23_avisos_proceso_anual.py`.
+6. **Siembra del borrador del 1520** `produccion/22_sembrar_estructura_1520.py`.
+7. **Frontend** `features/proceso-anual/`: `ChecklistProceso` (banner al inicio de Admisión Escolar), `EstructuraAnual` (editor precargado con avisos en vivo y confirmación explícita), `ProyeccionDirector` (proyectado contra real por grado y curso, alertas críticas primero, reasignación masiva por letra), `MonitoreoProcesoAnual` (vista SLEP con Excel), `TarjetaProyeccion` (Inicio del Director/a y TI). Rutas `/proceso-anual` y `/proceso-anual/monitoreo`.
+
+## Modelo de datos (migración `apply_proceso_anual_migration.py`, DRY-RUN por defecto, `--apply`; aborta sin `fn_auditoria_registro`)
+- `proceso_anual (id_establecimiento, anio)` PK: `estado` (`no_iniciado|en_configuracion|activo|cerrado`), `estructura_confirmada_en/por`, `sae_estado` (`pendiente|cargada|no_aplica`), `sae_motivo_no_aplica`, `activado_en/por`, `cerrado_en/por`, `actualizado_en`. Sin fila = `no_iniciado`.
+- `proceso_anual_evento`: bitácora append-only (tipo, usuario, detalle JSONB). Ambas con RLS y trigger `fn_auditoria_registro`.
+- La estructura confirmada son las filas de `oferta_educativa` del año (steering 23) más las filas `curso` con `curso_textos` canónico. No hay ALTER de tablas existentes. El borrador también vive en `oferta_educativa`; «confirmado» = `estructura_confirmada_en` no nulo.
+- Checklist calculado, no guardado: (i) estructura confirmada, (ii) SAE cargada o `no_aplica` con motivo, (iii) régimen del calendario registrado, (iv) reconocimiento oficial (opcional). Activar exige i a iii y cupos menores o iguales a la capacidad.
+- Transiciones: `no_iniciado` a `en_configuracion` (primer guardado o `POST /iniciar`), a `activo` (`POST /activar`, solo Director/a del colegio o TI; 409 con la lista de faltantes), a `cerrado` (solo TI). Un cerrado no se reabre desde la API.
+
+## Decisiones (no re-decidir)
+1. **Confirmación del Director/a: acto explícito auditado, sin OTP.** `firma_service.verificar_firma` exige RUN registrado y el Mineduc aún no confirma el valor de `OTPVERIFY` (steering 24); exigirlo bloquearía la marcha blanca. Se guarda quién y cuándo y cada evento queda en `proceso_anual_evento` y en la auditoría. Punto de extensión único: `proceso_anual_service._verificar_acto_confirmacion` (hoy no-op) para sumar OTP después. En pantalla, la confirmación pide marcar una declaración y confirmar en un modal.
+2. **Cursos no confirmados: se ocultan en el selector y el servidor responde 409**, solo con la bandera activa y el proceso activo. Con la bandera apagada solo se advierte («curso no está en la estructura confirmada») y no se bloquea. Sin proceso activo el selector no filtra: el 409 del servidor se muestra tal cual.
+3. **Cambio de estructura tras activar: no se re-confirma, queda registrado.** Agregar curso o subir cupos rige de inmediato con evento `estructura_modificada`, motivo obligatorio (10 a 500 caracteres) y aviso a UATP. Quitar un curso con matrículas o pre-matrículas vigentes, o bajar cupos bajo los matriculados, es 409 (primero reasignar).
+4. **Holgura excesiva** (`reglas_proyeccion.py`): `HOLGURA_PCT=0.25` y `HOLGURA_MIN_CUPOS=10`; oferta menos demanda mayor o igual que el máximo entre 10 y el 25% de la oferta. «Curso de más»: quitar el curso con menos cupos del grado deja la oferta mayor o igual que la demanda. Déficit: demanda mayor que oferta. Un grado con demanda 0 y oferta mayor que 0 es `curso_sin_demanda`. Los avisos en vivo de `EstructuraAnual.tsx` repiten estas constantes solo para el aviso; el servidor es la autoridad.
+5. **Colegios sin SAE** (VTF/parvularia, adultos, especial): el paso SAE admite `no_aplica` con motivo (10 caracteres o más). Si el colegio solo imparte tipos fuera de {110, 310, 410, 510, 610, 810} el paso se propone `no_aplica`, y el Director/a igual lo confirma. Adultos y especial se excluyen de la pre-matrícula y de la proyección y se informan.
+6. **«Se va» (SAE) en la pre-matrícula generalizada: no se crea la fila** (se informa en el resumen). Sin lista SAE vigente se crea todo y el resumen avisa «sin lista SAE».
+7. **Egreso**: 4° medio (310/410) pasa a `Egresado`. Si el colegio no imparte el tipo o grado siguiente (por ejemplo 8° básico sin media) queda `Egresado` con la observación `[Egresa del establecimiento]`. «Imparte» = el colegio tiene matrícula del tipo destino en el año origen o fila de `oferta_educativa` del año destino.
+8. **Repitencia**: la pre-matrícula supone promoción. `POST /proceso-anual/matricula/{id}/repitente` (Director/a o TI) mueve la pre-matrícula `Por renovar` al mismo grado de origen; si el alumno estaba `Egresado` (4° medio) recrea la pre-matrícula. Solo estados no avanzados.
+9. **Estados avanzados intocables**: nunca se crea ni modifica una fila con `estado_renovacion` en `Pendiente firma`, `Firmada` o `No renueva`, ni un estudiante con matrícula del año destino en el colegio (idempotente por estudiante). La reasignación masiva solo mueve `Por renovar`.
+10. **Bandera** `PROCESO_ANUAL_EXIGE_ACTIVACION` (defecto `false`) y `PROCESO_ANUAL_ANIO_DESDE` (defecto 2027): el gate aplica solo a `anio_escolar` mayor o igual que ese año. TI exento. Adultos y especial exentos. Tabla ausente con bandera activa = permite y deja `logger.warning` (nunca bloquea por falta de migración).
+11. **Códigos** (`catalogo_ensenanza.TIPOS_ENSENANZA`): parvularia 10, básica 110, media HC 310, TP 410/510/610/810, adultos 165/167/363/463/563/663, especial 212 a 218. Mapa por defecto de parvularia: (10,4) a (10,5) y (10,5) a (110,1); (10, 1..3) sin regla. **Los códigos reales de parvularia NO están confirmados:** el script imprime siempre un diagnóstico de pares (tipo, grado) del año origen y los pares sin regla; confirmarlos con el DRY-RUN antes de `--apply`. Un par sin regla no se crea y se informa.
+
+## Alertas (código, nivel; sin RUN ni nombres)
+`sin_lista_sae` (crítica con SAE aplicable), `estructura_no_confirmada`, `grado_con_demanda_sin_cursos` (crítica), `curso_sin_demanda`, `cupos_sobre_capacidad` (crítica), `deficit_cupos` (crítica), `holgura_excesiva`, `prematricula_fuera_de_lista_sae`, `continua_sin_prematricula`, `prematricula_en_curso_no_confirmado` (crítica), `paso_activacion_pendiente`, `estructura_modificada_despues_de_activar`. Proyección: `demanda = continuidad + nuevos SAE sin matrícula del año` (sin doble conteo); avance por grado = matriculados, pendientes de firma y firmados sobre lo proyectado.
+
+## Permisos (helpers en `backend/roles.py` y espejo en `config/roles.ts`)
+| Capacidad | Roles |
+|---|---|
+| Ver estado y checklist del colegio | Cualquier rol con la pestaña `matriculas` (incluye perfiles acotados por curso, solo el estado) |
+| Ver proyección, alertas y propuesta | Los mismos, salvo perfiles acotados por curso (403) |
+| Editar estructura, SAE no aplica, iniciar, activar, reasignar, repitente (`puede_confirmar_proceso_anual` / `puedeConfirmarProcesoAnual`) | Colegio (su colegio) y admin_slep |
+| Cerrar el proceso | Solo admin_slep |
+| Monitoreo y exportación (`puede_ver_oferta_global`) | UATP, Planificacion_SLEP, Visualizador_SLEP y admin_slep (pestaña `oferta`) |
+Navegación: el campo `vistaProceso` de `config/navegacion.ts` muestra «Proceso de matrícula 2027» a Colegio, Visualizador_Colegio y TI, y «Monitoreo del proceso de matrícula» al nivel central. No hay pestaña nueva.
+
+## API (`/proceso-anual`, `id_usuario` siempre del JWT, errores 403/404/409/422/503, nunca 401)
+`GET /estado`, `GET /propuesta`, `PUT /estructura`, `POST /sae-no-aplica`, `POST /iniciar`, `POST /activar`, `POST /cerrar`, `GET /proyeccion`, `GET /alertas`, `POST /reasignar` (sin `confirmar` es vista previa), `POST /matricula/{id}/repitente`, `GET /monitoreo` y `GET /monitoreo/exportar` (Excel sin datos personales, auditado como `monitoreo_proceso_anual`). `GET /estado` incluye `exige_activacion`, `anio_desde` y `estructura_cursos` (tipo, grado, letra y etiqueta de los cursos de la estructura) para que el selector del wizard filtre sin pedir permisos de la propuesta.
+
+## Orden de despliegue (migración ANTES del restart; NO aplicada)
+```
+cd /opt/bitnami/nginx/apps/matriculas
+git pull origin main
+cd backend
+./venv/bin/python apply_proceso_anual_migration.py                  # DRY-RUN, revisar
+./venv/bin/python apply_proceso_anual_migration.py --apply
+./venv/bin/python produccion/21_prematricula_anual.py --rbd 1520    # DRY-RUN: revisar el diagnostico de pares tipo/grado
+./venv/bin/python produccion/21_prematricula_anual.py --rbd 1520 --apply
+./venv/bin/python produccion/22_sembrar_estructura_1520.py          # DRY-RUN, luego --apply (borrador sin cupos)
+sudo systemctl restart matriculas-backend
+sudo journalctl -u matriculas-backend -n 30
+cd ../frontend-matriculas && npm ci && npm run build
+# Solo despues de que el Director/a del 1520 complete cupos y active el proceso:
+# PROCESO_ANUAL_EXIGE_ACTIVACION=true en backend/.env y reiniciar el backend
+```
+Requisitos previos: `apply_auditoria_registro_migration.py`, las migraciones de oferta educativa y estructura académica (steering 21 y 23) y, para los avisos, `aviso_usuario` (steering 26). Sin la migración, las lecturas responden `no_disponible=true` y las escrituras 503 nombrando el script.
+
+## DRY-RUN pendientes del dueño (el worktree no tiene `backend/.env`)
+1. `apply_proceso_anual_migration.py` (DRY-RUN y luego `--apply`).
+2. `produccion/21_prematricula_anual.py --rbd 1520` y con otros dos colegios: revisar el diagnóstico de pares, sobre todo parvularia y pares sin regla.
+3. `produccion/22_sembrar_estructura_1520.py` y `produccion/23_avisos_proceso_anual.py --anio 2027`.
+4. Validar con la BD real las consultas SQL de `proyeccion_service` (continuidad, nuevos SAE, conteos por curso), por ejemplo `GET /proceso-anual/proyeccion?anio=2027&establecimiento_id=17`.
+No encender `PROCESO_ANUAL_EXIGE_ACTIVACION` hasta tener estos pasos y la activación del 1520.
+
+## Pendientes
+- OTP en la confirmación (punto de extensión `_verificar_acto_confirmacion`), cuando el Mineduc confirme `OTPVERIFY`.
+- Selector de colegio por nombre en el monitoreo (hoy ID numérico, como en Oferta educativa).
+- Barrido periódico de avisos (hoy manual para no duplicar envíos).
+- Los otros colegios: cargar su lista SAE y sembrar su estructura.

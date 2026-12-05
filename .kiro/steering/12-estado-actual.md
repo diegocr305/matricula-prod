@@ -142,3 +142,6 @@ colegio + indicador de variación en KPIs. Todo en `prod/main`. Para que el SERV
 refleje, falta que el dueño corra `git pull origin main` + restart backend
 (si cambió backend) + `npm run build` del frontend + Ctrl+F5 (ver steering 03/04).
 
+
+## Proceso anual 2027 (dic 2026)
+- `.kiro/steering/28-activacion-proceso-anual.md`: pre-matrícula generalizada, activación del proceso por colegio con confirmación del Director/a, proyección demanda contra cupos, alertas, gate con bandera y monitoreo SLEP. Rama `proceso-anual-2027`; migración y DRY-RUN contra la BD NO aplicados.

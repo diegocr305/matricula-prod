@@ -3,6 +3,8 @@ import { FolderOpen, Users, Activity, PieChart, CalendarCheck, UserPlus, Clipboa
 import type { LucideIcon } from 'lucide-react';
 import { useInicio } from './hooks/useInicio';
 import { etiquetaColegio } from '../../utils/colegio';
+import { esSlep, puedeConfirmarProcesoAnual } from '../../config/roles';
+import TarjetaProyeccion from '../proceso-anual/TarjetaProyeccion';
 
 interface Acceso {
   ruta: string;
@@ -48,6 +50,10 @@ export default function Inicio() {
         </p>
       </div>
 
+      {/* Proyección del proceso anual: Director/a y TI (TI necesita un colegio seleccionado) */}
+      {puedeConfirmarProcesoAnual(usuario?.rol) && (!esSlep(usuario?.rol) || colegioSeleccionado) && (
+        <TarjetaProyeccion colegio={colegioSeleccionado} />
+      )}
       {/* Indicadores (solo con un establecimiento seleccionado) */}
       {indicadores.length > 0 && (
         <section aria-label="Indicadores del establecimiento">

@@ -1,6 +1,6 @@
-import { Home, FolderOpen, Users, PieChart, CalendarCheck, Activity, UploadCloud, UserCog, BookOpen, CalendarDays, ClipboardCheck, Table2, CalendarX, School, Gauge, ShieldCheck, PenLine, FileText, FilePlus2, Mail, ListChecks, BadgeCheck, LifeBuoy } from 'lucide-react';
+import { Home, FolderOpen, Users, PieChart, CalendarCheck, Activity, UploadCloud, UserCog, BookOpen, CalendarDays, ClipboardCheck, Table2, CalendarX, School, Gauge, ShieldCheck, PenLine, FileText, FilePlus2, Mail, ListChecks, BadgeCheck, LifeBuoy, ClipboardList } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
-import { puedeVerPestana, puedeVerPanelDeControl, esSlep, puedeRegistrarOferta, puedeTomarAsistencia, puedeCrearDocumento, puedeVerResumenSae } from './roles';
+import { puedeVerPestana, puedeVerPanelDeControl, esSlep, puedeRegistrarOferta, puedeTomarAsistencia, puedeCrearDocumento, puedeVerResumenSae, puedeVerProcesoAnualColegio, puedeVerOfertaGlobal } from './roles';
 import type { Pestana } from './roles';
 
 export interface ItemNavegacion {
@@ -13,6 +13,8 @@ export interface ItemNavegacion {
   requierePermisoSige?: boolean;
   /** Oferta educativa: 'colegio' = grilla del colegio (perfiles de colegio y TI); 'central' = monitoreo (nivel central). */
   vistaOferta?: 'colegio' | 'central';
+  /** Proceso anual: 'colegio' = editor y proyeccion del colegio (Director/a, Visualizador_Colegio y TI); 'central' = monitoreo (nivel central). */
+  vistaProceso?: 'colegio' | 'central';
   /** Solo perfiles que firman la asistencia (Mi firma). */
   soloFirmantes?: boolean;
   /** Solo perfiles que crean documentos (Nueva acta / Nuevo memorandum). */
@@ -34,6 +36,7 @@ export const GRUPOS_NAVEGACION: GrupoNavegacion[] = [
       { ruta: '/', texto: 'Inicio', icono: Home },
       { ruta: '/matriculas', texto: 'Admisión Escolar', icono: FolderOpen },
       { ruta: '/estudiantes', texto: 'Estudiantes', icono: Users },
+      { ruta: '/proceso-anual', texto: 'Proceso de matrícula 2027', icono: ClipboardList, pestana: 'matriculas', vistaProceso: 'colegio' },
       { ruta: '/sae', texto: 'Lista SAE', icono: ListChecks, pestana: 'matriculas', soloResumenSae: true },
       { ruta: '/presentacion', texto: 'Presentación del sistema', icono: BookOpen },
       { ruta: '/ayuda', texto: 'Ayuda y manuales', icono: LifeBuoy },
@@ -48,6 +51,7 @@ export const GRUPOS_NAVEGACION: GrupoNavegacion[] = [
       { ruta: '/seguimiento-matriculas', texto: 'Seguimiento de matrículas', icono: Users, pestana: 'seguimiento' },
     { ruta: '/oferta', texto: 'Oferta educativa', icono: School, pestana: 'oferta', vistaOferta: 'colegio' },
       { ruta: '/oferta/monitoreo', texto: 'Monitoreo de oferta educativa', icono: Gauge, pestana: 'oferta', vistaOferta: 'central' },
+      { ruta: '/proceso-anual/monitoreo', texto: 'Monitoreo del proceso de matrícula', icono: Gauge, pestana: 'oferta', vistaProceso: 'central' },
     ],
   },
   {
@@ -96,6 +100,8 @@ export function gruposVisibles(rol: string | null | undefined, puedeVerCargaSige
         if (i.soloFirmantes && !puedeTomarAsistencia(rol)) return false;
         if (i.soloResumenSae && !puedeVerResumenSae(rol)) return false;
         if (i.ruta === '/inicio') return puedeVerPanelDeControl(rol);
+        if (i.vistaProceso === 'colegio') return puedeVerProcesoAnualColegio(rol);
+        if (i.vistaProceso === 'central') return puedeVerOfertaGlobal(rol);
         if (i.vistaOferta === 'colegio') return puedeVerPestana(rol, 'oferta') && (!esSlep(rol) || puedeRegistrarOferta(rol));
         if (i.vistaOferta === 'central') return puedeVerPestana(rol, 'oferta') && esSlep(rol);
         if (i.pestana) return puedeVerPestana(rol, i.pestana);

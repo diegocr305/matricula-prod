@@ -114,6 +114,9 @@ def _dict_estado(usuario: dict, anio: int, id_est: int, calc: dict) -> dict:
         "sae_motivo_no_aplica": fila.get("sae_motivo_no_aplica"), "sae_aplicable": calc["sae_aplicable"],
         "activado_en": _iso(fila.get("activado_en")), "cerrado_en": _iso(fila.get("cerrado_en")),
         "cursos": len(calc["estructura"]),
+        # Cursos de la estructura (solo tipo, grado, letra y etiqueta): el selector del wizard los usa para filtrar.
+        "estructura_cursos": [{"cod_tipo_ensenanza": f["cod_tipo_ensenanza"], "cod_grado": f["cod_grado"], "letra": f["letra"],
+                               "curso_etiqueta": f["curso_etiqueta"]} for f in calc["estructura"]],
     }
 # ------------------------------------------------------------------ avisos
 def _aviso_dedupe(cur, id_usuario, tipo: str, titulo: str, mensaje: str, enlace: str) -> bool:

@@ -1,0 +1,269 @@
+import { useEffect, useMemo, useState } from 'react';
+import { AlertTriangle, Plus, Trash2 } from 'lucide-react';
+import {
+  ANIO_PROCESO, useAccionesProceso,
+  type EstadoProcesoColegio, type FilaPropuesta, type Propuesta, type Proyeccion,
+} from './hooks/useProcesoAnual';
+
+// Mismos umbrales que backend/reglas_proyeccion.py (solo para el aviso en vivo; el servidor es la autoridad).
+const HOLGURA_PCT = 0.25;
+const HOLGURA_MIN_CUPOS = 10;
+
+const entrada = 'border border-gray-300 rounded-lg px-2 py-1 text-sm bg-white';
+const claveFila = (f: Pick<FilaPropuesta, 'cod_tipo_ensenanza' | 'cod_grado' | 'letra'>) => `${f.cod_tipo_ensenanza}-${f.cod_grado}-${f.letra}`;
+const claveGrado = (f: Pick<FilaPropuesta, 'cod_tipo_ensenanza' | 'cod_grado'>) => `${f.cod_tipo_ensenanza}-${f.cod_grado}`;
+
+function etiquetaCurso(tipo: number, grado: number, letra: string): string {
+  const nivel = tipo === 110 ? 'Básico' : 'Medio';
+  return `${grado}° ${nivel} ${letra}`.trim();
+}
+
+interface AvisoVivo { clave: string; nivel: 'critica' | 'advertencia'; texto: string }
+
+/** Avisos en vivo "agregó de más / de menos" de la estructura que se está editando contra la demanda proyectada. */
+function avisosEnVivo(filas: FilaPropuesta[], propuesta: Propuesta, proyeccion: Proyeccion | null): AvisoVivo[] {
+  const avisos: AvisoVivo[] = [];
+  for (const f of filas) {
+    if (f.cupos_ofrecidos !== null && f.capacidad_autorizada !== null && f.cupos_ofrecidos > f.capacidad_autorizada) {
+      avisos.push({ clave: `cap-${claveFila(f)}`, nivel: 'critica', texto: `${f.curso_etiqueta}: los cupos (${f.cupos_ofrecidos}) superan la capacidad autorizada (${f.capacidad_autorizada}).` });
+    }
+  }
+  const base = new Set(propuesta.filas.map(claveFila));
+  const agregados = filas.filter((f) => !base.has(claveFila(f)));
+  if (agregados.length > 0 && propuesta.filas.length > 0) {
+    avisos.push({ clave: 'agregados', nivel: 'advertencia', texto: `Agregó ${agregados.length} curso(s) respecto de la propuesta: ${agregados.map((a) => a.curso_etiqueta).join(', ')}.` });
+  }
+  if (!proyeccion) return avisos;
+  for (const g of proyeccion.grados) {
+    const delGrado = filas.filter((f) => claveGrado(f) === `${g.cod_tipo_ensenanza}-${g.cod_grado}`);
+    const oferta = delGrado.reduce((s, f) => s + (f.cupos_ofrecidos ?? 0), 0);
+    if (g.demanda > 0 && delGrado.length === 0) {
+      avisos.push({ clave: `sin-${g.etiqueta}`, nivel: 'critica', texto: `${g.etiqueta}: hay ${g.demanda} alumno(s) proyectados y ningún curso.` });
+    } else if (oferta < g.demanda) {
+      avisos.push({ clave: `menos-${g.etiqueta}`, nivel: 'critica', texto: `${g.etiqueta}: faltan ${g.demanda - oferta} cupo(s) (demanda ${g.demanda}, cupos ${oferta}). Agregó de menos.` });
+    } else if (oferta - g.demanda >= Math.max(HOLGURA_MIN_CUPOS, HOLGURA_PCT * oferta)) {
+      avisos.push({ clave: `mas-${g.etiqueta}`, nivel: 'advertencia', texto: `${g.etiqueta}: sobran ${oferta - g.demanda} cupo(s) (demanda ${g.demanda}, cupos ${oferta}). Agregó de más.` });
+    }
+  }
+  return avisos;
+}
+
+interface Props {
+  colegio: string;
+  estado: EstadoProcesoColegio;
+  propuesta: Propuesta;
+  proyeccion: Proyeccion | null;
+  onCambio: () => void;
+}
+
+/** Tabla editable de la estructura de cursos y cupos del año, precargada desde la propuesta. El Director/a la confirma. */
+export default function EstructuraAnual({ colegio, estado, propuesta, proyeccion, onCambio }: Props) {
+  const acciones = useAccionesProceso(colegio);
+  const [filas, setFilas] = useState<FilaPropuesta[]>(propuesta.filas);
+  const [nuevo, setNuevo] = useState({ tipo: '110', grado: '', letra: '' });
+  const [errorNuevo, setErrorNuevo] = useState('');
+  const [modal, setModal] = useState(false);
+  const [acepta, setAcepta] = useState(false);
+  const [motivo, setMotivo] = useState('');
+  const activo = estado.estado === 'activo';
+
+  useEffect(() => { setFilas(propuesta.filas); }, [propuesta]);
+
+  const tipos = useMemo(() => Array.from(new Set([110, 310, ...filas.map((f) => f.cod_tipo_ensenanza).filter((t) => t === 110 || t >= 310)])).sort((a, b) => a - b), [filas]);
+  const avisos = useMemo(() => avisosEnVivo(filas, propuesta, proyeccion), [filas, propuesta, proyeccion]);
+  const hayCritica = avisos.some((a) => a.nivel === 'critica');
+  const incompletas = filas.some((f) => f.capacidad_autorizada === null || f.cupos_ofrecidos === null);
+  const motivoValido = !activo || (motivo.trim().length >= 10 && motivo.trim().length <= 500);
+
+  const cambiar = (i: number, c: Partial<FilaPropuesta>) => setFilas((p) => p.map((f, k) => (k === i ? { ...f, ...c } : f)));
+  const numero = (v: string): number | null => (v === '' ? null : Math.max(0, parseInt(v, 10) || 0));
+
+  const agregar = () => {
+    const grado = parseInt(nuevo.grado, 10);
+    const letra = nuevo.letra.trim().toUpperCase();
+    const tipo = Number(nuevo.tipo);
+    if (!Number.isInteger(grado) || grado < 1 || grado > 8) { setErrorNuevo('Indique un grado entre 1 y 8.'); return; }
+    if (!/^[A-ZÑ]{1,3}$/.test(letra)) { setErrorNuevo('La letra debe tener de 1 a 3 letras.'); return; }
+    if (filas.some((f) => claveFila(f) === `${tipo}-${grado}-${letra}`)) { setErrorNuevo('Ese curso ya está en la lista.'); return; }
+    setErrorNuevo('');
+    setFilas((p) => [...p, {
+      cod_tipo_ensenanza: tipo, cod_grado: grado, letra, curso_etiqueta: etiquetaCurso(tipo, grado, letra),
+      capacidad_autorizada: null, cupos_ofrecidos: null, reconocimiento_oficial: null,
+      rex_reconocimiento_numero: null, rex_reconocimiento_fecha: null, observaciones: null, origen: 'borrador' as const,
+    }].sort((a, b) => a.cod_tipo_ensenanza - b.cod_tipo_ensenanza || a.cod_grado - b.cod_grado || a.letra.localeCompare(b.letra)));
+    setNuevo({ ...nuevo, letra: '' });
+  };
+
+  const guardarBorrador = async () => { if (await acciones.guardarEstructura(filas, false)) onCambio(); };
+  const confirmar = async () => {
+    const r = await acciones.guardarEstructura(filas, true, activo ? motivo.trim() : undefined);
+    if (r) { setModal(false); setAcepta(false); setMotivo(''); onCambio(); }
+  };
+
+  return (
+    <section className="bg-white rounded-xl border border-gray-200 shadow-sm p-5 space-y-4">
+      <div>
+        <h2 className="font-bold text-blue-900">Cursos y cupos {ANIO_PROCESO}</h2>
+        <p className="text-sm text-gray-500">
+          La lista parte de la estructura del año anterior. Confirme, agregue o quite cursos y complete la capacidad y los cupos de cada uno.
+          {activo && ' El proceso ya está activo: cada cambio exige un motivo y queda registrado.'}
+        </p>
+      </div>
+
+      {propuesta.no_siguen.length > 0 && (
+        <p className="text-xs text-gray-600 bg-gray-50 border border-gray-200 rounded-lg p-2">
+          {propuesta.no_siguen.length} curso(s) del año anterior no continúan en la propuesta (egresan, no tienen regla de promoción o están fuera del proceso).
+        </p>
+      )}
+
+      {avisos.length > 0 && (
+        <ul className="space-y-1" aria-label="Avisos de la estructura">
+          {avisos.map((a) => (
+            <li key={a.clave} className={`flex items-start gap-2 text-sm border rounded-lg px-3 py-2 ${a.nivel === 'critica' ? 'bg-red-50 text-red-800 border-red-200' : 'bg-yellow-50 text-yellow-800 border-yellow-200'}`}>
+              <AlertTriangle className="w-4 h-4 mt-0.5 shrink-0" /> {a.texto}
+            </li>
+          ))}
+        </ul>
+      )}
+
+      <div className="overflow-x-auto">
+        <table className="w-full text-sm">
+          <thead className="text-left text-gray-500 border-b">
+            <tr>
+              <th className="py-1 pr-3 font-medium">Curso</th>
+              <th className="py-1 pr-3 font-medium">Alumnos del año anterior</th>
+              <th className="py-1 pr-3 font-medium">Capacidad autorizada</th>
+              <th className="py-1 pr-3 font-medium">Cupos que ofrece</th>
+              <th className="py-1 pr-3 font-medium">Reconocimiento oficial (opcional)</th>
+              <th className="py-1 font-medium"><span className="sr-only">Quitar</span></th>
+            </tr>
+          </thead>
+          <tbody>
+            {filas.map((f, i) => (
+              <tr key={claveFila(f)} className="border-b last:border-0 align-top">
+                <td className="py-1 pr-3 font-semibold text-blue-900">
+                  {f.curso_etiqueta}
+                  {f.origen === 'borrador' && <span className="ml-1 text-xs font-normal text-gray-500">(agregado)</span>}
+                </td>
+                <td className="py-1 pr-3">{f.alumnos_origen ?? '—'}</td>
+                <td className="py-1 pr-3">
+                  <input
+                    aria-label={`Capacidad de ${f.curso_etiqueta}`} className={`${entrada} w-24`} inputMode="numeric"
+                    value={f.capacidad_autorizada ?? ''} onChange={(e) => cambiar(i, { capacidad_autorizada: numero(e.target.value.replace(/\D/g, '')) })}
+                  />
+                </td>
+                <td className="py-1 pr-3">
+                  <input
+                    aria-label={`Cupos de ${f.curso_etiqueta}`} className={`${entrada} w-24`} inputMode="numeric"
+                    value={f.cupos_ofrecidos ?? ''} onChange={(e) => cambiar(i, { cupos_ofrecidos: numero(e.target.value.replace(/\D/g, '')) })}
+                  />
+                </td>
+                <td className="py-1 pr-3">
+                  <div className="flex flex-wrap gap-2 items-center">
+                    <select
+                      aria-label={`Reconocimiento oficial de ${f.curso_etiqueta}`} className={entrada}
+                      value={f.reconocimiento_oficial === null ? '' : f.reconocimiento_oficial ? 'si' : 'no'}
+                      onChange={(e) => cambiar(i, { reconocimiento_oficial: e.target.value === '' ? null : e.target.value === 'si' })}
+                    >
+                      <option value="">Sin registrar</option>
+                      <option value="si">Sí</option>
+                      <option value="no">No</option>
+                    </select>
+                    {f.reconocimiento_oficial === true && (
+                      <input
+                        aria-label={`Resolución de ${f.curso_etiqueta}`} className={`${entrada} w-32`} placeholder="N° de resolución" maxLength={40}
+                        value={f.rex_reconocimiento_numero ?? ''} onChange={(e) => cambiar(i, { rex_reconocimiento_numero: e.target.value })}
+                      />
+                    )}
+                  </div>
+                </td>
+                <td className="py-1">
+                  <button
+                    type="button" aria-label={`Quitar ${f.curso_etiqueta}`} className="p-1 text-gray-500 hover:text-red-700"
+                    onClick={() => setFilas((p) => p.filter((_, k) => k !== i))}
+                  >
+                    <Trash2 className="w-4 h-4" />
+                  </button>
+                </td>
+              </tr>
+            ))}
+            {filas.length === 0 && (
+              <tr><td colSpan={6} className="py-3 text-gray-500">No hay cursos. Agregue los cursos del colegio para {ANIO_PROCESO}.</td></tr>
+            )}
+          </tbody>
+        </table>
+      </div>
+
+      <div className="flex flex-wrap items-end gap-2 border-t pt-3">
+        <label className="text-xs text-gray-600 flex flex-col gap-1">
+          Tipo de enseñanza
+          <select className={entrada} value={nuevo.tipo} onChange={(e) => setNuevo({ ...nuevo, tipo: e.target.value })}>
+            {tipos.map((t) => <option key={t} value={t}>{t === 110 ? 'Básica (110)' : `Media (${t})`}</option>)}
+          </select>
+        </label>
+        <label className="text-xs text-gray-600 flex flex-col gap-1">
+          Grado
+          <input className={`${entrada} w-16`} inputMode="numeric" value={nuevo.grado} onChange={(e) => setNuevo({ ...nuevo, grado: e.target.value.replace(/\D/g, '').slice(0, 1) })} />
+        </label>
+        <label className="text-xs text-gray-600 flex flex-col gap-1">
+          Letra
+          <input className={`${entrada} w-16`} maxLength={3} value={nuevo.letra} onChange={(e) => setNuevo({ ...nuevo, letra: e.target.value.toUpperCase() })} />
+        </label>
+        <button type="button" className="inline-flex items-center gap-1 border border-blue-900 text-blue-900 px-3 py-1.5 rounded-lg text-sm font-semibold hover:bg-blue-50" onClick={agregar}>
+          <Plus className="w-4 h-4" /> Agregar curso
+        </button>
+        {errorNuevo && <p role="alert" className="text-xs text-red-700">{errorNuevo}</p>}
+      </div>
+
+      {acciones.error && <p role="alert" className="text-sm text-red-700 bg-red-50 border border-red-200 rounded-lg p-3">{acciones.error}</p>}
+      {acciones.mensaje && <p role="status" className="text-sm text-green-800">{acciones.mensaje}</p>}
+
+      <div className="flex flex-wrap gap-2">
+        {!activo && (
+          <button className="border border-gray-300 px-4 py-2 rounded-lg text-sm font-semibold text-gray-700 hover:bg-gray-50 disabled:opacity-50" disabled={acciones.trabajando} onClick={guardarBorrador}>
+            Guardar borrador
+          </button>
+        )}
+        <button
+          className="bg-blue-900 text-white px-4 py-2 rounded-lg text-sm font-semibold hover:bg-blue-800 disabled:opacity-50"
+          disabled={acciones.trabajando || filas.length === 0 || incompletas || hayCritica}
+          title={incompletas ? 'Complete la capacidad y los cupos de todos los cursos.' : hayCritica ? 'Corrija los avisos en rojo.' : ''}
+          onClick={() => setModal(true)}
+        >
+          {activo ? 'Guardar cambios de la estructura' : 'Confirmar estructura'}
+        </button>
+      </div>
+
+      {modal && (
+        <div role="dialog" aria-modal="true" aria-labelledby="titulo-confirmar" className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
+          <div className="bg-white rounded-xl shadow-xl max-w-lg w-full p-6 space-y-4">
+            <h3 id="titulo-confirmar" className="text-lg font-bold text-blue-900">
+              {activo ? 'Guardar cambios de la estructura' : `Confirmar la estructura ${ANIO_PROCESO}`}
+            </h3>
+            <p className="text-sm text-gray-700">
+              Usted confirma {filas.length} curso(s) con {filas.reduce((s, f) => s + (f.cupos_ofrecidos ?? 0), 0)} cupos en total.
+              Quedan registrados su nombre y la fecha. Solo los cursos confirmados estarán disponibles para matricular.
+            </p>
+            {activo && (
+              <label className="text-sm text-gray-700 flex flex-col gap-1">
+                Motivo del cambio (entre 10 y 500 caracteres)
+                <textarea className="border border-gray-300 rounded-lg px-3 py-2 text-sm" rows={3} maxLength={500} value={motivo} onChange={(e) => setMotivo(e.target.value)} />
+              </label>
+            )}
+            <label className="flex items-start gap-2 text-sm text-gray-800">
+              <input type="checkbox" className="mt-1" checked={acepta} onChange={(e) => setAcepta(e.target.checked)} />
+              Declaro que revisé los cursos, la capacidad y los cupos, y que corresponden a la oferta real del colegio.
+            </label>
+            {acciones.error && <p role="alert" className="text-sm text-red-700">{acciones.error}</p>}
+            <div className="flex justify-end gap-2">
+              <button className="px-4 py-2 rounded-lg text-sm border border-gray-300" onClick={() => setModal(false)}>Cancelar</button>
+              <button className="px-4 py-2 rounded-lg text-sm font-semibold bg-blue-900 text-white disabled:opacity-50" disabled={!acepta || !motivoValido || acciones.trabajando} onClick={confirmar}>
+                Confirmar
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </section>
+  );
+}

@@ -14,6 +14,7 @@ import { useAlcanceCursos, filtrarCursosPorAlcance } from '../../../utils/alcanc
 import { componerDomicilio, domicilioValido } from '../../../utils/domicilio';
 import { ocupacionDesdeApi, resolverOcupacion, type OcupacionOferta } from '../../../utils/ocupacionCurso';
 import { useEvaluacionSae, usePrecargaSae, estaBloqueadoSae } from '../../sae/hooks/useSae';
+import { useEstructuraCursos } from '../../proceso-anual/hooks/useEstructuraCursos';
 
 export type TipoRespaldo = 'certificado_promocion' | 'certificado_traslado' | 'convalidacion_estudios';
 export const ETIQUETAS_RESPALDO: Record<TipoRespaldo, string> = {
@@ -632,7 +633,13 @@ export const useNuevaMatricula = () => {
 
   // Alcance por curso (profesor jefe / encargado de matrícula): solo se ofrecen los cursos concedidos para el año elegido.
   const alcanceCursos = useAlcanceCursos();
-  const cursosDisponibles = useMemo(() => filtrarCursosPorAlcance(cursosBase, alcanceCursos, formulario.anio_escolar), [cursosBase, alcanceCursos, formulario.anio_escolar]);
+  // Estructura de cursos confirmada por el Director/a (steering 28): con el proceso activo y la bandera del servidor, solo se ofrecen los confirmados.
+  const estructuraCursos = useEstructuraCursos(formulario.id_establecimiento, formulario.anio_escolar);
+  const cursosDisponibles = useMemo(
+    () => estructuraCursos.filtrar(filtrarCursosPorAlcance(cursosBase, alcanceCursos, formulario.anio_escolar)),
+    [cursosBase, alcanceCursos, formulario.anio_escolar, estructuraCursos.filtrar],
+  );
+  const cursoNoConfirmado = estructuraCursos.noConfirmado(formulario.cursoSeleccionado);
 
   useEffect(() => {
     if (codigosDisponibles.length > 0) {
@@ -1385,7 +1392,7 @@ export const useNuevaMatricula = () => {
   return {
     navigate, cargando, error, rutBusqueda, setRutBusqueda, estudiante, setEstudiante,
     sugerencias, mostrarSugerencias, setMostrarSugerencias, huboPrecarga, setHuboPrecarga,
-    alertasTransicion, setAlertasTransicion, alertasOferta, datosFaltantes, setDatosFaltantes,
+    alertasTransicion, setAlertasTransicion, alertasOferta, cursoNoConfirmado, datosFaltantes, setDatosFaltantes,
     modalFaltantes, setModalFaltantes, esPerfilColegio, matriculaExitosa, setMatriculaExitosa,
     formFaltantes, setFormFaltantes, handleFaltantesChange, colegioProcedencia, esTraslado, guardandoFaltantes,
     establecimientosDb, formulario, checkCertNotas, setCheckCertNotas, checkCertRetiro, setCheckCertRetiro,
