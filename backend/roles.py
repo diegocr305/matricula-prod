@@ -256,6 +256,12 @@ def puede_registrar_oferta(rol) -> bool:
     return canonico(rol) in (COLEGIO, ADMIN_SLEP)
 
 
+def puede_confirmar_proceso_anual(rol) -> bool:
+    """Confirma la estructura, declara el paso SAE y activa el proceso anual de su colegio (steering 28): Director/a y TI.
+    Espejo: puedeConfirmarProcesoAnual en roles.ts."""
+    return canonico(rol) in (COLEGIO, ADMIN_SLEP)
+
+
 def puede_ver_oferta_global(rol) -> bool:
     """Ve la oferta de todos los colegios: nivel central con la pestaña oferta."""
     return es_slep(rol) and puede_ver_pestana(rol, TAB_OFERTA)

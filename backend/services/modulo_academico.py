@@ -27,6 +27,8 @@ MIGRACION_DE = {
     "calendario_suspension": "apply_suspension_clases_migration.py",
     "calendario_suspension_recuperacion": "apply_suspension_clases_migration.py",
     "oferta_educativa": "apply_oferta_educativa_migration.py",
+    "proceso_anual": "apply_proceso_anual_migration.py",
+    "proceso_anual_evento": "apply_proceso_anual_migration.py",
     "firma_docente_perfil": "apply_firma_docente_migration.py",
     "firma_asistencia": "apply_firma_docente_migration.py",
     "firma_verificacion_log": "apply_firma_docente_migration.py",

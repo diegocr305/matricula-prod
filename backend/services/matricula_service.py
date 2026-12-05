@@ -426,6 +426,9 @@ def confirmar_renovacion_db(id_matricula: int, usuario_actual: dict):
                 detail="El estudiante no tiene apoderado registrado. Actualice la ficha del apoderado antes de enviar a firma."
             )
 
+        # Proceso anual (steering 28): con la bandera activa, el colegio debe tener el proceso activo y el curso en la estructura.
+        from services import proceso_anual_service  # import diferido (evita ciclo)
+        proceso_anual_service.exigir_proceso_activo(cur, usuario_actual, anio, id_est, curso_texto=curso_mat)
         # Reglas de la lista SAE (steering 27): un alumno que el SAE marca como 'se va' no se confirma sin excepcion.
         from services import sae_service  # import diferido (evita ciclo)
         ev_sae = sae_service.exigir_permiso_matricula(cur, usuario_actual, anio, id_est, id_matricula=id_matricula, run=run_ipe)
@@ -669,6 +672,12 @@ def crear_nueva_matricula_db(matricula, usuario_actual=None):
         if conflicto:
             raise HTTPException(status_code=409, detail=conflicto)
 
+        # Proceso anual (steering 28): con la bandera activa, el colegio debe tener el proceso activo y el curso en la estructura.
+        from services import proceso_anual_service  # import diferido (evita ciclo)
+        proceso_anual_service.exigir_proceso_activo(
+            cursor, usuario_actual or {}, matricula.anio_escolar, matricula.id_establecimiento,
+            getattr(matricula, 'cod_tipo_ensenanza', None), getattr(matricula, 'cod_grado', None),
+            getattr(matricula, 'letra_curso', None), matricula.curso)
         # Reglas de la lista SAE (steering 27): sin lista cargada o sin tabla no cambia nada; con lista bloquea (409)
         # al alumno que se va o no postulo, salvo excepcion autorizada por la Direccion.
         from services import sae_service  # import diferido (evita ciclo)

@@ -1,0 +1,575 @@
+# services/proceso_anual_service.py
+"""Activacion del proceso anual de matricula por colegio (steering 28).
+El Director/a confirma la estructura de cursos y cupos, resuelve el paso SAE y activa el proceso. Con la bandera
+PROCESO_ANUAL_EXIGE_ACTIVACION encendida, un colegio no activo no puede matricular (409 que dice que falta).
+Tablas: proceso_anual y proceso_anual_evento (apply_proceso_anual_migration.py); la estructura vive en oferta_educativa
+y curso (sin ALTER). Sin la migracion: las lecturas degradan a 'no_iniciado' (no_disponible=true) y las escrituras
+responden 503 nombrando el script. La confirmacion es un acto explicito auditado (quien y cuando), sin OTP (plan,
+decision 1); _verificar_acto_confirmacion es el punto de extension para sumarlo despues."""
+import json
+import logging
+from typing import Optional
+from fastapi import HTTPException
+import config
+import reglas_oferta
+import reglas_promocion as rp
+import reglas_proceso_anual as rpa
+import roles
+from alcance_cursos import clave_curso
+from database import get_db_connection
+from filtros_curso import sql_clave
+from services import aviso_service, calendario_service, oferta_service, sae_service
+from services.modulo_academico import exigir_tablas, existe_tabla
+from services.utils import normalizar_texto_curso
+logger = logging.getLogger(__name__)
+T_PROCESO = "proceso_anual"
+T_EVENTO = "proceso_anual_evento"
+T_OFERTA = "oferta_educativa"
+T_CURSO = "curso"
+MIGRACION = "apply_proceso_anual_migration.py"
+# Matricula vigente (no anulada, no retirada, no egresada ni 'No renueva'): cuenta como continuidad de un grado.
+SQL_ES_VIGENTE = ("(m.estado IN ('Activa', 'Pendiente Retiro', 'Pendiente Firma') AND m.fecha_retiro IS NULL "
+                  "AND lower(COALESCE(m.estado_renovacion, '')) NOT IN ('no renueva', 'egresado'))")
+TIPO_AVISO_PASO = "proceso_anual_paso_pendiente"
+TIPO_AVISO_CRITICA = "proceso_anual_alerta_critica"
+TIPO_AVISO_ACTIVADO = "proceso_anual_activado"
+TIPO_AVISO_DEFICIT = "proceso_anual_deficit"
+TIPO_AVISO_ESTRUCTURA = "proceso_anual_estructura_modificada"
+# ------------------------------------------------------------------ utilidades
+def _es_ti(usuario: dict) -> bool:
+    return roles.canonico((usuario or {}).get("rol")) == roles.ADMIN_SLEP
+def _iso(v):
+    return v.isoformat() if hasattr(v, "isoformat") else v
+def _tablas_proceso(cur) -> bool:
+    return existe_tabla(cur, T_PROCESO) and existe_tabla(cur, T_EVENTO)
+def _exigir_proceso(cur) -> None:
+    exigir_tablas(cur, T_PROCESO, T_EVENTO)
+def _exigir_puede_confirmar(usuario: dict) -> None:
+    if not roles.puede_confirmar_proceso_anual((usuario or {}).get("rol")):
+        raise HTTPException(status_code=403, detail="Solo el Director/a del colegio o TI pueden confirmar y activar el proceso anual.")
+def _exigir_sin_alcance(usuario: dict) -> None:
+    if (usuario or {}).get("alcance_cursos") is not None:
+        raise HTTPException(status_code=403, detail="Su perfil esta limitado a sus cursos y no puede acceder a esta informacion.")
+def _verificar_acto_confirmacion(usuario: dict, anio: int, id_establecimiento: int, accion: str) -> None:
+    """Punto de extension (plan, decision 1): hoy no hace nada. Aqui se sumaria la firma OTP del Director/a."""
+    return None
+_COLS_FILA = ("estado", "estructura_confirmada_en", "estructura_confirmada_por", "sae_estado", "sae_motivo_no_aplica",
+              "activado_en", "activado_por", "cerrado_en", "cerrado_por")
+def _leer_fila(cur, id_est: int, anio: int, bloquear: bool = False) -> Optional[dict]:
+    cur.execute("SELECT " + ", ".join(_COLS_FILA) + " FROM matriculas.proceso_anual WHERE id_establecimiento = %s AND anio = %s"
+                + (" FOR UPDATE" if bloquear else ""), (id_est, anio))
+    f = cur.fetchone()
+    return dict(zip(_COLS_FILA, f)) if f else None
+def _asegurar_fila(cur, id_est: int, anio: int) -> dict:
+    cur.execute("INSERT INTO matriculas.proceso_anual (id_establecimiento, anio) VALUES (%s, %s) ON CONFLICT DO NOTHING",
+                (id_est, anio))
+    return _leer_fila(cur, id_est, anio, bloquear=True) or {"estado": rpa.NO_INICIADO}
+def _evento(cur, id_est: int, anio: int, tipo: str, id_usuario, detalle: Optional[dict] = None) -> None:
+    cur.execute("INSERT INTO matriculas.proceso_anual_evento (id_establecimiento, anio, tipo, id_usuario, detalle) "
+                "VALUES (%s, %s, %s, %s, %s::jsonb)",
+                (id_est, anio, tipo, id_usuario, json.dumps(detalle or {}, ensure_ascii=False, default=str)))
+def _bloqueo(cur, id_est: int, anio: int) -> None:
+    cur.execute("SELECT pg_advisory_xact_lock(%s, %s)", (7302, int(id_est) * 10000 + int(anio) % 10000))
+def _estructura(cur, id_est: int, anio: int) -> list:
+    if not existe_tabla(cur, T_OFERTA):
+        return []
+    cur.execute(oferta_service._SQL_OFERTAS, (anio, id_est, id_est))
+    filas = [oferta_service._dict_oferta(f) for f in cur.fetchall()]
+    return sorted(filas, key=lambda f: (f["cod_tipo_ensenanza"], f["cod_grado"], f["letra"]))
+def _tipos_impartidos(cur, id_est: int, anio: int) -> set:
+    cur.execute("SELECT DISTINCT cod_tipo_ensenanza FROM matriculas.matricula WHERE anio_escolar = %s AND id_establecimiento = %s",
+                (anio - 1, id_est))
+    tipos = {r[0] for r in cur.fetchall() if r[0] is not None}
+    if existe_tabla(cur, T_OFERTA):
+        cur.execute("SELECT DISTINCT cod_tipo_ensenanza FROM matriculas.oferta_educativa WHERE anio = %s AND id_establecimiento = %s",
+                    (anio, id_est))
+        tipos |= {r[0] for r in cur.fetchall() if r[0] is not None}
+    return tipos
+def _regimen(cur, id_est: int, anio: int) -> dict:
+    if not existe_tabla(cur, "colegio_regimen"):
+        return {"configurado": False}
+    return calendario_service.leer_regimen(cur, id_est, anio)
+def calcular_estado(cur, id_est: int, anio: int) -> dict:
+    """Estado, checklist y faltantes de un colegio (lecturas; tolera migracion no aplicada)."""
+    disponible = _tablas_proceso(cur)
+    fila = _leer_fila(cur, id_est, anio) if disponible else None
+    estructura = _estructura(cur, id_est, anio)
+    lista = sae_service.obtener_lista_vigente(cur, anio, id_est) is not None
+    no_aplica = bool(fila and fila.get("sae_estado") == rpa.SAE_NO_APLICA and (fila.get("sae_motivo_no_aplica") or "").strip())
+    sae_aplicable = rpa.sae_aplicable_por_tipos(_tipos_impartidos(cur, id_est, anio))
+    checklist = rpa.calcular_checklist(fila, estructura, lista, no_aplica, _regimen(cur, id_est, anio), None, sae_aplicable)
+    return {"fila": fila, "estructura": estructura, "lista_sae": lista, "no_aplica": no_aplica, "sae_aplicable": sae_aplicable,
+            "checklist": checklist, "disponible": disponible}
+def _dict_estado(usuario: dict, anio: int, id_est: int, calc: dict) -> dict:
+    fila = calc["fila"] or {}
+    faltan = rpa.faltantes(calc["checklist"])
+    return {
+        "anio": anio, "id_establecimiento": id_est, "estado": fila.get("estado") or rpa.NO_INICIADO,
+        "no_disponible": not calc["disponible"], "exige_activacion": bool(config.PROCESO_ANUAL_EXIGE_ACTIVACION),
+        "anio_desde": config.PROCESO_ANUAL_ANIO_DESDE, "checklist": calc["checklist"], "faltantes": faltan,
+        "puede_activar": not faltan and (fila.get("estado") == rpa.EN_CONFIGURACION),
+        "puede_confirmar": roles.puede_confirmar_proceso_anual((usuario or {}).get("rol")),
+        "estructura_confirmada_en": _iso(fila.get("estructura_confirmada_en")),
+        "sae_estado": rpa.SAE_CARGADA if calc["lista_sae"] else (fila.get("sae_estado") or rpa.SAE_PENDIENTE),
+        "sae_motivo_no_aplica": fila.get("sae_motivo_no_aplica"), "sae_aplicable": calc["sae_aplicable"],
+        "activado_en": _iso(fila.get("activado_en")), "cerrado_en": _iso(fila.get("cerrado_en")),
+        "cursos": len(calc["estructura"]),
+    }
+# ------------------------------------------------------------------ avisos
+def _aviso_dedupe(cur, id_usuario, tipo: str, titulo: str, mensaje: str, enlace: str) -> bool:
+    """Un aviso por usuario, tipo y colegio cada 24 h. Sin la tabla aviso_usuario no hace nada."""
+    if not id_usuario or not existe_tabla(cur, aviso_service.TABLA):
+        return False
+    cur.execute("SELECT 1 FROM aviso_usuario WHERE id_usuario = %s AND tipo = %s AND enlace = %s "
+                "AND creado_en > now() - interval '24 hours' LIMIT 1", (int(id_usuario), tipo, enlace))
+    if cur.fetchone():
+        return False
+    aviso_service.crear_aviso(cur, id_usuario, tipo, titulo, mensaje, None, enlace)
+    return True
+def _enlace(id_est: int, anio: int) -> str:
+    return f"/proceso-anual?anio={anio}&establecimiento_id={id_est}"
+def _destinatarios_uatp(cur) -> list:
+    cur.execute("SELECT id_usuario FROM matriculas.usuario WHERE activo = true AND lower(rol) = 'uatp'")
+    return [r[0] for r in cur.fetchall()]
+def avisar_director(cur, id_est: int, anio: int, tipo: str, titulo: str, mensaje: str) -> int:
+    n = 0
+    for d in aviso_service.destinatarios_colegio(cur, id_est, [roles.COLEGIO]):
+        n += 1 if _aviso_dedupe(cur, d["id_usuario"], tipo, titulo, mensaje, _enlace(id_est, anio)) else 0
+    return n
+def avisar_uatp(cur, id_est: int, anio: int, tipo: str, titulo: str, mensaje: str) -> int:
+    n = 0
+    for u in _destinatarios_uatp(cur):
+        n += 1 if _aviso_dedupe(cur, u, tipo, titulo, mensaje, _enlace(id_est, anio)) else 0
+    return n
+def _nombre_colegio(cur, id_est: int) -> str:
+    cur.execute("SELECT nombre FROM matriculas.establecimiento WHERE id_establecimiento = %s", (id_est,))
+    f = cur.fetchone()
+    return f[0] if f else f"Establecimiento {id_est}"
+# ------------------------------------------------------------------ lecturas
+def leer_estado(usuario: dict, anio: int, id_est: int) -> dict:
+    conn = get_db_connection()
+    cur = conn.cursor()
+    try:
+        return _dict_estado(usuario, anio, id_est, calcular_estado(cur, id_est, anio))
+    finally:
+        cur.close()
+        conn.close()
+def propuesta_estructura(usuario: dict, anio: int, id_est: int) -> dict:
+    """Estructura propuesta del anio desde los cursos activos del anio anterior (reglas_promocion), mezclada con lo ya
+    guardado en oferta_educativa. Los cursos del anio anterior que no siguen salen en 'no_siguen' con su motivo."""
+    conn = get_db_connection()
+    cur = conn.cursor()
+    try:
+        tipos = _tipos_impartidos(cur, id_est, anio)
+        cur.execute(
+            "SELECT m.cod_tipo_ensenanza, m.cod_grado, COALESCE(m.letra_curso, ''), COUNT(*) FROM matriculas.matricula m "
+            "WHERE m.id_establecimiento = %s AND m.anio_escolar = %s AND m.estado = 'Activa' "
+            "GROUP BY m.cod_tipo_ensenanza, m.cod_grado, COALESCE(m.letra_curso, '')", (id_est, anio - 1))
+        origen = cur.fetchall()
+        guardada = _estructura(cur, id_est, anio)
+        fila = _leer_fila(cur, id_est, anio) if _tablas_proceso(cur) else None
+    finally:
+        cur.close()
+        conn.close()
+    propuestas, no_siguen = {}, []
+    for tipo, grado, letra, n in origen:
+        letra = str(letra or "").strip().upper()
+        d = rp.destino_promocion(tipo, grado, tipos)
+        if d["accion"] == rp.ACCION_PROMUEVE:
+            k = (d["cod_tipo_ensenanza"], d["cod_grado"], letra)
+            p = propuestas.setdefault(k, {
+                "cod_tipo_ensenanza": k[0], "cod_grado": k[1], "letra": letra,
+                "curso_etiqueta": rp.construir_curso(d["label"], letra), "alumnos_origen": 0})
+            p["alumnos_origen"] += n
+        else:
+            no_siguen.append({"cod_tipo_ensenanza": tipo, "cod_grado": grado, "letra": letra, "alumnos": n, "accion": d["accion"]})
+    filas = {}
+    for k, p in propuestas.items():
+        filas[k] = {**p, "reconocimiento_oficial": None, "rex_reconocimiento_numero": None, "rex_reconocimiento_fecha": None,
+                    "capacidad_autorizada": None, "cupos_ofrecidos": None, "observaciones": None, "origen": "promocion"}
+    for g in guardada:
+        k = (g["cod_tipo_ensenanza"], g["cod_grado"], g["letra"])
+        previo = filas.get(k)
+        filas[k] = {**g, "alumnos_origen": previo["alumnos_origen"] if previo else 0,
+                    "origen": "ambos" if previo else "borrador"}
+    ordenadas = sorted(filas.values(), key=lambda f: (f["cod_tipo_ensenanza"], f["cod_grado"], f["letra"]))
+    return {"anio": anio, "id_establecimiento": id_est, "estado": (fila or {}).get("estado") or rpa.NO_INICIADO,
+            "confirmada": bool((fila or {}).get("estructura_confirmada_en")), "filas": ordenadas,
+            "no_siguen": sorted(no_siguen, key=lambda f: (f["cod_tipo_ensenanza"], f["cod_grado"], f["letra"]))}
+# ------------------------------------------------------------------ escrituras
+def _contar_curso(cur, id_est: int, anio: int, etiqueta: str) -> dict:
+    """Alumnos vigentes y matriculados del curso (por clave normalizada del texto)."""
+    cur.execute(
+        f"SELECT COUNT(*) FILTER (WHERE {SQL_ES_VIGENTE}), COUNT(*) FILTER (WHERE {reglas_oferta.SQL_ES_MATRICULADO}) "
+        f"FROM matriculas.matricula m WHERE m.id_establecimiento = %s AND m.anio_escolar = %s AND {sql_clave('m.curso')} = %s",
+        (id_est, anio, clave_curso(etiqueta)))
+    f = cur.fetchone() or (0, 0)
+    return {"vigentes": int(f[0] or 0), "matriculados": int(f[1] or 0)}
+def _upsert_estructura(cur, id_est: int, anio: int, v: dict, id_usuario) -> None:
+    cur.execute(
+        "INSERT INTO matriculas.oferta_educativa (id_establecimiento, anio, cod_tipo_ensenanza, cod_grado, letra, curso_etiqueta, "
+        "reconocimiento_oficial, rex_reconocimiento_numero, rex_reconocimiento_fecha, capacidad_autorizada, cupos_ofrecidos, "
+        "observaciones, actualizado_por, actualizado_en) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, now()) "
+        "ON CONFLICT (id_establecimiento, anio, cod_tipo_ensenanza, cod_grado, letra) DO UPDATE SET "
+        "curso_etiqueta = EXCLUDED.curso_etiqueta, reconocimiento_oficial = EXCLUDED.reconocimiento_oficial, "
+        "rex_reconocimiento_numero = EXCLUDED.rex_reconocimiento_numero, rex_reconocimiento_fecha = EXCLUDED.rex_reconocimiento_fecha, "
+        "capacidad_autorizada = EXCLUDED.capacidad_autorizada, cupos_ofrecidos = EXCLUDED.cupos_ofrecidos, "
+        "observaciones = EXCLUDED.observaciones, actualizado_por = EXCLUDED.actualizado_por, actualizado_en = now()",
+        (id_est, anio, v["cod_tipo_ensenanza"], v["cod_grado"], v["letra"], v["curso_etiqueta"], v["reconocimiento_oficial"],
+         v["rex_reconocimiento_numero"], v["rex_reconocimiento_fecha"], v["capacidad_autorizada"], v["cupos_ofrecidos"],
+         v["observaciones"], id_usuario))
+    canonico = normalizar_texto_curso(v["curso_etiqueta"])
+    cur.execute(
+        "INSERT INTO matriculas.curso (anio, id_establecimiento, cod_tipo_ensenanza, cod_grado, letra, curso_clave, curso_etiqueta, "
+        "curso_textos) VALUES (%s, %s, %s, %s, %s, %s, %s, ARRAY[%s]) "
+        "ON CONFLICT (anio, id_establecimiento, cod_tipo_ensenanza, cod_grado, letra) DO UPDATE SET "
+        "curso_clave = EXCLUDED.curso_clave, curso_etiqueta = EXCLUDED.curso_etiqueta, "
+        "curso_textos = (SELECT array_agg(DISTINCT x) FROM unnest(matriculas.curso.curso_textos || EXCLUDED.curso_textos) x)",
+        (anio, id_est, v["cod_tipo_ensenanza"], v["cod_grado"], v["letra"], clave_curso(canonico), canonico[:80], canonico))
+def _quitar_curso(cur, id_est: int, anio: int, o: dict) -> None:
+    cur.execute("DELETE FROM matriculas.oferta_educativa WHERE id_establecimiento = %s AND anio = %s AND cod_tipo_ensenanza = %s "
+                "AND cod_grado = %s AND letra = %s", (id_est, anio, o["cod_tipo_ensenanza"], o["cod_grado"], o["letra"]))
+    if _contar_curso(cur, id_est, anio, o["curso_etiqueta"])["vigentes"] == 0 and existe_tabla(cur, T_CURSO):
+        cur.execute("SAVEPOINT quitar_curso")
+        try:
+            cur.execute("DELETE FROM matriculas.curso WHERE id_establecimiento = %s AND anio = %s AND cod_tipo_ensenanza = %s "
+                        "AND cod_grado = %s AND letra = %s", (id_est, anio, o["cod_tipo_ensenanza"], o["cod_grado"], o["letra"]))
+            cur.execute("RELEASE SAVEPOINT quitar_curso")
+        except Exception:  # el curso tiene datos del libro de clases: se deja
+            cur.execute("ROLLBACK TO SAVEPOINT quitar_curso")
+def guardar_estructura(usuario: dict, anio: int, id_est: int, filas: list, confirmar: bool = False, motivo=None) -> dict:
+    """Guarda la estructura completa del anio (reemplaza la lista). Sin activar: borrador o confirmada (confirmar=True exige
+    capacidad y cupos). Con el proceso ACTIVO el cambio exige motivo, queda como evento y no se puede quitar un curso con
+    alumnos ni bajar los cupos de un curso bajo sus matriculados (409)."""
+    _exigir_puede_confirmar(usuario)
+    validas, errores = rpa.validar_estructura(filas, confirmar=confirmar)
+    if errores:
+        raise HTTPException(status_code=422, detail=" ".join(errores))
+    id_usuario = usuario.get("id_usuario")
+    conn = get_db_connection()
+    cur = conn.cursor()
+    try:
+        _exigir_proceso(cur)
+        exigir_tablas(cur, T_OFERTA, T_CURSO)
+        _bloqueo(cur, id_est, anio)
+        fila = _asegurar_fila(cur, id_est, anio)
+        estado = fila.get("estado") or rpa.NO_INICIADO
+        if estado == rpa.CERRADO:
+            raise HTTPException(status_code=409, detail="El proceso anual de este colegio esta cerrado.")
+        actuales = {(o["cod_tipo_ensenanza"], o["cod_grado"], o["letra"]): o for o in _estructura(cur, id_est, anio)}
+        nuevas = {reglas_oferta.llave_curso(v): v for v in validas}
+        quitados = [o for k, o in actuales.items() if k not in nuevas]
+        if estado == rpa.ACTIVO:
+            motivo = rpa.validar_motivo(motivo)
+            _verificar_acto_confirmacion(usuario, anio, id_est, "modificar_estructura")
+            _validar_modificacion_activa(cur, id_est, anio, actuales, nuevas, quitados)
+        for v in validas:
+            _upsert_estructura(cur, id_est, anio, v, id_usuario)
+        for o in quitados:
+            _quitar_curso(cur, id_est, anio, o)
+        agregados = [v["curso_etiqueta"] for k, v in nuevas.items() if k not in actuales]
+        detalle = {"cursos": len(validas), "agregados": agregados, "quitados": [o["curso_etiqueta"] for o in quitados]}
+        if estado == rpa.ACTIVO:
+            detalle["motivo"] = motivo
+            _evento(cur, id_est, anio, "estructura_modificada", id_usuario, detalle)
+            nombre = _nombre_colegio(cur, id_est)
+            avisar_uatp(cur, id_est, anio, TIPO_AVISO_ESTRUCTURA, "Estructura modificada tras activar",
+                        f"{nombre} modifico su estructura {anio} despues de activar el proceso. Motivo: {motivo}")
+            resultado_estado = rpa.ACTIVO
+        else:
+            if confirmar:
+                _verificar_acto_confirmacion(usuario, anio, id_est, "confirmar_estructura")
+                cur.execute("UPDATE matriculas.proceso_anual SET estado = 'en_configuracion', estructura_confirmada_en = now(), "
+                            "estructura_confirmada_por = %s, actualizado_en = now() WHERE id_establecimiento = %s AND anio = %s",
+                            (id_usuario, id_est, anio))
+                _evento(cur, id_est, anio, "estructura_confirmada", id_usuario, detalle)
+            else:
+                cur.execute("UPDATE matriculas.proceso_anual SET estado = 'en_configuracion', estructura_confirmada_en = NULL, "
+                            "estructura_confirmada_por = NULL, actualizado_en = now() WHERE id_establecimiento = %s AND anio = %s",
+                            (id_est, anio))
+                _evento(cur, id_est, anio, "estructura_guardada", id_usuario, detalle)
+            resultado_estado = rpa.EN_CONFIGURACION
+        conn.commit()
+        return {"guardadas": len(validas), "confirmada": bool(confirmar) or estado == rpa.ACTIVO,
+                "estado": resultado_estado, "agregados": agregados, "quitados": detalle["quitados"]}
+    except Exception:
+        conn.rollback()
+        raise
+    finally:
+        cur.close()
+        conn.close()
+def _validar_modificacion_activa(cur, id_est, anio, actuales: dict, nuevas: dict, quitados: list) -> None:
+    for o in quitados:
+        n = _contar_curso(cur, id_est, anio, o["curso_etiqueta"])["vigentes"]
+        if n:
+            raise HTTPException(status_code=409, detail=f"No se puede quitar {o['curso_etiqueta']}: tiene {n} alumnos. "
+                                                        "Reasignelos primero a otro curso.")
+    for k, v in nuevas.items():
+        if k in actuales and v["cupos_ofrecidos"] is not None:
+            mat = _contar_curso(cur, id_est, anio, v["curso_etiqueta"])["matriculados"]
+            if v["cupos_ofrecidos"] < mat:
+                raise HTTPException(status_code=409, detail=f"{v['curso_etiqueta']}: los cupos ({v['cupos_ofrecidos']}) no pueden "
+                                                            f"quedar bajo los matriculados ({mat}).")
+def declarar_sae_no_aplica(usuario: dict, anio: int, id_est: int, motivo) -> dict:
+    _exigir_puede_confirmar(usuario)
+    motivo = rpa.validar_motivo(motivo)
+    conn = get_db_connection()
+    cur = conn.cursor()
+    try:
+        _exigir_proceso(cur)
+        _bloqueo(cur, id_est, anio)
+        fila = _asegurar_fila(cur, id_est, anio)
+        if fila.get("estado") == rpa.CERRADO:
+            raise HTTPException(status_code=409, detail="El proceso anual de este colegio esta cerrado.")
+        if sae_service.obtener_lista_vigente(cur, anio, id_est) is not None:
+            raise HTTPException(status_code=409, detail="El colegio ya tiene una lista SAE cargada: no corresponde declarar que no aplica.")
+        nuevo_estado = fila.get("estado") if fila.get("estado") in (rpa.ACTIVO,) else rpa.EN_CONFIGURACION
+        cur.execute("UPDATE matriculas.proceso_anual SET sae_estado = 'no_aplica', sae_motivo_no_aplica = %s, estado = %s, "
+                    "actualizado_en = now() WHERE id_establecimiento = %s AND anio = %s", (motivo, nuevo_estado, id_est, anio))
+        _evento(cur, id_est, anio, "sae_no_aplica", usuario.get("id_usuario"), {"motivo": motivo})
+        conn.commit()
+        return {"ok": True, "sae_estado": rpa.SAE_NO_APLICA}
+    except Exception:
+        conn.rollback()
+        raise
+    finally:
+        cur.close()
+        conn.close()
+def iniciar(usuario: dict, anio: int, id_est: int) -> dict:
+    """Abre la configuracion del anio (no_iniciado -> en_configuracion) y avisa al Director/a lo que falta. Idempotente."""
+    _exigir_puede_confirmar(usuario)
+    conn = get_db_connection()
+    cur = conn.cursor()
+    try:
+        _exigir_proceso(cur)
+        _bloqueo(cur, id_est, anio)
+        fila = _asegurar_fila(cur, id_est, anio)
+        estado = fila.get("estado") or rpa.NO_INICIADO
+        if estado in (rpa.ACTIVO, rpa.CERRADO):
+            raise HTTPException(status_code=409, detail=f"El proceso ya esta en estado '{estado}'.")
+        if estado == rpa.NO_INICIADO:
+            cur.execute("UPDATE matriculas.proceso_anual SET estado = 'en_configuracion', actualizado_en = now() "
+                        "WHERE id_establecimiento = %s AND anio = %s", (id_est, anio))
+            _evento(cur, id_est, anio, "iniciado", usuario.get("id_usuario"), {})
+        calc = calcular_estado(cur, id_est, anio)
+        faltan = rpa.faltantes(calc["checklist"])
+        avisados = 0
+        if faltan:
+            avisados = avisar_director(cur, id_est, anio, TIPO_AVISO_PASO, f"Proceso de matricula {anio}: faltan pasos",
+                                       "Para activar el proceso falta: " + "; ".join(faltan) + ".")
+        conn.commit()
+        return {"ok": True, "estado": rpa.EN_CONFIGURACION, "faltantes": faltan, "avisos": avisados}
+    except Exception:
+        conn.rollback()
+        raise
+    finally:
+        cur.close()
+        conn.close()
+def activar(usuario: dict, anio: int, id_est: int) -> dict:
+    """en_configuracion -> activo. 409 con la lista de lo que falta. Solo Director/a del colegio o TI."""
+    _exigir_puede_confirmar(usuario)
+    conn = get_db_connection()
+    cur = conn.cursor()
+    try:
+        _exigir_proceso(cur)
+        _bloqueo(cur, id_est, anio)
+        fila = _asegurar_fila(cur, id_est, anio)
+        estado = fila.get("estado") or rpa.NO_INICIADO
+        if estado == rpa.ACTIVO:
+            raise HTTPException(status_code=409, detail="El proceso ya esta activo.")
+        if estado == rpa.CERRADO:
+            raise HTTPException(status_code=409, detail="El proceso anual de este colegio esta cerrado.")
+        calc = calcular_estado(cur, id_est, anio)
+        faltan = rpa.faltantes(calc["checklist"])
+        if faltan:
+            raise HTTPException(status_code=409, detail="No se puede activar el proceso. Falta: " + "; ".join(faltan) + ".")
+        _verificar_acto_confirmacion(usuario, anio, id_est, "activar")
+        cur.execute("UPDATE matriculas.proceso_anual SET estado = 'activo', activado_en = now(), activado_por = %s, "
+                    "sae_estado = %s, actualizado_en = now() WHERE id_establecimiento = %s AND anio = %s",
+                    (usuario.get("id_usuario"), rpa.SAE_CARGADA if calc["lista_sae"] else rpa.SAE_NO_APLICA, id_est, anio))
+        _evento(cur, id_est, anio, "activado", usuario.get("id_usuario"), {"cursos": len(calc["estructura"])})
+        nombre = _nombre_colegio(cur, id_est)
+        avisar_uatp(cur, id_est, anio, TIPO_AVISO_ACTIVADO, f"Proceso {anio} activado",
+                    f"{nombre} activo su proceso de matricula {anio}.")
+        from services import proyeccion_service  # import diferido (evita ciclo)
+        criticas = [a for a in proyeccion_service.alertas_cur(cur, id_est, anio, calc=calc) if a["nivel"] == "critica"]
+        if criticas:
+            avisar_uatp(cur, id_est, anio, TIPO_AVISO_DEFICIT, f"{nombre}: alertas criticas del proceso {anio}",
+                        f"El colegio activo con {len(criticas)} alerta(s) critica(s), por ejemplo: {criticas[0]['texto']}")
+        conn.commit()
+        return {"ok": True, "estado": rpa.ACTIVO}
+    except Exception:
+        conn.rollback()
+        raise
+    finally:
+        cur.close()
+        conn.close()
+def cerrar(usuario: dict, anio: int, id_est: int) -> dict:
+    if not _es_ti(usuario):
+        raise HTTPException(status_code=403, detail="Solo TI cierra el proceso anual de un colegio.")
+    conn = get_db_connection()
+    cur = conn.cursor()
+    try:
+        _exigir_proceso(cur)
+        _bloqueo(cur, id_est, anio)
+        fila = _leer_fila(cur, id_est, anio, bloquear=True)
+        estado = (fila or {}).get("estado") or rpa.NO_INICIADO
+        if not rpa.transicion_valida(estado, rpa.CERRADO):
+            raise HTTPException(status_code=409, detail=f"Solo se cierra un proceso activo (estado actual: '{estado}').")
+        cur.execute("UPDATE matriculas.proceso_anual SET estado = 'cerrado', cerrado_en = now(), cerrado_por = %s, "
+                    "actualizado_en = now() WHERE id_establecimiento = %s AND anio = %s", (usuario.get("id_usuario"), id_est, anio))
+        _evento(cur, id_est, anio, "cerrado", usuario.get("id_usuario"), {})
+        conn.commit()
+        return {"ok": True, "estado": rpa.CERRADO}
+    except Exception:
+        conn.rollback()
+        raise
+    finally:
+        cur.close()
+        conn.close()
+# ------------------------------------------------------------------ reasignacion y repitentes
+def _curso_en_estructura(cur, id_est: int, anio: int, tipo: int, grado: int, letra: str) -> Optional[dict]:
+    for o in _estructura(cur, id_est, anio):
+        if (o["cod_tipo_ensenanza"], o["cod_grado"], o["letra"]) == (int(tipo), int(grado), (letra or "").upper()):
+            return o
+    return None
+def reasignar(usuario: dict, anio: int, id_est: int, cod_tipo: int, cod_grado: int, letra_origen: str, letra_destino: str,
+              confirmar: bool = False) -> dict:
+    """Mueve de una letra a otra las pre-matriculas 'Por renovar' de un grado. Sin confirmar solo informa la cantidad."""
+    _exigir_puede_confirmar(usuario)
+    _exigir_sin_alcance(usuario)
+    letra_o, letra_d = (letra_origen or "").strip().upper(), (letra_destino or "").strip().upper()
+    if letra_o == letra_d:
+        raise HTTPException(status_code=422, detail="La letra de origen y la de destino son iguales.")
+    conn = get_db_connection()
+    cur = conn.cursor()
+    try:
+        _exigir_proceso(cur)
+        destino = _curso_en_estructura(cur, id_est, anio, cod_tipo, cod_grado, letra_d)
+        if not destino:
+            raise HTTPException(status_code=409, detail="El curso de destino no esta en la estructura del anio. Agreguelo primero.")
+        _bloqueo(cur, id_est, anio)
+        cur.execute("SELECT m.id_matricula FROM matriculas.matricula m WHERE m.id_establecimiento = %s AND m.anio_escolar = %s "
+                    "AND m.cod_tipo_ensenanza = %s AND m.cod_grado = %s AND COALESCE(m.letra_curso, '') = %s "
+                    "AND m.estado = 'Activa' AND lower(COALESCE(m.estado_renovacion, '')) = 'por renovar' FOR UPDATE",
+                    (id_est, anio, cod_tipo, cod_grado, letra_o))
+        ids = [r[0] for r in cur.fetchall()]
+        if not confirmar:
+            return {"aplicado": False, "cantidad": len(ids), "curso_destino": destino["curso_etiqueta"]}
+        if ids:
+            cur.execute("UPDATE matriculas.matricula SET curso = %s, letra_curso = %s WHERE id_matricula = ANY(%s) "
+                        "AND lower(COALESCE(estado_renovacion, '')) = 'por renovar'",
+                        (normalizar_texto_curso(destino["curso_etiqueta"]), letra_d, ids))
+        _evento(cur, id_est, anio, "reasignacion", usuario.get("id_usuario"),
+                {"cod_tipo": cod_tipo, "cod_grado": cod_grado, "letra_origen": letra_o, "letra_destino": letra_d, "cantidad": len(ids)})
+        conn.commit()
+        return {"aplicado": True, "cantidad": len(ids), "curso_destino": destino["curso_etiqueta"]}
+    except Exception:
+        conn.rollback()
+        raise
+    finally:
+        cur.close()
+        conn.close()
+def marcar_repitente(usuario: dict, id_matricula: int) -> dict:
+    """Decision 8: deja a un alumno en el mismo grado de origen. id_matricula es la pre-matricula 'Por renovar' del anio destino
+    (se mueve al grado de origen) o la fila de origen marcada 'Egresado' (se recrea la pre-matricula y se quita 'Egresado')."""
+    _exigir_puede_confirmar(usuario)
+    _exigir_sin_alcance(usuario)
+    conn = get_db_connection()
+    cur = conn.cursor()
+    try:
+        _exigir_proceso(cur)
+        cur.execute("SELECT m.id_establecimiento, m.anio_escolar, m.id_estudiante, m.estado, m.estado_renovacion, m.cod_tipo_ensenanza, "
+                    "m.cod_grado, COALESCE(m.letra_curso, ''), m.curso, m.nivel_ensenanza FROM matriculas.matricula m "
+                    "WHERE m.id_matricula = %s FOR UPDATE", (id_matricula,))
+        f = cur.fetchone()
+        if not f:
+            raise HTTPException(status_code=404, detail="Matricula no encontrada.")
+        id_est, anio_m, id_alumno, estado, renov, tipo, grado, letra, curso, nivel = f
+        if not _es_ti(usuario) and int(usuario.get("id_establecimiento") or 0) != int(id_est):
+            raise HTTPException(status_code=403, detail="No tiene permisos sobre otro establecimiento.")
+        renov_n = (renov or "").strip().lower()
+        if renov_n == "egresado":
+            anio_dest, grado_dest, tipo_dest, letra_dest, curso_dest, nivel_dest = anio_m + 1, grado, tipo, letra, curso, nivel
+            cur.execute("SELECT 1 FROM matriculas.matricula WHERE id_estudiante = %s AND id_establecimiento = %s AND anio_escolar = %s "
+                        "AND estado <> 'Anulada'", (id_alumno, id_est, anio_dest))
+            if cur.fetchone():
+                raise HTTPException(status_code=409, detail="El alumno ya tiene matricula del anio siguiente en este colegio.")
+            if not _curso_en_estructura(cur, id_est, anio_dest, tipo_dest, grado_dest, letra_dest):
+                raise HTTPException(status_code=409, detail="El curso del mismo grado no esta en la estructura del anio siguiente. Agreguelo primero.")
+            cur.execute("INSERT INTO matriculas.matricula (numero_correlativo, anio_escolar, id_estudiante, id_establecimiento, "
+                        "fecha_matricula, nivel_ensenanza, curso, estado, cod_tipo_ensenanza, cod_grado, letra_curso, "
+                        "id_usuario_ejecutor, estado_firma, estado_renovacion) "
+                        "VALUES (NULL, %s, %s, %s, make_date(%s, 3, 1), %s, %s, 'Activa', %s, %s, %s, %s, 'Pendiente', 'Por renovar')",
+                        (anio_dest, id_alumno, id_est, anio_dest, nivel_dest, normalizar_texto_curso(curso_dest), tipo_dest,
+                         grado_dest, letra_dest, usuario.get("id_usuario")))
+            cur.execute("UPDATE matriculas.matricula SET estado_renovacion = NULL WHERE id_matricula = %s", (id_matricula,))
+            anio_evento, accion = anio_dest, "recrea_prematricula"
+        elif renov_n == "por renovar" and estado == "Activa":
+            cur.execute("SELECT m.id_matricula, m.cod_tipo_ensenanza, m.cod_grado, COALESCE(m.letra_curso, ''), m.curso, m.nivel_ensenanza "
+                        "FROM matriculas.matricula m WHERE m.id_estudiante = %s AND m.id_establecimiento = %s AND m.anio_escolar = %s "
+                        "AND m.estado = 'Activa' ORDER BY m.id_matricula DESC LIMIT 1", (id_alumno, id_est, anio_m - 1))
+            o = cur.fetchone()
+            if not o:
+                raise HTTPException(status_code=409, detail="No hay matricula de origen del anio anterior en este colegio.")
+            _, tipo_o, grado_o, letra_o, curso_o, nivel_o = o
+            if (tipo_o, grado_o) == (tipo, grado):
+                raise HTTPException(status_code=409, detail="La pre-matricula ya esta en el grado de origen.")
+            destino = _curso_en_estructura(cur, id_est, anio_m, tipo_o, grado_o, letra_o)
+            if not destino:
+                raise HTTPException(status_code=409, detail="El curso del grado de origen no esta en la estructura del anio. Agreguelo primero.")
+            cur.execute("UPDATE matriculas.matricula SET cod_tipo_ensenanza = %s, cod_grado = %s, letra_curso = %s, curso = %s, "
+                        "nivel_ensenanza = %s WHERE id_matricula = %s AND lower(COALESCE(estado_renovacion, '')) = 'por renovar'",
+                        (tipo_o, grado_o, letra_o, normalizar_texto_curso(destino["curso_etiqueta"]), nivel_o, id_matricula))
+            anio_evento, accion = anio_m, "mueve_prematricula"
+        else:
+            raise HTTPException(status_code=409, detail="Solo se puede marcar repitente una pre-matricula 'Por renovar' o una fila de origen 'Egresado'. "
+                                                        "Los estados avanzados no se modifican.")
+        _evento(cur, id_est, anio_evento, "repitente", usuario.get("id_usuario"), {"id_matricula": id_matricula, "accion": accion})
+        conn.commit()
+        return {"ok": True, "accion": accion}
+    except Exception:
+        conn.rollback()
+        raise
+    finally:
+        cur.close()
+        conn.close()
+# ------------------------------------------------------------------ gate
+def exigir_proceso_activo(cur, usuario: dict, anio, id_est, cod_tipo=None, cod_grado=None, letra=None, curso_texto=None) -> None:
+    """Llamar dentro de la transaccion de crear matricula y confirmar renovacion (despues de la continuidad, antes del SAE).
+    Con PROCESO_ANUAL_EXIGE_ACTIVACION=false (defecto) no hace nada. Aplica solo a anio >= PROCESO_ANUAL_ANIO_DESDE; TI esta
+    exento; los tipos de adultos y especial no entran. Tabla ausente: permite y deja un warning (nunca bloquea por migracion)."""
+    if not config.PROCESO_ANUAL_EXIGE_ACTIVACION:
+        return
+    if anio is None or int(anio) < config.PROCESO_ANUAL_ANIO_DESDE:
+        return
+    if _es_ti(usuario):
+        return
+    if cod_tipo is not None and not rpa.tipo_en_proceso(cod_tipo):
+        return
+    if not existe_tabla(cur, T_PROCESO):
+        logger.warning("[PROCESO_ANUAL] bandera activa pero falta %s: no se bloquea la matricula.", MIGRACION)
+        return
+    anio = int(anio)
+    fila = _leer_fila(cur, id_est, anio)
+    estado = (fila or {}).get("estado") or rpa.NO_INICIADO
+    if estado == rpa.CERRADO:
+        raise HTTPException(status_code=409, detail=f"El proceso de matricula {anio} de este colegio esta cerrado.")
+    if estado != rpa.ACTIVO:
+        calc = calcular_estado(cur, id_est, anio)
+        faltan = rpa.faltantes(calc["checklist"]) or ["la activacion del proceso por el Director/a"]
+        raise HTTPException(status_code=409, detail=f"El proceso de matricula {anio} de este colegio aun no esta activo. "
+                                                    "Falta: " + "; ".join(faltan) + ".")
+    if not existe_tabla(cur, T_OFERTA):
+        logger.warning("[PROCESO_ANUAL] falta oferta_educativa: no se valida el curso contra la estructura.")
+        return
+    clave = clave_curso(curso_texto) if curso_texto else ""
+    cur.execute(
+        "SELECT 1 FROM matriculas.oferta_educativa WHERE id_establecimiento = %s AND anio = %s AND "
+        f"((cod_tipo_ensenanza = %s AND cod_grado = %s AND letra = %s) OR ({sql_clave('curso_etiqueta')} = %s AND %s <> '')) LIMIT 1",
+        (id_est, anio, cod_tipo if cod_tipo is not None else -1, cod_grado if cod_grado is not None else -1,
+         (letra or "").strip().upper(), clave, clave))
+    if not cur.fetchone():
+        nombre = curso_texto or "El curso elegido"
+        raise HTTPException(status_code=409, detail=f"{nombre} no esta en la estructura de cursos confirmada por el Director/a "
+                                                    f"para {anio}. Pida al Director/a agregarlo antes de matricular.")

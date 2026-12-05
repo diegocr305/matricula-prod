@@ -1,0 +1,139 @@
+"""Reglas PURAS (sin BD) de la activacion del proceso anual por colegio (steering 28).
+Estados: no_iniciado -> en_configuracion -> activo -> cerrado. Activar exige tres pasos obligatorios:
+  1. estructura confirmada (cursos con capacidad y cupos, cupos <= capacidad),
+  2. SAE: lista cargada o declarada 'no aplica' con motivo,
+  3. regimen del colegio registrado (calendario).
+El reconocimiento oficial es un cuarto item informativo (no obligatorio, steering 23).
+"""
+import re
+from typing import Optional
+import reglas_oferta
+from catalogo_ensenanza import TIPOS_ENSENANZA
+from reglas_anulacion import validar_motivo as _validar_motivo
+from reglas_promocion import TIPOS_EXCLUIDOS
+NO_INICIADO = "no_iniciado"
+EN_CONFIGURACION = "en_configuracion"
+ACTIVO = "activo"
+CERRADO = "cerrado"
+ESTADOS = (NO_INICIADO, EN_CONFIGURACION, ACTIVO, CERRADO)
+TRANSICIONES = {
+    NO_INICIADO: (EN_CONFIGURACION,),
+    EN_CONFIGURACION: (ACTIVO,),
+    ACTIVO: (CERRADO,),
+    CERRADO: (),
+}
+SAE_PENDIENTE = "pendiente"
+SAE_CARGADA = "cargada"
+SAE_NO_APLICA = "no_aplica"
+SAE_ESTADOS = (SAE_PENDIENTE, SAE_CARGADA, SAE_NO_APLICA)
+MOTIVO_MIN = 10
+MOTIVO_MAX = 500
+GRADO_MIN, GRADO_MAX = 1, 8
+_PATRON_LETRA = re.compile(r"^[A-Z]{1,3}$")
+def transicion_valida(origen: str, destino: str) -> bool:
+    return destino in TRANSICIONES.get(origen, ())
+def validar_motivo(texto) -> str:
+    """Motivo de 10 a 500 caracteres (422 en otro caso). Mismo criterio que la anulacion."""
+    return _validar_motivo(texto)
+def sae_aplicable_por_tipos(tipos) -> bool:
+    """Decision 5: el SAE aplica si el colegio imparte algun tipo con SAE (basica o media). Sin tipos conocidos: aplica."""
+    from reglas_promocion import TIPOS_CON_SAE
+    tipos = {int(t) for t in (tipos or []) if t is not None}
+    return True if not tipos else bool(tipos & set(TIPOS_CON_SAE))
+def tipo_en_proceso(cod_tipo) -> bool:
+    """Adultos y especial no entran al proceso anual (steering 08)."""
+    try:
+        return int(cod_tipo) not in TIPOS_EXCLUIDOS
+    except (TypeError, ValueError):
+        return False
+def validar_estructura(filas: list, confirmar: bool = False) -> tuple:
+    """Valida la estructura de cursos del anio. Devuelve (filas_validas, errores). No lanza.
+    Siempre: tipo y grado del catalogo, letra de 1 a 3 letras, sin curso duplicado, cupos <= capacidad si ambos existen.
+    Al confirmar ademas: al menos un curso y capacidad y cupos obligatorios en cada uno."""
+    validas, errores, vistas = [], [], set()
+    for i, f in enumerate(filas or [], start=1):
+        try:
+            v = reglas_oferta.validar_fila_oferta(f)
+        except ValueError as e:
+            errores.append(f"Fila {i}: {e}")
+            continue
+        et = v["curso_etiqueta"]
+        if v["cod_tipo_ensenanza"] not in TIPOS_ENSENANZA:
+            errores.append(f"{et}: el tipo de ensenanza {v['cod_tipo_ensenanza']} no existe en el catalogo.")
+            continue
+        if not tipo_en_proceso(v["cod_tipo_ensenanza"]):
+            errores.append(f"{et}: los cursos de adultos y especial no entran al proceso anual.")
+            continue
+        if not (GRADO_MIN <= v["cod_grado"] <= GRADO_MAX):
+            errores.append(f"{et}: el grado debe estar entre {GRADO_MIN} y {GRADO_MAX}.")
+            continue
+        if not _PATRON_LETRA.match(v["letra"]):
+            errores.append(f"{et}: la letra debe tener de 1 a 3 letras (A-Z).")
+            continue
+        llave = reglas_oferta.llave_curso(v)
+        if llave in vistas:
+            errores.append(f"{et}: el curso esta repetido.")
+            continue
+        vistas.add(llave)
+        cap, cup = v["capacidad_autorizada"], v["cupos_ofrecidos"]
+        if cap is not None and cup is not None and cup > cap:
+            errores.append(f"{et}: los cupos ofrecidos ({cup}) no pueden superar la capacidad autorizada ({cap}).")
+            continue
+        if confirmar and (cap is None or cup is None):
+            errores.append(f"{et}: para confirmar indique la capacidad autorizada y los cupos ofrecidos.")
+            continue
+        validas.append(v)
+    if confirmar and not filas:
+        errores.append("Para confirmar la estructura agregue al menos un curso.")
+    return validas, errores
+def calcular_checklist(estado_fila: Optional[dict], estructura: list, lista_sae: bool, no_aplica: bool,
+                       regimen: Optional[dict], reconocimiento: Optional[dict] = None, sae_aplicable: bool = True) -> list:
+    """Items {codigo, ok, obligatorio, detalle}. Se calcula, no se guarda.
+    estado_fila: fila proceso_anual (o None). estructura: filas de oferta del anio. regimen: leer_regimen (campo configurado).
+    reconocimiento: {con_dato, total} o None (se calcula de la estructura)."""
+    fila = estado_fila or {}
+    cursos = list(estructura or [])
+    incompletos = [c for c in cursos if c.get("capacidad_autorizada") is None or c.get("cupos_ofrecidos") is None]
+    sobre = [c for c in cursos if c.get("capacidad_autorizada") is not None and c.get("cupos_ofrecidos") is not None
+             and c["cupos_ofrecidos"] > c["capacidad_autorizada"]]
+    confirmada = bool(fila.get("estructura_confirmada_en")) and bool(cursos) and not incompletos and not sobre
+    if not cursos:
+        det_est = "Aun no hay cursos registrados para el anio."
+    elif sobre:
+        det_est = f"{len(sobre)} curso(s) con cupos sobre la capacidad autorizada."
+    elif incompletos:
+        det_est = f"{len(incompletos)} curso(s) sin capacidad o cupos."
+    elif not fila.get("estructura_confirmada_en"):
+        det_est = "Cursos registrados, falta que el Director/a confirme la estructura."
+    else:
+        det_est = f"{len(cursos)} curso(s) confirmados."
+    if lista_sae:
+        det_sae = "Lista SAE cargada."
+    elif no_aplica:
+        det_sae = "El Director/a declaro que el SAE no aplica."
+    elif not sae_aplicable:
+        det_sae = "El colegio no imparte niveles con SAE: declare 'no aplica' con un motivo."
+    else:
+        det_sae = "Falta cargar la lista SAE o declarar que no aplica con un motivo."
+    configurado = bool((regimen or {}).get("configurado"))
+    if reconocimiento is None:
+        reconocimiento = {"con_dato": sum(1 for c in cursos if c.get("reconocimiento_oficial") is not None), "total": len(cursos)}
+    rec_ok = reconocimiento["total"] > 0 and reconocimiento["con_dato"] == reconocimiento["total"]
+    return [
+        {"codigo": "estructura", "ok": confirmada, "obligatorio": True, "detalle": det_est},
+        {"codigo": "sae", "ok": bool(lista_sae or no_aplica), "obligatorio": True, "detalle": det_sae},
+        {"codigo": "regimen", "ok": configurado, "obligatorio": True,
+         "detalle": "Regimen del colegio registrado." if configurado else "Falta registrar el regimen del colegio (Calendario y cursos)."},
+        {"codigo": "reconocimiento", "ok": rec_ok, "obligatorio": False,
+         "detalle": f"{reconocimiento['con_dato']} de {reconocimiento['total']} cursos con reconocimiento registrado."},
+    ]
+_TEXTO_FALTANTE = {
+    "estructura": "la estructura de cursos y cupos confirmada por el Director/a",
+    "sae": "la lista SAE cargada o declarada como no aplica",
+    "regimen": "el regimen del colegio registrado",
+}
+def faltantes(checklist: list) -> list:
+    """Textos de los pasos obligatorios que faltan (para el 409 de activar y del gate)."""
+    return [_TEXTO_FALTANTE.get(i["codigo"], i["codigo"]) for i in checklist if i["obligatorio"] and not i["ok"]]
+def puede_activar(checklist: list) -> bool:
+    return not faltantes(checklist)

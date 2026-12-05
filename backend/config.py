@@ -72,6 +72,14 @@ FRONTEND_URL = os.getenv("FRONTEND_URL", "http://localhost:5173").strip().rstrip
 # Interruptor del correo de confirmacion al apoderado al crear una matricula (apagar con false en .env).
 CORREO_CONFIRMACION_MATRICULA = os.getenv("CORREO_CONFIRMACION_MATRICULA", "false").strip().lower() in ("1", "true", "si", "yes")
 # Correo automatico al apoderado cuando la matricula queda Firmada (barrido periodico, steering 26). Apagado por defecto.
+# --- Proceso anual de matricula (steering 28) ---
+# Con false (defecto) la activacion por colegio NO bloquea ninguna matricula (marcha blanca del RBD 1520).
+PROCESO_ANUAL_EXIGE_ACTIVACION = os.getenv("PROCESO_ANUAL_EXIGE_ACTIVACION", "false").strip().lower() in ("1", "true", "si", "yes")
+# El gate solo aplica a matriculas con anio_escolar >= este valor.
+try:
+    PROCESO_ANUAL_ANIO_DESDE = int(os.getenv("PROCESO_ANUAL_ANIO_DESDE", "2027"))
+except ValueError:
+    PROCESO_ANUAL_ANIO_DESDE = 2027
 CORREO_ESTADO_AUTOMATICO = os.getenv("CORREO_ESTADO_AUTOMATICO", "false").strip().lower() in ("1", "true", "si", "yes")
 def _entero_env(nombre, defecto, minimo, maximo=None):
     try:
