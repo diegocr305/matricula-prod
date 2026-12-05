@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { KeyRound, ShieldCheck, PenLine, UserCircle2 } from 'lucide-react';
+import { KeyRound, ShieldCheck, PenLine, UserCircle2, Users } from 'lucide-react';
 import CodigoOtp from '../../components/CodigoOtp';
 import { llamarApi } from '../usuarios/api';
-import { puedeTomarAsistencia, rolActual } from '../../config/roles';
+import { puedeSolicitarAccesoEquipo, puedeTomarAsistencia, rolActual } from '../../config/roles';
 
 interface CursoAlcance { anio: number; curso: string }
 interface MiPerfil {
@@ -31,6 +31,7 @@ const NOMBRE_PESTANA: Record<string, string> = {
 /** Mi cuenta / Seguridad: datos del perfil, cambio del PIN (si el ingreso lo exige) y acceso a «Mi firma». */
 export default function MiCuenta() {
   const puedeFirmar = puedeTomarAsistencia(rolActual());
+  const puedePedirEquipo = puedeSolicitarAccesoEquipo(rolActual());
   const [perfil, setPerfil] = useState<MiPerfil | null>(null);
   const [errorPerfil, setErrorPerfil] = useState('');
   const [actual, setActual] = useState('');
@@ -137,6 +138,16 @@ export default function MiCuenta() {
         </section>
       )}
 
+      {puedePedirEquipo && (
+        <section className="bg-white rounded-xl border border-gray-200 shadow-sm p-5 space-y-2">
+          <div className="flex items-center gap-2">
+            <Users className="w-5 h-5 text-blue-900" />
+            <h2 className="font-bold text-gray-800">Mi equipo</h2>
+          </div>
+          <p className="text-sm text-gray-500">Pida a UATP que agregue a su equipo: Encargado/a SAE, encargado/a de matrÃ­cula, profesores jefe, inspectorÃ­a u otras funciones.</p>
+          <Link to="/solicitar-acceso" className="inline-block text-sm font-semibold text-blue-900 underline">Solicitar acceso para mi equipo</Link>
+        </section>
+      )}
       {puedeFirmar && (
         <section className="bg-white rounded-xl border border-gray-200 shadow-sm p-5 space-y-2">
           <div className="flex items-center gap-2">

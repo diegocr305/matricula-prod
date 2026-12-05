@@ -13,6 +13,7 @@ import PanelPerfiles from './PanelPerfiles';
 import HistorialAcceso from './HistorialAcceso';
 import EstadoCorreo from './EstadoCorreo';
 import SigeIntegracion from './SigeIntegracion';
+import SolicitudesAcceso from './SolicitudesAcceso';
 import { formatearFecha } from './api';
 import type { Acceso, UsuarioSlep } from './api';
 import { aceptaAlcanceCurso, etiquetaRol } from '../../config/roles';
@@ -41,6 +42,7 @@ export default function Usuarios() {
 
   const pestanas: { clave: PestanaUsuarios; texto: string; visible: boolean }[] = [
     { clave: 'accesos', texto: 'Accesos de colegio', visible: true },
+    { clave: 'solicitudes', texto: 'Solicitudes de acceso', visible: true },
     { clave: 'slep', texto: 'Usuarios SLEP', visible: h.esTi },
     { clave: 'perfiles', texto: 'Perfiles', visible: true },
     { clave: 'correo', texto: 'Estado del correo', visible: h.esTi },
@@ -254,6 +256,7 @@ export default function Usuarios() {
         </div>
       )}
 
+      {h.pestana === 'solicitudes' && <SolicitudesAcceso colegios={h.catalogo?.colegios ?? []} />}
       {h.pestana === 'perfiles' && h.catalogo && <PanelPerfiles catalogo={h.catalogo} />}
 
       {h.pestana === 'correo' && h.esTi && (

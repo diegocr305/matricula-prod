@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { useToast } from '../../../components/Toast';
 import { puedeGestionarUsuariosSlep, rolActual } from '../../../config/roles';
 import { llamarApi } from '../api';
@@ -6,7 +7,9 @@ import type {
   Acceso, Catalogo, CursoAnio, CursoDisponible, EstadoCorreoInfo, EventoHistorial, UsuarioSlep,
 } from '../api';
 
-export type PestanaUsuarios = 'accesos' | 'slep' | 'perfiles' | 'correo' | 'sige';
+export type PestanaUsuarios = 'accesos' | 'solicitudes' | 'slep' | 'perfiles' | 'correo' | 'sige';
+const PESTANAS: PestanaUsuarios[] = ['accesos', 'solicitudes', 'slep', 'perfiles', 'correo', 'sige'];
+const pestanaValida = (p: string | null): PestanaUsuarios | null => (PESTANAS.find(x => x === p) ?? null);
 
 export interface FiltrosAccesos {
   colegio: string;
@@ -36,7 +39,11 @@ export const useUsuarios = () => {
   };
   const esTi = puedeGestionarUsuariosSlep(rolActual());
 
-  const [pestana, setPestana] = useState<PestanaUsuarios>('accesos');
+  // ?pestana=solicitudes (enlace del aviso de la campana) abre esa seccion, tambien si ya se estaba en la pantalla.
+  const [searchParams] = useSearchParams();
+  const pestanaPedida = pestanaValida(searchParams.get('pestana'));
+  const [pestana, setPestana] = useState<PestanaUsuarios>(pestanaPedida ?? 'accesos');
+  useEffect(() => { if (pestanaPedida) setPestana(pestanaPedida); }, [pestanaPedida]);
   const [catalogo, setCatalogo] = useState<Catalogo | null>(null);
   const [errorCatalogo, setErrorCatalogo] = useState('');
 

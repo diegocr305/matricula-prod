@@ -201,6 +201,10 @@ export const rolActual = (): string | null => {
 export const puedeAnularMatricula = (rol?: string | null): boolean =>
   ['Colegio', 'admin_slep'].includes(canonicoDe(rol) ?? '');
 
+/** Pide a UATP agregar personas al equipo de su colegio: solo el Director/a. Espejo de roles.puede_solicitar_acceso_equipo.
+   *  Resuelven las solicitudes UATP y TI (puedeGestionarAccesosColegio). */
+export const puedeSolicitarAccesoEquipo = (rol?: string | null): boolean =>
+  canonicoDe(rol) === 'Colegio';
 /** Solicita la anulación (el Director/a la resuelve): Matriculador y Profesor jefe. Espejo de roles.puede_solicitar_anulacion. */
 export const puedeSolicitarAnulacion = (rol?: string | null): boolean =>
   ['Matriculador', 'Docente_Jefe'].includes(canonicoDe(rol) ?? '');

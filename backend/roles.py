@@ -296,6 +296,10 @@ def puede_solicitar_excepcion_sae(rol) -> bool:
     return canonico(rol) in (MATRICULADOR, DOCENTE_JEFE)
 
 
+def puede_solicitar_acceso_equipo(rol) -> bool:
+    """Pide a UATP que agregue personas al equipo de su colegio: solo el Director/a (Colegio).
+    Espejo: puedeSolicitarAccesoEquipo en roles.ts. Resuelven puede_gestionar_accesos_colegio (UATP y TI)."""
+    return canonico(rol) == COLEGIO
 def puede_solicitar_anulacion(rol) -> bool:
     """Solicita la anulacion (el Director/a la resuelve): Matriculador y Profesor jefe."""
     return canonico(rol) in (MATRICULADOR, DOCENTE_JEFE)

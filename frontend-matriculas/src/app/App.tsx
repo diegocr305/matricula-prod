@@ -23,6 +23,7 @@ import AsistenciaDia from '../features/academico/AsistenciaDia';
 import GrillaAsistencia from '../features/academico/GrillaAsistencia';
 import MiFirma from '../features/academico/MiFirma';
 import MiCuenta from '../features/cuenta/MiCuenta';
+import SolicitarAccesoEquipo from '../features/solicitudes-acceso/SolicitarAccesoEquipo';
 import SeguimientoSuspensiones from '../features/seguimiento/SeguimientoSuspensiones';
 import SeguimientoMatriculas from '../features/seguimiento/SeguimientoMatriculas';
 import OfertaColegio from '../features/oferta/OfertaColegio';
@@ -148,6 +149,7 @@ export default function App() {
           <Route path="presentacion" element={<Presentacion />} />
           <Route path="ayuda" element={<Ayuda />} />
             <Route path="mi-cuenta" element={<MiCuenta />} />
+          <Route path="solicitar-acceso" element={<RutaPorRol pestana="matriculas"><SolicitarAccesoEquipo /></RutaPorRol>} />
           <Route path="auditoria" element={<RutaPorRol pestana="auditoria"><Auditoria /></RutaPorRol>} />
           {/* Módulo exclusivo de TI: el servidor valida el permiso (lista de correos autorizados) */}
           <Route path="carga-sige" element={<CargaSige />} />

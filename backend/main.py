@@ -11,7 +11,7 @@ from contexto_auditoria import MiddlewareContextoAuditoria
 
 # Importamos los enrutadores que acabamos de crear
 from routers import auth, dashboard, estudiantes, matriculas, reportes, documentos
-from routers import establecimientos, asistencia, carga_sige, seguridad, respaldos, admin_usuarios, academico, sige_ws, suspensiones, oferta, firma, gestion_documental, publico, avisos, anulacion_matricula, alertas_matricula, sae, proceso_anual, certificado_regular
+from routers import establecimientos, asistencia, carga_sige, seguridad, respaldos, admin_usuarios, academico, sige_ws, suspensiones, oferta, firma, gestion_documental, publico, avisos, anulacion_matricula, alertas_matricula, sae, proceso_anual, certificado_regular, solicitudes_acceso
 
 def _advertir_configuracion_correo():
     """Deja en el log (journalctl) los problemas de configuración de correo; nunca impide arrancar."""
@@ -70,6 +70,7 @@ app.include_router(documentos.router)
 app.include_router(asistencia.router)
 app.include_router(carga_sige.router)
 app.include_router(admin_usuarios.router)
+app.include_router(solicitudes_acceso.router)
 app.include_router(academico.router)
 app.include_router(sige_ws.router)
 app.include_router(suspensiones.router)

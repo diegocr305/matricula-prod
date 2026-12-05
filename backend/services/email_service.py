@@ -405,6 +405,35 @@ def enviar_aviso_solicitud_anulacion(destinos, nombre_alumno: str, colegio: str,
         print(f"Error al enviar aviso de solicitud de anulación: {e}")
         return False, str(e)
 
+def enviar_aviso_resultado_solicitud_acceso(destinos, nombre: str, correo: str, colegio: str, resultado: str, motivo=None) -> tuple[bool, str]:
+    """Avisa al Director/a que UATP aprobo o rechazo una solicitud de acceso de su equipo. Nunca lanza. Sin RUN."""
+    try:
+        destinos = [d for d in (destinos or []) if d]
+        if not destinos:
+            return False, "Sin correo de destino."
+        if not EMAIL_REMITENTE or not PASSWORD_APP:
+            print("[EMAIL] Credenciales de correo no configuradas. Aviso de solicitud de acceso omitido.")
+            return False, "Credenciales SMTP no configuradas."
+        aprobada = resultado == "aprobada"
+        if aprobada:
+            parrafos = [f"Su solicitud de acceso para {nombre} ({correo}) en {colegio} fue aprobada.",
+                        "La persona ya puede ingresar al sistema con su cuenta institucional."]
+        else:
+            parrafos = [f"Su solicitud de acceso para {nombre} ({correo}) en {colegio} fue rechazada.",
+                        f"Motivo: {motivo}",
+                        "Puede corregir los datos y enviar una nueva solicitud."]
+        msg = construir_correo(
+            asunto=f"Solicitud de acceso {'aprobada' if aprobada else 'rechazada'} - {nombre}",
+            destinatarios=destinos,
+            titulo=f"Solicitud de acceso {'aprobada' if aprobada else 'rechazada'}",
+            parrafos=parrafos,
+            boton=("Ver mis solicitudes", f"{FRONTEND_URL}/solicitar-acceso"),
+        )
+        correo_limitador.enviar(msg, urgente=False)
+        return True, "Aviso de solicitud de acceso enviado."
+    except Exception as e:
+        print(f"Error al enviar aviso de solicitud de acceso: {e}")
+        return False, str(e)
 # --- Alerta al colegio de origen (steering 26): sin RUN, domicilio ni salud ---
 def enviar_aviso_alerta_otro_colegio(destinos, nombre_alumno: str, colegio_destino: str, curso: str, anio) -> tuple[bool, str]:
     """Avisa al Director/a del colegio de origen que otro establecimiento matriculó a su alumno. Nunca lanza."""

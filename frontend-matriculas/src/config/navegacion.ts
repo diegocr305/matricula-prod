@@ -1,6 +1,6 @@
-import { Home, FolderOpen, Users, PieChart, CalendarCheck, Activity, UploadCloud, UserCog, BookOpen, CalendarDays, ClipboardCheck, Table2, CalendarX, School, Gauge, ShieldCheck, PenLine, FileText, FilePlus2, Mail, ListChecks, BadgeCheck, LifeBuoy, ClipboardList } from 'lucide-react';
+import { Home, FolderOpen, Users, PieChart, CalendarCheck, Activity, UploadCloud, UserCog, BookOpen, CalendarDays, ClipboardCheck, Table2, CalendarX, School, Gauge, ShieldCheck, PenLine, FileText, FilePlus2, Mail, ListChecks, BadgeCheck, LifeBuoy, ClipboardList, UserPlus } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
-import { puedeVerPestana, puedeVerPanelDeControl, esSlep, puedeRegistrarOferta, puedeTomarAsistencia, puedeCrearDocumento, puedeVerResumenSae, puedeVerProcesoAnualColegio, puedeVerOfertaGlobal } from './roles';
+import { puedeVerPestana, puedeVerPanelDeControl, esSlep, puedeRegistrarOferta, puedeTomarAsistencia, puedeCrearDocumento, puedeVerResumenSae, puedeVerProcesoAnualColegio, puedeVerOfertaGlobal, puedeSolicitarAccesoEquipo } from './roles';
 import type { Pestana } from './roles';
 
 export interface ItemNavegacion {
@@ -21,6 +21,8 @@ export interface ItemNavegacion {
   soloCreadores?: boolean;
   /** Solo perfiles que ven el resumen de la lista SAE (espejo de roles.puede_ver_resumen_sae). */
   soloResumenSae?: boolean;
+  /** Solo el Director/a (espejo de roles.puede_solicitar_acceso_equipo). */
+  soloDirector?: boolean;
 }
 
 export interface GrupoNavegacion {
@@ -77,6 +79,7 @@ export const GRUPOS_NAVEGACION: GrupoNavegacion[] = [
     titulo: 'Mi cuenta',
     items: [
       { ruta: '/mi-cuenta', texto: 'Mi cuenta / Seguridad', icono: ShieldCheck },
+      { ruta: '/solicitar-acceso', texto: 'Solicitar acceso para mi equipo', icono: UserPlus, pestana: 'matriculas', soloDirector: true },
     ],
   },
   {
@@ -99,6 +102,7 @@ export function gruposVisibles(rol: string | null | undefined, puedeVerCargaSige
         if (i.soloCreadores && !puedeCrearDocumento(rol)) return false;
         if (i.soloFirmantes && !puedeTomarAsistencia(rol)) return false;
         if (i.soloResumenSae && !puedeVerResumenSae(rol)) return false;
+        if (i.soloDirector && !puedeSolicitarAccesoEquipo(rol)) return false;
         if (i.ruta === '/inicio') return puedeVerPanelDeControl(rol);
         if (i.vistaProceso === 'colegio') return puedeVerProcesoAnualColegio(rol);
         if (i.vistaProceso === 'central') return puedeVerOfertaGlobal(rol);
