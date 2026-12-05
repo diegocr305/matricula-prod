@@ -1,28 +1,51 @@
 import { useState, useEffect } from 'react';
 import { API_BASE_URL } from '../../config/api';
 
+export interface EstadoCertificadoMatricula {
+  variante: 'alumno_regular' | 'matricula_anticipada' | 'bloqueado';
+  mensaje: string;
+  aviso: string | null;
+  habilitado_desde: string | null;
+  envio_automatico: boolean;
+  correo_titular: string | null;
+}
+
+const CORREO_VALIDO = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
 export const useModalEmisionDocumento = (
   idMatricula: number,
   tipoDocumento: 'MATRICULA' | 'RETIRO' | 'CAMBIO_CURSO',
   emailApoderado?: string,
   onClose?: () => void
 ) => {
-  const [enviarDirector, setEnviarDirector] = useState(false);
-  const [correoDirector, setCorreoDirector] = useState('');
-
   const [enviarApoderado, setEnviarApoderado] = useState(false);
   const [correoApoderado, setCorreoApoderado] = useState('');
-  
+  const [enviarOtro, setEnviarOtro] = useState(false);
+  const [correoOtro, setCorreoOtro] = useState('');
   const [cargando, setCargando] = useState(false);
   const [mensajeExito, setMensajeExito] = useState('');
   const [mostrarVisor, setMostrarVisor] = useState(false);
+  const [estadoCert, setEstadoCert] = useState<EstadoCertificadoMatricula | null>(null);
 
-  // Al abrir el modal, pre-rellenamos el correo del apoderado si viene de la base de datos
+  // Correo registrado del titular: por defecto se envía a él
   useEffect(() => {
-    if (emailApoderado) {
+    if (emailApoderado && CORREO_VALIDO.test(emailApoderado)) {
       setCorreoApoderado(emailApoderado);
+      setEnviarApoderado(true);
     }
   }, [emailApoderado]);
+
+  // Regla del certificado de alumno regular (solo aplica al certificado de matrícula)
+  useEffect(() => {
+    if (tipoDocumento !== 'MATRICULA') return;
+    let activo = true;
+    const token = localStorage.getItem('token');
+    fetch(`${API_BASE_URL}/certificado-regular/estado-matricula/${idMatricula}`, { headers: { Authorization: `Bearer ${token}` } })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => { if (activo && d) setEstadoCert(d); })
+      .catch(() => { /* sin estado: el servidor igual aplica la regla al emitir */ });
+    return () => { activo = false; };
+  }, [idMatricula, tipoDocumento]);
 
   const getTitulo = () => {
     switch (tipoDocumento) {
@@ -32,44 +55,47 @@ export const useModalEmisionDocumento = (
     }
   };
 
-  const handleEnviarCorreos = async () => {
-    // Recopilar los correos que estén chequeados y no estén vacíos
-    const destinatarios: string[] = [];
-    if (enviarDirector && correoDirector.trim() !== '') destinatarios.push(correoDirector.trim());
-    if (enviarApoderado && correoApoderado.trim() !== '') destinatarios.push(correoApoderado.trim());
+  const bloqueado = estadoCert?.variante === 'bloqueado';
+  const automatico = !!estadoCert?.envio_automatico && tipoDocumento === 'MATRICULA';
 
-    if (destinatarios.length === 0) {
+  const destinatarios = () => {
+    const lista: string[] = [];
+    if (enviarApoderado && correoApoderado.trim() !== '') lista.push(correoApoderado.trim());
+    if (enviarOtro && correoOtro.trim() !== '') lista.push(correoOtro.trim());
+    return lista;
+  };
+
+  const puedeEnviar = !bloqueado && (destinatarios().length > 0 || automatico);
+
+  const handleEnviarCorreos = async () => {
+    const lista = destinatarios();
+    const invalido = lista.find((c) => !CORREO_VALIDO.test(c));
+    if (invalido) {
+      alert(`El correo "${invalido}" no es válido.`);
+      return;
+    }
+    if (lista.length === 0 && !automatico) {
       alert('Debe ingresar y marcar al menos un correo electrónico para realizar el envío.');
       return;
     }
-
     setCargando(true);
     const token = localStorage.getItem('token');
-    
     try {
       const res = await fetch(`${API_BASE_URL}/documentos/emitir`, {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${token}`
-        },
-        body: JSON.stringify({
-          id_matricula: idMatricula,
-          tipo_documento: tipoDocumento,
-          destinatarios: destinatarios 
-        })
+        headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
+        body: JSON.stringify({ id_matricula: idMatricula, tipo_documento: tipoDocumento, destinatarios: lista })
       });
-
-      if (!res.ok) throw new Error('Error al enviar los documentos por correo');
-      
-      const data = await res.json();
+      const data = await res.json().catch(() => null);
+      if (!res.ok) {
+        const detalle = typeof data?.detail === 'string' ? data.detail : 'Error al enviar los documentos por correo';
+        throw new Error(detalle);
+      }
       setMensajeExito(data.message);
-      
       setTimeout(() => {
         setMensajeExito('');
         if (onClose) onClose();
       }, 2500);
-
     } catch (error: any) {
       alert(error.message);
     } finally {
@@ -79,17 +105,18 @@ export const useModalEmisionDocumento = (
 
   const handleDescargarLocal = () => {
     const token = localStorage.getItem('token') || '';
-    window.open(`${API_BASE_URL}/matriculas/${idMatricula}/certificado?tipo=${tipoDocumento}&token=${token}`, '_blank');  
+    window.open(`${API_BASE_URL}/matriculas/${idMatricula}/certificado?tipo=${tipoDocumento}&token=${token}`, '_blank');
   };
 
   return {
-    enviarDirector, setEnviarDirector,
-    correoDirector, setCorreoDirector,
     enviarApoderado, setEnviarApoderado,
     correoApoderado, setCorreoApoderado,
+    enviarOtro, setEnviarOtro,
+    correoOtro, setCorreoOtro,
     cargando,
     mensajeExito,
     mostrarVisor, setMostrarVisor,
+    estadoCert, bloqueado, automatico, puedeEnviar,
     getTitulo,
     handleEnviarCorreos,
     handleDescargarLocal

@@ -17,12 +17,14 @@ export default function ModalEmisionDocumento({
 }: ModalEmisionProps) {
   
   const {
-    enviarDirector, // Extraemos pero no se usa en la vista actual según tu código, lo dejamos por si a futuro lo usas
     enviarApoderado, setEnviarApoderado,
-    correoApoderado, setCorreoApoderado,
+    correoApoderado,
+    enviarOtro, setEnviarOtro,
+    correoOtro, setCorreoOtro,
     cargando,
     mensajeExito,
     mostrarVisor, setMostrarVisor,
+    estadoCert, bloqueado, automatico, puedeEnviar,
     getTitulo,
     handleEnviarCorreos,
     handleDescargarLocal
@@ -68,37 +70,58 @@ export default function ModalEmisionDocumento({
                   <Mail size={16} /> Enviar Comprobante por Correo
                 </h3>
         
-                {/* BLOQUE APODERADO */}
+                {estadoCert && (
+                  <div className={`p-3 rounded-lg border text-xs ${bloqueado ? 'bg-red-50 border-red-200 text-red-700' : estadoCert.variante === 'matricula_anticipada' ? 'bg-amber-50 border-amber-200 text-amber-800' : 'bg-green-50 border-green-200 text-green-800'}`}>
+                    <p className="font-bold">
+                      {bloqueado ? 'Emisión bloqueada' : estadoCert.variante === 'matricula_anticipada' ? 'Se emitirá Certificado de matrícula (sin «Alumno Regular»)' : 'Se emitirá como Alumno Regular'}
+                    </p>
+                    <p>{estadoCert.mensaje}</p>
+                    {estadoCert.aviso && <p className="mt-1">{estadoCert.aviso}</p>}
+                  </div>
+                )}
+                {automatico && (
+                  <p className="text-xs text-blue-700 bg-blue-50 border border-blue-200 rounded-lg p-2">
+                    El envío automático está activo: el certificado también se enviará al apoderado titular al emitirlo.
+                  </p>
+                )}
+                {/* BLOQUE APODERADO TITULAR */}
                 <div className={`p-3 border rounded-lg transition-colors ${enviarApoderado ? 'bg-gray-50 border-blue-300' : 'hover:bg-gray-50'}`}>
-                  <label className="flex items-center gap-3 cursor-pointer mb-2">
-                    <input type="checkbox" checked={enviarApoderado} onChange={(e) => setEnviarApoderado(e.target.checked)} className="w-5 h-5 text-blue-600 rounded" />
+                  <label className="flex items-center gap-3 cursor-pointer">
+                    <input type="checkbox" checked={enviarApoderado} disabled={!correoApoderado} onChange={(e) => setEnviarApoderado(e.target.checked)} className="w-5 h-5 text-blue-600 rounded" />
                     <div>
-                      <p className="text-sm font-bold text-gray-800">Enviar correo</p>
-                      {!enviarApoderado && emailApoderado && <p className="text-xs text-gray-500">Sugerencia BD: {emailApoderado}</p>}
+                      <p className="text-sm font-bold text-gray-800">Enviar al apoderado titular</p>
+                      <p className="text-xs text-gray-500">{correoApoderado ? correoApoderado : 'El titular no tiene un correo registrado.'}</p>
                     </div>
                   </label>
-                  {enviarApoderado && (
-                    <input 
-                      type="email" 
-                      placeholder="Ingrese el correo del apoderado..." 
-                      value={correoApoderado}
-                      onChange={(e) => setCorreoApoderado(e.target.value)}
+                </div>
+                {/* BLOQUE OTRO CORREO */}
+                <div className={`p-3 border rounded-lg transition-colors ${enviarOtro ? 'bg-gray-50 border-blue-300' : 'hover:bg-gray-50'}`}>
+                  <label className="flex items-center gap-3 cursor-pointer mb-2">
+                    <input type="checkbox" checked={enviarOtro} onChange={(e) => setEnviarOtro(e.target.checked)} className="w-5 h-5 text-blue-600 rounded" />
+                    <p className="text-sm font-bold text-gray-800">Enviar a otro correo</p>
+                  </label>
+                  {enviarOtro && (
+                    <input
+                      type="email"
+                      placeholder="Ingrese el correo de destino..."
+                      value={correoOtro}
+                      onChange={(e) => setCorreoOtro(e.target.value)}
                       className="w-full border border-gray-300 p-2.5 rounded-lg text-sm outline-none focus:ring-2 focus:ring-blue-500"
                     />
                   )}
                 </div>
               </div>
-
               <div className="flex gap-3 pt-4 border-t mt-4">
                 <button 
                   className="flex-1 bg-gray-100 hover:bg-gray-200 text-gray-700 font-bold py-2 rounded-lg flex justify-center items-center gap-2 transition-colors text-sm"
                   onClick={handleDescargarLocal}
+                  disabled={bloqueado}
                 >
                   <Download size={16} /> Descargar PDF
                 </button>
                 <button 
                   onClick={handleEnviarCorreos}
-                  disabled={cargando || (!enviarDirector && !enviarApoderado)}
+                  disabled={cargando || !puedeEnviar}
                   className="flex-1 bg-blue-600 hover:bg-blue-700 text-white font-bold py-2 rounded-lg flex justify-center items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed transition-colors text-sm"
                 >
                   {cargando ? 'Enviando...' : <><Send size={16} /> Enviar Correos</>}

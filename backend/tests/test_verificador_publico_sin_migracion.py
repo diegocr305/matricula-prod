@@ -119,11 +119,12 @@ def test_la_emision_de_certificados_funciona_sin_migracion(monkeypatch):
     monkeypatch.setattr(vps, "get_db_connection", lambda: _Conn(tabla_existe=False))
     monkeypatch.setattr(documento_service, "obtener_datos_bd", lambda i: dict(DATOS))
     enviados = []
-    monkeypatch.setattr(documento_service, "enviar_certificado_por_correo", lambda **k: enviados.append(k))
-
+    monkeypatch.setattr("services.email_service.enviar_certificado_matricula",
+                        lambda dest, pdf, titulo, datos, codigo: enviados.append({"pdf_buffer": pdf}) or (True, "ok"))
+    monkeypatch.setattr("services.certificado_regular_service.registrar_envio", lambda *a: None)
     class Tareas:
-        def add_task(self, fn, **k):
-            fn(**k)
+        def add_task(self, fn, *a):
+            fn(*a)
     r = documento_service.emitir_documento_service(77, "MATRICULA", ["a@b.cl"], Tareas())
     assert r["status"] == "success" and enviados and enviados[0]["pdf_buffer"].startswith(b"%PDF")
     import pymupdf

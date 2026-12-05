@@ -48,6 +48,42 @@ def enviar_certificado_por_correo(destinatarios: list[str], pdf_buffer: Union[io
         return False, error_msg
 
 
+def enviar_certificado_matricula(destinatarios: list[str], pdf_buffer: Union[io.BytesIO, bytes], titulo_pdf: str,
+                                 datos: dict, codigo: str) -> tuple[bool, str]:
+    """Certificado de matricula / alumno regular al apoderado: correo HTML institucional con el PDF adjunto
+    (con QR y codigo de verificacion). Sin datos de salud ni RUN en el cuerpo. Sale por correo_limitador."""
+    if not EMAIL_REMITENTE or not PASSWORD_APP:
+        print("[EMAIL] Credenciales de correo no configuradas. Correo simulado/omitido.")
+        return False, "Credenciales SMTP no configuradas."
+    try:
+        pdf_bytes = _extract_pdf_bytes(pdf_buffer)
+        nombre = datos.get("nombre_completo", "")
+        colegio = str(datos.get("nombre_colegio", "")).split("(")[0].strip()
+        rbd = str(datos.get("rbd_colegio", "") or "").strip()
+        colegio_rbd = f"{colegio} (RBD {rbd})" if rbd else colegio
+        parrafos = [
+            "Estimado/a apoderado/a,",
+            f"Adjuntamos el {titulo_pdf} del estudiante {nombre}, año escolar {datos.get('anio')}, "
+            f"del establecimiento {colegio_rbd}.",
+        ]
+        if codigo:
+            parrafos.append(f"Código de verificación: {codigo}. Puede comprobar su autenticidad con el código QR del "
+                            "documento o ingresando el código en la página de verificación.")
+        msg = construir_correo(
+            asunto=f"{titulo_pdf} - {nombre}",
+            destinatarios=destinatarios,
+            titulo=titulo_pdf,
+            parrafos=parrafos,
+            boton=("Verificar documento", f"{FRONTEND_URL}/verificar?c={codigo}") if codigo and str(codigo).startswith("RGM-") else None,
+            adjuntos=[(pdf_bytes, f"{titulo_pdf.replace(' ', '_')}.pdf")] if pdf_bytes else None,
+        )
+        correo_limitador.enviar(msg, urgente=False)
+        return True, "Certificado enviado correctamente."
+    except Exception as e:
+        print(f"Error al enviar certificado por correo: {e}")
+        return False, str(e)
+
+
 # --- 2. FUNCIÓN: Solicitud de Retiro (Envía link de encuesta obligatorio, SIN certificado previo) ---
 def enviar_correo_solicitud_retiro(correo_destino: str, id_matricula: int, nombre_alumno: str, fecha_retiro: str = "") -> tuple[bool, str]:
     if not EMAIL_REMITENTE or not PASSWORD_APP:

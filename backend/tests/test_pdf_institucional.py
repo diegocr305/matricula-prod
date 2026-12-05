@@ -49,11 +49,11 @@ def test_negritas_en_datos_clave():
         assert esperado in texto
 
 
-def test_dos_imagenes_logo_y_qr_sin_marca_de_agua():
+def test_tres_imagenes_logos_y_sello_sin_marca_de_agua():
     doc, _ = _doc("MATRICULA")
     imagenes = doc[0].get_images(full=True)
-    # Mineduc (encabezado) y logo E02 (pie). El QR se dibuja como vector; no hay imagen de marca de agua grande.
-    assert len(imagenes) == 2
+    # Mineduc y logo E02 (encabezado) y sello circular de firma. El QR es vector; no hay marca de agua grande.
+    assert len(imagenes) == 3
     for info in doc[0].get_image_info():
         assert info["bbox"][2] - info["bbox"][0] < 200  # la marca de agua medía 450 pt de ancho y se eliminó
     assert len(doc[0].get_drawings()) > 100  # el QR genera cientos de rectángulos

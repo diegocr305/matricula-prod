@@ -629,6 +629,20 @@ def contenido():
             "en certificados, las iniciales del alumno. De un documento sensible solo confirma que es auténtico. Si el código no se puede verificar, el mensaje es siempre el mismo."),
           nota("Los certificados (matrícula, retiro, cambio de curso, comprobante) ahora indican «Dirección» y el nombre del establecimiento, llevan el sello "
                "«Firma electrónica simple» y un QR. La validez jurídica de la firma electrónica simple para cada tipo de documento la confirma el área jurídica del SLEP."),
+          P("Certificado de alumno regular: desde cuándo se emite y cómo enviarlo", "h2"),
+          P("Los certificados y los documentos firmados (actas y memorándum) llevan el <b>sello circular de firma electrónica simple</b> sobre la línea de «Dirección», "
+            "el <b>RBD</b> del establecimiento y el logo del Servicio Local en la esquina superior derecha. "
+            "El certificado de <b>Alumno Regular</b> solo se emite desde el <b>inicio de clases</b> del año de la matrícula. "
+            "Antes de esa fecha (por ejemplo, una matrícula 2027 en enero o febrero de 2027) el sistema emite un <b>Certificado de matrícula</b> "
+            "que indica «matriculado para el año escolar 2027», sin la frase «Alumno Regular»."),
+          pasos(["Entre a <b>Libro de clases, Calendario y cursos</b> y baje a la sección <b>Certificado de alumno regular</b>.",
+                 "Revise la línea azul: indica desde qué fecha se habilita y de dónde sale (inicio de clases del calendario o fecha fijada por su colegio).",
+                 "Si lo necesita, fije una <b>fecha de habilitación</b> propia y elija qué hacer antes de esa fecha: emitir el certificado de matrícula o bloquear la emisión.",
+                 "Marque <b>Enviar automáticamente al apoderado titular al emitir</b> si quiere que el certificado salga por correo sin pasos extra (viene desactivado). Pulse <b>Guardar</b>."]),
+          P("Al emitir un certificado desde Admisión Escolar, el cuadro de emisión ofrece <b>enviar al apoderado titular</b> (correo registrado, marcado por defecto) "
+            "y <b>enviar a otro correo</b>. El correo lleva el PDF con QR y código de verificación y no incluye datos de salud. "
+            "Cada envío queda registrado (destino, fecha y usuario) y el mismo certificado no se reenvía dos veces al mismo correo el mismo día."),
+          nota("Solo el Director/a y TI cambian esta configuración. El envío masivo al inicio de clases no existe: cada certificado se emite y envía de forma individual."),
           PageBreak()]
     h += [P("13. Anular una matrícula por error y solicitudes de anulación", "h1"),
           P("Si una matrícula se registró por error, no se borra: se <b>anula</b> con un motivo. Quien puede anular es el "

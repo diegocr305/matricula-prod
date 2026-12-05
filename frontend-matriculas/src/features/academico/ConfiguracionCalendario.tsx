@@ -3,6 +3,7 @@ import { CalendarDays, Save, Trash2 } from 'lucide-react';
 import { puedeConfigurarCalendario, rolActual } from '../../config/roles';
 import SuspensionesClases from './components/SuspensionesClases';
 import FormularioModificacion from './components/FormularioModificacion';
+import CertificadoAlumnoRegular from './components/CertificadoAlumnoRegular';
 import { claveAlcance, textoAlcance } from '../../config/alcanceCalendario';
 import {
   useConfiguracionCalendario,
@@ -224,6 +225,7 @@ export default function ConfiguracionCalendario() {
         </>
       )}
 
+      <CertificadoAlumnoRegular anio={h.anio} colegioSeleccionado={h.colegioSeleccionado} puedeEditar={puedeEditar} ejecutar={ejecutar} />
       <section className="bg-white rounded-xl border border-gray-200 shadow-sm p-5 space-y-3">
         <h2 className="font-bold text-gray-800">Cursos {h.anio}</h2>
         {h.errorCursos && <p className="text-sm text-amber-700">{h.errorCursos}</p>}

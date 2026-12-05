@@ -15,7 +15,7 @@ router = APIRouter(prefix="/documentos", tags=["Emisión de Documentos"])
 class EmisionRequest(BaseModel):
     id_matricula: int
     tipo_documento: str
-    destinatarios: List[str]
+    destinatarios: List[str] = []
 
 @router.post("/emitir")
 def emitir_documento(
@@ -25,7 +25,8 @@ def emitir_documento(
 ):
     # Un usuario de colegio solo puede emitir documentos de matrículas de su establecimiento.
     matricula_service.verificar_acceso_matricula_db(req.id_matricula, usuario_actual)
-    return documento_service.emitir_documento_service(req.id_matricula, req.tipo_documento, req.destinatarios, background_tasks=background_tasks)
+    return documento_service.emitir_documento_service(req.id_matricula, req.tipo_documento, req.destinatarios,
+                                                      background_tasks=background_tasks, usuario=usuario_actual)
 
 @router.get("/verificar")
 def verificar_certificado_publico(request: Request, rut: str, codigo: str):

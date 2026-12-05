@@ -1,4 +1,4 @@
-"""Kit institucional para los PDF del RGM: encabezado, pie con logo, QR de verificación, sello de firma
+﻿"""Kit institucional para los PDF del RGM: encabezado, pie con logo, QR de verificación, sello de firma
 electrónica simple y leyenda legal. Lo usan los certificados, el libro de matrícula y (más adelante) las
 actas y memorándums. No toca la base de datos ni la red."""
 import hashlib
@@ -22,6 +22,8 @@ ROJO = (1.0, 0x1D / 255, 0x3D / 255)              # #FF1D3D
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 RUTA_LOGO_E02 = os.path.join(BASE_DIR, "static", "logo-valparaiso-linea-negro.png")
 RUTA_LOGO_MINEDUC = os.path.join(BASE_DIR, "static", "mineduc.monocromo.png")
+RUTA_SELLO_FIRMA = os.path.join(BASE_DIR, "static", "sello-firma-electronica-simple.png")
+TAMANO_SELLO = 94  # pt (aprox. 3,3 cm)
 
 # Leyenda breve. Norma técnica: Decreto 10 de 2023 (SEGPRES), igual a reglas_documental.NORMA_TECNICA.
 LEYENDA_LEGAL = (
@@ -45,6 +47,8 @@ def huella_datos(datos: dict, tipo_documento: str, codigo: str) -> str:
     """SHA-256 de los datos clave del documento (JSON canónico)."""
     clave = {k: str(datos.get(k, "")) for k in (
         "nombre_completo", "rut", "curso", "anio", "nombre_colegio", "rbd_colegio", "fecha_matricula")}
+    if datos.get("certificado_variante"):
+        clave["variante"] = str(datos["certificado_variante"])
     clave["tipo"] = tipo_documento
     clave["codigo"] = codigo or ""
     canon = json.dumps(clave, sort_keys=True, ensure_ascii=False, separators=(",", ":"))
@@ -70,18 +74,39 @@ def dibujar_parrafo(c, html: str, x: float, y_top: float, ancho: float, st: Para
     return y_top - alto
 
 
+def texto_rbd(rbd) -> str:
+    """'RBD 1520' o cadena vacía si no hay dato."""
+    rbd = str(rbd or "").strip()
+    return f"RBD {rbd}" if rbd else ""
+
+
+def con_rbd(nombre, rbd, separador=" · ") -> str:
+    """'LICEO X · RBD 1520' (solo el nombre si no hay RBD)."""
+    t = texto_rbd(rbd)
+    return f"{nombre}{separador}{t}" if t else str(nombre)
+
+
 def dibujar_encabezado(c, width, height):
-    """Logo Mineduc a la izquierda y el servicio a la derecha."""
+    """Logo Mineduc a la izquierda y logo E02 del SLEP a la derecha, centrados en la misma altura."""
+    centro_y = height - 55
     if os.path.exists(RUTA_LOGO_MINEDUC):
-        c.drawImage(RUTA_LOGO_MINEDUC, 60, height - 85, width=60, height=60, mask="auto")
-    c.saveState()
-    c.setFont("Helvetica-Bold", 7.5)
-    c.setFillColorRGB(*AZUL)
-    c.drawRightString(width - 60, height - 34, "SERVICIO LOCAL DE EDUCACIÓN PÚBLICA VALPARAÍSO")
-    c.setFont("Helvetica", 7)
-    c.setFillColorRGB(0.3, 0.3, 0.3)
-    c.drawRightString(width - 60, height - 44, "Ministerio de Educación · Gobierno de Chile")
-    c.restoreState()
+        ancho, alto = 56, 56 * 1133 / 1242
+        c.drawImage(RUTA_LOGO_MINEDUC, 60, centro_y - alto / 2.0, width=ancho, height=alto, mask="auto")
+    logo = RUTA_LOGO_E02
+    if os.path.exists(logo):
+        ancho = 158
+        alto = ancho * 1223 / 3862
+        c.drawImage(logo, width - 60 - ancho, centro_y - alto / 2.0, width=ancho, height=alto,
+                    mask="auto", preserveAspectRatio=True)
+
+
+def dibujar_sello_circular(c, cx, y_base, tamano=TAMANO_SELLO):
+    """Sello circular de firma electrónica simple (PNG con fondo transparente), centrado en cx con su borde
+    inferior en y_base. Devuelve la coordenada y del borde superior, o y_base si falta el archivo."""
+    if not os.path.exists(RUTA_SELLO_FIRMA):
+        return y_base
+    c.drawImage(RUTA_SELLO_FIRMA, cx - tamano / 2.0, y_base, width=tamano, height=tamano, mask="auto")
+    return y_base + tamano
 
 
 def dibujar_qr(c, x, y, tamano, url):
@@ -120,27 +145,23 @@ def sello_firma_simple(c, x, y, ancho, alto, fecha_hora, codigo, huella, firmant
 
 
 def dibujar_pie(c, width, codigo=None, huella=None, firmante=None, id_establecimiento=None):
-    """Pie institucional: leyenda legal y logo E02 siempre; QR y sello solo si hay código de verificación."""
+    """Pie institucional: leyenda legal siempre; QR y sello de firma solo si hay código de verificación.
+    El logo E02 ya no va aquí: está en el encabezado (dibujar_encabezado)."""
     c.saveState()
     c.setStrokeColorRGB(0.6, 0.6, 0.6)
     c.setLineWidth(0.8)
     c.line(50, 152, width - 50, 152)
     if codigo:
-        dibujar_qr(c, 50, 82, 68, url_verificacion(codigo))
+        dibujar_qr(c, 50, 86, 64, url_verificacion(codigo))
         c.setFont("Helvetica", 6)
         c.setFillColorRGB(0.2, 0.2, 0.2)
-        c.drawCentredString(84, 74, "Escanee para verificar")
-        sello_firma_simple(c, 135, 82, width - 135 - 50, 62,
+        c.drawCentredString(82, 78, "Escanee para verificar")
+        sello_firma_simple(c, 135, 84, width - 135 - 50, 65,
                            datetime.now().strftime("%d/%m/%Y %H:%M:%S"), codigo, huella or "", firmante)
         c.setFont("Helvetica", 6.5)
-        c.drawString(135, 74, f"Verifique en: {FRONTEND_URL}/verificar")
+        c.drawString(135, 78, f"Verifique en: {FRONTEND_URL}/verificar")
     st = estilo("ley", tam=6.2, color=(0.3, 0.3, 0.3), alinear=4)
     p = Paragraph(escape(LEYENDA_LEGAL), st)
     _, alto = p.wrap(width - 100, 100)
-    p.drawOn(c, 50, 68 - alto)
-    logo = logo_establecimiento(id_establecimiento) or RUTA_LOGO_E02
-    if logo and os.path.exists(logo):
-        ancho_logo = 100
-        c.drawImage(logo, (width - ancho_logo) / 2.0, 6, width=ancho_logo, height=ancho_logo * 1223 / 3862,
-                    mask="auto", preserveAspectRatio=True)
+    p.drawOn(c, 50, 64 - alto)
     c.restoreState()

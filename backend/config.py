@@ -91,6 +91,9 @@ def _entero_env(nombre, defecto, minimo, maximo=None):
 CORREO_ESTADO_BARRIDO_SEGUNDOS = _entero_env("CORREO_ESTADO_BARRIDO_SEGUNDOS", 300, 60)
 CORREO_ESTADO_LOTE = _entero_env("CORREO_ESTADO_LOTE", 20, 1, 200)
 # Invitacion a firmar en SIMPLE al pasar a 'Pendiente firma'. Apagada por defecto; el reenvio manual siempre funciona.
+# Envio automatico del certificado de matricula al titular al emitirlo (por colegio y ano se puede
+# sobrescribir en la configuracion; apagado por defecto)
+CERTIFICADO_ENVIO_AUTOMATICO = os.getenv("CERTIFICADO_ENVIO_AUTOMATICO", "false").strip().lower() in ("1", "true", "si", "yes")
 CORREO_INVITACION_FIRMA = os.getenv("CORREO_INVITACION_FIRMA", "false").strip().lower() in ("1", "true", "si", "yes")
 SIMPLE_URL_FIRMA = os.getenv("SIMPLE_URL_FIRMA", "https://tramites.slepvalparaiso.gob.cl/login/claveunica?redirect=https://tramites.slepvalparaiso.gob.cl/tramites/iniciar/59").strip()
 _cors_raw = os.getenv("CORS_ORIGINS", "http://localhost:5173,http://127.0.0.1:5173")

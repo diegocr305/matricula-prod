@@ -6,7 +6,7 @@ from database import get_db_connection
 
 # Importamos los servicios externos necesarios
 from services.pdf_service import generar_certificado_pdf
-from services.email_service import enviar_certificado_por_correo
+from services import certificado_regular_service
 from services import verificacion_publica_service
 import reglas_documental
 
@@ -23,7 +23,7 @@ def obtener_datos_bd(id_matricula: int):
                    e.run_ipe, e.nombres, e.apellido_paterno, e.apellido_materno, e.sexo,
                    m.estado, m.fecha_retiro, m.motivo_cambio_curso, est.nombre, est.rbd,
                    a.rut_pasaporte, a.nombres, a.apellido_paterno, a.apellido_materno, e.domicilio,
-                   e.fecha_nacimiento, a.telefono, a.correo_electronico
+                   e.fecha_nacimiento, a.telefono, a.correo_electronico, m.id_establecimiento
             FROM matricula m 
             INNER JOIN estudiante e ON m.id_estudiante = e.id_estudiante 
             INNER JOIN establecimiento est ON m.id_establecimiento = est.id_establecimiento
@@ -60,48 +60,53 @@ def obtener_datos_bd(id_matricula: int):
             "domicilio": domicilio,
             "fecha_nacimiento": str(datos[20]) if datos[20] else "No registrada",
             "telefono_apoderado": str(datos[21]) if datos[21] else "Sin registro",
-            "correo_apoderado": str(datos[22]) if datos[22] else "Sin registro"
+            "correo_apoderado": str(datos[22]) if datos[22] else "Sin registro",
+            "id_establecimiento": datos[23],
+            "id_matricula": id_matricula,
         }
     finally:
         cur.close()
         conn.close()
 
-def emitir_documento_service(id_matricula: int, tipo_documento: str, destinatarios: list, background_tasks = None):
-    if not destinatarios:
-        raise HTTPException(status_code=400, detail="No se proporcionaron correos de destino.")
-
+def emitir_documento_service(id_matricula: int, tipo_documento: str, destinatarios: list, background_tasks=None,
+                             usuario: dict = None):
+    """Emite el documento y lo envia por correo a los destinatarios (titular u otros). Con el envio automatico activo
+    (configuracion del colegio o bandera de entorno) el certificado de matricula tambien va al titular registrado,
+    aunque no se indiquen destinatarios. Errores de dato: 404/409/422."""
     datos_alumno = obtener_datos_bd(id_matricula)
-    if not datos_alumno: 
+    if not datos_alumno:
         raise HTTPException(status_code=404, detail="Matrícula no encontrada")
+
+    # Regla de emision del certificado de alumno regular (409 si el colegio bloquea antes del inicio de clases)
+    regla_estado = certificado_regular_service.aplicar_regla(datos_alumno, tipo_documento)
+    automatico = bool(regla_estado and regla_estado["envio_automatico"])
+    titular = datos_alumno.get("correo_apoderado")
+    destinos = certificado_regular_service.normalizar_destinatarios(destinatarios, titular, automatico)
+    if not destinos:
+        raise HTTPException(status_code=422, detail="No se proporcionaron correos de destino.")
+    # Con envio automatico no se repite el envio ya hecho hoy al mismo correo (doble clic, reintento)
+    if automatico:
+        destinos = [d for d in destinos if not certificado_regular_service.ya_enviado_hoy(id_matricula, tipo_documento, d)]
+        if not destinos:
+            return {"status": "success", "message": "El certificado ya fue enviado hoy a esos destinatarios.", "destinatarios": []}
 
     # Codigo RGM-... registrado en documento_verificacion (o el historico VLP- si la migracion no esta aplicada)
     codigo = verificacion_publica_service.registrar_certificado(tipo_documento, id_matricula, datos_alumno)
     pdf_buffer, titulo_pdf = generar_certificado_pdf(datos_alumno, tipo_documento, codigo)
     pdf_bytes = pdf_buffer.getvalue() if hasattr(pdf_buffer, 'getvalue') else pdf_buffer.read()
-    
+    tarea = (certificado_regular_service.enviar_y_registrar, datos_alumno, tipo_documento, destinos, pdf_bytes,
+             titulo_pdf, codigo, usuario, automatico)
     if background_tasks:
-        background_tasks.add_task(
-            enviar_certificado_por_correo,
-            destinatarios=destinatarios,
-            pdf_buffer=pdf_bytes,
-            titulo_pdf=titulo_pdf,
-            nombre_completo=datos_alumno['nombre_completo'],
-            rut_estudiante=datos_alumno['rut']
-        )
-        return {"status": "success", "message": f"Documento encolado para envío a {len(destinatarios)} destinatario(s)."}
-    else:
-        try:
-            enviar_certificado_por_correo(
-                destinatarios=destinatarios,
-                pdf_buffer=pdf_bytes,
-                titulo_pdf=titulo_pdf,
-                nombre_completo=datos_alumno['nombre_completo'],
-                rut_estudiante=datos_alumno['rut']
-            )
-            return {"status": "success", "message": f"Documento enviado a {len(destinatarios)} destinatario(s)."}
-        except Exception as e:
-            print(f"Error emitiendo documento: {e}")
-            raise HTTPException(status_code=500, detail=str(e))
+        background_tasks.add_task(*tarea)
+        return {"status": "success", "message": f"Documento encolado para envío a {len(destinos)} destinatario(s).",
+                "destinatarios": destinos}
+    try:
+        tarea[0](*tarea[1:])
+        return {"status": "success", "message": f"Documento enviado a {len(destinos)} destinatario(s).",
+                "destinatarios": destinos}
+    except Exception as e:
+        print(f"Error emitiendo documento: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
 
 NO_VERIFICABLE = "No se pudo verificar el documento. Revise el RUT y el código."
 
@@ -123,6 +128,13 @@ def verificar_certificado_service(rut: str, codigo: str):
     datos_alumno = obtener_datos_bd(id_matricula)
     if not datos_alumno:
         raise uniforme
+    if not legado:
+        # El texto del certificado de matricula depende de la fecha de emision (alumno regular o matricula anticipada)
+        try:
+            certificado_regular_service.aplicar_regla(datos_alumno, tipo,
+                                                      verificacion_publica_service.fecha_emision(normal))
+        except Exception:
+            pass
     if str(datos_alumno['rut']).strip().lower() != str(rut or '').strip().lower():
         raise uniforme
     if legado:

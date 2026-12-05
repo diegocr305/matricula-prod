@@ -25,6 +25,7 @@ def _cod_actual_matricula(cur, id_matricula):
 
 # Importamos las herramientas desacopladas
 from services.pdf_service import generar_certificado_pdf
+from services import certificado_regular_service
 from services.verificacion_publica_service import registrar_certificado
 from services.email_service import (
     enviar_correo_retiro, 
@@ -1369,9 +1370,12 @@ def generar_pdf_certificado_con_codigo_db(id_matricula: int, tipo: str, usuario_
             "nombre_completo": f"{datos[6]} {datos[7]} {datos[8]}".strip(),
             "sexo": datos[9], "estado": datos[10], "fecha_retiro": datos[11],
             "motivo_cambio": datos[12], "nombre_colegio": datos[13], "rbd_colegio": datos[14],
-            "rut_apoderado": rut_apod, "nombre_apoderado": nom_apod, "domicilio": domicilio
+            "rut_apoderado": rut_apod, "nombre_apoderado": nom_apod, "domicilio": domicilio,
+            "id_establecimiento": datos[20], "id_matricula": id_matricula
         }
-        
+
+        # Regla de alumno regular: antes del inicio de clases se emite certificado de matricula (o 409 si se bloquea)
+        certificado_regular_service.aplicar_regla(datos_alumno, tipo)
         codigo_verificacion = registrar_certificado(tipo, id_matricula, datos_alumno)
 
         pdf_buffer, _ = generar_certificado_pdf(datos_alumno, tipo, codigo_verificacion)

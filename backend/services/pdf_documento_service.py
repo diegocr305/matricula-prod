@@ -1,16 +1,17 @@
-"""PDF de actas y memorandum (platypus + kit services/pdf_institucional). Sin BD ni red.
+﻿"""PDF de actas y memorandum (platypus + kit services/pdf_institucional). Sin BD ni red.
 
 Encabezado institucional, folio, cuerpo por tipo, sello de firmas (quien, via, fecha y hora), codigo, huella,
 QR y leyenda legal. Un documento aun no firmado se genera como VISTA PREVIA (sin codigo ni QR).
 """
 import io
+import os
 from datetime import datetime
 from xml.sax.saxutils import escape
 
 from reportlab.lib import colors
 from reportlab.lib.pagesizes import letter
 from reportlab.lib.styles import ParagraphStyle
-from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle, KeepTogether
+from reportlab.platypus import Image, Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle, KeepTogether
 
 import reglas_documental as reglas
 from services import pdf_institucional as inst
@@ -123,7 +124,7 @@ def _cuerpo_memorandum(c: dict, st: dict) -> list:
     return flow
 
 
-def _tabla_firmas(firmantes: list, st: dict):
+def _tabla_firmas(firmantes: list, st: dict, anchos=None):
     data = [[_p("Firmante", st["k"]), _p("Rol", st["k"]), _p("Vía de firma", st["k"]), _p("Fecha y hora", st["k"]),
              _p("Estado", st["k"])]]
     for f in firmantes:
@@ -131,7 +132,7 @@ def _tabla_firmas(firmantes: list, st: dict):
         data.append([_p(f.get("nombre") or f.get("correo") or "", st["v"]), _p(f.get("rol_firma") or "", st["v"]),
                      _p(_VIA.get(f.get("via"), "-"), st["v"]), _p(_fmt_fecha_hora(f.get("firmado_en")) if f.get("firmado_en") else "-", st["v"]),
                      _p(estado, st["v"])])
-    t = Table(data, colWidths=[130, 90, 100, 110, 82], repeatRows=1)
+    t = Table(data, colWidths=anchos or [130, 90, 100, 110, 82], repeatRows=1)
     t.setStyle(TableStyle([("BACKGROUND", (0, 0), (-1, 0), _GRIS),
                            ("GRID", (0, 0), (-1, -1), 0.4, colors.Color(0.75, 0.78, 0.85)),
                            ("VALIGN", (0, 0), (-1, -1), "TOP")]))
@@ -174,7 +175,7 @@ def generar_pdf_documento(doc: dict, firmantes: list, codigo: str = None, origen
                                   bottomMargin=MARGEN_INFERIOR, title=reglas.etiqueta_tipo(doc.get("tipo")),
                                   author="SLEP Valparaíso - RGM")
     flow = [
-        Paragraph(_e(doc.get("nombre_establecimiento") or "Establecimiento"), st["sub"]),
+        Paragraph(_e(inst.con_rbd(doc.get("nombre_establecimiento") or "Establecimiento", doc.get("rbd"))), st["sub"]),
         Spacer(1, 3),
         Paragraph(_e(reglas.etiqueta_tipo(doc.get("tipo")).upper() + (" - ADENDA" if doc.get("es_adenda") else "")), st["titulo"]),
         Paragraph(f"Folio <b>{_e(doc.get('folio_texto') or 'sin asignar')}</b> &nbsp;|&nbsp; Año {_e(doc.get('anio'))}", st["sub"]),
@@ -189,6 +190,18 @@ def generar_pdf_documento(doc: dict, firmantes: list, codigo: str = None, origen
         ], st["k"], _est("vm", 8)), Spacer(1, 10)]
     contenido = doc.get("contenido") or {}
     flow += _cuerpo_acta(contenido, st) if reglas.familia(doc.get("tipo")) == "acta" else _cuerpo_memorandum(contenido, st)
-    flow += [Spacer(1, 14), KeepTogether([Paragraph("Firmas", st["h"]), _tabla_firmas(firmantes, st)])]
+    if codigo and os.path.exists(inst.RUTA_SELLO_FIRMA):
+        # Sello circular de firma electrónica simple a la derecha de la tabla (igual criterio que en los certificados)
+        sello = Image(inst.RUTA_SELLO_FIRMA, width=inst.TAMANO_SELLO, height=inst.TAMANO_SELLO)
+        leyenda = inst.con_rbd(doc.get("nombre_establecimiento") or "Establecimiento", doc.get("rbd"), " · ")
+        celda = [sello, Paragraph(_e(leyenda), _est("sello_ley", 6.5, "Helvetica-Bold", inst.AZUL, 1, 8))]
+        envoltura = Table([[_tabla_firmas(firmantes, st, [92, 58, 76, 100, 54]), celda]], colWidths=[380, 132])
+        envoltura.setStyle(TableStyle([("VALIGN", (0, 0), (-1, -1), "TOP"), ("ALIGN", (1, 0), (1, 0), "CENTER"),
+                                       ("LEFTPADDING", (0, 0), (-1, -1), 0), ("RIGHTPADDING", (0, 0), (-1, -1), 0),
+                                       ("TOPPADDING", (0, 0), (-1, -1), 0), ("BOTTOMPADDING", (0, 0), (-1, -1), 0)]))
+        bloque_firmas = [Paragraph("Firmas", st["h"]), envoltura]
+    else:
+        bloque_firmas = [Paragraph("Firmas", st["h"]), _tabla_firmas(firmantes, st)]
+    flow += [Spacer(1, 14), KeepTogether(bloque_firmas)]
     plantilla.build(flow, onFirstPage=_pagina, onLaterPages=_pagina)
     return buf.getvalue()

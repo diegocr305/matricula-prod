@@ -69,6 +69,21 @@ def buscar_referencia(codigo: str) -> Optional[tuple]:
         conn.close()
 
 
+def fecha_emision(codigo: str):
+    """Fecha de emision (date) de un codigo RGM ya normalizado, o None."""
+    conn = get_db_connection()
+    cur = conn.cursor()
+    try:
+        if not existe_tabla(cur, "documento_verificacion"):
+            return None
+        cur.execute("SELECT fecha_emision FROM matriculas.documento_verificacion WHERE codigo = %s", (codigo,))
+        f = cur.fetchone()
+        return f[0] if f else None
+    finally:
+        cur.close()
+        conn.close()
+
+
 def _verificar_legado(id_matricula: int, hash_ingresado: str) -> Optional[dict]:
     """Codigos VLP-{id}-{hash} anteriores al registro: se recalcula la huella sin pedir RUT."""
     from services.documento_service import obtener_datos_bd
