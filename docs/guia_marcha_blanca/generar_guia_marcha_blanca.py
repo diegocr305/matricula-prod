@@ -132,6 +132,9 @@ def contenido():
         P("3. Confirmar la renovación 2027 (con el apoderado presente)", "h1"),
         P("Las pre-matrículas 2027 del colegio ya están creadas con estado <b>Por renovar</b>. No hay que matricular de nuevo "
           "a quien ya está en el colegio: se <b>confirma</b> la renovación."),
+        nota("<b>Proceso anual 2027:</b> antes de abrir la matrícula, el Director/a confirma en <b>Proceso anual</b> los cursos y cupos del año "
+             "(el sistema los precarga desde el año anterior y avisa si agregó o quitó cursos) y revisa que la lista SAE esté cargada. "
+             "Si esa confirmación falta y el proceso la exige, el sistema lo indica con un mensaje (409)."),
         pasos([
             "Entre a <b>Admisión Escolar</b> (menú lateral o Inicio). Elija el año <b>2027</b> y, si quiere, el curso.",
             "Ubique al estudiante. En su fila verá la insignia <b>Por renovar</b> y el botón <b>Confirmar renovación</b>.",
