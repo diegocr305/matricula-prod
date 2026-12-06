@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { HelpCircle } from 'lucide-react';
 import { GLOSARIO, type ClaveGlosario } from '../config/glosario';
 
@@ -22,7 +22,12 @@ export default function AyudaTermino({ termino, children, className = '' }: Prop
   const [fijo, setFijo] = useState(false);
   const [cerradoPorEsc, setCerradoPorEsc] = useState(false);
   const raiz = useRef<HTMLSpanElement>(null);
+  const [alineaDerecha, setAlineaDerecha] = useState(false);
   const abierto = (hover || foco || fijo) && !cerradoPorEsc;
+  useLayoutEffect(() => {
+    if (!abierto || !raiz.current) return;
+    setAlineaDerecha(raiz.current.getBoundingClientRect().left + 256 > window.innerWidth);
+  }, [abierto]);
 
   useEffect(() => {
     if (!abierto) return;
@@ -48,8 +53,8 @@ export default function AyudaTermino({ termino, children, className = '' }: Prop
     <span
       ref={raiz}
       className={`relative inline-flex items-center gap-1 normal-case font-normal tracking-normal ${className}`}
-      onMouseEnter={() => { reabrir(); setHover(true); }}
-      onMouseLeave={() => { setHover(false); setCerradoPorEsc(false); }}
+      onPointerEnter={(e) => { if (e.pointerType === 'touch') return; reabrir(); setHover(true); }}
+      onPointerLeave={(e) => { if (e.pointerType === 'touch') return; setHover(false); setCerradoPorEsc(false); }}
     >
       {children && <span className="underline decoration-dotted decoration-gray-400 underline-offset-2">{children}</span>}
       <button
@@ -68,7 +73,7 @@ export default function AyudaTermino({ termino, children, className = '' }: Prop
         <span
           id={id}
           role="tooltip"
-          className="absolute left-0 top-full z-50 mt-1 w-64 max-w-[80vw] rounded-md border border-gray-200 bg-white p-2.5 text-left text-xs leading-snug text-gray-700 shadow-lg"
+          className={`absolute ${alineaDerecha ? 'right-0' : 'left-0'} top-full z-50 mt-1 w-64 max-w-[80vw] rounded-md border border-gray-200 bg-white p-2.5 text-left text-xs leading-snug text-gray-700 shadow-lg`}
         >
           <span className="mb-0.5 block font-bold text-[#25306B]">{entrada.termino}</span>
           {entrada.definicion}

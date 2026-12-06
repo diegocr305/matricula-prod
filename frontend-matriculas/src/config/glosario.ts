@@ -100,7 +100,7 @@ export const GLOSARIO = {
   cupos_ofrecidos: {
     termino: 'Cupos ofrecidos',
     categoria: 'Oferta y cupos',
-    definicion: 'Cantidad de vacantes que el colegio decide ofrecer en el curso. No puede superar la capacidad autorizada.',
+    definicion: 'Cantidad de vacantes que el colegio decide ofrecer en el curso. Al activar el proceso anual no deben superar la capacidad autorizada.',
     sinonimos: ['cupos'],
   },
   vacantes: {
@@ -143,7 +143,7 @@ export const GLOSARIO = {
   tipo_ensenanza: {
     termino: 'Tipo de enseñanza',
     categoria: 'General',
-    definicion: 'Código del Mineduc para el nivel y modalidad del curso. Por ejemplo: 110 básica, 310 media humanístico-científica, 410 a 810 media técnico-profesional, 10 parvularia.',
+    definicion: 'Código del Mineduc para el nivel y modalidad del curso. Por ejemplo: 110 básica, 310 media humanístico-científica, 410 a 810 media técnico-profesional. Los cÃ³digos de parvularia aÃºn no estÃ¡n confirmados.',
     sinonimos: ['110', '310', '410', 'plan de estudio', 'enseñanza'],
   },
   regimen: {
