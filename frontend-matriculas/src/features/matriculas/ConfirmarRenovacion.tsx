@@ -1,3 +1,4 @@
+import AyudaTermino from '../../components/AyudaTermino';
 import InputTelefono from '../../components/InputTelefono';
 import { useEffect, useRef, useState } from 'react';
 import { useParams, useLocation, useNavigate } from 'react-router-dom';
@@ -394,7 +395,7 @@ export default function ConfirmarRenovacion() {
       </button>
 
       <div className="bg-white rounded-2xl shadow-sm border border-gray-200 p-6">
-        <h1 className="text-2xl font-black text-gray-900">Confirmar Renovación de Matrícula</h1>
+        <h1 className="text-2xl font-black text-gray-900 inline-flex items-center gap-2">Confirmar Renovación de Matrícula <AyudaTermino termino="confirmar_renovacion" /> <AyudaTermino termino="pendiente_firma" /></h1>
         <p className="text-sm text-gray-500 mt-1">
           Actualice los datos con el apoderado presente. Al confirmar, se enviará a firma con Clave Única.
         </p>

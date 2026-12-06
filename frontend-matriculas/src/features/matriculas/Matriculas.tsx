@@ -4,6 +4,8 @@ import { etiquetaColegio } from '../../utils/colegio';
 import { Link } from 'react-router-dom';
 import { AlertOctagon, CheckCircle2, Users, ChevronDown, ChevronUp, AlertCircle, Search, UserPlus, X } from 'lucide-react';
 import Badge from '../../components/Badge';
+import AyudaTermino from '../../components/AyudaTermino';
+import { claveGlosarioRenovacion } from '../../config/glosarioEstados';
 import MenuAcciones from '../../components/MenuAcciones';
 import type { ItemMenuAcciones } from '../../components/MenuAcciones';
 import { badgeEstadoMatricula, badgeRenovacion, badgeFirmaPendiente, firmaDigitalPendiente } from './utils/estadoBadge';
@@ -538,6 +540,7 @@ export default function Matriculas() {
                     : 'bg-blue-100 text-blue-700 border-blue-200'
                 }`}>
                   <span>Ocupación en sala:</span>
+                  <AyudaTermino termino="capacidad_autorizada" />
                   <span className="text-sm">{ocupacionSala.matriculados} / {ocupacionSala.capacidad}</span>
                   {ocupacionSala.matriculados >= ocupacionSala.capacidad && (
                     <span className="ml-2 uppercase bg-red-600 text-white px-2 py-0.5 rounded-full text-[10px] tracking-wider animate-pulse">
@@ -547,7 +550,7 @@ export default function Matriculas() {
                 </div>
                 <span className="text-[11px] font-normal text-gray-600">
                   Matriculados: {ocupacionSala.matriculados}
-                  {ocupacionSala.enProceso !== null && <> · En proceso (pre-matrículas): {ocupacionSala.enProceso}</>}
+                  {ocupacionSala.enProceso !== null && <> · En proceso (pre-matrículas): {ocupacionSala.enProceso} <AyudaTermino termino="en_proceso" /></>}
                   {' · '}
                   {ocupacionSala.capacidadRegistrada
                     ? 'Capacidad autorizada según Oferta educativa del curso.'
@@ -561,8 +564,8 @@ export default function Matriculas() {
           <table className="w-full text-left border-collapse">
             <thead className="sticky top-0 z-10">
               <tr className="bg-gray-50 border-b border-gray-200 text-[11px] text-gray-500 uppercase tracking-wider">
-                <th scope="col" className="px-3 py-2 font-semibold w-16">Folio</th>
-                <th scope="col" className="px-3 py-2 font-semibold w-16 text-center">RBD</th>
+                <th scope="col" className="px-3 py-2 font-semibold w-16"><span className="inline-flex items-center gap-1">Folio <AyudaTermino termino="correlativo_folio" /></span></th>
+                <th scope="col" className="px-3 py-2 font-semibold w-16 text-center"><span className="inline-flex items-center gap-1">RBD <AyudaTermino termino="rbd" /></span></th>
                 <th scope="col" className="px-3 py-2 font-semibold">Estudiante</th>
                 <th scope="col" className="px-3 py-2 font-semibold">Apoderado</th>
                 <th scope="col" className="px-3 py-2 font-semibold">Curso y plan</th>
@@ -571,6 +574,7 @@ export default function Matriculas() {
                   <button type="button" className="inline-flex items-center gap-1 uppercase font-semibold hover:text-[#25306B] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#006BB9] rounded" onClick={() => setOrdenEstado(prev => prev === 'asc' ? 'desc' : 'asc')}>
                     Estado <span aria-hidden="true">{ordenEstado === 'asc' ? '▲' : '▼'}</span>
                   </button>
+                  <AyudaTermino termino="pre_matricula" className="ml-1" />
                 </th>
                 <th scope="col" className="px-3 py-2 font-semibold text-right">Acciones</th>
               </tr>
@@ -627,7 +631,12 @@ export default function Matriculas() {
                       <td className="px-3 py-1.5">
                         <div className="flex flex-col gap-1 items-start">
                           <Badge tono={be.tono} titulo={be.titulo}>{be.texto}</Badge>
-                          {br && <Badge tono={br.tono} titulo={br.titulo}>{br.texto}</Badge>}
+                          {br && (
+                            <span className="inline-flex items-center gap-1">
+                              <Badge tono={br.tono} titulo={br.titulo}>{br.texto}</Badge>
+                              {claveGlosarioRenovacion(br.texto) && <AyudaTermino termino={claveGlosarioRenovacion(br.texto)!} />}
+                            </span>
+                          )}
                           {bf && <Badge tono={bf.tono} titulo={bf.titulo}>{bf.texto}</Badge>}
                           {mat.resolucion_pendiente && mat.estado !== 'Anulada' && <Badge tono="aviso" titulo="Matrícula en sobrecupo sin la resolución adjunta. Súbala desde Documentos de la matrícula.">Resolución pendiente</Badge>}
                           {mat.correo_estado_enviado_en && mat.estado !== 'Anulada' && <Badge tono="exito" titulo={`Certificado enviado por correo al apoderado titular el ${new Date(mat.correo_estado_enviado_en).toLocaleDateString('es-CL')}`}>Correo enviado al apoderado</Badge>}

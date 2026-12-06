@@ -1,3 +1,4 @@
+import AyudaTermino from '../../components/AyudaTermino';
 import { Copy, Save, School } from 'lucide-react';
 import { ETIQUETA_SEMAFORO, useOfertaColegio } from './hooks/useOfertaColegio';
 
@@ -58,14 +59,14 @@ export default function OfertaColegio() {
             <thead className="text-left text-gray-500 border-b">
               <tr>
                 <th className="py-2 pr-3 font-medium">Curso</th>
-                <th className="py-2 pr-3 font-medium">Reconocimiento oficial</th>
+                <th className="py-2 pr-3 font-medium">Reconocimiento oficial <AyudaTermino termino="reconocimiento_oficial" /></th>
                 <th className="py-2 pr-3 font-medium">N° resolución</th>
                 <th className="py-2 pr-3 font-medium">Fecha resolución</th>
-                <th className="py-2 pr-3 font-medium">Capacidad</th>
-                <th className="py-2 pr-3 font-medium">Cupos ofrecidos</th>
-                <th className="py-2 pr-3 font-medium">Matriculados</th>
-                <th className="py-2 pr-3 font-medium">En proceso</th>
-                <th className="py-2 pr-3 font-medium">Vacantes</th>
+                <th className="py-2 pr-3 font-medium">Capacidad <AyudaTermino termino="capacidad_autorizada" /></th>
+                <th className="py-2 pr-3 font-medium">Cupos ofrecidos <AyudaTermino termino="cupos_ofrecidos" /></th>
+                <th className="py-2 pr-3 font-medium">Matriculados <AyudaTermino termino="matriculados" /></th>
+                <th className="py-2 pr-3 font-medium">En proceso <AyudaTermino termino="en_proceso" /></th>
+                <th className="py-2 pr-3 font-medium">Vacantes <AyudaTermino termino="vacantes" /></th>
                 <th className="py-2 pr-3 font-medium">Estado</th>
               </tr>
             </thead>

@@ -1,3 +1,4 @@
+import AyudaTermino from '../../components/AyudaTermino';
 import { useEffect, useState } from 'react';
 import { Table2, FileSpreadsheet, FileText, ShieldCheck } from 'lucide-react';
 import { useGrillaAsistencia } from './hooks/useGrillaAsistencia';
@@ -39,7 +40,7 @@ export default function GrillaAsistencia() {
       <div className="flex items-center gap-3">
         <Table2 className="w-7 h-7 text-blue-900" />
         <div>
-          <h1 className="text-2xl font-bold text-blue-900">Grilla mensual de asistencia</h1>
+          <h1 className="text-2xl font-bold text-blue-900 inline-flex items-center gap-2">Grilla mensual de asistencia <AyudaTermino termino="asistencia_estados" /> <AyudaTermino termino="dia_no_lectivo" /></h1>
           <p className="text-sm text-gray-500">Formato SIGE: alumnos por días. El porcentaje usa los días trabajados en que el alumno estuvo matriculado.</p>
         </div>
       </div>

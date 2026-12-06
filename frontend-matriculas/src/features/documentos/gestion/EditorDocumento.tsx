@@ -1,3 +1,4 @@
+import AyudaTermino from '../../../components/AyudaTermino';
 import { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { FilePlus2, Lock, Plus, Trash2 } from 'lucide-react';
@@ -289,7 +290,7 @@ export default function EditorDocumento({ familia }: { familia: 'acta' | 'memora
         <label className="flex items-start gap-2 text-sm rounded-lg border border-red-100 bg-red-50/50 p-3">
           <input type="checkbox" checked={sensible} onChange={(e) => setSensible(e.target.checked)} className="mt-1" />
           <span>
-            <span className="font-medium flex items-center gap-1"><Lock className="w-4 h-4 text-red-700" /> Documento sensible</span>
+            <span className="font-medium flex items-center gap-1"><Lock className="w-4 h-4 text-red-700" /> Documento sensible <AyudaTermino termino="documento_sensible" /></span>
             <span className="text-gray-600">
               Solo lo ven quien lo redacta, quienes lo firman, los destinatarios internos, la Dirección del colegio y quienes usted autorice.
               {familia === 'memorandum' && ' Un memorándum sensible solo se envía a funcionarios internos y sin adjunto: el correo pide ingresar al sistema.'}

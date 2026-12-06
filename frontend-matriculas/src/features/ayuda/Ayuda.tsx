@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { BookOpen, Download, ExternalLink, FileText, LifeBuoy, Mail } from 'lucide-react';
+import { BookOpen, BookText, Download, ExternalLink, FileText, LifeBuoy, Mail } from 'lucide-react';
 import { rolActual, rolCanonico } from '../../config/roles';
 
 export const CORREO_SOPORTE = 'tecnologia@slepvalparaiso.cl';
@@ -91,6 +91,13 @@ export default function Ayuda() {
       )}
 
       <section aria-label="Más ayuda" className="grid grid-cols-1 md:grid-cols-2 gap-3">
+        <Link to="/ayuda/glosario" className="bg-white rounded-lg border border-gray-200 shadow-sm p-4 flex gap-3 hover:border-[#006BB9]">
+          <BookText size={24} className="shrink-0 text-[#006BB9]" aria-hidden="true" />
+          <div>
+            <h3 className="text-sm font-bold text-[#25306B]">Glosario</h3>
+            <p className="text-sm text-gray-600">Qué significa cada término del sistema: estados, SAE, cupos, firma y más. Con búsqueda.</p>
+          </div>
+        </Link>
         <Link to="/presentacion" className="bg-white rounded-lg border border-gray-200 shadow-sm p-4 flex gap-3 hover:border-[#006BB9]">
           <BookOpen size={24} className="shrink-0 text-[#006BB9]" aria-hidden="true" />
           <div>

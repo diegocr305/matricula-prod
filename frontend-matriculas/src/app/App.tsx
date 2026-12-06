@@ -33,6 +33,7 @@ import MonitoreoProcesoAnual from '../features/proceso-anual/MonitoreoProcesoAnu
 import ResumenSae from '../features/sae/ResumenSae';
 import Presentacion from '../features/presentacion/Presentacion';
 import Ayuda from '../features/ayuda/Ayuda';
+import Glosario from '../features/ayuda/Glosario';
 import VerificacionSeguridad from '../features/auth/VerificacionSeguridad';
 import Layout from '../components/Layout';
 import EncuestaCambioCurso from '../features/matriculas/CuestionarioCambio';
@@ -148,6 +149,7 @@ export default function App() {
           <Route path="documentos/:id" element={<RutaPorRol pestana="documentos"><DetalleDocumento /></RutaPorRol>} />
           <Route path="presentacion" element={<Presentacion />} />
           <Route path="ayuda" element={<Ayuda />} />
+          <Route path="ayuda/glosario" element={<Glosario />} />
             <Route path="mi-cuenta" element={<MiCuenta />} />
           <Route path="solicitar-acceso" element={<RutaPorRol pestana="matriculas"><SolicitarAccesoEquipo /></RutaPorRol>} />
           <Route path="auditoria" element={<RutaPorRol pestana="auditoria"><Auditoria /></RutaPorRol>} />

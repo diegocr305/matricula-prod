@@ -1,3 +1,4 @@
+import AyudaTermino from '../../components/AyudaTermino';
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { CalendarDays, Save, Trash2 } from 'lucide-react';
@@ -127,7 +128,7 @@ export default function ConfiguracionCalendario() {
       {h.calendario && regimen && (
         <>
           <section className="bg-white rounded-xl border border-gray-200 shadow-sm p-5 space-y-4">
-            <h2 className="font-bold text-gray-800">Régimen del colegio {h.anio}</h2>
+            <h2 className="font-bold text-gray-800 inline-flex items-center gap-1">Régimen del colegio {h.anio} <AyudaTermino termino="regimen" /> <AyudaTermino termino="jec" /></h2>
             {!regimen.configurado && (
               <p className="text-sm text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">
                 Este colegio aún no tiene régimen definido. Se muestra el valor por defecto (semestral, con JEC).

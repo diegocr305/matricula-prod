@@ -1,6 +1,7 @@
 // NuevaMatricula.tsx
 // Asistente único "Matricular estudiante" (5 pasos): Buscar, Situación, Datos y curso, Respaldos, Confirmar.
 // Cubre: traslado desde otro colegio SLEP, nueva matrícula/reingreso y estudiante que viene de fuera del SLEP.
+import AyudaTermino from '../../components/AyudaTermino';
 import React from 'react';
 import { Search, UserCheck, AlertCircle, CheckCircle, Mail, ChevronRight, ChevronLeft, AlertTriangle, Calendar, Edit3, Loader2, Globe, UserPlus, Info } from 'lucide-react';
 import { etiquetaPlan } from '../../config/ensenanza';
@@ -344,7 +345,7 @@ export default function NuevaMatricula() {
             )}
 
             <div>
-              <label htmlFor="nm-establecimiento" className="mb-1 block text-sm font-medium text-gray-700">Establecimiento educacional</label>
+              <div className="mb-1 flex items-center gap-1"><label htmlFor="nm-establecimiento" className="block text-sm font-medium text-gray-700">Establecimiento educacional</label><AyudaTermino termino="rbd" /></div>
               <select id="nm-establecimiento" name="id_establecimiento" value={formulario.id_establecimiento} onChange={handleChange} required disabled={esPerfilColegio} className={`${CLASE_CAMPO} font-medium ${esPerfilColegio ? 'bg-gray-100 text-gray-500' : ''}`}>
                 {establecimientosDb.map((est) => (
                   <option key={est.id_establecimiento} value={est.id_establecimiento}>{etiquetaColegio(est)}</option>
@@ -372,7 +373,7 @@ export default function NuevaMatricula() {
 
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div>
-                <label htmlFor="nm-plan" className="mb-1 block text-sm font-medium text-gray-700">Plan de estudio</label>
+                <div className="mb-1 flex items-center gap-1"><label htmlFor="nm-plan" className="block text-sm font-medium text-gray-700">Plan de estudio</label><AyudaTermino termino="tipo_ensenanza" /></div>
                 <select id="nm-plan" name="cod_tipo_ensenanza" value={formulario.cod_tipo_ensenanza} onChange={handleChange} required className={CLASE_CAMPO}>
                   {codigosDisponibles.length === 0 ? <option value="">No hay planes</option> : codigosDisponibles.map(item => <option key={item.codigo} value={item.codigo}>{etiquetaPlan(item.codigo, item.nombre)}</option>)}
                 </select>
@@ -453,7 +454,7 @@ export default function NuevaMatricula() {
               <div className={`mt-3 border p-4 ${formulario.es_excedente ? (cuposOcupados >= limiteCupos ? 'border-red-200 bg-red-50' : 'border-orange-200 bg-orange-50') : 'border-gray-200 bg-gray-50'}`}>
                 <label className="flex cursor-pointer items-start gap-3">
                   <input type="checkbox" name="es_excedente" checked={formulario.es_excedente} onChange={handleChange} disabled={cuposOcupados >= limiteCupos} className="mt-1 h-4 w-4" />
-                  <span className={`text-sm font-bold ${cuposOcupados >= limiteCupos ? 'text-red-900' : 'text-gray-800'}`}>Matricular como estudiante excedente (sobrecupo autorizado)</span>
+                  <span className={`text-sm font-bold ${cuposOcupados >= limiteCupos ? 'text-red-900' : 'text-gray-800'}`}>Matricular como estudiante excedente (sobrecupo autorizado) <AyudaTermino termino="sobrecupo" /></span>
                 </label>
                 {formulario.es_excedente && (
                   <div className="mt-4 space-y-4 border-t border-orange-200 pt-4">

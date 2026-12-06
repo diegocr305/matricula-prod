@@ -1,3 +1,4 @@
+import AyudaTermino from '../../components/AyudaTermino';
 import { useMemo, useState } from 'react';
 import { Download, ListChecks, Upload } from 'lucide-react';
 import { useResumenSae } from './hooks/useResumenSae';
@@ -50,7 +51,7 @@ export default function ResumenSae() {
         <div className="flex items-center gap-3">
           <ListChecks className="h-7 w-7 text-blue-900" aria-hidden="true" />
           <div>
-            <h1 className="text-2xl font-bold text-blue-900">Lista de resultados SAE</h1>
+            <h1 className="text-2xl font-bold text-blue-900 inline-flex items-center gap-2">Lista de resultados SAE <AyudaTermino termino="lista_sae" /></h1>
             <p className="text-sm text-gray-500">Resultados de la postulación por colegio y año, cruzados con las matrículas y pre-matrículas del RGM.</p>
           </div>
         </div>
@@ -125,7 +126,7 @@ export default function ResumenSae() {
             <table className="w-full text-sm">
               <thead className="bg-[#EDF0F5] text-left text-xs uppercase text-gray-600">
                 <tr>
-                  {['RBD', 'Colegio', 'Total', etiquetaEstadoSae.continua, etiquetaEstadoSae.nuevo, etiquetaEstadoSae.se_va, 'No reconocido', 'Cargada'].map(t => <th key={t} className="px-3 py-2">{t}</th>)}
+                  {['RBD', 'Colegio', 'Total', etiquetaEstadoSae.continua, etiquetaEstadoSae.nuevo, etiquetaEstadoSae.se_va, 'No reconocido', 'Cargada'].map(t => <th key={t} className="px-3 py-2">{t}{t === "RBD" && <AyudaTermino termino="rbd" />}{t === etiquetaEstadoSae.continua && <AyudaTermino termino="sae_continua" />}{t === etiquetaEstadoSae.nuevo && <AyudaTermino termino="sae_nuevo" />}{t === etiquetaEstadoSae.se_va && <AyudaTermino termino="sae_se_va" />}</th>)}
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-100">

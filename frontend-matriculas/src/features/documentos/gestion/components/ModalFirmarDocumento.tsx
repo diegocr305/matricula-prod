@@ -1,3 +1,4 @@
+import AyudaTermino from '../../../../components/AyudaTermino';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ShieldCheck, X } from 'lucide-react';
@@ -48,7 +49,7 @@ export default function ModalFirmarDocumento({ abierto, firmando, folio, error, 
           </div>
           <button type="button" onClick={onCerrar} aria-label="Cerrar" className="text-gray-400 hover:text-gray-600"><X className="w-5 h-5" /></button>
         </div>
-        {folio && <p className="text-sm text-gray-600">Folio <span className="font-mono">{folio}</span>. Firma electrónica simple.</p>}
+        {folio && <p className="text-sm text-gray-600">Folio <span className="font-mono">{folio}</span> <AyudaTermino termino="correlativo_folio" />. Firma electrónica simple <AyudaTermino termino="firma_simple" />.</p>}
 
         {!tieneRun && (
           <div className="rounded-lg border border-amber-200 bg-amber-50 text-amber-800 text-sm px-3 py-2">
@@ -79,7 +80,7 @@ export default function ModalFirmarDocumento({ abierto, firmando, folio, error, 
         )}
 
         <label className="text-sm text-gray-600 flex flex-col gap-1">
-          {via === 'totp_rgm' ? 'Código de respaldo RGM de 6 dígitos' : 'Código de 6 dígitos del verificador OTP del Mineduc'}
+          {via === 'totp_rgm' ? 'Código de respaldo RGM de 6 dígitos' : 'Código de 6 dígitos del verificador OTP del Mineduc'} <AyudaTermino termino="otp_mineduc" />
           <input type="text" inputMode="numeric" autoComplete="off" autoCorrect="off" spellCheck={false}
             maxLength={6} pattern="\d{6}" value={codigo} autoFocus
             onChange={(e) => setCodigo(e.target.value.replace(/\D/g, '').slice(0, 6))}
