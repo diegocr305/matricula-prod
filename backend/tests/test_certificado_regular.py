@@ -231,7 +231,7 @@ def test_sello_logo_e02_arriba_a_la_derecha_y_sin_texto_duplicado():
     ancho, alto = doc[0].rect.width, doc[0].rect.height
     e02 = [i for i in infos if i["width"] == 3862][0]["bbox"]
     assert e02[0] > ancho / 2 and e02[3] < alto * 0.2  # arriba a la derecha
-    sello = [i for i in infos if i["width"] == 1254][0]["bbox"]
+    sello = [i for i in infos if i["width"] == 600][0]["bbox"]
     assert abs((sello[0] + sello[2]) / 2 - ancho / 2) < 2  # centrado sobre "Dirección"
     assert 85 < sello[2] - sello[0] < 100  # unos 3,3 cm
     # el sello queda sobre el texto "Dirección", sin taparlo
@@ -249,7 +249,7 @@ def test_actas_y_memorandum_llevan_sello_y_rbd():
             with open(ruta, "rb") as f:
                 doc = pymupdf.open(stream=f.read(), filetype="pdf")
             assert len(doc) == 1
-            assert any(i["width"] == 1254 for i in doc[0].get_image_info())
+            assert any(i["width"] == 600 for i in doc[0].get_image_info())
             assert "RBD 1520" in " ".join(doc[0].get_text().split())
 
 
