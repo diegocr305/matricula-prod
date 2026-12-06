@@ -2,7 +2,7 @@
 
 Estado: IMPLEMENTADO en la rama `rgm-mejoras-uatp` (FEAT-001 a FEAT-005). Las 3 migraciones nuevas **NO están aplicadas** (solo se probaron con tests; el DRY-RUN contra la BD no pudo ejecutarse en el worktree por no tener `backend/.env`). Todo vive en el schema `matriculas`.
 
-> **Revisión jurídica pendiente**: el texto legal del aviso inicial y de `/terminos` es un BORRADOR. Debe revisarlo el área jurídica del SLEP antes de darse por definitivo. No afirma certificaciones: dice que el sistema «se rige por» y «se ajusta a» las normas citadas.
+> **Revisión jurídica: APROBADA** (dic 2026). El texto legal del aviso inicial y de `/terminos`, la firma electrónica simple y la fecha de la Ley 21.719 fueron aprobados por el área jurídica del SLEP. No afirma certificaciones: dice que el sistema «se rige por» y «se ajusta a» las normas citadas.
 
 ## 1. Avisos internos (`aviso_usuario`)
 Un solo mecanismo para avisar a funcionarios dentro del sistema. Campana en el Layout (`components/CampanaAvisos.tsx`, sondeo cada 60 s). No hay ruta `/avisos`; cada aviso enlaza a `/matriculas`.
@@ -69,7 +69,6 @@ cd ../frontend-matriculas && npm ci && npm run build
 Requisito previo: `apply_auditoria_registro_migration.py`. Sin las migraciones el sistema sigue funcionando (503 claro o degradación segura en cada módulo).
 
 ## Pendientes
-- Revisión del texto legal por el área jurídica del SLEP y confirmación de la validez de la firma electrónica simple.
 - Aplicar las 3 migraciones y probar los flujos contra una BD con ellas.
 - Rehacer la redacción de la política de privacidad cuando entren en vigencia las modificaciones de la Ley N° 21.719 (15-oct-2027 según bcn.cl) y se defina el delegado de protección de datos del SLEP.
 

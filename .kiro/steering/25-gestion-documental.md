@@ -75,7 +75,7 @@ Ley 21.180 (Transformación Digital del Estado), Ley 19.799 (documentos electró
 **Decreto 10 de 2023 del Ministerio Secretaría General de la Presidencia** (promulgado 19-may-2023, publicado 17-ago-2023, Diario Oficial 43629), verificado en el XML de bcn.cl (idNorma 1195123,
 «Establece norma técnica de documentos y expedientes electrónicos para la gestión de procedimientos administrativos»). El Decreto 7 es la norma de seguridad de la información y ciberseguridad (no es esta). Constante `reglas_documental.NORMA_TECNICA`.
 La leyenda del pie de los PDF usa hoy la referencia genérica a esa norma; puede citar «Decreto 10 de 2023 (SEGPRES)».
-**La validez jurídica de la firma electrónica simple para cada tipo de documento debe confirmarla el área jurídica del SLEP.**
+**La validez jurídica de la firma electrónica simple fue aprobada por el área jurídica del SLEP (dic 2026).**
 
 ## Preparación del expediente del estudiante (V2, no implementado)
 `documento.id_estudiante` (NULL en V1) permitirá vincular documentos a un alumno. En V2: tabla `expediente` (documentos ordenados, foliación e índice electrónico del expediente según la norma técnica). Hoy solo está documentado.
@@ -97,7 +97,7 @@ La leyenda del pie de los PDF usa hoy la referencia genérica a esa norma; puede
 - Auditoría: documento, documento_destinatario y documento_acuerdo usan fn_auditoria_registro(..., 'ocultar') (solo nombres de campo, no el contenido).
 - Un certificado reutiliza su código si se emite el mismo día, con el mismo tipo y los mismos datos. «Vigente» en el verificador significa emitido por el sistema y no anulado; no informa la situación actual del alumno.
 - Un funcionario que nunca inició sesión no existe en `usuario` y no puede ser firmante.
-- Expediente electrónico V2; logo por establecimiento; confirmación jurídica de la firma electrónica simple.
+- Expediente electrónico V2; logo por establecimiento.
 
 ## ORDEN DE DESPLIEGUE (migración ANTES del restart)
 ```
@@ -129,7 +129,7 @@ Así una cabecera enviada por el cliente nunca llega al backend sin pasar por Ng
 - **Certificado adjunto al correo de matrícula firmada** (steering 05 y 26): el PDF lleva código `RGM-` y QR registrados en `documento_verificacion`; verificable en `/verificar`.
 - **Anulación**: al anular una matrícula, sus certificados registrados en `documento_verificacion` pasan a `anulado` en la misma transacción (si la tabla existe) y el verificador los muestra como anulados. Los códigos legados `VLP-` no se tocan.
 - **Texto legal definitivo** del aviso y página pública `/terminos`: ver steering 02 y 26. El marco normativo del texto coincide con el de este documento (Ley 21.180, Ley 19.799, Ley 19.880, Decreto 10/2023).
-- Nota de revisión: el texto legal (aviso, términos y política de privacidad) es un BORRADOR redactado como «este sistema se rige por / se ajusta a» y debe ser revisado por el área jurídica del SLEP antes de darse por definitivo. No afirma certificaciones.
+- Revisión jurídica: el texto legal (aviso, términos y política de privacidad), la validez de la firma electrónica simple y la fecha de vigencia de la Ley 21.719 fueron APROBADOS por el área jurídica del SLEP (dic 2026).
 
 ## Sello, RBD, logo y certificado de alumno regular (rama certificado-sello-rbd)
 - **Diseño**: el logo E02 pasó del pie al **encabezado, arriba a la derecha** (reemplaza el texto «SERVICIO LOCAL DE EDUCACIÓN PÚBLICA VALPARAÍSO / Ministerio de Educación · Gobierno de Chile»); el logo Mineduc sigue a la izquierda, ambos centrados en la misma altura (`pdf_institucional.dibujar_encabezado`). El pie ya no tiene logo.
