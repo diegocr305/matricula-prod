@@ -68,10 +68,7 @@ npm version prerelease    # 1.0.0-beta.1 -> 1.0.0-beta.2
 - **Franja inferior** (barra `#1d2650` más oscura): copyright "© {año} SLEP Valparaíso ·
   Sistema de Registro General de Matrícula. Todos los derechos reservados." (SIN la palabra
   "Digital" — decisión del dueño) a la izquierda y "Versión {__APP_VERSION__}" a la derecha.
-- **Login** (`src/features/auth/Login.tsx`): bajo el logo SLEP muestra "RGM 2027" (`text-2xl`
-  bold blanco) + "Registro General de Matrículas" (`text-sm` celeste). Se quitó "Plataforma
-  Oficial del Registro General de Matrículas". El Home (`NuevoInicio.tsx`) ya no dice "¿Qué
-  acción desea realizar?".
+- **Login** (`src/features/auth/Login.tsx`): bajo el logo SLEP muestra el `h1` "Sistema de Gestión Educativa" + "Registro General de Matrícula" (sin año; decisión del dueño, dic 2026). Bajo la tarjeta de acceso hay una sección "Plataforma del SLEP Valparaíso para sus establecimientos" con 4 tarjetas de resumen (constante `RESUMEN`), pensada para usuarios y buscadores. El Home (`NuevoInicio.tsx`) ya no dice "¿Qué acción desea realizar?".
 - Decisiones del dueño (iteradas): NO logo Mineduc, NO redes sociales, NO párrafo descriptivo
   largo; el logo DEP destacado; crédito del Área de Informática visible. Mantener así salvo
   nueva instrucción.
@@ -123,3 +120,8 @@ Ver steering 03 y 04 para el detalle de operación y servidor.
 - `components/AyudaTermino.tsx` muestra un tooltip conceptual (hover, foco y toque en móvil) para términos del glosario; el contenido vive en el glosario y se consulta completo con búsqueda en `/ayuda/glosario`. Para agregar un término: sumarlo al glosario y usar `<AyudaTermino termino="clave" />` junto a la etiqueta. Corregir tildes y ñ al escribir los textos (UTF-8).
 - Editor de texto enriquecido de actas y memorándum (Tiptap): ver steering 25. Estilos propios en `features/documentos/gestion/components/textoRico.css` (sin plugin de tipografía).
 - Manuales: no se regeneraron en esta rama porque la rama `guia-proceso-anual` toca los generadores. Pendiente: agregar al manual de directores una sección sobre el editor de actas y la ayuda contextual cuando se integren ambas ramas, y regenerar los PDF.
+
+## SEO e iconos (dic 2026)
+- `index.html`: título "Sistema de Gestión Educativa | Registro General de Matrícula · SLEP Valparaíso", `description`, canonical a `/login`, Open Graph/Twitter con `og-image.png` (1200x630), JSON-LD `WebApplication` con proveedor `GovernmentOrganization`, y `<noscript>` con resumen.
+- `public/`: `favicon.ico`, `favicon-16x16.png`, `favicon-32x32.png`, `apple-touch-icon.png`, `icon-192.png`, `icon-512.png`, `icon-maskable-512.png`, `og-image.png`, `site.webmanifest`, `robots.txt` (indexa solo `/login` y `/terminos`; bloquea `/api/`, `/verificar`, encuestas y autorizaciones) y `sitemap.xml`. Se regeneran con `python scripts/generar_iconos_seo.py` (fuente: `public/images/favicon-slep.png` y `logo_slep.png`).
+- Pendiente del dueño: registrar el dominio en Google Search Console y enviar el sitemap.

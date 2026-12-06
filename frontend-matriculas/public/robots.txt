@@ -1,0 +1,16 @@
+# Sistema de Gestión Educativa · SLEP Valparaíso
+# Solo las páginas públicas se indexan. El resto exige sesión y contiene datos de estudiantes.
+User-agent: *
+Allow: /login
+Allow: /terminos
+Allow: /assets/
+Allow: /images/
+Disallow: /api/
+Disallow: /verificar
+Disallow: /seguridad
+Disallow: /encuesta-retiro/
+Disallow: /encuesta-cambio-curso/
+Disallow: /autorizacion/
+Disallow: /firma-prueba
+
+Sitemap: https://matricula.slepvalparaiso.gob.cl/sitemap.xml

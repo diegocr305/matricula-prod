@@ -1,7 +1,30 @@
-import { ShieldCheck, Clock } from 'lucide-react';
+import { ShieldCheck, Clock, ClipboardList, PenLine, CalendarCheck, FileCheck2 } from 'lucide-react';
 import { GoogleLogin } from '@react-oauth/google';
 import { useLogin } from './hooks/useLogin';
 import Footer from '../../components/Footer';
+
+const RESUMEN = [
+  {
+    Icono: ClipboardList,
+    titulo: 'Admisión escolar y matrícula',
+    texto: 'Matrícula, renovación y retiro con trazabilidad, integrada con la lista del Sistema de Admisión Escolar.',
+  },
+  {
+    Icono: PenLine,
+    titulo: 'Firma del apoderado con Clave Única',
+    texto: 'El apoderado firma los documentos de matrícula en SIMPLE con su Clave Única y recibe copia por correo.',
+  },
+  {
+    Icono: CalendarCheck,
+    titulo: 'Libro de clases y asistencia',
+    texto: 'Calendario escolar, cursos, asistencia diaria con firma docente y calificaciones.',
+  },
+  {
+    Icono: FileCheck2,
+    titulo: 'Documentos verificables',
+    texto: 'Certificados, actas y memorándum con código y QR que cualquiera puede verificar.',
+  },
+];
 
 export default function Login() {
   const {
@@ -31,8 +54,8 @@ export default function Login() {
               /> 
           </div>          
           
-          <p className="text-white mt-4 text-2xl font-bold">RGM 2027</p>
-          <p className="text-blue-100 text-sm font-medium mt-0.5">Registro General de Matrículas</p>
+          <h1 className="text-white mt-4 text-2xl font-bold leading-tight">Sistema de Gestión Educativa</h1>
+          <p className="text-blue-100 text-sm font-medium mt-1">Registro General de Matrícula</p>
         </div>
 
         <div className="p-8">
@@ -74,6 +97,29 @@ export default function Login() {
         </div>
       </div>
       
+        {/* Resumen del sistema (lo leen los usuarios y los buscadores) */}
+        <section aria-labelledby="sobre-el-sistema" className="w-full max-w-3xl mt-10 text-center">
+          <h2 id="sobre-el-sistema" className="text-lg font-bold text-blue-950">
+            Plataforma del SLEP Valparaíso para sus establecimientos
+          </h2>
+          <p className="text-sm text-gray-600 mt-2 leading-relaxed">
+            Registro General de Matrícula digital de los establecimientos del Servicio Local de
+            Educación Pública Valparaíso, conforme a la Resolución Exenta N° 0030 de la
+            Superintendencia de Educación. Uso exclusivo de funcionarios con cuenta institucional.
+          </p>
+          <ul className="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-5 text-left">
+            {RESUMEN.map(({ Icono, titulo, texto }) => (
+              <li key={titulo} className="bg-white rounded-lg border border-gray-200 p-4 flex gap-3">
+                <Icono className="w-5 h-5 text-blue-800 flex-shrink-0 mt-0.5" aria-hidden="true" />
+                <div>
+                  <h3 className="text-sm font-semibold text-blue-950">{titulo}</h3>
+                  <p className="text-xs text-gray-600 mt-0.5 leading-relaxed">{texto}</p>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </section>
+
         <p className="mt-8 text-xs text-gray-500 font-medium">
           © {new Date().getFullYear()} Servicio Local de Educación Pública Valparaíso. Todos los derechos reservados.
         </p>

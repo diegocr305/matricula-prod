@@ -1,8 +1,7 @@
 <!doctype html>
-<html lang="es">
+<html lang="es-CL">
   <head>
     <meta charset="UTF-8" />
-    <link rel="icon" type="image/png" href="/images/favicon-slep.png" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <!-- No cachear el HTML: así, al navegar o recargar tras un deploy, el navegador
          siempre pide el index nuevo (que apunta al JS/CSS con hash nuevo) sin Ctrl+F5.
@@ -11,10 +10,74 @@
     <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
     <meta http-equiv="Pragma" content="no-cache" />
     <meta http-equiv="Expires" content="0" />
-    <title>RGM Matrículas SLEP Valparaíso</title>
+
+    <title>Sistema de Gestión Educativa | Registro General de Matrícula · SLEP Valparaíso</title>
+    <meta name="description" content="Sistema de Gestión Educativa del Servicio Local de Educación Pública Valparaíso: Registro General de Matrícula digital, admisión escolar, firma del apoderado con Clave Única, libro de clases y asistencia, y documentos verificables." />
+    <meta name="application-name" content="Sistema de Gestión Educativa" />
+    <meta name="author" content="SLEP Valparaíso · Área de Tecnología e Informática" />
+    <meta name="robots" content="index, follow" />
+    <meta name="theme-color" content="#25306B" />
+    <link rel="canonical" href="https://matricula.slepvalparaiso.gob.cl/login" />
+
+    <!-- Iconos -->
+    <link rel="icon" href="/favicon.ico" sizes="any" />
+    <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png" />
+    <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
+    <link rel="manifest" href="/site.webmanifest" />
+
+    <!-- Al compartir el enlace (WhatsApp, correo, redes) -->
+    <meta property="og:type" content="website" />
+    <meta property="og:locale" content="es_CL" />
+    <meta property="og:site_name" content="SLEP Valparaíso" />
+    <meta property="og:title" content="Sistema de Gestión Educativa · Registro General de Matrícula" />
+    <meta property="og:description" content="Plataforma del SLEP Valparaíso para la matrícula, la admisión escolar y la gestión académica de sus establecimientos." />
+    <meta property="og:url" content="https://matricula.slepvalparaiso.gob.cl/login" />
+    <meta property="og:image" content="https://matricula.slepvalparaiso.gob.cl/og-image.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="Sistema de Gestión Educativa · Registro General de Matrícula · SLEP Valparaíso" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Sistema de Gestión Educativa · Registro General de Matrícula" />
+    <meta name="twitter:description" content="Plataforma del SLEP Valparaíso para la matrícula, la admisión escolar y la gestión académica de sus establecimientos." />
+    <meta name="twitter:image" content="https://matricula.slepvalparaiso.gob.cl/og-image.png" />
+
+    <!-- Datos estructurados (Google) -->
+    <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@type": "WebApplication",
+      "name": "Sistema de Gestión Educativa · Registro General de Matrícula",
+      "alternateName": "RGM SLEP Valparaíso",
+      "url": "https://matricula.slepvalparaiso.gob.cl/",
+      "applicationCategory": "EducationalApplication",
+      "operatingSystem": "Web",
+      "inLanguage": "es-CL",
+      "isAccessibleForFree": true,
+      "description": "Registro General de Matrícula digital del Servicio Local de Educación Pública Valparaíso, conforme a la Resolución Exenta N° 0030 de la Superintendencia de Educación. Incluye admisión escolar, firma del apoderado con Clave Única, libro de clases, asistencia y documentos verificables.",
+      "provider": {
+        "@type": "GovernmentOrganization",
+        "name": "Servicio Local de Educación Pública Valparaíso",
+        "url": "https://slepvalparaiso.gob.cl/",
+        "email": "tecnologia@slepvalparaiso.cl",
+        "address": {
+          "@type": "PostalAddress",
+          "streetAddress": "Blanco 937, 2° piso",
+          "addressLocality": "Valparaíso",
+          "addressRegion": "Valparaíso",
+          "addressCountry": "CL"
+        }
+      }
+    }
+    </script>
   </head>
   <body>
     <div id="root"></div>
+    <noscript>
+      <h1>Sistema de Gestión Educativa · Registro General de Matrícula</h1>
+      <p>Plataforma del Servicio Local de Educación Pública Valparaíso para el Registro General de Matrícula digital de sus establecimientos: admisión escolar, firma del apoderado con Clave Única, libro de clases, asistencia y documentos verificables. El acceso es para funcionarios con cuenta institucional @slepvalparaiso.cl.</p>
+      <p>Para usar el sistema active JavaScript en su navegador.</p>
+    </noscript>
     <script type="module" src="src/app/main.tsx"></script>
   </body>
 </html>
