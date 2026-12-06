@@ -55,12 +55,16 @@ Antes de abrir Admisión Escolar al equipo, el Director/a del 1520 debe completa
 1. `backend/apply_proceso_anual_migration.py`.
 2. `backend/produccion/21_prematricula_anual.py --rbd 1520`: revisar el diagnóstico de pares tipo/grado antes de `--apply`.
 3. `backend/produccion/22_sembrar_estructura_1520.py`: deja el borrador de la directora (7° A; 8° A y B; 1° y 2° medio A a E; 3° y 4° medio A a D) sin cupos.
-Checklist del Director/a (sección 16 del manual de directores):
-- [ ] Entra a Admisión Escolar y ve el recuadro «Proceso de matrícula 2027» en «En configuración».
-- [ ] Completa la capacidad y los cupos de cada curso en `/proceso-anual`, revisa los avisos «agregó de más / de menos» y pulsa «Confirmar estructura».
-- [ ] La lista SAE del 1520 está cargada (steering 27).
-- [ ] El régimen del calendario 2027 está registrado.
-- [ ] Pulsa «Activar proceso 2027». UATP recibe un aviso.
+4. `backend/apply_aviso_resuelto_migration.py` (avisos de campana por paso, steering 28) y `backend/apply_solicitud_acceso_migration.py` (solicitudes de acceso del Director/a, steering 20): DRY-RUN primero, luego `--apply`, **ninguna aplicada todavía** y su DRY-RUN contra la BD aún no se ejecutó. Después, `backend/produccion/23_avisos_proceso_anual.py --anio 2027` (DRY-RUN, luego `--apply`) siembra los avisos iniciales. Sin la primera migración el asistente funciona pero la campana no avisa pasos; sin la segunda, la solicitud responde 503 nombrando el script.
+Checklist del Director/a con el asistente (secciones 16 y 17 del manual de directores y sección 11 de la guía rápida):
+- [ ] Entra a Admisión Escolar y ve el recuadro «Proceso de matrícula 2027» en «En configuración». Pulsa «Continuar configuración» (abre el primer paso pendiente en `/proceso-anual?paso=...`).
+- [ ] Paso 1, Cursos y cupos: completa la capacidad y los cupos de cada curso, revisa los avisos «agregó de más / de menos» y pulsa «Confirmar estructura».
+- [ ] Paso 2, Lista SAE: la lista del 1520 está cargada (steering 27) o declarada «no aplica» con motivo.
+- [ ] Paso 3, Régimen del calendario 2027: registrado en Calendario y cursos; vuelve solo al asistente con «Volver al asistente».
+- [ ] Paso 4, Reconocimiento oficial (opcional).
+- [ ] Paso 5, Revisión y activación: pulsa «Activar proceso 2027» (si está deshabilitado, el texto bajo el botón dice qué falta). UATP recibe un aviso.
+- [ ] La campana muestra un aviso por cada paso pendiente y por cada alerta crítica; al completar el paso pasa a «Resueltos».
+- [ ] Solicitud de acceso: el Director/a pide a su Encargado/a SAE en «Solicitar acceso para mi equipo» (o desde el paso 2); UATP lo aprueba en Usuarios y perfiles, pestaña «Solicitudes», y el Director/a recibe el aviso en la campana y por correo.
 - [ ] Solo después, el dueño define si enciende `PROCESO_ANUAL_EXIGE_ACTIVACION=true` (por defecto `false`: el 1520 no se bloquea) y reinicia el backend.
 
 ## 5. Verificación previa (antes de enviar los links)

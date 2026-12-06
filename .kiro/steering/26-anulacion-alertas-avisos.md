@@ -78,3 +78,8 @@ Requisito previo: `apply_auditoria_registro_migration.py`. Sin las migraciones e
 - **Anulación**: una matrícula creada con excepción SAE puede anularse como cualquier otra; la excepción queda `usada` y no se reutiliza. Anular libera el cupo y no restituye la excepción.
 - **Alerta de otro colegio**: es independiente. El SAE decide si se puede matricular; la alerta informa que el alumno ya tenía matrícula del año en otro colegio.
 - La migración SAE (`apply_sae_admision_migration.py`) no está aplicada y se suma a las migraciones pendientes de despliegue.
+
+## Nuevos tipos de aviso y columna `resuelto_en` (dic 2026, rama `guia-proceso-anual`)
+- Tipos nuevos en `aviso_usuario`: `proceso_anual_paso_<paso>` y `proceso_anual_alerta_critica` (Director/a, mientras el proceso anual está en configuración; steering 28), `solicitud_acceso_nueva` (a UATP y TI, enlace `/usuarios?pestana=solicitudes`) y `solicitud_acceso_resuelta` (al Director/a, enlace `/solicitar-acceso`; steering 20).
+- Columna nueva `aviso_usuario.resuelto_en` y índice único parcial `uq_aviso_paso_abierto` (migración `apply_aviso_resuelto_migration.py`, NO aplicada). Un aviso resuelto sale en la sección «Resueltos» de la campana y no cuenta como no leído; los avisos de otros tipos no cambian. Sin la columna, `listar_avisos` y `contar_no_leidos` funcionan como antes.
+- Las dos migraciones nuevas (`apply_aviso_resuelto_migration.py` y `apply_solicitud_acceso_migration.py`) se suman a las pendientes de despliegue.

@@ -116,7 +116,9 @@ def contenido():
                          "14. Alertas, avisos, comuna, sobrecupo, correo al apoderado y Términos y privacidad",
                          "15. Lista SAE: cargar resultados, bloqueos y excepciones",
                          "16. Proceso de matrícula 2027: confirmar cursos y cupos, y seguir la proyección",
-            "17. Preguntas frecuentes y soporte"]),
+                         "17. Asistente del proceso de matrícula 2027: paso a paso",
+                         "18. Solicitar acceso para mi equipo",
+                         "19. Preguntas frecuentes y soporte"]),
         PageBreak(),
     ]
 
@@ -477,7 +479,8 @@ def contenido():
     # 9 ---------------------------------------------------------------------------------------------
     h += [P("9. Cómo pedir accesos para su personal", "h1"),
           P("<b>El Director/a no crea ni modifica accesos.</b> Los administra la UATP del SLEP. Para que un Profesor jefe, un "
-            "Matriculador o un Visualizador pueda usar el Libro de clases, envíe la solicitud por correo a UATP con:"),
+            "Matriculador o un Visualizador pueda usar el Libro de clases, envíe la solicitud a UATP desde "
+            "<b>Solicitar acceso para mi equipo</b> (sección 18) o, si prefiere, por correo con:"),
           tabla([
               ["Dato", "Detalle"],
               ["Correo institucional", "Debe terminar en <b>@slepvalparaiso.cl</b>. El ingreso es con la cuenta Google institucional; correos personales no sirven. Si la persona no lo tiene, pídalo antes a tecnologia@slepvalparaiso.cl."],
@@ -764,7 +767,79 @@ def contenido():
           nota("Si un curso que no está confirmado aparece en el asistente de matrícula, el sistema muestra un aviso amarillo. Cuando el servidor exige la "
                "activación, solo se ofrecen los cursos confirmados y, si el proceso aún no está activo, el sistema explica qué falta."),
           PageBreak()]
-    h += [P("17. Preguntas frecuentes y soporte", "h1")]
+    # 17 --------------------------------------------------------------------------------------------
+    h += [P("17. Asistente del proceso de matrícula 2027: paso a paso", "h1"),
+          P("Si no sabe qué falta o por dónde seguir, use el <b>asistente de configuración</b>. Lo ve el Director/a (y TI) y lo lleva "
+            "de pantalla en pantalla por cinco pasos. Puede ir y volver entre pasos en el orden que quiera; solo el último, "
+            "<b>Activar</b>, queda cerrado mientras falte algo obligatorio, y la pantalla le explica qué falta."),
+          P("Cómo entrar", "h2"),
+          vinetas(["Desde <b>Admisión Escolar</b>: en el recuadro <b>Proceso de matrícula 2027</b> pulse <b>Continuar configuración</b>. "
+                   "Lo lleva al primer paso pendiente.",
+                   "Desde el recuadro, pulsando directamente un ítem pendiente (por ejemplo «Lista del SAE»): abre el asistente en ese paso.",
+                   "Desde la <b>campana</b> de arriba: cada aviso abre el paso que corresponde (ver más abajo).",
+                   "Desde el menú, grupo Trabajo diario, <b>Proceso de matrícula 2027</b>."]),
+          tabla([["Paso", "Qué hace usted", "Cuándo queda completo"],
+                 ["1. Cursos y cupos", "Revise los cursos precargados del año anterior, agregue o quite, indique capacidad y cupos y pulse <b>Confirmar estructura</b>.",
+                  "Estructura confirmada, con cupos que no superan la capacidad."],
+                 ["2. Lista SAE", "Pulse <b>Subir lista SAE</b> y cargue el archivo de resultados. Si el SAE no aplica a su colegio, use "
+                                  "<b>Declarar que no aplica</b> con el motivo. Si otra persona del colegio debe ayudar con el SAE, "
+                                  "pulse <b>Solicitar acceso del Encargado/a SAE</b> (sección 18).",
+                  "Lista cargada, o declarada como no aplica."],
+                 ["3. Régimen del calendario", "Pulse el botón del paso: se abre <b>Calendario y cursos</b>. Registre si el colegio es semestral o "
+                                               "trimestral y guarde. Aparece <b>Volver al asistente</b> y el sistema vuelve solo.",
+                  "Régimen del año registrado."],
+                 ["4. Reconocimiento oficial", "Es <b>opcional</b>. Lleva a Oferta educativa para registrar la resolución de cada curso.",
+                  "No bloquea la activación."],
+                 ["5. Revisión y activación", "Revise el resumen y las alertas críticas (cada una tiene <b>Ir al paso</b>). Marque la declaración y "
+                                              "pulse <b>Activar proceso 2027</b>.",
+                  "Proceso activo."]],
+                [3.6 * cm, 8.4 * cm, 4 * cm]),
+          Spacer(1, 4),
+          P("Cómo leer los pendientes", "h2"),
+          vinetas(["Cada paso muestra una insignia: completo (verde) o pendiente (amarillo). Un número rojo indica <b>cuántos cursos o elementos faltan</b>.",
+                   "En el paso 1, los cursos que faltan aparecen en color y con su nombre (por ejemplo «1° Medio B»).",
+                   "En el Stepper de arriba puede hacer clic en cualquier paso. El sistema recuerda en qué paso quedó y lo abre de nuevo la próxima vez.",
+                   "Si pulsa <b>Activar</b> y está deshabilitado, el texto bajo el botón enumera lo que falta. Activar con alertas críticas sin resolver "
+                   "es posible, pero se informa a UATP."]),
+          P("La campana de avisos", "h2"),
+          P("Mientras el proceso está en configuración, el sistema deja un aviso en la <b>campana</b> por cada paso pendiente y por cada alerta crítica "
+            "(por ejemplo, déficit de cupos). Al pulsar un aviso, el sistema abre el paso o la alerta correspondiente."),
+          vinetas(["Un mismo pendiente genera <b>un solo aviso</b>, aunque usted entre muchas veces.",
+                   "Cuando completa el paso, el aviso <b>se resuelve solo</b>: pasa a la sección <b>Resueltos</b> de la campana, en gris, y deja de contar como no leído.",
+                   "Marcar un aviso como leído no lo resuelve: seguirá pendiente hasta que complete el paso.",
+                   "Si más adelante modifica algo y el paso vuelve a quedar incompleto, llega un aviso nuevo."]),
+          nota("El Matriculador y el Visualizador del colegio ven el estado del proceso, sin botones, con el texto «Pida a su Director/a». "
+               "Una vez activo el proceso, el asistente queda como vista previa y cualquier cambio a la estructura pide un motivo (sección 16)."),
+          PageBreak()]
+    # 18 --------------------------------------------------------------------------------------------
+    h += [P("18. Solicitar acceso para mi equipo", "h1"),
+          P("El Director/a no crea accesos, pero puede <b>pedir a UATP</b> que los cree sin escribir correos: la pantalla "
+            "<b>Solicitar acceso para mi equipo</b> ya trae su colegio y sus datos."),
+          pasos(["Entre desde <b>Mi cuenta</b> (tarjeta <b>Mi equipo</b>), desde el menú, grupo Mi cuenta, o desde el paso 2 del asistente (<b>Solicitar acceso del Encargado/a SAE</b>).",
+                 "Por cada persona complete <b>Nombre completo</b> y <b>Correo institucional</b> (debe terminar en @slepvalparaiso.cl).",
+                 "Elija la <b>Función</b>. El sistema propone el <b>perfil</b> y muestra una ayuda; puede cambiarlo entre los tres perfiles permitidos.",
+                 "Si la función es Profesor/a jefe (o un encargado de matrícula que debe ver solo ciertos cursos), marque los <b>cursos</b> del año.",
+                 "Si necesita algo más, escríbalo en <b>Observación</b> (opcional).",
+                 "Para sumar a otra persona agregue otra ficha; puede enviar hasta 20 personas juntas. Pulse enviar.",
+                 "Siga el resultado en <b>Mis solicitudes</b> (Pendiente, Aprobada, Rechazada). Mientras esté pendiente puede <b>Cancelar</b> la solicitud."]),
+          tabla([["Función", "Perfil que se propone", "Cursos"],
+                 ["Encargado/a SAE del establecimiento", "Matriculador", "No"],
+                 ["Encargado/a de matrícula", "Matriculador", "Opcional (limita a esos cursos)"],
+                 ["Profesor/a jefe", "Profesor jefe", "Obligatorio, al menos uno"],
+                 ["Inspectoría", "Visualizador colegio (solo lectura)", "No"],
+                 ["Solo consulta", "Visualizador colegio (solo lectura)", "No"],
+                 ["Otra función", "Visualizador colegio (solo lectura)", "No"]],
+                [6 * cm, 6 * cm, 4 * cm]),
+          Spacer(1, 4),
+          vinetas(["<b>Encargado/a SAE:</b> puede ver el resumen del SAE y crear las pre-matrículas. La <b>carga de la lista SAE sigue siendo suya</b> como Director/a.",
+                   "Quien necesite también tomar asistencia debe pedirse como Matriculador y anotarlo en la observación.",
+                   "No se puede solicitar un nuevo Director/a por este formulario.",
+                   "Si la persona ya tiene acceso en su colegio, o ya hay una solicitud pendiente con ese correo, el sistema lo informa y no la duplica.",
+                   "UATP revisa la solicitud. Usted recibe el resultado en la <b>campana</b> y por <b>correo</b>. Si la rechaza, verá el motivo."]),
+          nota("La persona aprobada ingresa con su cuenta Google institucional; la primera vez acepta el aviso de privacidad y crea su PIN. "
+               "Los cursos se piden por año: al cambiar de año hay que solicitarlos de nuevo."),
+          PageBreak()]
+    h += [P("19. Preguntas frecuentes y soporte", "h1")]
 
     for pregunta, respuesta in [
         ("No puedo guardar la asistencia de un día anterior.",

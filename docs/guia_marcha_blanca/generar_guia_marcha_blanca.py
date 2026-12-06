@@ -263,12 +263,44 @@ def contenido():
             "<b>Visualizador colegio:</b> consulta el Panel de su colegio.",
         ]),
         P("Úselo cada día durante la marcha blanca para ver cuántas renovaciones faltan por confirmar y cuántas esperan firma."),
-        P("11. Cómo pedir ayuda", "h1"),
+        P("11. Asistente de configuración del proceso 2027 (Director/a)", "h1"),
+        P("Antes de matricular, el Director/a deja lista la configuración del colegio con el <b>asistente</b>. Si no sabe qué falta, "
+          "en <b>Admisión Escolar</b> pulse <b>Continuar configuración</b> en el recuadro <b>Proceso de matrícula 2027</b>: lo lleva al primer paso pendiente."),
+        pasos([
+            "<b>Cursos y cupos:</b> revise los cursos precargados, agregue o quite, complete capacidad y cupos y pulse <b>Confirmar estructura</b>.",
+            "<b>Lista SAE:</b> pulse <b>Subir lista SAE</b>, o <b>Declarar que no aplica</b> con el motivo. Si alguien de su equipo debe ayudar con el SAE, "
+            "pulse <b>Solicitar acceso del Encargado/a SAE</b>.",
+            "<b>Régimen del calendario:</b> se abre Calendario y cursos; registre semestral o trimestral, guarde y pulse <b>Volver al asistente</b>.",
+            "<b>Reconocimiento oficial:</b> opcional.",
+            "<b>Revisión y activación:</b> revise las alertas, marque la declaración y pulse <b>Activar proceso 2027</b>. "
+            "Si el botón está deshabilitado, el texto bajo él dice qué falta.",
+        ]),
+        vinetas([
+            "Puede ir y volver entre pasos; el sistema recuerda en cuál quedó.",
+            "Los pendientes aparecen en color con un número que indica cuántos faltan. Al pulsar un ítem pendiente del recuadro, el sistema abre el paso que lo completa.",
+            "La <b>campana</b> de arriba avisa cada paso pendiente y cada alerta crítica. Al pulsar el aviso se abre el paso. Cuando completa el paso, "
+            "el aviso se marca solo como <b>Resuelto</b>.",
+            "Matriculador y Visualizador ven el estado sin botones: <b>Pida a su Director/a</b>.",
+        ]),
+        P("12. Pedir acceso para su equipo (Director/a)", "h1"),
+        P("En <b>Mi cuenta</b> abra la tarjeta <b>Mi equipo</b> (o el ítem del menú <b>Solicitar acceso para mi equipo</b>). Ya trae su colegio. "
+          "Por cada persona escriba nombre y correo @slepvalparaiso.cl, elija la <b>Función</b> y revise el perfil propuesto:"),
+        tabla([
+            ["Función", "Perfil propuesto"],
+            ["Encargado/a SAE", "Matriculador (sin cursos). La carga de la lista SAE sigue siendo del Director/a."],
+            ["Encargado/a de matrícula", "Matriculador (cursos opcionales)"],
+            ["Profesor/a jefe", "Profesor jefe (al menos un curso)"],
+            ["Inspectoría, solo consulta u otra función", "Visualizador colegio (solo lectura)"],
+        ], [5.5 * cm, 10.5 * cm]),
+        Spacer(1, 4),
+        P("Envíe la solicitud y siga su estado en <b>Mis solicitudes</b>. UATP la aprueba o la rechaza; usted recibe el resultado en la campana y por correo "
+          "(si la rechazan, con el motivo). Mientras esté pendiente puede cancelarla."),
+        P("13. Cómo pedir ayuda", "h1"),
         vinetas([
             "Dentro del sistema: menú <b>Ayuda y manuales</b> (en el menú lateral y en Inicio). Ahí están esta guía, el Manual de Directores "
             "y la presentación del sistema.",
             "Soporte técnico: Área de Tecnología e Informática, <b>tecnologia@slepvalparaiso.cl</b>.",
-            "Accesos de funcionarios (altas, cursos, desactivar): UATP.",
+            "Accesos de funcionarios (altas, cursos, desactivar): UATP. Pídalos desde <b>Solicitar acceso para mi equipo</b>.",
         ]),
         P("Al reportar un problema indique: su correo, el RBD, el RUT del estudiante (no su ficha completa), la pantalla, qué pulsó y el mensaje "
           "que apareció (idealmente con una captura sin datos sensibles). Esto acelera la respuesta."),

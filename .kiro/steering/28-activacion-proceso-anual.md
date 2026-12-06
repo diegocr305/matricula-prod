@@ -80,3 +80,57 @@ No encender `PROCESO_ANUAL_EXIGE_ACTIVACION` hasta tener estos pasos y la activa
 - Selector de colegio por nombre en el monitoreo (hoy ID numérico, como en Oferta educativa).
 - Barrido periódico de avisos (hoy manual para no duplicar envíos).
 - Los otros colegios: cargar su lista SAE y sembrar su estructura.
+
+## Asistente guiado y avisos por paso (dic 2026, rama `guia-proceso-anual`)
+Estado: IMPLEMENTADO en la rama `guia-proceso-anual`. Las migraciones `apply_aviso_resuelto_migration.py` y `apply_solicitud_acceso_migration.py` **NO están aplicadas** (el worktree no tiene `backend/.env`; sus DRY-RUN contra la BD quedan para el orquestador). Pedido del dueño: el Director/a no entendía qué confirmar ni dónde seguir; quiere pasos guiados de pantalla en pantalla, lo pendiente destacado, que cada pendiente lleve a la pantalla que lo completa y alertas en la campana.
+
+### Asistente de 5 pasos (`/proceso-anual`)
+`features/proceso-anual/AsistenteProceso.tsx` con el `Stepper` (props nuevas `onPasoClick`, `completados`, `pendientes`) y un componente por paso en `pasos/`:
+| Paso | `?paso=` | Qué hace |
+|---|---|---|
+| 1 Cursos y cupos | `cursos` | Reutiliza `EstructuraAnual` (props `resaltar` y `alGuardar`). |
+| 2 Lista SAE | `sae` | Reutiliza `ModalCargaSae` («Subir lista SAE»), declarar «no aplica» con motivo y enlace «Solicitar acceso del Encargado/a SAE» a `/solicitar-acceso?funcion=sae`. |
+| 3 Régimen del calendario | `regimen` | Enlace a `/academico/calendario?volver=/proceso-anual?paso=regimen` (codificado); tras guardar muestra «Volver al asistente» y vuelve solo a los 1,2 s. `volver` solo acepta rutas que empiezan con `/proceso-anual`. |
+| 4 Reconocimiento oficial | `reconocimiento` | Opcional; enlaza a `/oferta`. |
+| 5 Revisión y activación | `revision` | Resumen, alertas críticas («Ir al paso») y «Activar proceso 2027» con motivo visible de por qué está deshabilitado. |
+El orden es libre (clic en el Stepper, «Volver», «Guardar y continuar»). Solo el paso 5 se deshabilita mientras haya pendientes obligatorios. El paso actual se recuerda en `localStorage` (`rgm.proceso.paso.<id_establecimiento>.<anio>`); `?paso=` manda sobre lo recordado. Lo ven y operan Director/a (`Colegio`) y TI (`puedeConfirmarProcesoAnual`); Matriculador y Visualizador_Colegio ven el estado en solo lectura con «Pida a su Director/a ...». Con el proceso `activo` el asistente queda como vista previa.
+
+### Checklist enriquecido y enlaces profundos
+- `reglas_proceso_anual.calcular_checklist` agrega por ítem `paso` (`cursos|sae|regimen|reconocimiento`), `pendientes` (etiquetas de curso) y `cantidad` (pendientes, o 1 si falta y no se lista por curso, 0 si completo). Nuevas `paso_siguiente` y `motivos_no_activar`. `GET /proceso-anual/estado` devuelve además `motivos_no_activar` y `paso_siguiente` (`cursos|sae|regimen|reconocimiento|revision|null`).
+- `ChecklistProceso.tsx` (banner de Admisión Escolar): cada ítem enlaza a `/proceso-anual?paso=<paso>`, muestra conteos y el pendiente en color, botón «Continuar configuración» (lleva a `paso_siguiente`) y el motivo visible de «Activar».
+- Enlaces de avisos: `/proceso-anual?paso=<cursos|sae|regimen|revision>[&alerta=<codigo>]&anio=<a>&establecimiento_id=<id>`. Los avisos de evento (activado, déficit, estructura_modificada) enlazan a `paso=revision`.
+
+### Avisos de campana por paso y por alerta crítica
+`proceso_anual_service.sincronizar_avisos(cur, id_est, anio)`: solo con el proceso `en_configuracion`; tipos `proceso_anual_paso_<paso>` y `proceso_anual_alerta_critica` (un aviso por código de alerta; `sin_lista_sae` se excluye porque ya tiene su paso). Destinatario: Director/a del colegio.
+Decisiones (no re-decidir):
+1. **Por generación al consultar, no por barrido.** Se llama al final de `iniciar`, `guardar_estructura`, `declarar_sae_no_aplica` y `activar`, y en `GET /proceso-anual/estado` cuando el actor es Director/a o TI (cubre el régimen guardado en Calendario y la lista SAE cargada desde su pantalla). Va envuelta en `_sincronizar_seguro` (SAVEPOINT, nunca lanza) y con commit propio: leer el estado nunca falla por los avisos. Costo aceptado: ese GET calcula la proyección para Director/a y TI en configuración.
+2. **No se duplican.** El índice único parcial `uq_aviso_paso_abierto (id_usuario, tipo, enlace) WHERE resuelto_en IS NULL AND tipo LIKE 'proceso_anual_paso%' OR 'proceso_anual_alerta%'` y `aviso_service.abrir_aviso_unico` lo impiden. El dedupe de 24 h se mantiene solo para los avisos de evento.
+3. **Se resuelven solos.** Al completarse el paso `aviso_service.resolver_avisos` marca `resuelto_en = now()` (y `leido_en`); en la campana sale en la sección «Resueltos» y no cuenta como no leído (`listar_avisos` ordena los resueltos al final; `contar_no_leidos` los excluye). Marcarlo leído a mano no lo resuelve ni lo recrea. Un paso que se reabre genera un aviso nuevo. `resolver_avisos_colegio` corre al activar y al cerrar.
+4. **Campana** (`CampanaAvisos.tsx`, `useAvisos.ts`): navega al enlace profundo de cada aviso, muestra los resueltos aparte y refresca al abrir y en `visibilitychange`.
+5. **`produccion/23_avisos_proceso_anual.py`** pasa a ser un envoltorio de `proyeccion_service.barrer_avisos` (misma función; siembra inicial, DRY-RUN por defecto) e imprime un aviso si falta la migración.
+6. **Sin la columna `resuelto_en`** (`aviso_service.tiene_columna_resuelto`): el estado se lee igual y no se crean avisos de paso ni de alerta.
+
+### Migración `apply_aviso_resuelto_migration.py` (NO aplicada)
+Aditiva e idempotente, DRY-RUN por defecto, `--apply`: `ALTER TABLE matriculas.aviso_usuario ADD COLUMN IF NOT EXISTS resuelto_en timestamptz` y el índice único parcial `uq_aviso_paso_abierto`. Requiere `aviso_usuario` (steering 26); si falta, no hace nada y lo informa.
+
+### Solicitud de acceso desde el paso SAE
+El paso 2 enlaza a la solicitud de acceso del equipo del Director/a (Encargado/a SAE). Detalle, mapeo función a perfil y bandeja en steering 20.
+
+## ORDEN DE DESPLIEGUE adicional (migraciones ANTES del restart; NO aplicadas)
+Se suma al orden de arriba, después de `apply_proceso_anual_migration.py`:
+```
+cd backend
+./venv/bin/python apply_aviso_resuelto_migration.py                 # DRY-RUN, luego --apply
+./venv/bin/python apply_solicitud_acceso_migration.py               # DRY-RUN, luego --apply (steering 20)
+./venv/bin/python produccion/23_avisos_proceso_anual.py --anio 2027 # DRY-RUN: siembra inicial de avisos; luego --apply
+sudo systemctl restart matriculas-backend
+sudo journalctl -u matriculas-backend -n 30
+cd ../frontend-matriculas && npm ci && npm run build
+```
+Sin `apply_aviso_resuelto_migration.py` el asistente funciona pero la campana no recibe avisos de pasos. Requisito previo: `apply_auditoria_registro_migration.py` y `aviso_usuario`.
+
+## DRY-RUN pendientes del orquestador (guia-proceso-anual)
+`apply_aviso_resuelto_migration.py` y `apply_solicitud_acceso_migration.py` (DRY-RUN y luego `--apply`) más `produccion/23_avisos_proceso_anual.py --anio 2027`: no se pudieron ejecutar porque el worktree no tiene `backend/.env`. Los tests usan cursores simulados.
+
+## Manuales
+Manual de directores secciones 17 («Asistente del proceso de matrícula 2027») y 18 («Solicitar acceso para mi equipo»), guía de marcha blanca (secciones 11 y 12), manual UATP (sección 3, bandeja de solicitudes) y `docs/MARCHA_BLANCA_1520.md`. Los PDF se regeneran con los `generar_*.py` de `docs/` (el `prebuild` los copia a `public/manuales`, que no se versiona).

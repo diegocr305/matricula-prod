@@ -129,3 +129,51 @@ Los 8 roles tienen la pestaña. Crean y firman Colegio, Matriculador y Docente_J
 | Solicitar excepción SAE | No aplica | No | No | No aplica | Sí | Sí (solo alumnos de sus cursos) |
 | Marcar «No renueva (SAE)» | Sí | No | No | Sí | No | No |
 Helpers: `puede_cargar_lista_sae`, `puede_ver_resumen_sae`, `puede_autorizar_excepcion_sae`, `puede_solicitar_excepcion_sae` (`roles.py` y `roles.ts`). El resumen no usa pestaña nueva: cuelga de `matriculas`.
+
+## Solicitudes de acceso del Director/a a UATP (dic 2026, rama `guia-proceso-anual`)
+Estado: IMPLEMENTADO en la rama `guia-proceso-anual`. La migración `apply_solicitud_acceso_migration.py` **NO está aplicada** (DRY-RUN real pendiente del orquestador: el worktree no tiene `backend/.env`). Hasta aplicarla, escribir responde 503 nombrando el script y leer degrada a lista vacía.
+Pedido del dueño: el Director/a pide a UATP, con un formulario y datos precapturados, a quién quiere agregar a su equipo (primero, el/la Encargado/a SAE). Antes era solo por correo.
+
+### Tabla `matriculas.acceso_solicitud`
+`id`, `id_establecimiento` (FK), `id_solicitante` (FK `usuario`; del JWT), `nombre`, `correo`, `funcion` (CHECK: `encargado_sae|encargado_matricula|profesor_jefe|inspectoria|solo_consulta|otra`), `rol_solicitado` (CHECK: `Matriculador|Docente_Jefe|Visualizador_Colegio`), `cursos` JSONB (`[{anio,curso}]`), `observacion` (500), `estado` (`pendiente|aprobada|rechazada|cancelada`), `rol_aprobado`, `motivo_resolucion` (500), `id_resuelto_por`, `resuelto_en`, `id_acceso`, `creado_en`. Índice único parcial `uq_acceso_solicitud_pendiente (lower(correo), id_establecimiento) WHERE estado = 'pendiente'` (no hay dos pendientes iguales). RLS y trigger `fn_auditoria_registro`. La función y la observación viven solo aquí: `acceso_establecimiento` no se altera.
+
+### Mapeo función a perfil (`reglas_solicitud_acceso.py` y espejo `config/solicitudAcceso.ts`; sin roles nuevos)
+| Función | Perfil por defecto | Cursos |
+|---|---|---|
+| Encargado/a SAE del establecimiento | `Matriculador` sin cursos | no |
+| Encargado/a de matrícula | `Matriculador` | opcional (acota) |
+| Profesor/a jefe | `Docente_Jefe` | obligatorio, mínimo 1 del año |
+| Inspectoría | `Visualizador_Colegio` | no |
+| Solo consulta | `Visualizador_Colegio` | no |
+| Otra función | `Visualizador_Colegio` | no |
+El Director/a puede cambiar el perfil entre los tres permitidos y UATP o TI pueden corregirlo al aprobar (`validar_rol_aprobacion`). Razón del Encargado/a SAE: necesita crear y confirmar pre-matrículas y ver el resumen (`roles.puede_ver_resumen_sae` incluye Matriculador sin alcance por curso); **cargar** la lista SAE sigue siendo del Director/a (`puede_cargar_lista_sae`). Menor privilegio: Inspectoría y consulta son de solo lectura (si debe tomar asistencia se pide como Matriculador y se anota en la observación). Un Director/a nuevo (`Colegio`) no se solicita por este formulario (422).
+
+### Flujo y reglas
+1. **Solicita solo `Colegio`** (`roles.puede_solicitar_acceso_equipo`, espejo `puedeSolicitarAccesoEquipo`); colegio e `id_solicitante` salen siempre del JWT. Otros roles: 403. Una fila por persona, hasta 20 por envío (`MAX_PERSONAS`) en una sola transacción.
+2. **Resuelven UATP y TI** (`requiere_gestion_accesos`, `roles.puede_gestionar_accesos_colegio`). Aprobar llama a `admin_usuarios_service.crear_acceso` con sus validaciones (dominio `@slepvalparaiso.cl`, correo de perfil SLEP 409, ya tiene acceso 409, cursos que existan 422) y recién después marca la solicitud `aprobada` con `id_acceso`; si `crear_acceso` falla, la solicitud sigue `pendiente` y el error se muestra a UATP, que puede corregir el perfil o rechazarla. Rechazar exige motivo de 10 a 500 caracteres.
+3. **Avisos**: al llegar, aviso interno `solicitud_acceso_nueva` a UATP y TI con enlace `/usuarios?pestana=solicitudes` (sin correo). Al resolver, aviso interno `solicitud_acceso_resuelta` y correo al Director/a (`email_service.enviar_aviso_resultado_solicitud_acceso`, en segundo plano, por `correo_limitador`, plantilla `email_html`). Sin RUN en avisos ni correos.
+4. El Director/a puede cancelar una solicitud propia pendiente. Errores de dato 403, 404, 409, 422; nunca 401.
+
+### API `/solicitudes-acceso` (`routers/solicitudes_acceso.py`, `services/solicitud_acceso_service.py`)
+Director/a: `POST ""` (`{personas:[{nombre,correo,funcion,rol?,cursos:[{anio,curso}],observacion?}]}`), `GET /mias`, `GET /cursos?anio=`, `POST /{id}/cancelar`. UATP y TI: `GET ""` (`estado`, `establecimiento_id`, `page`), `POST /{id}/aprobar` (`{rol?}`), `POST /{id}/rechazar` (`{motivo}`).
+
+### Frontend
+Pantalla `/solicitar-acceso` («Solicitar acceso para mi equipo», `features/solicitudes-acceso/SolicitarAccesoEquipo.tsx`; acepta `?funcion=sae`, que deja una fila Encargado/a SAE preseleccionada) con la lista «Mis solicitudes». Enlaces: tarjeta «Mi equipo» en Mi cuenta, ítem solo Director/a en el grupo «Mi cuenta» del menú (`navegacion.ts`) y el paso SAE del asistente (steering 28). Bandeja `features/usuarios/SolicitudesAcceso.tsx` en la pestaña interna `solicitudes` de «Usuarios y perfiles» (`useUsuarios.ts` lee `?pestana=`), con filtros de estado y establecimiento y los botones Aprobar y Rechazar.
+
+### Matriz de permisos (se suma a la de arriba)
+| Capacidad | TI | UATP | Visualizadores / Planificacion_SLEP | Colegio (Director/a) | Matriculador | Docente_Jefe | Visualizador_Colegio |
+|---|---|---|---|---|---|---|---|
+| Solicitar acceso del equipo | No | No | No | Sí (su colegio) | No | No | No |
+| Resolver solicitudes (aprobar o rechazar) | Sí | Sí | No | No | No | No | No |
+
+### Orden de despliegue (se suma al de arriba; migración ANTES del restart; NO aplicada)
+```
+cd backend
+./venv/bin/python apply_solicitud_acceso_migration.py     # DRY-RUN, revisar, luego --apply
+./venv/bin/python apply_aviso_resuelto_migration.py       # DRY-RUN, luego --apply (avisos por paso, steering 28)
+sudo systemctl restart matriculas-backend
+```
+Requisitos previos: `apply_auditoria_registro_migration.py` y `aviso_usuario` (steering 26) para los avisos; sin ellos la solicitud se guarda y el aviso se omite.
+
+### Manual UATP
+`docs/manual_uatp/generar_manual_uatp.py` describe la bandeja de solicitudes de acceso en su sección 3 (aprobar o rechazar).

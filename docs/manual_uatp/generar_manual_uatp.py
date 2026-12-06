@@ -97,7 +97,7 @@ def contenido():
         ], [3.5 * cm, 12.5 * cm], cabecera=False),
         Spacer(1, 0.6 * cm),
         P("Contenido", "h2"),
-        *(P(x) for x in ["1. Qué hace UATP en el sistema", "2. Perfiles que puede asignar", "3. Cómo llega una solicitud",
+        *(P(x) for x in ["1. Qué hace UATP en el sistema", "2. Perfiles que puede asignar", "3. Cómo llega una solicitud y bandeja de solicitudes",
                  "4. Dar un acceso (paso a paso)", "5. Profesor jefe y accesos por curso",
                  "6. Cambiar perfil o cursos", "7. Desactivar y reactivar un acceso", "8. Ver el historial",
                  "9. Carga masiva desde planilla", "10. Mensajes de error frecuentes",
@@ -159,8 +159,10 @@ def contenido():
           nota("Planificación SLEP <b>no es un acceso de colegio</b>: no aparece en el alta de accesos ni se puede cargar desde la "
                "planilla masiva. Si un área necesita este perfil, pídalo a Informática (tecnologia@slepvalparaiso.cl).")]
 
-    h += [P("3. Cómo llega una solicitud", "h1"),
-          P("El director/a solicita el acceso por correo a UATP. Para registrarlo se necesita:"),
+    h += [P("3. Cómo llega una solicitud y bandeja de solicitudes", "h1"),
+          P("El Director/a pide los accesos de su equipo desde la pantalla <b>Solicitar acceso para mi equipo</b> y, como alternativa, "
+            "por correo a UATP. Cada solicitud por pantalla llega a la <b>Bandeja de solicitudes de acceso</b> (más abajo) y deja un "
+            "aviso en su campana. Para registrar un acceso se necesita:"),
           vinetas(["<b>Correo institucional</b> de la persona (termina en <b>@slepvalparaiso.cl</b>). "
                    "Correos personales (Gmail, Hotmail) no se aceptan.",
                    "<b>Establecimiento</b> (RBD y nombre).",
@@ -169,6 +171,28 @@ def contenido():
           nota("Si la persona no tiene correo institucional, debe pedirlo primero a Informática "
                "(tecnologia@slepvalparaiso.cl). Sin correo @slepvalparaiso.cl no puede ingresar, porque el "
                "ingreso es con la cuenta Google institucional."),
+          P("Bandeja de solicitudes de acceso", "h2"),
+          P("En <b>Usuarios y perfiles</b> abra la pestaña <b>Solicitudes</b>. También llega allí el enlace del aviso de la campana "
+            "(«Solicitud de acceso nueva»). La lista muestra Persona, Establecimiento, Función y perfil, Estado y fecha. "
+            "Puede filtrar por <b>Estado</b> y <b>Establecimiento</b>."),
+          tabla([
+              ["Función que indica el Director/a", "Perfil que se propone", "Cursos"],
+              ["Encargado/a SAE del establecimiento", "Matriculador", "No"],
+              ["Encargado/a de matrícula", "Matriculador", "Opcional"],
+              ["Profesor/a jefe", "Profesor jefe", "Obligatorio, al menos 1 del año"],
+              ["Inspectoría, solo consulta u otra", "Visualizador colegio", "No"],
+          ], [6.5 * cm, 4.5 * cm, 5 * cm]),
+          Spacer(1, 4),
+          pasos(["Revise la solicitud: persona, colegio, función, perfil pedido, cursos y observación.",
+                 "Para dar el acceso pulse <b>Aprobar</b>. Puede <b>corregir el perfil</b> antes de confirmar. El sistema crea el acceso "
+                 "con las mismas reglas del alta manual (correo @slepvalparaiso.cl, cursos que existan).",
+                 "Si el sistema rechaza la creación (por ejemplo, la persona ya tiene acceso en ese colegio o su correo es de perfil SLEP), "
+                 "muestra el motivo y <b>la solicitud sigue pendiente</b>: corrija el perfil o rechácela.",
+                 "Para no dar el acceso pulse <b>Rechazar</b> y escriba un <b>motivo de 10 a 500 caracteres</b>. El Director/a lo recibe en su "
+                 "campana y por correo."]),
+          nota("Al aprobar, el acceso queda activo y la persona recibe el perfil indicado. El Encargado/a SAE queda como Matriculador: "
+               "puede ver el resumen del SAE y crear pre-matrículas, pero <b>la carga de la lista SAE sigue siendo del Director/a</b>. "
+               "Solo UATP y TI resuelven solicitudes; el Director/a puede cancelar las suyas mientras estén pendientes."),
           PageBreak()]
 
     h += [P("4. Dar un acceso (paso a paso)", "h1"),
@@ -371,6 +395,9 @@ def contenido():
         ("La persona dice que no puede entrar.",
          "Revise en la lista que el acceso esté <b>Activo</b>, en el colegio correcto, y que ingrese con su cuenta "
          "Google <b>@slepvalparaiso.cl</b> (no la personal). La columna «Último ingreso» indica si ya entró alguna vez."),
+        ("Un Director/a dice que no le llega el resultado de su solicitud.",
+         "Revise en la pestaña <b>Solicitudes</b> que esté Aprobada o Rechazada. El aviso llega a su campana y por correo "
+         "institucional; si el correo no sale, el aviso de la campana igual queda."),
         ("Una persona trabaja en dos colegios.",
          "Cree un acceso por cada colegio. Al ingresar entra al colegio marcado como principal."),
         ("El profesor jefe no ve a sus alumnos.",
