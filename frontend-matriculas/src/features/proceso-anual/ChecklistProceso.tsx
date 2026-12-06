@@ -23,6 +23,8 @@ interface Props {
 export default function ChecklistProceso({ colegio, rol }: Props) {
   const puedeConfirmar = puedeConfirmarProcesoAnual(rol);
   const veDetalle = puedeVerProcesoAnualColegio(rol);
+  // Matriculador (solo lectura) ve los pendientes y a quien pedirlos, sin enlaces ni la vista de proyeccion (403).
+  const veResumen = veDetalle || (rol ?? '').toLowerCase() === 'matriculador';
   const { estado, cargando, error, recargar } = useEstadoProceso(colegio, esSlep(rol));
   const acciones = useAccionesProceso(colegio);
   const [motivo, setMotivo] = useState('');
@@ -72,14 +74,14 @@ export default function ChecklistProceso({ colegio, rol }: Props) {
         </p>
       )}
 
-      {veDetalle && !activo && (
+      {veResumen && !activo && (
         <p className={`text-sm font-semibold ${pendientesObligatorios.length > 0 ? 'text-amber-900' : 'text-green-800'}`}>
           {pendientesObligatorios.length > 0
             ? `Faltan ${pendientesObligatorios.length} de ${obligatorios.length} pasos obligatorios.`
             : 'Los pasos obligatorios están completos.'}
         </p>
       )}
-      {veDetalle && !activo && (
+      {veResumen && !activo && (
         <ul className="space-y-1.5">
           {estado.checklist.map((i) => {
             const pendiente = !i.ok;
@@ -115,7 +117,7 @@ export default function ChecklistProceso({ colegio, rol }: Props) {
           })}
         </ul>
       )}
-      {!puedeConfirmar && veDetalle && !activo && pendientesObligatorios.length > 0 && (
+      {!puedeConfirmar && veResumen && !activo && pendientesObligatorios.length > 0 && (
         <p className="text-sm text-gray-800 bg-white border border-gray-200 rounded-lg p-3">
           Pida a su Director/a que complete: {pendientesObligatorios.map((i) => NOMBRE_ITEM[i.codigo] ?? i.codigo).join('; ')}.
         </p>

@@ -321,7 +321,8 @@ def listar_accesos(id_establecimiento=None, rol=None, activo=None, q=None, page=
     return _con_conexion(_op)
 
 
-def crear_acceso(actor: dict, datos: dict) -> dict:
+def crear_acceso(actor: dict, datos: dict, cur=None) -> dict:
+    """Con cur externo se ejecuta en la transaccion del llamador (sin commit); quien llama invalida la cache."""
     correo = normalizar_correo(datos.get("correo"))
     rol = validar_rol_colegio(actor.get("rol"), datos.get("rol"))
     cursos = datos.get("cursos") or []
@@ -351,6 +352,8 @@ def crear_acceso(actor: dict, datos: dict) -> dict:
             _reemplazar_cursos(cur, id_acceso, id_est, cursos)
         return {"id": id_acceso, "correo": correo, "rol": rol, "id_establecimiento": id_est}
 
+    if cur is not None:
+        return _op(cur)
     resultado = _con_conexion(_op)
     invalidar_cache(correo, id_est)
     return resultado

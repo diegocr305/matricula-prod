@@ -1,4 +1,4 @@
-﻿"""Certificado de alumno regular: regla de inicio de clases, RBD, sello, logo E02 arriba y envio por correo."""
+"""Certificado de alumno regular: regla de inicio de clases, RBD, sello, logo E02 arriba y envio por correo."""
 from datetime import date
 
 import pytest

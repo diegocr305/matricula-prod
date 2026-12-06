@@ -224,7 +224,7 @@ def test_sin_tabla_de_avisos_igual_crea_la_solicitud(bd):
 def test_aprobar_como_uatp_crea_el_acceso_y_marca_aprobada(bd, correos, monkeypatch):
     bd.solicitud = _fila_solicitud(rol="Matriculador")
     llamado = {}
-    monkeypatch.setattr(usuarios, "crear_acceso", lambda actor, datos: llamado.update(actor=actor, datos=datos) or {"id": 44, "rol": datos["rol"]})
+    monkeypatch.setattr(usuarios, "crear_acceso", lambda actor, datos, cur=None: llamado.update(actor=actor, datos=datos) or {"id": 44, "rol": datos["rol"]})
     r = svc.aprobar(UATP, 7)
     assert llamado["datos"] == {"correo": "ana.soto@slepvalparaiso.cl", "id_establecimiento": 17, "rol": "Matriculador", "cursos": []}
     assert llamado["actor"] is UATP
@@ -239,7 +239,7 @@ def test_aprobar_como_uatp_crea_el_acceso_y_marca_aprobada(bd, correos, monkeypa
 def test_aprobar_como_ti_con_otro_perfil_y_cursos(bd, correos, monkeypatch):
     bd.solicitud = _fila_solicitud(rol="Matriculador", cursos='[{"anio": 2027, "curso": "1° Medio A"}]')
     llamado = {}
-    monkeypatch.setattr(usuarios, "crear_acceso", lambda actor, datos: llamado.update(datos=datos) or {"id": 45})
+    monkeypatch.setattr(usuarios, "crear_acceso", lambda actor, datos, cur=None: llamado.update(datos=datos) or {"id": 45})
     svc.aprobar(TI, 7, rol_override="Visualizador_Colegio")
     assert llamado["datos"]["rol"] == "Visualizador_Colegio" and llamado["datos"]["cursos"] == []
 
@@ -247,7 +247,7 @@ def test_aprobar_como_ti_con_otro_perfil_y_cursos(bd, correos, monkeypatch):
 def test_aprobar_conserva_los_cursos_si_el_perfil_los_acepta(bd, correos, monkeypatch):
     bd.solicitud = _fila_solicitud(rol="Docente_Jefe", cursos='[{"anio": 2027, "curso": "1° Medio A"}]')
     llamado = {}
-    monkeypatch.setattr(usuarios, "crear_acceso", lambda actor, datos: llamado.update(datos=datos) or {"id": 46})
+    monkeypatch.setattr(usuarios, "crear_acceso", lambda actor, datos, cur=None: llamado.update(datos=datos) or {"id": 46})
     svc.aprobar(UATP, 7)
     assert llamado["datos"]["cursos"] == [{"anio": 2027, "curso": "1° Medio A"}]
 
@@ -255,7 +255,7 @@ def test_aprobar_conserva_los_cursos_si_el_perfil_los_acepta(bd, correos, monkey
 def test_aprobar_con_crear_acceso_409_deja_la_solicitud_pendiente(bd, correos, monkeypatch):
     bd.solicitud = _fila_solicitud()
 
-    def _falla(actor, datos):
+    def _falla(actor, datos, cur=None):
         raise HTTPException(status_code=409, detail="Ese correo ya tiene acceso a este establecimiento; edítelo.")
     monkeypatch.setattr(usuarios, "crear_acceso", _falla)
     with pytest.raises(HTTPException) as e:

@@ -244,10 +244,10 @@ def _avisar_resultado(cur, fila, id_solicitud, resultado, motivo, rol=None):
     nombre_colegio, rbd = _colegio(cur, fila[0])
     if resultado == "aprobada":
         titulo = "Solicitud de acceso aprobada"
-        mensaje = f"UATP aprobó el acceso de {fila[2]} ({fila[3]}) con el perfil {rol}."
+        mensaje = f"El equipo de accesos aprobó el acceso de {fila[2]} ({fila[3]}) con el perfil {rol}."
     else:
         titulo = "Solicitud de acceso rechazada"
-        mensaje = f"UATP rechazó el acceso de {fila[2]} ({fila[3]}). Motivo: {motivo}"
+        mensaje = f"El equipo de accesos rechazó el acceso de {fila[2]} ({fila[3]}). Motivo: {motivo}"
     if existe_tabla(cur, aviso_service.TABLA):
         aviso_service.crear_aviso(cur, fila[1], "solicitud_acceso_resuelta", titulo, mensaje, enlace=ENLACE_DIRECTOR)
     from services.email_service import enviar_aviso_resultado_solicitud_acceso
@@ -267,13 +267,14 @@ def aprobar(actor: dict, id_solicitud: int, rol_override=None, background_tasks=
         if isinstance(cursos, str):
             cursos = json.loads(cursos or "[]")
         cursos = cursos if roles.acepta_alcance_curso(rol) else []
-        creado = usuarios.crear_acceso(actor, {"correo": fila[3], "id_establecimiento": fila[0], "rol": rol, "cursos": cursos})
+        creado = usuarios.crear_acceso(actor, {"correo": fila[3], "id_establecimiento": fila[0], "rol": rol, "cursos": cursos}, cur=cur)
         cur.execute(
             "UPDATE acceso_solicitud SET estado = 'aprobada', rol_aprobado = %s, id_resuelto_por = %s, resuelto_en = now(), id_acceso = %s WHERE id = %s",
             (rol, actor.get("id_usuario"), creado.get("id"), id_solicitud),
         )
         tarea = _avisar_resultado(cur, fila, id_solicitud, "aprobada", None, rol)
         conn.commit()
+        usuarios.invalidar_cache(fila[3], fila[0])
     except HTTPException:
         conn.rollback()
         raise
