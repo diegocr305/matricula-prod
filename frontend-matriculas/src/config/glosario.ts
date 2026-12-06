@@ -143,7 +143,7 @@ export const GLOSARIO = {
   tipo_ensenanza: {
     termino: 'Tipo de enseñanza',
     categoria: 'General',
-    definicion: 'Código del Mineduc para el nivel y modalidad del curso. Por ejemplo: 110 básica, 310 media humanístico-científica, 410 a 810 media técnico-profesional. Los cÃ³digos de parvularia aÃºn no estÃ¡n confirmados.',
+    definicion: 'Código del Mineduc para el nivel y modalidad del curso. Por ejemplo: 110 básica, 310 media humanístico-científica, 410 a 810 media técnico-profesional. Los códigos de parvularia aún no están confirmados.',
     sinonimos: ['110', '310', '410', 'plan de estudio', 'enseñanza'],
   },
   regimen: {
