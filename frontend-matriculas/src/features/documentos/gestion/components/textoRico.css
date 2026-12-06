@@ -1,0 +1,15 @@
+.texto-rico p { margin: 0 0 0.5rem; }
+.texto-rico h2 { font-size: 1.1rem; font-weight: 700; margin: 0.75rem 0 0.35rem; color: #1f2937; }
+.texto-rico h3 { font-size: 1rem; font-weight: 700; font-style: italic; margin: 0.6rem 0 0.3rem; color: #374151; }
+.texto-rico ul { list-style: disc; padding-left: 1.4rem; margin: 0 0 0.5rem; }
+.texto-rico ol { list-style: decimal; padding-left: 1.4rem; margin: 0 0 0.5rem; }
+.texto-rico li > p { margin: 0; }
+.texto-rico blockquote { border-left: 3px solid #006BB9; padding-left: 0.75rem; margin: 0 0 0.5rem; color: #374151; }
+.texto-rico table { border-collapse: collapse; width: 100%; margin: 0.4rem 0 0.7rem; table-layout: fixed; }
+.texto-rico th, .texto-rico td { border: 1px solid #c3c8d8; padding: 0.3rem 0.5rem; vertical-align: top; text-align: left; }
+.texto-rico th { background: #eff1f7; font-weight: 700; }
+.texto-rico th > p, .texto-rico td > p { margin: 0; }
+.texto-rico a { color: #006BB9; text-decoration: underline; }
+.texto-rico .ProseMirror { outline: none; min-height: 6rem; }
+.texto-rico .ProseMirror p.is-editor-empty:first-child::before { content: attr(data-placeholder); color: #9ca3af; float: left; height: 0; pointer-events: none; }
+.texto-rico .selectedCell { background: #dbeafe; }

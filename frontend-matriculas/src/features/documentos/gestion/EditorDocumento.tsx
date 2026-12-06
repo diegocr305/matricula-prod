@@ -4,13 +4,19 @@ import { useNavigate, useParams } from 'react-router-dom';
 import { FilePlus2, Lock, Plus, Trash2 } from 'lucide-react';
 import { BASE, llamarApi, mensajeError, type DetalleDocumento, type Destinatario, type TipoDocumento } from './api';
 import { usePersonasColegio } from './hooks/useGestionDocumental';
+import EditorTexto from './components/EditorTexto';
+import { htmlParaGuardar, planoAHtml } from './textoRico';
+import { PLANTILLA_MEMORANDUM, plantillaDe } from './plantillasActa';
 
 const entrada = 'border border-gray-300 rounded-lg px-3 py-2 text-sm bg-white w-full';
 const etiqueta = 'text-sm text-gray-600 flex flex-col gap-1';
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 interface Asistente { nombre: string; cargo: string; rut: string }
-interface Tema { titulo: string; desarrollo: string }
+interface Tema { uid: number; titulo: string; desarrollo: string; ayuda?: string }
+let contadorTema = 0;
+const nuevoTema = (t: { titulo: string; desarrollo: string; ayuda?: string } = { titulo: '', desarrollo: '' }): Tema => ({ uid: ++contadorTema, ...t });
+const aHtml = (valor: unknown, esHtml: boolean): string => (esHtml ? String(valor ?? '') : planoAHtml(typeof valor === 'string' ? valor : ''));
 interface AcuerdoEd { descripcion: string; responsable: string; plazo: string; id_usuario_responsable: number | null }
 
 const hoy = () => new Date().toISOString().slice(0, 10);
@@ -38,14 +44,14 @@ export default function EditorDocumento({ familia }: { familia: 'acta' | 'memora
   const [horaTermino, setHoraTermino] = useState('');
   const [lugar, setLugar] = useState('');
   const [asistentes, setAsistentes] = useState<Asistente[]>([{ nombre: '', cargo: '', rut: '' }]);
-  const [temas, setTemas] = useState<Tema[]>([{ titulo: '', desarrollo: '' }]);
+  const [temas, setTemas] = useState<Tema[]>([nuevoTema()]);
   const [acuerdos, setAcuerdos] = useState<AcuerdoEd[]>([]);
   const [observaciones, setObservaciones] = useState('');
   const [adendaMotivo, setAdendaMotivo] = useState('');
   // Memorandum
   const [remitente, setRemitente] = useState(nombreSesion());
   const [materia, setMateria] = useState('');
-  const [cuerpo, setCuerpo] = useState('');
+  const [cuerpo, setCuerpo] = useState(idDoc ? '' : PLANTILLA_MEMORANDUM);
   const [destinatarios, setDestinatarios] = useState<Destinatario[]>([]);
   const [internoSel, setInternoSel] = useState('');
   const [correoExt, setCorreoExt] = useState('');
@@ -60,6 +66,14 @@ export default function EditorDocumento({ familia }: { familia: 'acta' | 'memora
     }).catch(() => setTipos([]));
   }, [familia]);
 
+  // Plantilla inicial por tipo de acta (solo documento nuevo y mientras los temas no se hayan tocado).
+  useEffect(() => {
+    if (idDoc || familia !== 'acta' || !tipo) return;
+    setTemas((prev) => {
+      const intactos = prev.every((x) => !x.desarrollo.trim() && (!x.titulo.trim() || x.ayuda !== undefined));
+      return intactos ? plantillaDe(tipo).map((x) => nuevoTema(x)) : prev;
+    });
+  }, [tipo, idDoc, familia]);
   useEffect(() => {
     if (!idDoc) return;
     llamarApi<DetalleDocumento>(`${BASE}/${idDoc}`).then((d) => {
@@ -70,14 +84,15 @@ export default function EditorDocumento({ familia }: { familia: 'acta' | 'memora
       setSensible(d.sensible);
       setDestinatarios(d.destinatarios ?? []);
       if (familia === 'memorandum') {
-        setRemitente(c.remitente ?? ''); setMateria(c.materia ?? ''); setCuerpo(c.cuerpo ?? '');
+        setRemitente(c.remitente ?? ''); setMateria(c.materia ?? ''); setCuerpo(aHtml(c.cuerpo, c.formato_texto === 'html'));
       } else {
         setFecha(c.fecha ?? hoy()); setHoraInicio(c.hora_inicio ?? ''); setHoraTermino(c.hora_termino ?? '');
-        setLugar(c.lugar ?? ''); setObservaciones(c.observaciones ?? '');
+        setLugar(c.lugar ?? ''); setObservaciones(aHtml(c.observaciones, c.formato_texto === 'html'));
         const a = (c.asistentes ?? []).map((x: any) => ({ nombre: nombreTexto(x), cargo: x?.cargo ?? '', rut: x?.rut ?? '' }));
         setAsistentes(a.length ? a : [{ nombre: '', cargo: '', rut: '' }]);
-        const t = (c.temas ?? []).map((x: any) => (typeof x === 'string' ? { titulo: x, desarrollo: '' } : { titulo: x?.titulo ?? '', desarrollo: x?.desarrollo ?? '' }));
-        setTemas(t.length ? t : [{ titulo: '', desarrollo: '' }]);
+        const esHtml = c.formato_texto === 'html';
+        const t = (c.temas ?? []).map((x: any) => nuevoTema(typeof x === 'string' ? { titulo: x, desarrollo: '' } : { titulo: x?.titulo ?? '', desarrollo: aHtml(x?.desarrollo, esHtml) }));
+        setTemas(t.length ? t : [nuevoTema()]);
         setAcuerdos((c.acuerdos ?? []).map((x: any) => ({
           descripcion: x?.descripcion ?? '', responsable: x?.responsable ?? '', plazo: x?.plazo ?? '', id_usuario_responsable: x?.id_usuario_responsable ?? null,
         })));
@@ -101,17 +116,18 @@ export default function EditorDocumento({ familia }: { familia: 'acta' | 'memora
   };
 
   const armarContenido = () => {
-    if (familia === 'memorandum') return { remitente: remitente.trim(), materia: materia.trim(), cuerpo: cuerpo.trim(), fecha: hoy(), adenda_motivo: adendaMotivo || undefined };
+    if (familia === 'memorandum') return { remitente: remitente.trim(), materia: materia.trim(), cuerpo: htmlParaGuardar(cuerpo), formato_texto: 'html', fecha: hoy(), adenda_motivo: adendaMotivo || undefined };
     const limpio = <T extends Record<string, any>>(arr: T[], clave: keyof T) => arr.filter((x) => String(x[clave]).trim());
     return {
       fecha, hora_inicio: horaInicio || undefined, hora_termino: horaTermino || undefined, lugar: lugar.trim(),
       asistentes: limpio(asistentes, 'nombre').map((a) => ({ nombre: a.nombre.trim(), cargo: a.cargo.trim() || undefined, rut: a.rut.trim() || undefined })),
-      temas: limpio(temas, 'titulo').map((t) => ({ titulo: t.titulo.trim(), desarrollo: t.desarrollo.trim() })),
+      temas: limpio(temas, 'titulo').map((t) => ({ titulo: t.titulo.trim(), desarrollo: htmlParaGuardar(t.desarrollo) })),
       acuerdos: limpio(acuerdos, 'descripcion').map((a) => ({
         descripcion: a.descripcion.trim(), responsable: a.responsable.trim() || undefined, plazo: a.plazo || undefined,
         id_usuario_responsable: a.id_usuario_responsable ?? undefined,
       })),
-      observaciones: observaciones.trim() || undefined,
+      observaciones: htmlParaGuardar(observaciones) || undefined,
+      formato_texto: 'html',
       adenda_motivo: adendaMotivo || undefined,
     };
   };
@@ -201,15 +217,15 @@ export default function EditorDocumento({ familia }: { familia: 'acta' | 'memora
             <fieldset className="space-y-2">
               <legend className="text-sm font-semibold text-gray-700">Temas tratados</legend>
               {temas.map((t, i) => (
-                <div key={i} className="space-y-1 border border-gray-100 rounded-lg p-2">
+                <div key={t.uid} className="space-y-1 border border-gray-100 rounded-lg p-2">
                   <div className="flex gap-2">
                     <input aria-label="Título del tema" placeholder="Tema" value={t.titulo} onChange={(e) => actualizar(temas, setTemas, i, { titulo: e.target.value })} className={entrada} />
                     <button type="button" aria-label="Quitar tema" onClick={() => setTemas(temas.filter((_, k) => k !== i))} className="text-gray-400 hover:text-red-600"><Trash2 className="w-4 h-4" /></button>
                   </div>
-                  <textarea aria-label="Desarrollo del tema" placeholder="Desarrollo" rows={3} maxLength={5000} value={t.desarrollo} onChange={(e) => actualizar(temas, setTemas, i, { desarrollo: e.target.value })} className={entrada} />
+                  <EditorTexto etiqueta="Desarrollo del tema" placeholder={t.ayuda ?? 'Desarrollo'} valor={t.desarrollo} onChange={(h) => actualizar(temas, setTemas, i, { desarrollo: h })} minAlto="6rem" />
                 </div>
               ))}
-              <button type="button" onClick={() => setTemas([...temas, { titulo: '', desarrollo: '' }])} className="text-sm text-blue-900 flex items-center gap-1"><Plus className="w-4 h-4" /> Agregar tema</button>
+              <button type="button" onClick={() => setTemas([...temas, nuevoTema()])} className="text-sm text-blue-900 flex items-center gap-1"><Plus className="w-4 h-4" /> Agregar tema</button>
             </fieldset>
 
             <fieldset className="space-y-2">
@@ -236,9 +252,9 @@ export default function EditorDocumento({ familia }: { familia: 'acta' | 'memora
               <button type="button" onClick={() => setAcuerdos([...acuerdos, { descripcion: '', responsable: '', plazo: '', id_usuario_responsable: null }])} className="text-sm text-blue-900 flex items-center gap-1"><Plus className="w-4 h-4" /> Agregar acuerdo</button>
             </fieldset>
 
-            <label className={etiqueta}>Observaciones (opcional)
-              <textarea rows={3} maxLength={5000} value={observaciones} onChange={(e) => setObservaciones(e.target.value)} className={entrada} />
-            </label>
+            <div className={etiqueta}>Observaciones (opcional)
+              <EditorTexto etiqueta="Observaciones" valor={observaciones} onChange={setObservaciones} minAlto="5rem" />
+            </div>
           </>
         ) : (
           <>
@@ -281,9 +297,9 @@ export default function EditorDocumento({ familia }: { familia: 'acta' | 'memora
             </fieldset>
 
             <label className={etiqueta}>Materia<input value={materia} onChange={(e) => setMateria(e.target.value)} maxLength={300} className={entrada} required /></label>
-            <label className={etiqueta}>Cuerpo
-              <textarea rows={10} maxLength={5000} value={cuerpo} onChange={(e) => setCuerpo(e.target.value)} className={entrada} required />
-            </label>
+            <div className={etiqueta}>Cuerpo
+              <EditorTexto etiqueta="Cuerpo del memorándum" valor={cuerpo} onChange={setCuerpo} minAlto="14rem" />
+            </div>
           </>
         )}
 

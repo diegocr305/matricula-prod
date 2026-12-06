@@ -48,6 +48,27 @@ def _base(tipo: str, contenido: dict, folio: str) -> dict:
     }
 
 
+CONTENIDO_RICO = {
+    "formato_texto": "html",
+    "fecha": "2027-04-14", "hora_inicio": "09:00", "hora_termino": "10:30", "lugar": "Sala de profesores (ficticia)",
+    "asistentes": [{"nombre": "Docente Ficticio Uno", "cargo": "Profesor jefe"}, {"nombre": "Directora Ficticia", "cargo": "Directora"}],
+    "temas": [
+        {"titulo": "Rendimiento del primer trimestre",
+         "desarrollo": "<p>Se revisa el <strong>avance por asignatura</strong>, con énfasis en <em>lenguaje</em> y <u>matemática</u>.</p>"
+                       "<h3>Resumen por curso</h3>"
+                       "<table><tbody><tr><th><p>Curso</p></th><th><p>Promedio</p></th><th><p>Asistencia</p></th></tr>"
+                       "<tr><td><p>1° Medio A</p></td><td><p>5,4</p></td><td><p>88%</p></td></tr>"
+                       "<tr><td><p>1° Medio B</p></td><td><p>5,1</p></td><td><p>84%</p></td></tr></tbody></table>"},
+        {"titulo": "Plan de apoyo",
+         "desarrollo": "<p>Medidas acordadas:</p><ul><li><p>Refuerzo los martes y jueves.</p></li>"
+                       "<li><p>Citación a apoderados con <strong>más de 3 inasistencias</strong>.</p>"
+                       "<ol><li><p>Primer contacto por teléfono.</p></li><li><p>Entrevista presencial.</p></li></ol></li></ul>"
+                       "<h2>Responsables</h2><p>Coordina Inspectoría General.<br>Informa Jefatura de UTP.</p>"},
+    ],
+    "acuerdos": [{"descripcion": "Entregar informe de avance.", "responsable": "UTP", "plazo": "2027-05-10"}],
+    "observaciones": "<p>Texto de muestra con <strong>datos ficticios</strong>. <script>alert(1)</script><a href=\"javascript:alert(1)\">no enlace</a></p>",
+}
+
 def generar(carpeta: str) -> list:
     os.makedirs(carpeta, exist_ok=True)
     acta = _base("acta_entrevista_apoderado", {
@@ -80,6 +101,14 @@ def generar(carpeta: str) -> list:
     return rutas
 
 
+def generar_rica(carpeta: str) -> list:
+    """Acta con formato enriquecido (Tiptap) de muestra; ocupa dos paginas, por eso va aparte de generar()."""
+    os.makedirs(carpeta, exist_ok=True)
+    doc = _base("acta_consejo_profesores", CONTENIDO_RICO, "ACT-CPR-1520-2027-0002")
+    ruta = os.path.join(carpeta, "acta_rica.pdf")
+    with open(ruta, "wb") as f:
+        f.write(generar_pdf_documento(doc, _firmantes(), codigo=CODIGO_ACTA))
+    return [ruta]
 def a_png(rutas: list) -> list:
     import pymupdf
     pngs = []
@@ -97,7 +126,7 @@ def main():
     ap.add_argument("carpeta")
     ap.add_argument("--png", action="store_true")
     args = ap.parse_args()
-    rutas = generar(args.carpeta)
+    rutas = generar(args.carpeta) + generar_rica(args.carpeta)
     for r in rutas + (a_png(rutas) if args.png else []):
         print(r)
 

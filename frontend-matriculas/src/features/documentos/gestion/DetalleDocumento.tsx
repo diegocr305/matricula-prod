@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import TextoEnriquecido from './components/TextoEnriquecido';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { ArrowLeft, Download, Lock, Pencil, Send, ShieldCheck, Trash2 } from 'lucide-react';
 import {
@@ -30,7 +31,7 @@ function Contenido({ doc }: { doc: Detalle }) {
         <p><span className="font-semibold">De:</span> {c.remitente}</p>
         {c.fecha && <p><span className="font-semibold">Fecha:</span> {fechaCorta(c.fecha)}</p>}
         <p><span className="font-semibold">Materia:</span> {c.materia}</p>
-        <p className="whitespace-pre-wrap border-t pt-2">{c.cuerpo}</p>
+        <TextoEnriquecido valor={c.cuerpo} html={c.formato_texto === 'html'} className="border-t pt-2" />
       </div>
     );
   }
@@ -50,7 +51,7 @@ function Contenido({ doc }: { doc: Detalle }) {
       {(c.temas ?? []).length > 0 && (
         <div><p className="font-semibold">Temas tratados</p>
           <ol className="list-decimal pl-5 space-y-1">{c.temas.map((t: any, i: number) => (
-            <li key={i}>{typeof t === 'string' ? t : <><span className="font-medium">{t.titulo}</span>{t.desarrollo && <p className="whitespace-pre-wrap text-gray-700">{t.desarrollo}</p>}</>}</li>
+            <li key={i}>{typeof t === 'string' ? t : <><span className="font-medium">{t.titulo}</span>{t.desarrollo && <TextoEnriquecido valor={t.desarrollo} html={c.formato_texto === 'html'} className="text-gray-700" />}</>}</li>
           ))}</ol></div>
       )}
       {(c.acuerdos ?? []).length > 0 && (
@@ -59,7 +60,7 @@ function Contenido({ doc }: { doc: Detalle }) {
             <li key={i}>{a.descripcion}{a.responsable ? ` · Responsable: ${a.responsable}` : ''}{a.plazo ? ` · Plazo: ${fechaCorta(a.plazo)}` : ''}</li>
           ))}</ul></div>
       )}
-      {c.observaciones && <p className="whitespace-pre-wrap"><span className="font-semibold">Observaciones:</span> {c.observaciones}</p>}
+      {c.observaciones && <div><p className="font-semibold">Observaciones:</p><TextoEnriquecido valor={c.observaciones} html={c.formato_texto === 'html'} /></div>}
     </div>
   );
 }

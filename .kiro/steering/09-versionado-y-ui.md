@@ -118,3 +118,8 @@ Ver steering 03 y 04 para el detalle de operación y servidor.
 - Versión del frontend: **`1.2.0-beta.1`** (marcha blanca con el Liceo Bicentenario Marítimo, RBD 1520, que ya hizo el piloto). Sigue en beta: no se pasa a `1.0.0` estable hasta el escalado a los demás colegios.
 - Centro de ayuda `/ayuda` («Ayuda y manuales»): los PDF se sirven desde `frontend-matriculas/public/manuales/`, que NO se versiona; el script `scripts/copiar-manuales.mjs` (`prebuild` de npm) los copia desde `docs/` en cada build. Hay que regenerar los PDF (`docs/*/generar_*.py`) antes del build si cambian.
 - Checklist del dueño: `docs/MARCHA_BLANCA_1520.md`.
+
+## Ayuda contextual (rama ux-ayuda-tiptap)
+- `components/AyudaTermino.tsx` muestra un tooltip conceptual (hover, foco y toque en móvil) para términos del glosario; el contenido vive en el glosario y se consulta completo con búsqueda en `/ayuda/glosario`. Para agregar un término: sumarlo al glosario y usar `<AyudaTermino termino="clave" />` junto a la etiqueta. Corregir tildes y ñ al escribir los textos (UTF-8).
+- Editor de texto enriquecido de actas y memorándum (Tiptap): ver steering 25. Estilos propios en `features/documentos/gestion/components/textoRico.css` (sin plugin de tipografía).
+- Manuales: no se regeneraron en esta rama porque la rama `guia-proceso-anual` toca los generadores. Pendiente: agregar al manual de directores una sección sobre el editor de actas y la ayuda contextual cuando se integren ambas ramas, y regenerar los PDF.

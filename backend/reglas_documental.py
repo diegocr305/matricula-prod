@@ -11,6 +11,7 @@ from datetime import date, datetime
 from typing import Optional
 
 import roles
+from services import texto_rico
 
 # --------------------------------------------------------------------------- tipos
 # familia: 'acta' | 'memorandum'. La sigla encabeza el folio {SIGLA}-{RBD}-{ANIO}-{NNNN}.
@@ -150,9 +151,14 @@ def validar_contenido(tipo: str, contenido, estricto: bool = True) -> list:
     fam = familia(tipo)
     if fam is None:
         return ["Tipo de documento no válido."]
+    if contenido.get(texto_rico.CLAVE_FORMATO) not in (None, texto_rico.FORMATO_HTML):
+        errores.append("Formato de texto no válido.")
+    rico = texto_rico.es_html(contenido)
+    errores += texto_rico.errores_largo(contenido)
     for clave, valor in contenido.items():
-        if isinstance(valor, str) and len(valor) > MAX_TEXTO:
-            errores.append(f"El campo '{clave}' excede {MAX_TEXTO} caracteres.")
+        limite = texto_rico.MAX_HTML if (rico and clave in texto_rico.CAMPOS_RICOS) else MAX_TEXTO
+        if isinstance(valor, str) and len(valor) > limite:
+            errores.append(f"El campo '{clave}' excede {limite} caracteres.")
         if isinstance(valor, list) and len(valor) > MAX_ITEMS:
             errores.append(f"El campo '{clave}' excede {MAX_ITEMS} elementos.")
     if fam == "acta":
@@ -176,7 +182,8 @@ def validar_contenido(tipo: str, contenido, estricto: bool = True) -> list:
                 errores.append("Indique al menos un destinatario.")
             if not _texto(contenido.get("materia")):
                 errores.append("Indique la materia.")
-            if not _texto(contenido.get("cuerpo")):
+            cuerpo = contenido.get("cuerpo")
+            if not (texto_rico.texto_plano(cuerpo) if rico else _texto(cuerpo)):
                 errores.append("Escriba el cuerpo del memorándum.")
     return errores
 

@@ -19,7 +19,7 @@ import reglas_documental as reglas
 import roles
 from config import FRONTEND_URL
 from services import documento_repo as repo
-from services import firma_service, pdf_documento_service, storage_service
+from services import firma_service, pdf_documento_service, storage_service, texto_rico
 
 _RE_CORREO = re.compile(r"^[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}$")
 NO_ENCONTRADO = "Documento no encontrado."
@@ -89,10 +89,13 @@ def _permisos(usuario: dict, c: dict) -> dict:
 
 
 def _doc_publico(doc: dict) -> dict:
-    return {k: doc[k] for k in ("id", "tipo", "id_establecimiento", "nombre_establecimiento", "anio", "estado", "folio_texto",
-                                "sensible", "version", "titulo", "contenido", "id_redactor", "nombre_redactor",
+    salida = {k: doc[k] for k in ("id", "tipo", "id_establecimiento", "nombre_establecimiento", "anio", "estado", "folio_texto",
+                                "sensible", "version", "titulo", "id_redactor", "nombre_redactor",
                                 "id_documento_origen", "es_adenda", "huella_contenido", "huella_pdf", "codigo_verificacion",
                                 "motivo_rechazo", "motivo_anulacion", "firmado_en", "creado_en", "actualizado_en")}
+    # El texto enriquecido se vuelve a sanitizar al entregarlo (idempotente: no cambia la huella guardada).
+    salida["contenido"] = texto_rico.sanitizar_contenido(doc.get("contenido"))
+    return salida
 
 
 def _detalle(usuario: dict, c: dict) -> dict:
@@ -184,6 +187,11 @@ def _contenido_con_destinatarios(tipo: str, contenido: dict, dests: list) -> dic
 
 def _validar_borrador(tipo: str, contenido) -> dict:
     errores = reglas.validar_contenido(tipo, contenido, estricto=False)
+    if errores:
+        raise HTTPException(status_code=422, detail=" ".join(errores))
+    # Lista blanca del texto enriquecido (Tiptap): se reescribe en el servidor antes de guardar (steering 25).
+    contenido = texto_rico.sanitizar_contenido(contenido)
+    errores = texto_rico.errores_largo_sanitizado(contenido)
     if errores:
         raise HTTPException(status_code=422, detail=" ".join(errores))
     return contenido

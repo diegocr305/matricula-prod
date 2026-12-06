@@ -1,4 +1,4 @@
-﻿"""PDF de actas y memorandum (platypus + kit services/pdf_institucional). Sin BD ni red.
+"""PDF de actas y memorandum (platypus + kit services/pdf_institucional). Sin BD ni red.
 
 Encabezado institucional, folio, cuerpo por tipo, sello de firmas (quien, via, fecha y hora), codigo, huella,
 QR y leyenda legal. Un documento aun no firmado se genera como VISTA PREVIA (sin codigo ni QR).
@@ -15,6 +15,7 @@ from reportlab.platypus import Image, Paragraph, SimpleDocTemplate, Spacer, Tabl
 
 import reglas_documental as reglas
 from services import pdf_institucional as inst
+from services import texto_rico
 
 _AZUL = colors.Color(*inst.AZUL)
 _CELESTE = colors.Color(*inst.CELESTE)
@@ -68,6 +69,138 @@ def _tabla_datos(filas, st_k, st_v, ancho=512):
     return t
 
 
+def _nodo_de(hijos):
+    n = texto_rico.Nodo("x")
+    n.hijos = list(hijos)
+    return n
+def _inline(nodo, partes=None) -> str:
+    """Marcado inline de reportlab (<b>, <i>, <u>, <link>) de los hijos de un nodo del texto enriquecido."""
+    partes = [] if partes is None else partes
+    for h in nodo.hijos:
+        if h.tag == "#texto":
+            partes.append(escape(h.texto))
+        elif h.tag == "br":
+            partes.append("<br/>")
+        elif h.tag in ("strong", "em", "u", "a", "p", "th", "td", "h2", "h3"):
+            etiqueta = {"strong": "b", "em": "i", "u": "u"}.get(h.tag)
+            if h.tag == "a" and h.href:
+                partes.append(f'<link href="{escape(h.href, {chr(34): "&quot;"})}" color="#006BB9">')
+                _inline(h, partes)
+                partes.append("</link>")
+            elif etiqueta:
+                partes.append(f"<{etiqueta}>")
+                _inline(h, partes)
+                partes.append(f"</{etiqueta}>")
+            else:
+                _inline(h, partes)
+                if h.tag == "p":
+                    partes.append("<br/>")
+        elif h.tag in ("ul", "ol", "li", "table", "blockquote"):
+            continue
+    return "".join(partes)
+def _limpiar_br(markup: str) -> str:
+    while markup.endswith("<br/>"):
+        markup = markup[:-5]
+    return markup
+def _bloques(nodo, st: dict, nivel: int = 0, ancho: float = 512) -> list:
+    """Flowables (parrafos, titulos, listas, tablas simples) del arbol del texto enriquecido."""
+    flow = []
+    pendiente = []
+    def vaciar():
+        if pendiente:
+            marca = _limpiar_br(_inline(_nodo_de(pendiente)))
+            if marca.strip():
+                flow.append(Paragraph(marca, st["v"]))
+            pendiente.clear()
+    for h in nodo.hijos:
+        if h.tag in ("#texto", "strong", "em", "u", "a", "br"):
+            pendiente.append(h)
+            continue
+        vaciar()
+        if h.tag == "p":
+            marca = _limpiar_br(_inline(h))
+            flow.append(Paragraph(marca, st["v"]) if marca.strip() else Spacer(1, 5))
+            flow.append(Spacer(1, 2))
+        elif h.tag in ("h2", "h3"):
+            flow.append(Paragraph(_limpiar_br(_inline(h)) or "&nbsp;", st["rh2" if h.tag == "h2" else "rh3"]))
+        elif h.tag == "blockquote":
+            sub = _bloques(h, st, nivel, ancho - 20)
+            if sub:
+                t = Table([[sub]], colWidths=[ancho])
+                t.setStyle(TableStyle([("LEFTPADDING", (0, 0), (-1, -1), 12), ("LINEBEFORE", (0, 0), (0, -1), 1.2, _CELESTE)]))
+                flow.append(t)
+        elif h.tag in ("ul", "ol"):
+            flow += _lista(h, st, nivel, ancho)
+        elif h.tag == "table":
+            t = _tabla_rica(h, st, ancho)
+            if t is not None:
+                flow += [Spacer(1, 3), t, Spacer(1, 5)]
+    vaciar()
+    return flow
+def _lista(nodo, st: dict, nivel: int, ancho: float) -> list:
+    flow = []
+    n = 0
+    sangria = 14 * (nivel + 1)
+    for li in nodo.hijos:
+        if li.tag != "li":
+            continue
+        n += 1
+        marca_texto = []
+        anidadas = []
+        for h in li.hijos:
+            if h.tag in ("ul", "ol"):
+                anidadas.append(h)
+            elif h.tag in ("p", "h2", "h3"):
+                marca_texto.append(_limpiar_br(_inline(h)))
+            else:
+                marca_texto.append(_inline(_nodo_de([h])))
+        marca = "<br/>".join(m for m in marca_texto if m.strip())
+        vineta = f"{n}." if nodo.tag == "ol" else "•"
+        estilo = ParagraphStyle(f"li{nivel}", parent=st["v"], leftIndent=sangria, bulletIndent=sangria - 12, bulletFontName="Helvetica", bulletFontSize=9)
+        flow.append(Paragraph(marca or "&nbsp;", estilo, bulletText=vineta))
+        for a in anidadas:
+            flow += _lista(a, st, nivel + 1, ancho)
+    if nivel == 0:
+        flow.append(Spacer(1, 3))
+    return flow
+def _tabla_rica(nodo, st: dict, ancho: float):
+    filas = []
+    for grupo in nodo.hijos:
+        trs = [grupo] if grupo.tag == "tr" else (grupo.hijos if grupo.tag in ("thead", "tbody") else [])
+        for tr in trs:
+            if tr.tag != "tr":
+                continue
+            celdas = [c for c in tr.hijos if c.tag in ("th", "td")]
+            if celdas:
+                filas.append(celdas)
+    if not filas:
+        return None
+    columnas = max(len(f) for f in filas)
+    ancho_col = ancho / columnas
+    estilo_th = ParagraphStyle("th_rico", parent=st["k"])
+    data = []
+    cabecera = False
+    for i, f in enumerate(filas):
+        fila = []
+        for c in f:
+            sub = _bloques(c, {**st, "v": estilo_th if c.tag == "th" else st["v"]}, 0, ancho_col - 8)
+            fila.append(sub or "")
+        fila += [""] * (columnas - len(f))
+        data.append(fila)
+        if i == 0 and all(c.tag == "th" for c in f):
+            cabecera = True
+    t = Table(data, colWidths=[ancho_col] * columnas, repeatRows=1 if cabecera else 0)
+    estilos = [("GRID", (0, 0), (-1, -1), 0.4, colors.Color(0.75, 0.78, 0.85)), ("VALIGN", (0, 0), (-1, -1), "TOP"),
+               ("TOPPADDING", (0, 0), (-1, -1), 3), ("BOTTOMPADDING", (0, 0), (-1, -1), 3)]
+    if cabecera:
+        estilos.append(("BACKGROUND", (0, 0), (-1, 0), _GRIS))
+    t.setStyle(TableStyle(estilos))
+    return t
+def _texto_flow(valor, c: dict, st: dict) -> list:
+    """Un campo de texto largo: enriquecido (formato_texto=html, sanitizado de nuevo) o texto plano antiguo."""
+    if texto_rico.es_html(c):
+        return _bloques(texto_rico.parsear(valor), st)
+    return [_p(valor, st["v"])] if valor else []
 def _cuerpo_acta(c: dict, st: dict) -> list:
     flow = []
     filas = [("Fecha", c.get("fecha")), ("Hora", " a ".join(x for x in (c.get("hora_inicio"), c.get("hora_termino")) if x)),
@@ -89,7 +222,7 @@ def _cuerpo_acta(c: dict, st: dict) -> list:
             if isinstance(tema, dict):
                 flow.append(_p(f"{i}. {tema.get('titulo', '')}", st["vb"]))
                 if tema.get("desarrollo"):
-                    flow.append(_p(tema["desarrollo"], st["v"]))
+                    flow += _texto_flow(tema["desarrollo"], c, st)
             else:
                 flow.append(_p(f"{i}. {tema}", st["v"]))
             flow.append(Spacer(1, 3))
@@ -107,7 +240,7 @@ def _cuerpo_acta(c: dict, st: dict) -> list:
                                 ("VALIGN", (0, 0), (-1, -1), "TOP")]))
         flow.append(ta)
     if c.get("observaciones"):
-        flow += [Spacer(1, 8), Paragraph("Observaciones", st["h"]), _p(c["observaciones"], st["v"])]
+        flow += [Spacer(1, 8), Paragraph("Observaciones", st["h"])] + _texto_flow(c["observaciones"], c, st)
     return flow
 
 
@@ -120,7 +253,7 @@ def _cuerpo_memorandum(c: dict, st: dict) -> list:
     t = _tabla_datos(filas, st["k"], st["v"])
     if t:
         flow += [t, Spacer(1, 10)]
-    flow.append(_p(c.get("cuerpo"), st["v"]))
+    flow += _texto_flow(c.get("cuerpo"), c, st)
     return flow
 
 
@@ -154,6 +287,8 @@ def generar_pdf_documento(doc: dict, firmantes: list, codigo: str = None, origen
         "k": _est("k", 8.5, "Helvetica-Bold"),
         "v": _est("v", 9),
         "vb": _est("vb", 9, "Helvetica-Bold"),
+        "rh2": _est("rh2", 10, "Helvetica-Bold", (0.1, 0.1, 0.1), 0, 13),
+        "rh3": _est("rh3", 9.5, "Helvetica-BoldOblique", (0.2, 0.2, 0.2), 0, 12),
         "aviso": _est("aviso", 8, "Helvetica-Bold", inst.ROJO, 1),
     }
     huella = doc.get("huella_contenido") or reglas.huella_contenido(doc.get("contenido") or {})
