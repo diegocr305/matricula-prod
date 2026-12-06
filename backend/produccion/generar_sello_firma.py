@@ -77,10 +77,12 @@ def main():
     for ang in (math.radians(180), math.radians(0)):
         x, y = cx + radio * math.cos(ang), cy + radio * math.sin(ang)
         d.ellipse((x - 11, y - 11, x + 11, y + 11), fill=AZUL)
+    # 600 px: suficiente para ~3,3 cm a 300 ppp y es el ancho que esperan los tests del PDF (identifican el sello por él)
+    base = base.resize((600, 600), Image.LANCZOS)
     base.save(DESTINO, optimize=True)
     vista = Image.new("RGBA", base.size, (255, 255, 255, 255))
     vista.alpha_composite(base)
-    vista.convert("RGB").resize((600, 600)).save(os.path.join(os.environ.get("TEMP", "."), "sello_vista.png"))
+    vista.convert("RGB").save(os.path.join(os.environ.get("TEMP", "."), "sello_vista.png"))
     print(DESTINO)
 
 
