@@ -25,3 +25,5 @@ dist-ssr
 
 # PDF copiados desde docs/ por scripts/copiar-manuales.mjs (prebuild)
 public/manuales/
+dist_nuevo
+dist_anterior
