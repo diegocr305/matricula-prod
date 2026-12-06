@@ -70,6 +70,13 @@ const ROLES: DefinicionRol[] = [
     alias: ['planificacion_slep', 'planificacion slep', 'planificación slep'],
   },
   {
+    canonico: 'Admision_SLEP',
+    esSlep: true,
+    escribe: true, // matricula en cualquier colegio; lo demas se restringe con helpers explicitos
+    pestanas: TODAS, // sin 'usuarios'
+    alias: ['admision_slep', 'admision slep', 'admisión slep'],
+  },
+  {
     canonico: 'Colegio',
     esSlep: false,
     escribe: true,
@@ -139,6 +146,7 @@ const ETIQUETAS_ROL: Record<string, string> = {
   admin_slep: 'TI (admin SLEP)', UATP: 'UATP', Visualizador_SLEP: 'Visualizador SLEP',
   Colegio: 'Director/a', Matriculador: 'Matriculador', Visualizador_Colegio: 'Visualizador colegio',
   Docente_Jefe: 'Profesor jefe', Planificacion_SLEP: 'Planificación SLEP',
+  Admision_SLEP: 'Admisión SLEP',
 };
 export const etiquetaRol = (rol?: string | null): string => {
   if (!rol) return '';
@@ -148,7 +156,7 @@ export const etiquetaRol = (rol?: string | null): string => {
 
 export const ROLES_COLEGIO_ASIGNABLES = ['Colegio', 'Matriculador', 'Visualizador_Colegio', 'Docente_Jefe'] as const;
 /** Roles de nivel central que solo TI asigna (espejo de ROLES_SLEP_ASIGNABLES). */
-export const ROLES_SLEP_ASIGNABLES = ['admin_slep', 'UATP', 'Visualizador_SLEP', 'Planificacion_SLEP'] as const;
+export const ROLES_SLEP_ASIGNABLES = ['admin_slep', 'UATP', 'Visualizador_SLEP', 'Planificacion_SLEP', 'Admision_SLEP'] as const;
 /** Roles que aceptan alcance por curso (espejo de ROLES_CON_ALCANCE_CURSO). */
 export const ROLES_CON_ALCANCE_CURSO = ['Matriculador', 'Docente_Jefe'] as const;
 
@@ -197,9 +205,12 @@ export const rolActual = (): string | null => {
   }
 };
 
-/** Anula una matrícula de su colegio con motivo: Director/a y TI. Espejo de roles.puede_anular_matricula. */
+/** Opera sobre cualquier colegio (matricula, SAE, anula): TI y Admisión SLEP. Espejo de roles.opera_en_cualquier_colegio. */
+export const operaEnCualquierColegio = (rol?: string | null): boolean =>
+  ['admin_slep', 'Admision_SLEP'].includes(canonicoDe(rol) ?? '');
+/** Anula una matrícula con motivo: Director/a (su colegio), TI y Admisión SLEP. Espejo de roles.puede_anular_matricula. */
 export const puedeAnularMatricula = (rol?: string | null): boolean =>
-  ['Colegio', 'admin_slep'].includes(canonicoDe(rol) ?? '');
+  ['Colegio', 'admin_slep', 'Admision_SLEP'].includes(canonicoDe(rol) ?? '');
 
 /** Pide a UATP agregar personas al equipo de su colegio: solo el Director/a. Espejo de roles.puede_solicitar_acceso_equipo.
    *  Resuelven las solicitudes UATP y TI (puedeGestionarAccesosColegio). */
@@ -208,19 +219,19 @@ export const puedeSolicitarAccesoEquipo = (rol?: string | null): boolean =>
 /** Solicita la anulación (el Director/a la resuelve): Matriculador y Profesor jefe. Espejo de roles.puede_solicitar_anulacion. */
 export const puedeSolicitarAnulacion = (rol?: string | null): boolean =>
   ['Matriculador', 'Docente_Jefe'].includes(canonicoDe(rol) ?? '');
-/** Carga la lista de resultados SAE de un colegio: Director/a, UATP y TI. Espejo de roles.puede_cargar_lista_sae. */
+/** Carga la lista de resultados SAE de un colegio: Director/a, UATP, Admisión SLEP y TI. Espejo de roles.puede_cargar_lista_sae. */
 export const puedeCargarListaSae = (rol?: string | null): boolean =>
-  ['Colegio', 'UATP', 'admin_slep'].includes(canonicoDe(rol) ?? '');
+  ['Colegio', 'UATP', 'admin_slep', 'Admision_SLEP'].includes(canonicoDe(rol) ?? '');
 /** Ve el resumen SAE (el servidor niega a quien esta acotado por curso). Espejo de roles.puede_ver_resumen_sae. */
 export const puedeVerResumenSae = (rol?: string | null): boolean =>
-  ['Colegio', 'Visualizador_Colegio', 'Matriculador', 'UATP', 'Planificacion_SLEP', 'Visualizador_SLEP', 'admin_slep'].includes(canonicoDe(rol) ?? '');
-/** Autoriza directamente una excepcion SAE y marca No renueva: Director/a y TI. Espejo de roles.puede_autorizar_excepcion_sae. */
+  ['Colegio', 'Visualizador_Colegio', 'Matriculador', 'UATP', 'Planificacion_SLEP', 'Visualizador_SLEP', 'admin_slep', 'Admision_SLEP'].includes(canonicoDe(rol) ?? '');
+/** Autoriza directamente una excepcion SAE y marca No renueva: Director/a, TI y Admisión SLEP. Espejo de roles.puede_autorizar_excepcion_sae. */
 export const puedeAutorizarExcepcionSae = (rol?: string | null): boolean =>
-  ['Colegio', 'admin_slep'].includes(canonicoDe(rol) ?? '');
+  ['Colegio', 'admin_slep', 'Admision_SLEP'].includes(canonicoDe(rol) ?? '');
 /** Solicita una excepcion SAE (el Director/a la resuelve): Matriculador y Profesor jefe. Espejo de roles.puede_solicitar_excepcion_sae. */
-/** Matricula o cambia de curso hacia un curso sin vacantes: solo Director/a (Colegio) y TI. Espejo de roles.puede_matricular_sobre_capacidad. */
+/** Matricula o cambia de curso hacia un curso sin vacantes: Director/a (Colegio), TI y Admisión SLEP. Espejo de roles.puede_matricular_sobre_capacidad. */
 export const puedeMatricularSobreCapacidad = (rol?: string | null): boolean =>
-  ['Colegio', 'admin_slep'].includes(canonicoDe(rol) ?? '');
+  ['Colegio', 'admin_slep', 'Admision_SLEP'].includes(canonicoDe(rol) ?? '');
 
 export const puedeSolicitarExcepcionSae = (rol?: string | null): boolean =>
   ['Matriculador', 'Docente_Jefe'].includes(canonicoDe(rol) ?? '');

@@ -22,12 +22,12 @@ async def cargar_capacidades(
 ):
     """
     Recibe el Excel de Declaración de Cupos (DCV) y lo procesa.
-    Restringido exclusivamente a administradores del SLEP.
+    Restringido exclusivamente a TI (admin_slep): Admision SLEP no edita la oferta.
     """
-    if not roles.es_slep(usuario_actual.get("rol")):
+    if not roles.es_ti(usuario_actual.get("rol")):
         raise HTTPException(
             status_code=403, 
-            detail="Acceso restringido: Solo el nivel central (SLEP) puede cargar capacidades de oferta."
+            detail="Acceso restringido: Solo TI puede cargar capacidades de oferta."
         )
 
     if not archivo.filename.endswith(('.xls', '.xlsx')):

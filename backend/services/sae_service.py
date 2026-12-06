@@ -24,7 +24,8 @@ ESTADOS_PRE = ("Por renovar", "Pendiente firma")
 
 
 def _es_ti(usuario: dict) -> bool:
-    return roles.canonico(usuario.get("rol")) == roles.ADMIN_SLEP
+    """Opera sobre cualquier colegio: TI y Admision SLEP (nombre historico)."""
+    return roles.opera_en_cualquier_colegio(usuario.get("rol"))
 
 
 def _exigir_migracion(cur) -> None:

@@ -21,6 +21,7 @@ MATRICULADOR = "Matriculador"
 VISUALIZADOR_COLEGIO = "Visualizador_Colegio"
 DOCENTE_JEFE = "Docente_Jefe"  # acceso acotado a sus cursos (tabla acceso_curso)
 PLANIFICACION_SLEP = "Planificacion_SLEP"  # nivel central, solo lectura: oferta educativa y seguimiento de suspensiones
+ADMISION_SLEP = "Admision_SLEP"  # nivel central: encargada del SAE del SLEP; ve todo y matricula, carga SAE y anula en cualquier colegio
 UATP = "UATP"  # Unidad de Apoyo Técnico Pedagógico: ve todo el SLEP, no escribe, administra accesos de colegio
 
 # --- Pestañas/paneles del sistema (deben calzar con las rutas del frontend) ---
@@ -88,6 +89,14 @@ ROLES = {
         "escribe": False,
         "pestanas": set(TODAS_LAS_PESTANAS),  # sin TAB_USUARIOS
         "alias": {"planificacion_slep", "planificacion slep", "planificación slep"},
+    },
+    _norm(ADMISION_SLEP): {
+        "canonico": ADMISION_SLEP,
+        "alcance": "slep",
+        # Matricula en cualquier colegio. Lo que NO hace (usuarios, SIGE, proceso anual, oferta) se restringe con helpers explicitos.
+        "escribe": True,
+        "pestanas": set(TODAS_LAS_PESTANAS),  # sin TAB_USUARIOS
+        "alias": {"admision_slep", "admision slep", "admisión slep"},
     },
     _norm(COLEGIO): {
         "canonico": COLEGIO,
@@ -179,6 +188,7 @@ ETIQUETAS_ROL = {
     ADMIN_SLEP: "TI (admin SLEP)", UATP: "UATP", VISUALIZADOR_SLEP: "Visualizador SLEP",
     COLEGIO: "Director/a", MATRICULADOR: "Matriculador", VISUALIZADOR_COLEGIO: "Visualizador colegio",
     DOCENTE_JEFE: "Profesor jefe", PLANIFICACION_SLEP: "Planificación SLEP",
+    ADMISION_SLEP: "Admisión SLEP",
 }
 
 
@@ -190,7 +200,7 @@ def etiqueta_rol(rol) -> str:
 # Roles de colegio que UATP / TI pueden asignar en acceso_establecimiento.
 ROLES_COLEGIO_ASIGNABLES = [COLEGIO, MATRICULADOR, VISUALIZADOR_COLEGIO, DOCENTE_JEFE]
 # Roles de nivel central que solo TI (admin_slep) asigna en la tabla usuario.
-ROLES_SLEP_ASIGNABLES = [ADMIN_SLEP, UATP, VISUALIZADOR_SLEP, PLANIFICACION_SLEP]
+ROLES_SLEP_ASIGNABLES = [ADMIN_SLEP, UATP, VISUALIZADOR_SLEP, PLANIFICACION_SLEP, ADMISION_SLEP]
 # Roles que aceptan alcance por curso (tabla acceso_curso).
 ROLES_CON_ALCANCE_CURSO = [MATRICULADOR, DOCENTE_JEFE]
 
@@ -198,6 +208,11 @@ ROLES_CON_ALCANCE_CURSO = [MATRICULADOR, DOCENTE_JEFE]
 def puede_gestionar_accesos_colegio(rol) -> bool:
     """TI (admin_slep) y UATP crean/editan/desactivan accesos de colegio."""
     return canonico(rol) in (ADMIN_SLEP, UATP)
+
+
+def es_ti(rol) -> bool:
+    """Solo TI (admin_slep). Para acciones exclusivas de Informatica (SIGE, cargas historicas, reinicio de PIN, cierre del proceso anual)."""
+    return canonico(rol) == ADMIN_SLEP
 
 
 def puede_gestionar_usuarios_slep(rol) -> bool:
@@ -227,6 +242,7 @@ _DESCRIPCIONES = {
     VISUALIZADOR_COLEGIO: "Consulta todo lo de su establecimiento, sin modificar.",
     DOCENTE_JEFE: "Profesor jefe. Ve y matricula únicamente los cursos que se le asignaron.",
     PLANIFICACION_SLEP: "Planificación SLEP. Nivel central, solo lectura: monitorea oferta educativa (reconocimiento oficial, capacidad, cupos) y suspensiones de clases.",
+    ADMISION_SLEP: "Admisión SLEP. Encargada del Sistema de Admisión Escolar: ve todo el SLEP y matricula, carga la lista SAE, autoriza excepciones y anula matrículas en cualquier colegio. No administra usuarios, SIGE ni el proceso anual.",
 }
 
 
@@ -270,25 +286,31 @@ def puede_ver_oferta_global(rol) -> bool:
 # ---------------------------------------------------------------------------
 # Anulacion de matricula por error de registro (steering 26). Espejo: puedeAnularMatricula / puedeSolicitarAnulacion en roles.ts
 # ---------------------------------------------------------------------------
+def opera_en_cualquier_colegio(rol) -> bool:
+    """Opera (matricula, carga SAE, resuelve excepciones, anula) sobre cualquier establecimiento: TI y Admision SLEP.
+    Espejo: operaEnCualquierColegio en roles.ts. No implica administrar usuarios, SIGE ni el proceso anual."""
+    return canonico(rol) in (ADMIN_SLEP, ADMISION_SLEP)
+
+
 def puede_anular_matricula(rol) -> bool:
-    """Anula una matricula de su colegio con motivo: Director/a y TI."""
-    return canonico(rol) in (COLEGIO, ADMIN_SLEP)
+    """Anula una matricula con motivo: Director/a (su colegio), TI y Admision SLEP (cualquier colegio)."""
+    return canonico(rol) in (COLEGIO, ADMIN_SLEP, ADMISION_SLEP)
 
 
 def puede_cargar_lista_sae(rol) -> bool:
-    """Carga la lista de resultados SAE: Director/a (su colegio), UATP y TI."""
-    return canonico(rol) in (COLEGIO, UATP, ADMIN_SLEP)
+    """Carga la lista de resultados SAE: Director/a (su colegio), UATP, Admision SLEP y TI."""
+    return canonico(rol) in (COLEGIO, UATP, ADMIN_SLEP, ADMISION_SLEP)
 
 
 def puede_ver_resumen_sae(rol) -> bool:
     """Ve el resumen SAE y lo exporta (sin contactos)."""
     return canonico(rol) in (COLEGIO, VISUALIZADOR_COLEGIO, MATRICULADOR, UATP, PLANIFICACION_SLEP,
-                             VISUALIZADOR_SLEP, ADMIN_SLEP)
+                             VISUALIZADOR_SLEP, ADMIN_SLEP, ADMISION_SLEP)
 
 
 def puede_autorizar_excepcion_sae(rol) -> bool:
-    """Autoriza directamente una excepcion SAE y resuelve solicitudes."""
-    return canonico(rol) in (COLEGIO, ADMIN_SLEP)
+    """Autoriza directamente una excepcion SAE y resuelve solicitudes: Director/a (su colegio), TI y Admision SLEP."""
+    return canonico(rol) in (COLEGIO, ADMIN_SLEP, ADMISION_SLEP)
 
 
 def puede_solicitar_excepcion_sae(rol) -> bool:
@@ -299,7 +321,7 @@ def puede_solicitar_excepcion_sae(rol) -> bool:
 def puede_matricular_sobre_capacidad(rol) -> bool:
     """Matricula o cambia de curso hacia un curso sin vacantes (sobrecupo con resolucion): solo el Director/a (Colegio) y TI.
     Matriculador y Docente_Jefe reciben 409 del servidor. Espejo: puedeMatricularSobreCapacidad en roles.ts."""
-    return canonico(rol) in (COLEGIO, ADMIN_SLEP)
+    return canonico(rol) in (COLEGIO, ADMIN_SLEP, ADMISION_SLEP)
 def puede_solicitar_acceso_equipo(rol) -> bool:
     """Pide a UATP que agregue personas al equipo de su colegio: solo el Director/a (Colegio).
     Espejo: puedeSolicitarAccesoEquipo en roles.ts. Resuelven puede_gestionar_accesos_colegio (UATP y TI)."""

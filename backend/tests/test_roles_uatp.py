@@ -62,7 +62,7 @@ def test_uatp_auditoria_depende_del_interruptor():
 def test_roles_asignables():
     colegio = {"Colegio", "Matriculador", "Visualizador_Colegio", "Docente_Jefe"}
     assert set(roles.roles_asignables_por("UATP")) == colegio
-    assert set(roles.roles_asignables_por("admin_slep")) == colegio | {"admin_slep", "UATP", "Visualizador_SLEP", "Planificacion_SLEP"}
+    assert set(roles.roles_asignables_por("admin_slep")) == colegio | {"admin_slep", "UATP", "Visualizador_SLEP", "Planificacion_SLEP", "Admision_SLEP"}
     for rol in ("Visualizador_SLEP", "Planificacion_SLEP", "Colegio", "Matriculador", "Docente_Jefe", None):
         assert roles.roles_asignables_por(rol) == []
     # UATP nunca puede asignar roles de nivel central

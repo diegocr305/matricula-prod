@@ -51,6 +51,22 @@ acceso_curso(id_acceso_curso PK, id_acceso FK acceso_establecimiento(id) ON DELE
 
 `Planificacion_SLEP` (etiqueta "Planificación SLEP") es un perfil interno del nivel central, solo lectura, con las mismas pestañas del Visualizador_SLEP (todas menos `usuarios`) y por tanto `oferta` y `seguimiento`. No escribe, no gestiona accesos ni usuarios SLEP y no ve Usuarios y perfiles. Quien tiene Oferta educativa: Colegio (su colegio, escribe) y Visualizador_Colegio (su colegio, lee) ven la oferta de su colegio; Matriculador y Docente_Jefe no la ven. Detalle en steering 21 (suspensiones) y 23 (oferta).
 
+## Perfil `Admision_SLEP` («Admisión SLEP», dic 2026)
+Encargada del Sistema de Admisión Escolar del SLEP. Nivel central que ve todo (mismas pestañas que Visualizador_SLEP, sin `usuarios`) y **opera en cualquier colegio**. Migración del CHECK de `rol`: `apply_rol_admision_migration.py` (DRY-RUN, luego `--apply`; NO aplicada). Helper central `roles.opera_en_cualquier_colegio` (espejo `operaEnCualquierColegio`) = TI y Admision_SLEP; `roles.es_ti` = solo TI.
+| Capacidad | Admision_SLEP |
+|---|---|
+| Crear matrícula, confirmar renovación, retiro, traslado, cambio de curso en cualquier colegio | Sí (el colegio sale del formulario; sin gate del proceso anual) |
+| Matricular sobre capacidad (sobrecupo) | Sí (como Director/a y TI) |
+| Cargar lista SAE, ver resumen y exportar | Sí (con `establecimiento_id`) |
+| Autorizar excepción SAE, aprobar/rechazar solicitudes, «No renueva (SAE)» | Sí, de cualquier colegio |
+| Anular matrícula (mismas reglas de `reglas_anulacion.py`) y aprobar/rechazar solicitudes de anulación | Sí, de cualquier colegio |
+| Ver oferta, proceso anual, seguimiento, panel, asistencia, auditoría | Sí, solo lectura |
+| `/admin/*` (usuarios SLEP, accesos de colegio, estado y prueba de correo) | No (403) |
+| Integración SIGE (`/sige/*`), carga masiva SIGE, cargar capacidades, reiniciar PIN | No (solo TI) |
+| Confirmar/activar/cerrar proceso anual, editar oferta educativa, calendario | No |
+| Tomar asistencia, firmar, crear documentos; ver documentos no compartidos | No |
+Lo asigna solo TI (`ROLES_SLEP_ASIGNABLES`; UATP recibe 403), no es válido como acceso de colegio (422 a TI, 403 a UATP; la carga masiva de accesos lo rechaza) y desactivar accesos de colegio no apaga al usuario. Toda acción queda con el `id_usuario` del JWT. Tests: `backend/tests/test_roles_admision.py`.
+
 ## Reglas de la API
 Correo `@slepvalparaiso.cl`; UATP solo asigna roles de colegio; nadie se desactiva ni cambia su
 propio rol; no se puede dejar el sistema sin `admin_slep` activo; un correo con perfil SLEP no

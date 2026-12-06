@@ -50,9 +50,9 @@ Se aplican solo si hay lista vigente para (año, colegio). Sin lista o sin tabla
 ## Permisos (helpers en `backend/roles.py` y espejo en `config/roles.ts`)
 | Capacidad | Roles |
 |---|---|
-| Cargar lista (`puede_cargar_lista_sae`) | Colegio (su colegio), UATP y admin_slep (con `establecimiento_id`) |
-| Ver resumen y exportar (`puede_ver_resumen_sae`) | Colegio, Visualizador_Colegio, Matriculador sin alcance por curso, UATP, Planificacion_SLEP, Visualizador_SLEP, admin_slep. Un perfil acotado por curso recibe 403 |
-| Autorizar excepción y aprobar/rechazar (`puede_autorizar_excepcion_sae`) | Colegio (su colegio), admin_slep |
+| Cargar lista (`puede_cargar_lista_sae`) | Colegio (su colegio), UATP, Admision_SLEP y admin_slep (con `establecimiento_id`) |
+| Ver resumen y exportar (`puede_ver_resumen_sae`) | Colegio, Visualizador_Colegio, Matriculador sin alcance por curso, UATP, Planificacion_SLEP, Visualizador_SLEP, Admision_SLEP, admin_slep. Un perfil acotado por curso recibe 403 |
+| Autorizar excepción y aprobar/rechazar (`puede_autorizar_excepcion_sae`) | Colegio (su colegio), admin_slep, Admision_SLEP (cualquier colegio) |
 | Solicitar excepción (`puede_solicitar_excepcion_sae`) | Matriculador, Docente_Jefe (este solo para alumnos de sus cursos) |
 | No renueva (SAE) | Colegio, admin_slep |
 | `GET /sae/evaluar` | Cualquier rol con la pestaña `matriculas` de ese colegio (sin contactos) |

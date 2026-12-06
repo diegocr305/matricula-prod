@@ -628,13 +628,13 @@ def marcar_repitente(usuario: dict, id_matricula: int) -> dict:
 # ------------------------------------------------------------------ gate
 def exigir_proceso_activo(cur, usuario: dict, anio, id_est, cod_tipo=None, cod_grado=None, letra=None, curso_texto=None) -> None:
     """Llamar dentro de la transaccion de crear matricula y confirmar renovacion (despues de la continuidad, antes del SAE).
-    Con PROCESO_ANUAL_EXIGE_ACTIVACION=false (defecto) no hace nada. Aplica solo a anio >= PROCESO_ANUAL_ANIO_DESDE; TI esta
-    exento; los tipos de adultos y especial no entran. Tabla ausente: permite y deja un warning (nunca bloquea por migracion)."""
+    Con PROCESO_ANUAL_EXIGE_ACTIVACION=false (defecto) no hace nada. Aplica solo a anio >= PROCESO_ANUAL_ANIO_DESDE; TI y Admision SLEP
+    estan exentos; los tipos de adultos y especial no entran. Tabla ausente: permite y deja un warning (nunca bloquea por migracion)."""
     if not config.PROCESO_ANUAL_EXIGE_ACTIVACION:
         return
     if anio is None or int(anio) < config.PROCESO_ANUAL_ANIO_DESDE:
         return
-    if _es_ti(usuario):
+    if roles.opera_en_cualquier_colegio((usuario or {}).get("rol")):  # TI y Admision SLEP
         return
     if cod_tipo is not None and not rpa.tipo_en_proceso(cod_tipo):
         return

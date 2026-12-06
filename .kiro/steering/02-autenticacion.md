@@ -70,6 +70,7 @@ sueltas en routers/hooks; usar los helpers (`es_slep`, `puede_escribir`,
 | `admin_slep` (Super Admin) | SLEP (todos) | Sí | Todas (incl. Auditoría, carga SIGE) |
 | `UATP` | SLEP (todos) | No | Inicio, Admisión Escolar, Estudiantes, Panel, Asistencia, Auditoría (`UATP_VE_AUDITORIA`) y **Usuarios y perfiles** (solo accesos de colegio; no usuarios SLEP) |
 | `Visualizador_SLEP` | SLEP (todos) | No | Todas, solo lectura |
+| `Admision_SLEP` («Admisión SLEP») | SLEP (todos) | Sí (matricula, SAE y anula en cualquier colegio) | Las mismas que Visualizador_SLEP (sin Usuarios y perfiles). Solo lo asigna TI; no es acceso de colegio. Detalle en steering 20 |
 | `Colegio` (Director/directivo) | Su establecimiento | Sí | Inicio, Matrículas, Estudiantes, Panel, Asistencia |
 | `Matriculador` | Su establecimiento | Sí | Inicio, Matrículas, Estudiantes (NO Panel ni Asistencia) |
 | `Visualizador_Colegio` | Su establecimiento | No | Inicio, Matrículas, Estudiantes, Panel, Asistencia (lectura) |

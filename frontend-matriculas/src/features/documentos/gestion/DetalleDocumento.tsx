@@ -16,6 +16,7 @@ const ROLES_CENTRALES: { valor: string; texto: string }[] = [
   { valor: 'UATP', texto: 'UATP' },
   { valor: 'Planificacion_SLEP', texto: 'Planificación SLEP' },
   { valor: 'Visualizador_SLEP', texto: 'Visualizador SLEP' },
+  { valor: 'Admision_SLEP', texto: 'Admisión SLEP' },
   { valor: 'admin_slep', texto: 'TI (admin SLEP)' },
 ];
 

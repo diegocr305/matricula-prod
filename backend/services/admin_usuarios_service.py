@@ -55,7 +55,7 @@ def validar_rol_slep(actor_rol, rol) -> str:
         raise HTTPException(status_code=403, detail="Esta acción es exclusiva de Informática.")
     canonico = roles.canonico(rol)
     if canonico not in roles.ROLES_SLEP_ASIGNABLES:
-        raise HTTPException(status_code=422, detail="El rol debe ser admin_slep, UATP, Visualizador_SLEP o Planificacion_SLEP.")
+        raise HTTPException(status_code=422, detail="El rol debe ser admin_slep, UATP, Visualizador_SLEP, Planificacion_SLEP o Admision_SLEP.")
     return canonico
 
 
@@ -240,7 +240,7 @@ def _desactivar_usuario_sin_accesos(cur, correo) -> None:
     if cur.fetchone()[0] == 0:
         cur.execute(
             "UPDATE usuario SET activo = false WHERE lower(email_institucional) = %s AND lower(rol) NOT IN "
-            "('admin_slep','slep','admin','uatp','visualizador_slep','visualizador','planificacion_slep','planificacion slep','planificación slep')",
+            "('admin_slep','slep','admin','uatp','visualizador_slep','visualizador','planificacion_slep','planificacion slep','planificación slep','admision_slep','admision slep','admisión slep')",
             (correo.lower(),),
         )
 

@@ -15,6 +15,7 @@ const ETIQUETA_ROL: Record<string, string> = {
   UATP: 'UATP',
   Visualizador_SLEP: 'Visualizador SLEP (solo lectura)',
   Planificacion_SLEP: 'Planificación SLEP (solo lectura)',
+  Admision_SLEP: 'Admisión SLEP (matricula y carga SAE en cualquier colegio)',
 };
 
 /** Alta y edición de un usuario de nivel central (solo TI). */

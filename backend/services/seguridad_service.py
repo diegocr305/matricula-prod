@@ -289,7 +289,7 @@ def confirmar_recuperacion(usuario: dict, codigo: str, pin: str, confirmacion: s
         cur.close()
         conn.close()
 def reiniciar_pin(usuario_admin: dict, correo_objetivo: str) -> dict:
-    if not roles.es_slep(usuario_admin.get("rol")) or not roles.puede_escribir(usuario_admin.get("rol")):
+    if not roles.es_ti(usuario_admin.get("rol")):
         raise HTTPException(status_code=403, detail="Solo TI (administrador SLEP) puede reiniciar un PIN.")
     conn = get_db_connection()
     cur = conn.cursor()

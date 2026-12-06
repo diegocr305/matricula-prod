@@ -191,7 +191,7 @@ async def carga_masiva_sige(
     usuario_actual: dict = Depends(verificar_escritura)
 ):
     _exigir_sin_alcance_por_curso(usuario_actual, "La carga masiva")
-    if not roles.es_slep(usuario_actual.get("rol")):
+    if not roles.es_ti(usuario_actual.get("rol")):  # solo TI: Admision SLEP no carga historico SIGE
         raise HTTPException(
             status_code=403, 
             detail="Acceso restringido: La carga masiva de SIGE está reservada exclusivamente para administradores o nivel central SLEP."

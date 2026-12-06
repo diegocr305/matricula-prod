@@ -134,7 +134,7 @@ def test_titulo():
 
 # --------------------------------------------------------------------------- permisos
 def test_roles_centrales_salen_de_roles_py():
-    assert set(r.ROLES_CENTRALES) == {roles.ADMIN_SLEP, roles.UATP, roles.VISUALIZADOR_SLEP, roles.PLANIFICACION_SLEP}
+    assert set(r.ROLES_CENTRALES) == {roles.ADMIN_SLEP, roles.UATP, roles.VISUALIZADOR_SLEP, roles.PLANIFICACION_SLEP, roles.ADMISION_SLEP}
 
 
 @pytest.mark.parametrize("rol,puede", [

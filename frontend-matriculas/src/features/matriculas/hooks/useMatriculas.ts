@@ -4,7 +4,7 @@ import { API_BASE_URL } from '../../../config/api';
 import { validarListaArchivos } from '../../../utils/fileValidation';
 import { useToast } from '../../../components/Toast';
 import { obtenerRangoCurso } from '../../../utils/gradeHierarchy';
-import { puedeEscribir, esSlep } from '../../../config/roles';
+import { puedeEscribir, esSlep, puedeGestionarUsuariosSlep } from '../../../config/roles';
 import { cursosParaFiltro, sinDuplicados } from '../../../utils/cursosFiltro';
 import { ocupacionDesdeApi, resolverOcupacion, type OcupacionOferta } from '../../../utils/ocupacionCurso';
 
@@ -73,7 +73,7 @@ export const useMatriculas = () => {
   const puedeEditar = puedeEscribir(usuario?.rol);
   const esAdminOSlep = esSlep(usuario?.rol);
   const esPerfilGlobal = context.esPerfilGlobal ?? esAdminOSlep;
-  const puedeCargarSIGE = esAdminOSlep && puedeEditar;
+  const puedeCargarSIGE = puedeGestionarUsuariosSlep(usuario?.rol); // solo TI: Admisión SLEP no carga el histórico SIGE
 
   const [motivoCambio, setMotivoCambio] = useState('');
 
