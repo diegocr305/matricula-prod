@@ -689,6 +689,20 @@ def crear_nueva_matricula_db(matricula, usuario_actual=None):
             getattr(matricula, 'cod_tipo_ensenanza', None), getattr(matricula, 'cod_grado', None),
             previas=[(mp[6], mp[4], mp[5], mp[11] if len(mp) > 11 else None) for mp in matriculas_previas])
 
+        # Sobrecupo (steering 23, decision 1 modificada): Matriculador y Docente_Jefe no matriculan en un curso sin
+        # vacantes (matriculados + en proceso contra capacidad_autorizada); lo hace el Director/a. Si el alumno ya
+        # esta contado en ese mismo curso (reasignacion), no suma.
+        from services import oferta_service  # import diferido (evita ciclo)
+        _curso_dest = normalizar_texto_curso(matricula.curso or "")
+        _ya_cuenta = any(
+            mp[6] == matricula.id_establecimiento and mp[4] == matricula.anio_escolar
+            and mp[5] in ('Activa', 'Pendiente Retiro', 'Pendiente Firma')
+            and normalizar_texto_curso(mp[1] or "") == _curso_dest
+            for mp in matriculas_previas)
+        oferta_service.exigir_vacante_curso(
+            cursor, usuario_actual or {}, matricula.id_establecimiento, matricula.anio_escolar,
+            matricula.curso, ya_cuenta=_ya_cuenta)
+
         rank_solicitado = obtener_rango_curso(
             matricula.curso, 
             getattr(matricula, 'nivel_ensenanza', None), 
@@ -1263,6 +1277,10 @@ def registrar_cambio_curso_db(id_matricula: int, req, usuario_actual: dict = Non
                 status_code=400, 
                 detail=f"El curso '{req.nuevo_curso}' ha alcanzado su capacidad máxima ({matriculados_activos}/{capacidad_maxima} cupos). No es posible solicitar el traslado hacia un curso lleno."
             )
+
+        # Sobrecupo segun la oferta educativa (steering 23): solo el Director/a o TI cambian hacia un curso sin vacantes.
+        from services import oferta_service  # import diferido (evita ciclo)
+        oferta_service.exigir_vacante_curso(cur, usuario_actual or {}, id_establecimiento, datos[0], req.nuevo_curso)
 
         # CAMBIO DE CURSO DIRECTO (el establecimiento es testigo de fe; no requiere
         # justificación del apoderado ni correo). Se aplica al instante:

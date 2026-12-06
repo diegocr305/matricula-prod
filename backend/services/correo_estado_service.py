@@ -38,6 +38,20 @@ def _smtp_configurado() -> bool:
 
 # ------------------------------------------------------------------ matricula Firmada
 
+def marcar_no_notificables(cur) -> int:
+    """Deja marcadas (intentos al tope y motivo en correo_estado_error) las Firmadas sin envio cuyo alumno esta
+    retirado o trasladado, o cuya matricula esta anulada, para que no se reintenten en cada barrido. No toca
+    correo_estado_enviado_en (nunca se envio). Idempotente: solo escribe si el motivo aun no esta."""
+    cur.execute("""
+        UPDATE matricula
+           SET correo_estado_intentos = GREATEST(COALESCE(correo_estado_intentos, 0), %s),
+               correo_estado_error = %s
+         WHERE estado_renovacion = 'Firmada'
+           AND correo_estado_enviado_en IS NULL
+           AND (estado IN ('Anulada', 'Retirado', 'Trasladado') OR fecha_retiro IS NOT NULL)
+           AND correo_estado_error IS DISTINCT FROM %s""",
+        (reglas.TOPE_INTENTOS, reglas.MOTIVO_NO_NOTIFICABLE, reglas.MOTIVO_NO_NOTIFICABLE))
+    return cur.rowcount or 0
 def reclamar_pendientes(cur, lote: int) -> list:
     """Reclamo atomico: marca y devuelve los id de matriculas Firmadas sin correo (con correo del titular)."""
     cur.execute("""
@@ -50,7 +64,8 @@ def reclamar_pendientes(cur, lote: int) -> list:
               JOIN estudiante e ON e.id_estudiante = m2.id_estudiante
               JOIN apoderado a ON a.id_apoderado = e.id_apoderado_principal
              WHERE m2.estado_renovacion = 'Firmada'
-               AND m2.estado <> 'Anulada'
+               AND m2.estado NOT IN ('Anulada', 'Retirado', 'Trasladado')
+               AND m2.fecha_retiro IS NULL
                AND m2.correo_estado_enviado_en IS NULL
                AND COALESCE(m2.correo_estado_intentos, 0) < %s
                AND COALESCE(btrim(a.correo_electronico), '') <> ''
@@ -66,7 +81,8 @@ def reclamar_una(cur, id_matricula: int) -> bool:
     cur.execute("""
         UPDATE matricula SET correo_estado_enviado_en = now(),
                correo_estado_intentos = COALESCE(correo_estado_intentos, 0) + 1
-         WHERE id_matricula = %s AND correo_estado_enviado_en IS NULL AND estado <> 'Anulada'
+         WHERE id_matricula = %s AND correo_estado_enviado_en IS NULL
+           AND estado NOT IN ('Anulada', 'Retirado', 'Trasladado') AND fecha_retiro IS NULL
         RETURNING id_matricula""", (id_matricula,))
     return cur.fetchone() is not None
 
@@ -142,6 +158,8 @@ def barrer() -> int:
             if not (_columna_existe(cur, "correo_estado_enviado_en") and _columna_existe(cur, "correo_estado_intentos")):
                 cur.close()
                 return 0
+            if _columna_existe(cur, "correo_estado_error"):
+                marcar_no_notificables(cur)
             ids = reclamar_pendientes(cur, CORREO_ESTADO_LOTE)
             conn.commit()
             cur.close()

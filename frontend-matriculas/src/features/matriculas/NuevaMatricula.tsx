@@ -40,7 +40,7 @@ export default function NuevaMatricula() {
     codigosDisponibles, cursosDisponibles, seleccionarCurso,
     colegioProcedencia, esTraslado, idEstablecimientoPrevio,
     alertasTransicion,
-    alertasOferta, cursoNoConfirmado,
+    alertasOferta, sobrecupoBloqueado, cursoNoConfirmado,
     checkCertNotas, setCheckCertNotas, checkCertRetiro, setCheckCertRetiro,
     handleSubmit, generarComprobantePDF,
     cuposOcupados, limiteCupos, capacidadDeOferta,
@@ -428,7 +428,7 @@ export default function NuevaMatricula() {
                 {alertasOferta.map((alerta) => (
                   <div key={alerta.codigo} className={`flex items-start gap-2 border p-3 text-sm font-medium ${alerta.nivel === 'rojo' ? 'border-red-200 bg-red-50 text-red-800' : 'border-yellow-300 bg-yellow-50 text-yellow-900'}`}>
                     <span aria-hidden="true">{alerta.nivel === 'rojo' ? '🚨' : '⚠️'}</span>
-                    <p>{alerta.texto} Este aviso no impide matricular.</p>
+                    <p>{alerta.texto}{alerta.codigo === 'sin_vacantes_rol' ? '' : ' Este aviso no impide matricular.'}</p>
                   </div>
                 ))}
               </div>
@@ -500,7 +500,7 @@ export default function NuevaMatricula() {
 
             <div className="flex justify-between border-t border-gray-100 pt-4">
               <button type="button" onClick={irPasoAnterior} className={CLASE_SECUNDARIO}><ChevronLeft size={18} aria-hidden="true" /> Volver</button>
-              <button type="button" onClick={irSiguientePaso} disabled={hayPeligro || bloqueoSae || !formulario.cursoSeleccionado} className={CLASE_PRIMARIO}>Continuar <ChevronRight size={18} aria-hidden="true" /></button>
+              <button type="button" onClick={irSiguientePaso} disabled={hayPeligro || bloqueoSae || sobrecupoBloqueado || !formulario.cursoSeleccionado} className={CLASE_PRIMARIO}>Continuar <ChevronRight size={18} aria-hidden="true" /></button>
             </div>
           </div>
         )}
@@ -639,7 +639,7 @@ export default function NuevaMatricula() {
 
             <div className="flex justify-between border-t border-gray-100 pt-4">
               <button type="button" onClick={irPasoAnterior} disabled={cargando || !!idMatriculaCreada} className={CLASE_SECUNDARIO}><ChevronLeft size={18} aria-hidden="true" /> Volver</button>
-              <button type="submit" disabled={cargando || bloqueoSae || (formulario.es_excedente && !archivoResolucion && !idMatriculaCreada)} className={CLASE_PRIMARIO}>
+              <button type="submit" disabled={cargando || bloqueoSae || sobrecupoBloqueado || (formulario.es_excedente && !archivoResolucion && !idMatriculaCreada)} className={CLASE_PRIMARIO}>
                 {cargando ? 'Procesando...' : idMatriculaCreada ? 'Reintentar subida de documentos' : (formulario.metodo_firma === 'Digital' ? 'Registrar y enviar a firma' : 'Generar documentos para firma')}
               </button>
             </div>

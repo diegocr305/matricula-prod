@@ -169,6 +169,8 @@ def normalizar_destinatarios(destinatarios, titular: Optional[str] = None, autom
             salida.append(c)
     if automatico and titular and correo_valido(titular) and titular.strip().lower() not in vistos:
         salida.append(titular.strip())
+    if regla.excede_tope_destinatarios(salida):
+        raise HTTPException(status_code=422, detail=regla.mensaje_tope_destinatarios())
     return salida
 
 

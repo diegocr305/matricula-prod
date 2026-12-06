@@ -11,6 +11,8 @@ export interface EstadoCertificadoMatricula {
 }
 
 const CORREO_VALIDO = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+// Espejo de reglas_certificado_regular.MAX_DESTINATARIOS_CERTIFICADO: el titular y hasta 2 correos adicionales.
+export const MAX_DESTINATARIOS_CERTIFICADO = 3;
 
 export const useModalEmisionDocumento = (
   idMatricula: number,
@@ -72,6 +74,11 @@ export const useModalEmisionDocumento = (
     const invalido = lista.find((c) => !CORREO_VALIDO.test(c));
     if (invalido) {
       alert(`El correo "${invalido}" no es válido.`);
+      return;
+    }
+    const distintos = new Set(lista.map((c) => c.toLowerCase()));
+    if (distintos.size > MAX_DESTINATARIOS_CERTIFICADO) {
+      alert(`Un envío admite como máximo ${MAX_DESTINATARIOS_CERTIFICADO} destinatarios (el titular y hasta 2 correos adicionales).`);
       return;
     }
     if (lista.length === 0 && !automatico) {

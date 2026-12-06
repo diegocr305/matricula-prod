@@ -218,5 +218,9 @@ export const puedeVerResumenSae = (rol?: string | null): boolean =>
 export const puedeAutorizarExcepcionSae = (rol?: string | null): boolean =>
   ['Colegio', 'admin_slep'].includes(canonicoDe(rol) ?? '');
 /** Solicita una excepcion SAE (el Director/a la resuelve): Matriculador y Profesor jefe. Espejo de roles.puede_solicitar_excepcion_sae. */
+/** Matricula o cambia de curso hacia un curso sin vacantes: solo Director/a (Colegio) y TI. Espejo de roles.puede_matricular_sobre_capacidad. */
+export const puedeMatricularSobreCapacidad = (rol?: string | null): boolean =>
+  ['Colegio', 'admin_slep'].includes(canonicoDe(rol) ?? '');
+
 export const puedeSolicitarExcepcionSae = (rol?: string | null): boolean =>
   ['Matriculador', 'Docente_Jefe'].includes(canonicoDe(rol) ?? '');

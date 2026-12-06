@@ -14,6 +14,7 @@ import { useAlcanceCursos, filtrarCursosPorAlcance } from '../../../utils/alcanc
 import { componerDomicilio, domicilioValido } from '../../../utils/domicilio';
 import { ocupacionDesdeApi, resolverOcupacion, type OcupacionOferta } from '../../../utils/ocupacionCurso';
 import { useEvaluacionSae, usePrecargaSae, estaBloqueadoSae } from '../../sae/hooks/useSae';
+import { puedeMatricularSobreCapacidad } from '../../../config/roles';
 import { useEstructuraCursos } from '../../proceso-anual/hooks/useEstructuraCursos';
 
 export type TipoRespaldo = 'certificado_promocion' | 'certificado_traslado' | 'convalidacion_estudios';
@@ -80,6 +81,10 @@ export const useNuevaMatricula = () => {
   const irSiguientePaso = () => {
     if (bloqueoSae) {
       toast.error('El SAE no permite matricular a este alumno en este colegio. Revise el aviso o pida una excepción.');
+      return;
+    }
+    if (sobrecupoBloqueado && pasoActual >= 3) {
+      toast.error('El curso no tiene vacantes: la matrícula debe realizarla el Director/a.');
       return;
     }
     if (pasoActual === 1 && !estudiante && !modoEstudianteNuevo) {
@@ -374,7 +379,7 @@ export const useNuevaMatricula = () => {
   }, [formulario.id_establecimiento, formulario.anio_escolar, formulario.cursoSeleccionado, establecimientosDb]);
 
   // Aviso NO bloqueante de oferta educativa (reconocimiento oficial y capacidad) del curso destino.
-  const [alertasOferta, setAlertasOferta] = useState<{ codigo: string; nivel: 'amarillo' | 'rojo'; texto: string }[]>([]);
+  const [alertasOfertaApi, setAlertasOferta] = useState<{ codigo: string; nivel: 'amarillo' | 'rojo'; texto: string }[]>([]);
   const [ocupacionOferta, setOcupacionOferta] = useState<OcupacionOferta | null>(null);
   useEffect(() => {
     if (!formulario.id_establecimiento || !formulario.cursoSeleccionado) {
@@ -400,6 +405,18 @@ export const useNuevaMatricula = () => {
       .catch(() => { if (vigente) { setAlertasOferta([]); setOcupacionOferta(null); } });
     return () => { vigente = false; };
   }, [formulario.id_establecimiento, formulario.anio_escolar, formulario.cursoSeleccionado]);
+
+  // Sobrecupo (steering 23): Matriculador y Docente_Jefe no matriculan en un curso sin vacantes (matriculados + en proceso + 1
+  // sobre la capacidad registrada); lo hace el Director/a. El servidor es la autoridad (409); esto solo evita el intento.
+  const sobrecupoBloqueado = Boolean(
+    formulario.cursoSeleccionado && ocupacionOferta?.capacidadRegistrada && ocupacionOferta.capacidad !== null
+    && !puedeMatricularSobreCapacidad(usuario?.rol)
+    && ocupacionOferta.matriculados + ocupacionOferta.enProceso + 1 > ocupacionOferta.capacidad);
+  const alertasOferta = useMemo(() => (sobrecupoBloqueado
+    ? [{ codigo: 'sin_vacantes_rol', nivel: 'rojo' as const,
+         texto: 'El curso no tiene vacantes: la matrícula sobre la capacidad autorizada debe realizarla el Director/a del establecimiento. Su perfil no puede avanzar con esta matrícula.' },
+       ...alertasOfertaApi.filter(a => a.codigo !== 'sobre_capacidad' && a.codigo !== 'en_capacidad')]
+    : alertasOfertaApi), [sobrecupoBloqueado, alertasOfertaApi]);
 
   // Evaluacion SAE (lista de resultados de admision): al buscar el RUN (antes de registrar como nuevo) y al elegir curso.
   const rutSae = (estudiante?.run || estudiante?.run_ipe || rutBusqueda || '').trim();
@@ -1237,6 +1254,11 @@ export const useNuevaMatricula = () => {
       return;
     }
 
+    if (sobrecupoBloqueado) {
+      setError('El curso no tiene vacantes: la matrícula debe realizarla el Director/a del establecimiento.');
+      return;
+    }
+
     const rankPrev = obtenerRangoCurso(cursoPrevio);
     const rankDest = obtenerRangoCurso(formulario.cursoSeleccionado);
     if (rankPrev > 0 && rankDest > 0 && rankDest < rankPrev) {
@@ -1392,7 +1414,7 @@ export const useNuevaMatricula = () => {
   return {
     navigate, cargando, error, rutBusqueda, setRutBusqueda, estudiante, setEstudiante,
     sugerencias, mostrarSugerencias, setMostrarSugerencias, huboPrecarga, setHuboPrecarga,
-    alertasTransicion, setAlertasTransicion, alertasOferta, cursoNoConfirmado, datosFaltantes, setDatosFaltantes,
+    alertasTransicion, setAlertasTransicion, alertasOferta, sobrecupoBloqueado, cursoNoConfirmado, datosFaltantes, setDatosFaltantes,
     modalFaltantes, setModalFaltantes, esPerfilColegio, matriculaExitosa, setMatriculaExitosa,
     formFaltantes, setFormFaltantes, handleFaltantesChange, colegioProcedencia, esTraslado, guardandoFaltantes,
     establecimientosDb, formulario, checkCertNotas, setCheckCertNotas, checkCertRetiro, setCheckCertRetiro,

@@ -296,6 +296,10 @@ def puede_solicitar_excepcion_sae(rol) -> bool:
     return canonico(rol) in (MATRICULADOR, DOCENTE_JEFE)
 
 
+def puede_matricular_sobre_capacidad(rol) -> bool:
+    """Matricula o cambia de curso hacia un curso sin vacantes (sobrecupo con resolucion): solo el Director/a (Colegio) y TI.
+    Matriculador y Docente_Jefe reciben 409 del servidor. Espejo: puedeMatricularSobreCapacidad en roles.ts."""
+    return canonico(rol) in (COLEGIO, ADMIN_SLEP)
 def puede_solicitar_acceso_equipo(rol) -> bool:
     """Pide a UATP que agregue personas al equipo de su colegio: solo el Director/a (Colegio).
     Espejo: puedeSolicitarAccesoEquipo en roles.ts. Resuelven puede_gestionar_accesos_colegio (UATP y TI)."""

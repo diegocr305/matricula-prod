@@ -163,6 +163,16 @@ def avisos_wizard(oferta: Optional[dict], matriculados: int, en_proceso: int) ->
     return avisos
 
 
+def bloquea_sobrecupo(capacidad: Optional[int], matriculados: int, en_proceso: int, ya_cuenta: bool = False) -> bool:
+    """True si matricular un alumno mas dejaria el curso sobre su capacidad autorizada (matriculados + en proceso,
+    igual que avisos_wizard). Sin capacidad registrada no bloquea. ya_cuenta: el alumno ya esta contado en ese curso
+    (reasignacion dentro del mismo curso), asi que no suma."""
+    if capacidad is None or ya_cuenta:
+        return False
+    return int(matriculados) + int(en_proceso) + 1 > int(capacidad)
+def mensaje_sobrecupo(curso: str, total: int, capacidad: int) -> str:
+    return (f"El curso '{curso}' no tiene vacantes ({total} de {capacidad} cupos autorizados, contando matriculas en proceso). "
+            "La matricula sobre la capacidad debe realizarla el Director/a del establecimiento.")
 def resumen_por_colegio(filas: list) -> list:
     """Agrupa filas de monitoreo (con id_establecimiento, rbd, nombre) por colegio y cuenta cada semaforo."""
     colegios = {}

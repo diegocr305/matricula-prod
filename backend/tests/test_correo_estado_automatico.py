@@ -73,6 +73,7 @@ class _CursorFalso:
     def __init__(self, estado):
         self.estado = estado
         self.ultimo = None
+        self.rowcount = 0
 
     def execute(self, sql, params=None):
         self.ultimo = sql
@@ -207,7 +208,7 @@ def test_sql_de_reclamo_es_atomico_y_omite_anuladas():
     svc.reclamar_pendientes(_Cur(), 5)
     sql = _Cur.sql
     assert "FOR UPDATE OF m2 SKIP LOCKED" in sql and "RETURNING m.id_matricula" in sql
-    assert "estado <> 'Anulada'" in sql and "correo_estado_enviado_en IS NULL" in sql
+    assert "estado NOT IN ('Anulada', 'Retirado', 'Trasladado')" in sql and "correo_estado_enviado_en IS NULL" in sql
     assert "estado_renovacion = 'Firmada'" in sql
 
 

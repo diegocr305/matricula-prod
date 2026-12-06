@@ -106,3 +106,9 @@ La lista SAE aporta, por colegio, los alumnos «nuevo» que deberían matricular
 
 ## Estructura confirmada del proceso anual (dic 2026, steering 28)
 La estructura de cursos y cupos que el Director/a confirma para el año se guarda en `oferta_educativa` (capacidad y cupos obligatorios al confirmar; reconocimiento oficial sigue opcional). La pantalla `/proceso-anual` precarga la estructura desde el año anterior y, al confirmar, las filas pasan a ser la oferta vigente del año: alimentan la grilla, el aviso del wizard y el monitoreo de esta oferta sin cambiar las definiciones de matriculado, en proceso ni vacantes.
+
+## Bloqueo de sobrecupo en el servidor (cambia la decisión 1 solo para este caso)
+- Decisión del dueño: «bloquea en servidor, que el Director/a se encargue de matricular en esos casos». Si el curso destino tiene `capacidad_autorizada` registrada y la matrícula lo dejaría sobre ella (matriculados + en proceso + 1 > capacidad, el mismo conteo del aviso), `crear_nueva_matricula_db` y el cambio de curso responden **409** a Matriculador y Docente_Jefe: «el curso no tiene vacantes ... debe realizarla el Director/a».
+- Pueden matricular igual el Director/a (`Colegio`) y TI (`admin_slep`), con el flujo de sobrecupo con resolución existente (`roles.puede_matricular_sobre_capacidad`, espejo `puedeMatricularSobreCapacidad`).
+- No bloquea: curso sin capacidad registrada, sin tablas de oferta o fallo de lectura (SAVEPOINT); confirmar la renovación de una pre-matrícula ya existente (ya está en «en proceso»); reasignar a un alumno ya contado en el mismo curso.
+- Regla pura en `reglas_oferta.bloquea_sobrecupo` y `mensaje_sobrecupo`; servicio `oferta_service.exigir_vacante_curso`. El wizard (`NuevaMatricula.tsx`) muestra un aviso rojo y no deja avanzar a esos roles; el servidor es la autoridad. Para el resto de los avisos la decisión 1 sigue igual (no bloqueantes).

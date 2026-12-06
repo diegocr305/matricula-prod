@@ -26,7 +26,7 @@ Un solo mecanismo para avisar a funcionarios dentro del sistema. Campana en el L
 - Frontend: `/seguimiento-matriculas` (`SeguimientoMatriculas.tsx`) y panel `AlertasOtroColegio.tsx` en Admisión Escolar.
 
 ## 4. Correo automático al quedar Firmada
-Mecanismo, variables y razones en steering 05. Resumen: barrido periódico en `main.lifespan` (la Edge Function no se toca), reclamo atómico para un solo envío, PDF con código `RGM-` y QR, apagado por defecto. Limitación: una Firmada sin correo del titular no se notifica hasta que se cargue el correo. Un solo worker de uvicorn. `FRONTEND_URL` de producción debe ser el dominio real.
+Mecanismo, variables y razones en steering 05. Resumen: barrido periódico en `main.lifespan` (la Edge Function no se toca), reclamo atómico para un solo envío, PDF con código `RGM-` y QR, apagado por defecto. Limitación: una Firmada sin correo del titular no se notifica hasta que se cargue el correo. No se notifica a matrículas Anuladas, Retiradas o Trasladadas ni con `fecha_retiro`: el barrido las marca como no notificables (`correo_estado_intentos` al tope y motivo en `correo_estado_error`, sin tocar `correo_estado_enviado_en`) y no las reintenta. Un solo worker de uvicorn. `FRONTEND_URL` de producción debe ser el dominio real.
 
 ## 5. Términos de uso y política de privacidad
 Ver steering 02. `AVISO_VERSION = "2026-12-v2"`; todos los usuarios aceptan de nuevo. Página pública `/terminos` y enlace en el footer.

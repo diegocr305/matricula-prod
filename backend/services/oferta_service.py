@@ -6,6 +6,7 @@ import io
 from typing import Optional
 from fastapi import HTTPException
 import reglas_oferta as reglas
+import roles
 from alcance_cursos import clave_curso
 from filtros_curso import sql_clave
 from database import get_db_connection
@@ -246,27 +247,27 @@ def estado_curso_destino(id_establecimiento: int, anio: int, curso_texto: str) -
 
 
 def _estado_curso_destino(id_establecimiento: int, anio: int, curso_texto: str) -> dict:
-    clave = clave_curso(curso_texto)
-    if not clave:
-        return _sin_datos(False)
     conn = get_db_connection()
     cur = conn.cursor()
     try:
-        if not (existe_tabla(cur, T_OFERTA) and existe_tabla(cur, T_CURSO)):
-            return _sin_datos(True)
-        cursos, ofertas = _leer(cur, anio, id_establecimiento)
-        cur.execute(
-            """SELECT cod_tipo_ensenanza, cod_grado, letra FROM matriculas.curso
-               WHERE id_establecimiento = %s AND anio = %s AND (curso_clave = %s OR %s = ANY(curso_textos))
-               LIMIT 1""",
-            (id_establecimiento, anio, clave, curso_texto),
-        )
-        f = cur.fetchone()
+        return _estado_curso_destino_cur(cur, id_establecimiento, anio, curso_texto)
     finally:
         cur.close()
         conn.close()
-    if not f:
+def _estado_curso_destino_cur(cur, id_establecimiento: int, anio: int, curso_texto: str) -> dict:
+    clave = clave_curso(curso_texto)
+    if not clave:
         return _sin_datos(False)
+    if not (existe_tabla(cur, T_OFERTA) and existe_tabla(cur, T_CURSO)):
+        return _sin_datos(True)
+    cursos, ofertas = _leer(cur, anio, id_establecimiento)
+    cur.execute(
+        """SELECT cod_tipo_ensenanza, cod_grado, letra FROM matriculas.curso
+           WHERE id_establecimiento = %s AND anio = %s AND (curso_clave = %s OR %s = ANY(curso_textos))
+           LIMIT 1""",
+        (id_establecimiento, anio, clave, curso_texto),
+    )
+    f = cur.fetchone()
     llave = (f[0], f[1], f[2] or "")
     fila = next((x for x in reglas.combinar_cursos_y_oferta(cursos, ofertas) if reglas.llave_curso(x) == llave), None)
     if not fila:
@@ -282,3 +283,21 @@ def _estado_curso_destino(id_establecimiento: int, anio: int, curso_texto: str) 
         "capacidad_registrada": fila["capacidad_autorizada"] is not None, "curso_encontrado": True,
         "avisos": reglas.avisos_wizard(oferta, fila["matriculados"], fila["en_proceso"]),
     }
+def exigir_vacante_curso(cur, usuario, id_establecimiento: int, anio: int, curso_texto: str,
+                         ya_cuenta: bool = False) -> None:
+    """Bloqueo de sobrecupo en el servidor (steering 23, decision 1 modificada). Llamar dentro de la transaccion de
+    matricular o cambiar de curso. 409 si el rol no puede matricular sobre capacidad y el curso destino tiene capacidad
+    registrada y quedaria sobre ella. Sin capacidad registrada, sin tablas o ante cualquier fallo de lectura: no bloquea."""
+    if usuario is None or roles.puede_matricular_sobre_capacidad(usuario.get("rol")):
+        return
+    cur.execute("SAVEPOINT oferta_vacante")
+    try:
+        estado = _estado_curso_destino_cur(cur, id_establecimiento, anio, curso_texto)
+        cur.execute("RELEASE SAVEPOINT oferta_vacante")
+    except Exception as e:  # el chequeo no debe romper la matricula si la lectura falla
+        print(f"[OFERTA] No se pudo evaluar la vacante del curso destino: {e}")
+        cur.execute("ROLLBACK TO SAVEPOINT oferta_vacante")
+        return
+    if reglas.bloquea_sobrecupo(estado.get("capacidad"), estado.get("matriculados", 0), estado.get("en_proceso", 0), ya_cuenta):
+        raise HTTPException(status_code=409, detail=reglas.mensaje_sobrecupo(
+            curso_texto, estado["matriculados"] + estado["en_proceso"], estado["capacidad"]))

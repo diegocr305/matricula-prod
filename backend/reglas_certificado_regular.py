@@ -28,6 +28,14 @@ FUENTE_CALENDARIO = "calendario"
 FUENTE_NINGUNA = "sin_calendario"
 
 TIPO_AFECTADO = "MATRICULA"
+# Tope de destinatarios por envio manual de un certificado: el titular mas hasta 2 correos adicionales.
+# Espejo: MAX_DESTINATARIOS_CERTIFICADO en useModalEmisionDocumento.ts.
+MAX_DESTINATARIOS_CERTIFICADO = 3
+def excede_tope_destinatarios(destinos) -> bool:
+    return len(list(destinos or [])) > MAX_DESTINATARIOS_CERTIFICADO
+def mensaje_tope_destinatarios() -> str:
+    return (f"Un envio admite como maximo {MAX_DESTINATARIOS_CERTIFICADO} destinatarios "
+            "(el titular y hasta 2 correos adicionales).")
 
 
 def _fmt(d: date) -> str:
