@@ -30,7 +30,7 @@ MIGRACION = "apply_proceso_anual_migration.py"
 # Matricula vigente (no anulada, no retirada, no egresada ni 'No renueva'): cuenta como continuidad de un grado.
 SQL_ES_VIGENTE = ("(m.estado IN ('Activa', 'Pendiente Retiro', 'Pendiente Firma') AND m.fecha_retiro IS NULL "
                   "AND lower(COALESCE(m.estado_renovacion, '')) NOT IN ('no renueva', 'egresado'))")
-TIPO_AVISO_PASO = "proceso_anual_paso_pendiente"
+TIPO_AVISO_PASO = "proceso_anual_paso_"  # prefijo: el tipo del aviso es proceso_anual_paso_<paso>
 TIPO_AVISO_CRITICA = "proceso_anual_alerta_critica"
 TIPO_AVISO_ACTIVADO = "proceso_anual_activado"
 TIPO_AVISO_DEFICIT = "proceso_anual_deficit"
@@ -108,6 +108,8 @@ def _dict_estado(usuario: dict, anio: int, id_est: int, calc: dict) -> dict:
         "no_disponible": not calc["disponible"], "exige_activacion": bool(config.PROCESO_ANUAL_EXIGE_ACTIVACION),
         "anio_desde": config.PROCESO_ANUAL_ANIO_DESDE, "checklist": calc["checklist"], "faltantes": faltan,
         "puede_activar": not faltan and (fila.get("estado") == rpa.EN_CONFIGURACION),
+        "motivos_no_activar": rpa.motivos_no_activar(calc["checklist"], fila.get("estado") or rpa.NO_INICIADO),
+        "paso_siguiente": rpa.paso_siguiente(calc["checklist"], fila.get("estado") or rpa.NO_INICIADO),
         "puede_confirmar": roles.puede_confirmar_proceso_anual((usuario or {}).get("rol")),
         "estructura_confirmada_en": _iso(fila.get("estructura_confirmada_en")),
         "sae_estado": rpa.SAE_CARGADA if calc["lista_sae"] else (fila.get("sae_estado") or rpa.SAE_PENDIENTE),
@@ -129,8 +131,14 @@ def _aviso_dedupe(cur, id_usuario, tipo: str, titulo: str, mensaje: str, enlace:
         return False
     aviso_service.crear_aviso(cur, id_usuario, tipo, titulo, mensaje, None, enlace)
     return True
+def _sufijo_enlace(id_est: int, anio: int) -> str:
+    return f"&anio={anio}&establecimiento_id={id_est}"
+def enlace_paso(paso: str, id_est: int, anio: int, alerta: Optional[str] = None) -> str:
+    """Enlace profundo al asistente: /proceso-anual?paso=<paso>[&alerta=<codigo>]&anio=<anio>&establecimiento_id=<id>."""
+    return f"/proceso-anual?paso={paso}" + (f"&alerta={alerta}" if alerta else "") + _sufijo_enlace(id_est, anio)
 def _enlace(id_est: int, anio: int) -> str:
-    return f"/proceso-anual?anio={anio}&establecimiento_id={id_est}"
+    """Enlace de los avisos de evento (activado, deficit, estructura modificada): llevan al paso de revision."""
+    return enlace_paso("revision", id_est, anio)
 def _destinatarios_uatp(cur) -> list:
     cur.execute("SELECT id_usuario FROM matriculas.usuario WHERE activo = true AND lower(rol) = 'uatp'")
     return [r[0] for r in cur.fetchall()]
@@ -144,6 +152,72 @@ def avisar_uatp(cur, id_est: int, anio: int, tipo: str, titulo: str, mensaje: st
     for u in _destinatarios_uatp(cur):
         n += 1 if _aviso_dedupe(cur, u, tipo, titulo, mensaje, _enlace(id_est, anio)) else 0
     return n
+_TITULO_PASO = {"cursos": "falta confirmar los cursos y cupos", "sae": "falta resolver la lista SAE",
+                "regimen": "falta registrar el regimen del calendario"}
+_TITULO_ALERTA = "alerta critica"
+def sincronizar_avisos(cur, id_est: int, anio: int, calc: Optional[dict] = None) -> int:
+    """Deja en la campana del Director/a un aviso por cada paso obligatorio pendiente y por cada alerta critica (una por codigo),
+    sin duplicar (indice unico parcial), y resuelve solos los que ya no corresponden. Solo con el proceso en configuracion; al
+    activarse o cerrarse resuelve todos. Sin la migracion apply_aviso_resuelto_migration.py no hace nada. Devuelve los avisos nuevos."""
+    if not _tablas_proceso(cur) or not aviso_service.tiene_columna_resuelto(cur):
+        return 0
+    calc = calc or calcular_estado(cur, id_est, anio)
+    estado = (calc["fila"] or {}).get("estado") or rpa.NO_INICIADO
+    if estado == rpa.NO_INICIADO:
+        return 0
+    vigentes, nuevos = [], 0
+    if estado == rpa.EN_CONFIGURACION:
+        directores = aviso_service.destinatarios_colegio(cur, id_est, [roles.COLEGIO])
+        for item in calc["checklist"]:
+            if not item["obligatorio"] or item["ok"] or item.get("paso") not in _TITULO_PASO:
+                continue
+            enlace = enlace_paso(item["paso"], id_est, anio)
+            vigentes.append(enlace)
+            for d in directores:
+                nuevos += aviso_service.abrir_aviso_unico(
+                    cur, d["id_usuario"], TIPO_AVISO_PASO + item["paso"], f"Proceso {anio}: {_TITULO_PASO[item['paso']]}",
+                    item["detalle"], enlace)
+        from services import proyeccion_service  # import diferido (evita ciclo)
+        porcodigo = {}
+        for a in proyeccion_service.alertas_cur(cur, id_est, anio, calc=calc):
+            if a["nivel"] == "critica" and a["codigo"] != "sin_lista_sae":  # la lista SAE ya tiene su propio paso
+                porcodigo.setdefault(a["codigo"], a)
+        for codigo, a in porcodigo.items():
+            enlace = enlace_paso("revision", id_est, anio, alerta=codigo)
+            vigentes.append(enlace)
+            for d in directores:
+                nuevos += aviso_service.abrir_aviso_unico(
+                    cur, d["id_usuario"], TIPO_AVISO_CRITICA, f"Proceso {anio}: {_TITULO_ALERTA}", a["texto"], enlace)
+    aviso_service.resolver_avisos(cur, _sufijo_enlace(id_est, anio), vigentes)
+    return nuevos
+def _sincronizar_seguro(cur, id_est: int, anio: int, calc: Optional[dict] = None) -> int:
+    """sincronizar_avisos dentro de un SAVEPOINT: un fallo de avisos solo se registra y nunca rompe la accion ni la lectura."""
+    try:
+        cur.execute("SAVEPOINT sync_avisos")
+        n = sincronizar_avisos(cur, id_est, anio, calc)
+        cur.execute("RELEASE SAVEPOINT sync_avisos")
+        return n
+    except Exception:
+        logger.warning("No se pudieron sincronizar los avisos del proceso anual (colegio %s, anio %s).", id_est, anio, exc_info=True)
+        try:
+            cur.execute("ROLLBACK TO SAVEPOINT sync_avisos")
+        except Exception:
+            pass
+        return 0
+def resolver_avisos_colegio(cur, id_est: int, anio: int) -> int:
+    """Al activar o cerrar: resuelve todos los avisos de pasos y alertas del colegio."""
+    try:
+        cur.execute("SAVEPOINT resolver_avisos")
+        n = aviso_service.resolver_avisos(cur, _sufijo_enlace(id_est, anio), [])
+        cur.execute("RELEASE SAVEPOINT resolver_avisos")
+        return n
+    except Exception:
+        logger.warning("No se pudieron resolver los avisos del proceso anual.", exc_info=True)
+        try:
+            cur.execute("ROLLBACK TO SAVEPOINT resolver_avisos")
+        except Exception:
+            pass
+        return 0
 def _nombre_colegio(cur, id_est: int) -> str:
     cur.execute("SELECT nombre FROM matriculas.establecimiento WHERE id_establecimiento = %s", (id_est,))
     f = cur.fetchone()
@@ -153,7 +227,20 @@ def leer_estado(usuario: dict, anio: int, id_est: int) -> dict:
     conn = get_db_connection()
     cur = conn.cursor()
     try:
-        return _dict_estado(usuario, anio, id_est, calcular_estado(cur, id_est, anio))
+        calc = calcular_estado(cur, id_est, anio)
+        resultado = _dict_estado(usuario, anio, id_est, calc)
+        if roles.puede_confirmar_proceso_anual((usuario or {}).get("rol")):
+            # Leer el estado nunca falla por los avisos: cubre el regimen (Calendario) y la lista SAE cargados desde otra pantalla.
+            try:
+                _sincronizar_seguro(cur, id_est, anio, calc)
+                conn.commit()
+            except Exception:
+                logger.warning("Avisos del proceso anual: no se pudo confirmar la sincronizacion.", exc_info=True)
+                try:
+                    conn.rollback()
+                except Exception:
+                    pass
+        return resultado
     finally:
         cur.close()
         conn.close()
@@ -292,6 +379,7 @@ def guardar_estructura(usuario: dict, anio: int, id_est: int, filas: list, confi
                             (id_est, anio))
                 _evento(cur, id_est, anio, "estructura_guardada", id_usuario, detalle)
             resultado_estado = rpa.EN_CONFIGURACION
+        _sincronizar_seguro(cur, id_est, anio)
         conn.commit()
         return {"guardadas": len(validas), "confirmada": bool(confirmar) or estado == rpa.ACTIVO,
                 "estado": resultado_estado, "agregados": agregados, "quitados": detalle["quitados"]}
@@ -330,6 +418,7 @@ def declarar_sae_no_aplica(usuario: dict, anio: int, id_est: int, motivo) -> dic
         cur.execute("UPDATE matriculas.proceso_anual SET sae_estado = 'no_aplica', sae_motivo_no_aplica = %s, estado = %s, "
                     "actualizado_en = now() WHERE id_establecimiento = %s AND anio = %s", (motivo, nuevo_estado, id_est, anio))
         _evento(cur, id_est, anio, "sae_no_aplica", usuario.get("id_usuario"), {"motivo": motivo})
+        _sincronizar_seguro(cur, id_est, anio)
         conn.commit()
         return {"ok": True, "sae_estado": rpa.SAE_NO_APLICA}
     except Exception:
@@ -356,10 +445,7 @@ def iniciar(usuario: dict, anio: int, id_est: int) -> dict:
             _evento(cur, id_est, anio, "iniciado", usuario.get("id_usuario"), {})
         calc = calcular_estado(cur, id_est, anio)
         faltan = rpa.faltantes(calc["checklist"])
-        avisados = 0
-        if faltan:
-            avisados = avisar_director(cur, id_est, anio, TIPO_AVISO_PASO, f"Proceso de matricula {anio}: faltan pasos",
-                                       "Para activar el proceso falta: " + "; ".join(faltan) + ".")
+        avisados = _sincronizar_seguro(cur, id_est, anio)
         conn.commit()
         return {"ok": True, "estado": rpa.EN_CONFIGURACION, "faltantes": faltan, "avisos": avisados}
     except Exception:
@@ -391,6 +477,7 @@ def activar(usuario: dict, anio: int, id_est: int) -> dict:
                     "sae_estado = %s, actualizado_en = now() WHERE id_establecimiento = %s AND anio = %s",
                     (usuario.get("id_usuario"), rpa.SAE_CARGADA if calc["lista_sae"] else rpa.SAE_NO_APLICA, id_est, anio))
         _evento(cur, id_est, anio, "activado", usuario.get("id_usuario"), {"cursos": len(calc["estructura"])})
+        resolver_avisos_colegio(cur, id_est, anio)
         nombre = _nombre_colegio(cur, id_est)
         avisar_uatp(cur, id_est, anio, TIPO_AVISO_ACTIVADO, f"Proceso {anio} activado",
                     f"{nombre} activo su proceso de matricula {anio}.")
@@ -422,6 +509,7 @@ def cerrar(usuario: dict, anio: int, id_est: int) -> dict:
         cur.execute("UPDATE matriculas.proceso_anual SET estado = 'cerrado', cerrado_en = now(), cerrado_por = %s, "
                     "actualizado_en = now() WHERE id_establecimiento = %s AND anio = %s", (usuario.get("id_usuario"), id_est, anio))
         _evento(cur, id_est, anio, "cerrado", usuario.get("id_usuario"), {})
+        resolver_avisos_colegio(cur, id_est, anio)
         conn.commit()
         return {"ok": True, "estado": rpa.CERRADO}
     except Exception:

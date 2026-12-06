@@ -119,14 +119,41 @@ def calcular_checklist(estado_fila: Optional[dict], estructura: list, lista_sae:
     if reconocimiento is None:
         reconocimiento = {"con_dato": sum(1 for c in cursos if c.get("reconocimiento_oficial") is not None), "total": len(cursos)}
     rec_ok = reconocimiento["total"] > 0 and reconocimiento["con_dato"] == reconocimiento["total"]
-    return [
-        {"codigo": "estructura", "ok": confirmada, "obligatorio": True, "detalle": det_est},
-        {"codigo": "sae", "ok": bool(lista_sae or no_aplica), "obligatorio": True, "detalle": det_sae},
-        {"codigo": "regimen", "ok": configurado, "obligatorio": True,
+    pend_estructura = [c.get("curso_etiqueta") or "" for c in incompletos]
+    pend_estructura += [c.get("curso_etiqueta") or "" for c in sobre if c not in incompletos]
+    pend_reconocimiento = [c.get("curso_etiqueta") or "" for c in cursos if c.get("reconocimiento_oficial") is None]
+    items = [
+        {"codigo": "estructura", "ok": confirmada, "obligatorio": True, "detalle": det_est, "paso": "cursos",
+         "pendientes": pend_estructura},
+        {"codigo": "sae", "ok": bool(lista_sae or no_aplica), "obligatorio": True, "detalle": det_sae, "paso": "sae",
+         "pendientes": []},
+        {"codigo": "regimen", "ok": configurado, "obligatorio": True, "paso": "regimen", "pendientes": [],
          "detalle": "Regimen del colegio registrado." if configurado else "Falta registrar el regimen del colegio (Calendario y cursos)."},
-        {"codigo": "reconocimiento", "ok": rec_ok, "obligatorio": False,
+        {"codigo": "reconocimiento", "ok": rec_ok, "obligatorio": False, "paso": "reconocimiento",
+         "pendientes": pend_reconocimiento,
          "detalle": f"{reconocimiento['con_dato']} de {reconocimiento['total']} cursos con reconocimiento registrado."},
     ]
+    for i in items:
+        # cantidad: cursos pendientes si se listan; si no, 1 paso pendiente (0 si esta completo).
+        i["cantidad"] = len(i["pendientes"]) if i["pendientes"] else (0 if i["ok"] else 1)
+    return items
+PASOS = ("cursos", "sae", "regimen", "reconocimiento", "revision")
+def paso_siguiente(checklist: list, estado: str):
+    """Primer paso obligatorio pendiente; 'revision' si solo falta activar; None si el proceso ya esta activo o cerrado."""
+    if estado in (ACTIVO, CERRADO):
+        return None
+    for i in checklist:
+        if i["obligatorio"] and not i["ok"]:
+            return i["paso"]
+    return "revision"
+def motivos_no_activar(checklist: list, estado: str) -> list:
+    """Frases simples de por que Activar esta deshabilitado (vacio si se puede activar o ya esta activo)."""
+    if estado in (ACTIVO, CERRADO):
+        return []
+    motivos = [i["detalle"] for i in checklist if i["obligatorio"] and not i["ok"]]
+    if not motivos and estado == NO_INICIADO:
+        motivos.append("Aun no se inicia la configuracion del proceso.")
+    return motivos
 _TEXTO_FALTANTE = {
     "estructura": "la estructura de cursos y cupos confirmada por el Director/a",
     "sae": "la lista SAE cargada o declarada como no aplica",

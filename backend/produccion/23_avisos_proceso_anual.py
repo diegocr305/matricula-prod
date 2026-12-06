@@ -28,6 +28,8 @@ def main():
             conn.rollback()
             sys.exit(1)
         print(f"Colegios revisados: {r['colegios']}. Avisos {'creados' if a.apply else 'que se crearian'}: {r['avisos']}.")
+        if r.get("sin_columna_resuelto"):
+            print("AVISO: falta apply_aviso_resuelto_migration.py; sin ella no se crean avisos de pasos ni de alertas.")
         if a.apply:
             conn.commit()
             print("APLICADO.")

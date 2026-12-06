@@ -1,5 +1,6 @@
 import { ClipboardList } from 'lucide-react';
 import { esSlep, puedeConfirmarProcesoAnual } from '../../config/roles';
+import AsistenteProceso from './AsistenteProceso';
 import ChecklistProceso from './ChecklistProceso';
 import EstructuraAnual from './EstructuraAnual';
 import ProyeccionDirector from './ProyeccionDirector';
@@ -19,6 +20,8 @@ export default function ProcesoAnual() {
   const datos = useProyeccionColegio(sinColegio ? null : colegio);
 
   const recargar = () => { recargarEstado(); datos.recargar(); };
+  // El asistente guia al Director/a (y TI) mientras el proceso no esta activo; despues se ve la proyeccion y la estructura.
+  const asistente = !!estado && puedeConfirmar && (estado.estado === 'no_iniciado' || estado.estado === 'en_configuracion');
 
   return (
     <div className="space-y-6">
@@ -35,21 +38,27 @@ export default function ProcesoAnual() {
 
       {!sinColegio && estado && (
         <>
-          <ChecklistProceso colegio={colegio} rol={rol} />
+          {!asistente && <ChecklistProceso colegio={colegio} rol={rol} />}
           {estado.no_disponible && (
             <p className="text-sm text-yellow-800 bg-yellow-50 border border-yellow-200 rounded-lg p-3">
               El módulo del proceso anual aún no está habilitado en el servidor. Consulte al área de Tecnología.
             </p>
           )}
-          {puedeConfirmar && datos.propuesta && !datos.cargando && (
+          {asistente && !estado.no_disponible && (
+            <AsistenteProceso
+              colegio={colegio} estado={estado} propuesta={datos.propuesta} proyeccion={datos.proyeccion}
+              cargando={datos.cargando} errorPropuesta={datos.error} onCambio={recargar}
+            />
+          )}
+          {!asistente && puedeConfirmar && datos.propuesta && !datos.cargando && (
             <EstructuraAnual colegio={colegio} estado={estado} propuesta={datos.propuesta} proyeccion={datos.proyeccion} onCambio={recargar} />
           )}
-          {puedeConfirmar && datos.error && (
+          {!asistente && puedeConfirmar && datos.error && (
             <p role="alert" className="text-sm text-red-700 bg-red-50 border border-red-200 rounded-lg p-3">{datos.error}</p>
           )}
-          {datos.cargando
+          {!asistente && (datos.cargando
             ? <p className="text-sm text-gray-500">Cargando…</p>
-            : <ProyeccionDirector proyeccion={datos.proyeccion} error={datos.errorProyeccion} colegio={colegio} puedeReasignar={puedeConfirmar} onCambio={recargar} />}
+            : <ProyeccionDirector proyeccion={datos.proyeccion} error={datos.errorProyeccion} colegio={colegio} puedeReasignar={puedeConfirmar} onCambio={recargar} />)}
         </>
       )}
     </div>

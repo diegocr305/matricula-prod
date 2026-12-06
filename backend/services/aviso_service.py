@@ -27,6 +27,40 @@ def crear_aviso(cur, id_usuario, tipo, titulo, mensaje, id_matricula=None, enlac
     )
 
 
+_COLUMNA_RESUELTO_OK = set()
+def tiene_columna_resuelto(cur) -> bool:
+    """True si aviso_usuario tiene resuelto_en y la tabla existe (apply_aviso_resuelto_migration.py). Solo cachea el positivo."""
+    if "resuelto_en" in _COLUMNA_RESUELTO_OK:
+        return True
+    if not existe_tabla(cur, TABLA):
+        return False
+    cur.execute("SELECT 1 FROM information_schema.columns WHERE table_schema = 'matriculas' "
+                "AND table_name = 'aviso_usuario' AND column_name = 'resuelto_en'")
+    if cur.fetchone():
+        _COLUMNA_RESUELTO_OK.add("resuelto_en")
+        return True
+    return False
+def abrir_aviso_unico(cur, id_usuario, tipo, titulo, mensaje, enlace) -> bool:
+    """Aviso de paso o alerta sin duplicados: el indice unico parcial (usuario, tipo, enlace) abierto lo impide. Devuelve
+    True si se creo. Sin la columna resuelto_en (migracion pendiente) no hace nada: asi nunca se acumulan duplicados."""
+    if not id_usuario or not tiene_columna_resuelto(cur):
+        return False
+    cur.execute(
+        "INSERT INTO aviso_usuario (id_usuario, tipo, titulo, mensaje, enlace) VALUES (%s, %s, %s, %s, %s) "
+        "ON CONFLICT DO NOTHING",
+        (int(id_usuario), tipo, titulo[:200], mensaje, enlace))
+    return cur.rowcount > 0
+def resolver_avisos(cur, sufijo_enlace: str, enlaces_vigentes) -> int:
+    """Marca como resueltos (y leidos) los avisos de pasos y alertas del colegio y anio dados (enlace termina en
+    sufijo_enlace) cuyo enlace ya no esta entre los vigentes. Devuelve cuantos resolvio."""
+    if not tiene_columna_resuelto(cur):
+        return 0
+    cur.execute(
+        "UPDATE aviso_usuario SET resuelto_en = now(), leido_en = COALESCE(leido_en, now()) "
+        "WHERE resuelto_en IS NULL AND (tipo LIKE 'proceso_anual_paso%%' OR tipo LIKE 'proceso_anual_alerta%%') "
+        "AND enlace LIKE %s AND NOT (enlace = ANY(%s))",
+        ("%" + sufijo_enlace, list(enlaces_vigentes or [])))
+    return max(cur.rowcount, 0)
 def destinatarios_colegio(cur, id_establecimiento, roles_destino) -> list:
     """Usuarios activos del colegio cuyo rol (el de acceso_establecimiento manda sobre el de usuario) está en roles_destino.
     Devuelve [{'id_usuario', 'correo', 'rol'}]."""
@@ -51,15 +85,18 @@ def listar_avisos(usuario: dict, solo_no_leidos: bool = False) -> list:
     try:
         if not existe_tabla(cur, TABLA):
             return []
-        sql = ("SELECT id, tipo, titulo, mensaje, id_matricula, enlace, creado_en, leido_en FROM aviso_usuario "
-               "WHERE id_usuario = %s")
+        con_resuelto = tiene_columna_resuelto(cur)
+        sql = ("SELECT id, tipo, titulo, mensaje, id_matricula, enlace, creado_en, leido_en"
+               + (", resuelto_en" if con_resuelto else "") + " FROM aviso_usuario WHERE id_usuario = %s")
         if solo_no_leidos:
             sql += " AND leido_en IS NULL"
-        sql += " ORDER BY creado_en DESC LIMIT %s"
+        sql += (" ORDER BY (resuelto_en IS NOT NULL), creado_en DESC LIMIT %s" if con_resuelto
+                else " ORDER BY creado_en DESC LIMIT %s")
         cur.execute(sql, (usuario.get("id_usuario"), LIMITE_LISTA))
         return [{
             "id": f[0], "tipo": f[1], "titulo": f[2], "mensaje": f[3], "id_matricula": f[4], "enlace": f[5],
             "creado_en": f[6].isoformat() if f[6] else None, "leido": f[7] is not None,
+            "resuelto": bool(con_resuelto and f[8] is not None),
         } for f in cur.fetchall()]
     finally:
         cur.close()
@@ -72,7 +109,8 @@ def contar_no_leidos(usuario: dict) -> int:
     try:
         if not existe_tabla(cur, TABLA):
             return 0
-        cur.execute("SELECT count(*) FROM aviso_usuario WHERE id_usuario = %s AND leido_en IS NULL",
+        cur.execute("SELECT count(*) FROM aviso_usuario WHERE id_usuario = %s AND leido_en IS NULL"
+                    + (" AND resuelto_en IS NULL" if tiene_columna_resuelto(cur) else ""),
                     (usuario.get("id_usuario"),))
         return int(cur.fetchone()[0])
     finally:

@@ -14,6 +14,12 @@ interface StepperProps {
   pasoActual: number;
   /** Clase extra opcional para el contenedor. */
   className?: string;
+  /** Si se entrega, cada paso es un boton que navega a ese paso (1-indexado). */
+  onPasoClick?: (numero: number) => void;
+  /** Estado propio de cada paso (en el mismo orden): reemplaza la regla "los anteriores al actual estan completos". */
+  completados?: boolean[];
+  /** Pasos pendientes (se marcan en ambar mientras no sean el actual). Solo con `completados`. */
+  pendientes?: boolean[];
 }
 
 /**
@@ -22,13 +28,14 @@ interface StepperProps {
  * actual se marcan como completados (check), el actual se resalta y los
  * siguientes quedan atenuados. Puramente visual: no controla la navegación.
  */
-export default function Stepper({ pasos, pasoActual, className = '' }: StepperProps) {
+export default function Stepper({ pasos, pasoActual, className = '', onPasoClick, completados, pendientes }: StepperProps) {
   return (
     <nav aria-label="Progreso del proceso" className={`w-full ${className}`}>
       <ol className="flex items-start">
         {pasos.map((paso, idx) => {
           const numero = idx + 1;
-          const completado = numero < pasoActual;
+          const completado = completados ? !!completados[idx] : numero < pasoActual;
+          const pendiente = !!pendientes?.[idx] && !completado;
           const activo = numero === pasoActual;
           const esUltimo = idx === pasos.length - 1;
 
@@ -51,6 +58,8 @@ export default function Stepper({ pasos, pasoActual, className = '' }: StepperPr
                     ? 'bg-[#006BB9] border-[#006BB9] text-white'
                     : activo
                     ? 'bg-white border-[#006BB9] text-[#006BB9] ring-4 ring-[#006BB9]/15'
+                    : pendiente
+                    ? 'bg-amber-50 border-amber-500 text-amber-700'
                     : 'bg-white border-gray-300 text-gray-400'
                 }`}
                 aria-current={activo ? 'step' : undefined}
@@ -73,6 +82,14 @@ export default function Stepper({ pasos, pasoActual, className = '' }: StepperPr
                   </span>
                 )}
               </span>
+              {onPasoClick && (
+                <button
+                  type="button"
+                  aria-label={`Ir al paso ${numero}: ${paso.titulo}`}
+                  onClick={() => onPasoClick(numero)}
+                  className="absolute inset-0 z-20 rounded cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#006BB9]"
+                />
+              )}
             </li>
           );
         })}

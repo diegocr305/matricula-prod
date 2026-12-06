@@ -10,6 +10,8 @@ export interface AvisoUsuario {
   enlace: string | null;
   creado_en: string | null;
   leido: boolean;
+  /** El sistema lo cerro porque el paso o la alerta ya se completo. */
+  resuelto?: boolean;
 }
 
 const INTERVALO_MS = 60_000;
@@ -38,7 +40,10 @@ export function useAvisos() {
   useEffect(() => {
     refrescar();
     const t = window.setInterval(refrescar, INTERVALO_MS);
-    return () => window.clearInterval(t);
+    // Al volver a la pestana (por ejemplo tras completar un paso en otra pantalla) se consulta de inmediato.
+    const alVolver = () => { if (document.visibilityState === 'visible') refrescar(); };
+    document.addEventListener('visibilitychange', alVolver);
+    return () => { window.clearInterval(t); document.removeEventListener('visibilitychange', alVolver); };
   }, [refrescar]);
 
   const marcarTodos = useCallback(async () => {

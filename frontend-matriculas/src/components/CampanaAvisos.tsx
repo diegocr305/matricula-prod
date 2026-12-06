@@ -5,14 +5,16 @@ import { useAvisos } from './hooks/useAvisos';
 
 /** Campana de avisos internos en el encabezado. */
 export default function CampanaAvisos() {
-  const { avisos, noLeidos, marcarTodos, marcarUno } = useAvisos();
+  const { avisos, noLeidos, refrescar, marcarTodos, marcarUno } = useAvisos();
   const [abierta, setAbierta] = useState(false);
   const navigate = useNavigate();
+  const pendientes = avisos.filter((a) => !a.resuelto);
+  const resueltos = avisos.filter((a) => a.resuelto);
   return (
     <div className="relative">
       <button
         type="button"
-        onClick={() => setAbierta((v) => !v)}
+        onClick={() => { if (!abierta) refrescar(); setAbierta((v) => !v); }}
         aria-label={noLeidos > 0 ? `Avisos: ${noLeidos} sin leer` : 'Avisos'}
         aria-haspopup="true"
         aria-expanded={abierta}
@@ -36,25 +38,47 @@ export default function CampanaAvisos() {
           {avisos.length === 0 ? (
             <p className="text-sm text-gray-500 p-4">No tienes avisos.</p>
           ) : (
-            <ul className="divide-y divide-gray-100">
-              {avisos.map((a) => (
-                <li key={a.id}>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      if (!a.leido) marcarUno(a.id);
-                      setAbierta(false);
-                      if (a.enlace) navigate(a.enlace);
-                    }}
-                    className={`w-full text-left px-3 py-2 hover:bg-gray-50 ${a.leido ? '' : 'bg-blue-50/60'}`}
-                  >
-                    <p className="text-xs font-bold text-gray-900">{a.titulo}</p>
-                    <p className="text-xs text-gray-600 mt-0.5">{a.mensaje}</p>
-                    {a.creado_en && <p className="text-[10px] text-gray-400 mt-1">{new Date(a.creado_en).toLocaleString('es-CL')}</p>}
-                  </button>
-                </li>
-              ))}
-            </ul>
+            <>
+              <ul className="divide-y divide-gray-100">
+                {pendientes.map((a) => (
+                  <li key={a.id}>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (!a.leido) marcarUno(a.id);
+                        setAbierta(false);
+                        if (a.enlace) navigate(a.enlace);
+                      }}
+                      className={`w-full text-left px-3 py-2 hover:bg-gray-50 ${a.leido ? '' : 'bg-blue-50/60'}`}
+                    >
+                      <p className="text-xs font-bold text-gray-900">{a.titulo}</p>
+                      <p className="text-xs text-gray-600 mt-0.5">{a.mensaje}</p>
+                      {a.creado_en && <p className="text-[10px] text-gray-400 mt-1">{new Date(a.creado_en).toLocaleString('es-CL')}</p>}
+                    </button>
+                  </li>
+                ))}
+                {pendientes.length === 0 && <li className="text-sm text-gray-500 px-3 py-3">No tienes avisos pendientes.</li>}
+              </ul>
+              {resueltos.length > 0 && (
+                <div>
+                  <p className="px-3 py-1.5 text-[11px] font-semibold uppercase tracking-wide text-gray-500 bg-gray-50 border-y border-gray-100">Resueltos</p>
+                  <ul className="divide-y divide-gray-100">
+                    {resueltos.map((a) => (
+                      <li key={a.id}>
+                        <button
+                          type="button"
+                          onClick={() => { setAbierta(false); if (a.enlace) navigate(a.enlace); }}
+                          className="w-full text-left px-3 py-2 hover:bg-gray-50 text-gray-500"
+                        >
+                          <p className="text-xs font-semibold line-through">{a.titulo}</p>
+                          <p className="text-[10px] mt-0.5 inline-flex items-center gap-1 text-green-700 font-semibold">Resuelto</p>
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+            </>
           )}
         </div>
       )}

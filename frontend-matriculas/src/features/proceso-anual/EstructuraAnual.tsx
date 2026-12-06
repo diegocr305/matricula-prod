@@ -54,10 +54,14 @@ interface Props {
   propuesta: Propuesta;
   proyeccion: Proyeccion | null;
   onCambio: () => void;
+  /** Asistente: marca en ambar los cursos sin capacidad o cupos (o con cupos sobre la capacidad). */
+  resaltar?: boolean;
+  /** Asistente: se llama tras guardar el borrador o confirmar; el boton de borrador pasa a decir "Guardar y continuar". */
+  alGuardar?: () => void;
 }
 
 /** Tabla editable de la estructura de cursos y cupos del año, precargada desde la propuesta. El Director/a la confirma. */
-export default function EstructuraAnual({ colegio, estado, propuesta, proyeccion, onCambio }: Props) {
+export default function EstructuraAnual({ colegio, estado, propuesta, proyeccion, onCambio, resaltar = false, alGuardar }: Props) {
   const acciones = useAccionesProceso(colegio);
   const [filas, setFilas] = useState<FilaPropuesta[]>(propuesta.filas);
   const [nuevo, setNuevo] = useState({ tipo: '110', grado: '', letra: '' });
@@ -94,10 +98,12 @@ export default function EstructuraAnual({ colegio, estado, propuesta, proyeccion
     setNuevo({ ...nuevo, letra: '' });
   };
 
-  const guardarBorrador = async () => { if (await acciones.guardarEstructura(filas, false)) onCambio(); };
+  const guardarBorrador = async () => { if (await acciones.guardarEstructura(filas, false)) { onCambio(); alGuardar?.(); } };
+  const pendienteFila = (f: FilaPropuesta) => resaltar && (f.capacidad_autorizada === null || f.cupos_ofrecidos === null
+    || f.cupos_ofrecidos > f.capacidad_autorizada);
   const confirmar = async () => {
     const r = await acciones.guardarEstructura(filas, true, activo ? motivo.trim() : undefined);
-    if (r) { setModal(false); setAcepta(false); setMotivo(''); onCambio(); }
+    if (r) { setModal(false); setAcepta(false); setMotivo(''); onCambio(); alGuardar?.(); }
   };
 
   return (
@@ -140,10 +146,11 @@ export default function EstructuraAnual({ colegio, estado, propuesta, proyeccion
           </thead>
           <tbody>
             {filas.map((f, i) => (
-              <tr key={claveFila(f)} className="border-b last:border-0 align-top">
+              <tr key={claveFila(f)} className={`border-b last:border-0 align-top ${pendienteFila(f) ? 'bg-amber-50 border-l-4 border-l-amber-500' : ''}`}>
                 <td className="py-1 pr-3 font-semibold text-blue-900">
                   {f.curso_etiqueta}
                   {f.origen === 'borrador' && <span className="ml-1 text-xs font-normal text-gray-500">(agregado)</span>}
+                  {pendienteFila(f) && <span className="block text-xs font-normal text-amber-800">Falta indicar capacidad y cupos</span>}
                 </td>
                 <td className="py-1 pr-3">{f.alumnos_origen ?? '—'}</td>
                 <td className="py-1 pr-3">
@@ -221,7 +228,7 @@ export default function EstructuraAnual({ colegio, estado, propuesta, proyeccion
       <div className="flex flex-wrap gap-2">
         {!activo && (
           <button className="border border-gray-300 px-4 py-2 rounded-lg text-sm font-semibold text-gray-700 hover:bg-gray-50 disabled:opacity-50" disabled={acciones.trabajando} onClick={guardarBorrador}>
-            Guardar borrador
+            {alGuardar ? 'Guardar y continuar' : 'Guardar borrador'}
           </button>
         )}
         <button

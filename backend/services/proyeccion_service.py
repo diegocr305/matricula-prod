@@ -13,7 +13,7 @@ import roles
 from database import get_db_connection
 from filtros_curso import sql_clave
 from services import proceso_anual_service as pas
-from services import sae_service
+from services import aviso_service, sae_service
 from services.modulo_academico import existe_tabla
 _EXCLUIDOS = ", ".join(str(t) for t in sorted(rp.TIPOS_EXCLUIDOS))
 _SQL_ES_CONFIRMADO = "(lower(COALESCE(m.estado_renovacion, '')) = 'pendiente firma' OR m.estado = 'Pendiente Firma')"
@@ -197,10 +197,12 @@ def generar_excel_monitoreo(datos: dict, meta: dict):
     return buffer, len(datos["colegios"])
 # ------------------------------------------------------------------ barrido manual de avisos
 def barrer_avisos(cur, anio: int) -> dict:
-    """Avisos del barrido manual (produccion/23): al Director/a los pasos pendientes y alertas criticas de los colegios con
-    proceso en configuracion o activo; a UATP los colegios con deficit. Deduplicado 24 h. Usa el cursor del llamador."""
+    """Siembra inicial de avisos (produccion/23): usa la misma funcion que el estado (pas.sincronizar_avisos) por cada colegio con
+    proceso en configuracion o activo: avisos de pasos y alertas criticas al Director/a sin duplicados, y resuelve los que ya no
+    corresponden. A UATP los colegios con deficit (aviso de evento, deduplicado 24 h). Usa el cursor del llamador."""
     if not pas._tablas_proceso(cur):
         return {"colegios": 0, "avisos": 0, "no_disponible": True}
+    con_columna = aviso_service.tiene_columna_resuelto(cur)
     cur.execute("SELECT p.id_establecimiento, e.nombre, p.estado FROM matriculas.proceso_anual p "
                 "JOIN matriculas.establecimiento e ON e.id_establecimiento = p.id_establecimiento "
                 "WHERE p.anio = %s AND p.estado IN ('en_configuracion', 'activo') ORDER BY e.nombre", (anio,))
@@ -208,16 +210,9 @@ def barrer_avisos(cur, anio: int) -> dict:
     avisos = 0
     for id_est, nombre, estado in colegios:
         calc = pas.calcular_estado(cur, id_est, anio)
-        faltan = rpa.faltantes(calc["checklist"])
-        if faltan and estado == rpa.EN_CONFIGURACION:
-            avisos += pas.avisar_director(cur, id_est, anio, pas.TIPO_AVISO_PASO, f"Proceso de matricula {anio}: faltan pasos",
-                                          "Para activar el proceso falta: " + "; ".join(faltan) + ".")
+        avisos += pas._sincronizar_seguro(cur, id_est, anio, calc)
         p = proyeccion_cur(cur, id_est, anio, calc)
-        criticas = [a for a in p["alertas"] if a["nivel"] == rpy.CRITICA]
-        if criticas:
-            avisos += pas.avisar_director(cur, id_est, anio, pas.TIPO_AVISO_CRITICA, f"Proceso {anio}: alertas criticas",
-                                          f"Hay {len(criticas)} alerta(s) critica(s). Ejemplo: {criticas[0]['texto']}")
         if any(g["estado"] in (rpy.DEFICIT, rpy.SIN_OFERTA) for g in p["grados"]):
             avisos += pas.avisar_uatp(cur, id_est, anio, pas.TIPO_AVISO_DEFICIT, f"{nombre}: deficit de cupos {anio}",
                                       "El colegio tiene grados con mas alumnos esperados que cupos ofrecidos.")
-    return {"colegios": len(colegios), "avisos": avisos, "no_disponible": False}
+    return {"colegios": len(colegios), "avisos": avisos, "no_disponible": False, "sin_columna_resuelto": not con_columna}

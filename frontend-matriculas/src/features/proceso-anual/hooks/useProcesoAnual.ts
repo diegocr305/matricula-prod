@@ -10,7 +10,16 @@ export type EstadoProceso = 'no_iniciado' | 'en_configuracion' | 'activo' | 'cer
 export type NivelAlerta = 'critica' | 'advertencia' | 'info';
 export type EstadoGrado = 'deficit' | 'holgura_excesiva' | 'equilibrado' | 'sin_oferta' | 'sin_demanda';
 
-export interface ItemChecklist { codigo: string; ok: boolean; obligatorio: boolean; detalle: string }
+export type ClavePasoServidor = 'cursos' | 'sae' | 'regimen' | 'reconocimiento';
+export interface ItemChecklist {
+  codigo: string; ok: boolean; obligatorio: boolean; detalle: string;
+  /** Paso del asistente al que lleva este item. */
+  paso: ClavePasoServidor;
+  /** Cursos pendientes (cursos sin capacidad o cupos, o sin reconocimiento registrado). */
+  pendientes: string[];
+  /** Cursos pendientes, o 1 si el paso falta y no se lista por curso, o 0 si esta completo. */
+  cantidad: number;
+}
 export interface CursoEstructura { cod_tipo_ensenanza: number; cod_grado: number; letra: string; curso_etiqueta: string }
 
 export interface EstadoProcesoColegio {
@@ -22,6 +31,10 @@ export interface EstadoProcesoColegio {
   anio_desde: number;
   checklist: ItemChecklist[];
   faltantes: string[];
+  /** Frases simples de por que Activar esta deshabilitado (vacio si se puede activar o ya esta activo). */
+  motivos_no_activar?: string[];
+  /** Primer paso obligatorio pendiente, 'revision' si solo falta activar o null si ya esta activo. */
+  paso_siguiente?: ClavePasoServidor | 'revision' | null;
   puede_activar: boolean;
   puede_confirmar: boolean;
   estructura_confirmada_en: string | null;

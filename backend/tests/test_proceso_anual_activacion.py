@@ -141,11 +141,10 @@ def test_sae_no_aplica_exige_motivo_y_no_si_hay_lista(entorno, monkeypatch):
 def test_iniciar_pasa_a_configuracion_y_avisa_al_director(entorno, monkeypatch):
     entorno.cuando("FROM matriculas.proceso_anual", [fila_proceso("no_iniciado", confirmada=False)])
     monkeypatch.setattr(pas, "calcular_estado", lambda *a, **k: calc(estructura=[], lista=False, regimen=False))
-    avisos = []
-    monkeypatch.setattr(pas, "avisar_director", lambda cur, id_est, anio, tipo, titulo, msg: avisos.append(msg) or 1)
+    monkeypatch.setattr(pas, "_sincronizar_seguro", lambda cur, id_est, anio, calc=None: 3)
     r = pas.iniciar(DIRECTOR, 2027, 17)
-    assert r["estado"] == "en_configuracion" and r["avisos"] == 1 and len(r["faltantes"]) == 3
-    assert entorno.ejecutado("SET estado = 'en_configuracion'") and "falta:" in avisos[0]
+    assert r["estado"] == "en_configuracion" and r["avisos"] == 3 and len(r["faltantes"]) == 3
+    assert entorno.ejecutado("SET estado = 'en_configuracion'")
 def test_cerrar_solo_ti_y_solo_si_esta_activo(entorno):
     with pytest.raises(HTTPException) as e:
         pas.cerrar(DIRECTOR, 2027, 17)

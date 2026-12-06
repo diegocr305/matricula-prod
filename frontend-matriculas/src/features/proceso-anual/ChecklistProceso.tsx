@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { CheckCircle2, Circle, ClipboardList } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, ChevronRight, Circle, ClipboardList } from 'lucide-react';
 import { esSlep, puedeConfirmarProcesoAnual, puedeVerProcesoAnualColegio } from '../../config/roles';
 import {
   ANIO_PROCESO, ETIQUETA_ESTADO, useAccionesProceso, useEstadoProceso,
@@ -36,6 +36,10 @@ export default function ChecklistProceso({ colegio, rol }: Props) {
 
   const e = ETIQUETA_ESTADO[estado.estado];
   const activo = estado.estado === 'activo';
+  const obligatorios = estado.checklist.filter((i) => i.obligatorio);
+  const pendientesObligatorios = obligatorios.filter((i) => !i.ok);
+  const pasoSiguiente = estado.paso_siguiente ?? 'cursos';
+  const motivos = estado.motivos_no_activar ?? estado.faltantes;
 
   const ejecutar = async (f: () => Promise<unknown>) => {
     const r = await f();
@@ -69,20 +73,52 @@ export default function ChecklistProceso({ colegio, rol }: Props) {
       )}
 
       {veDetalle && !activo && (
-        <ul className="space-y-1">
-          {estado.checklist.map((i) => (
-            <li key={i.codigo} className="flex items-start gap-2 text-sm">
-              {i.ok
-                ? <CheckCircle2 className="w-4 h-4 mt-0.5 text-green-700 shrink-0" aria-label="Completo" />
-                : <Circle className="w-4 h-4 mt-0.5 text-gray-400 shrink-0" aria-label="Pendiente" />}
-              <span className={i.ok ? 'text-gray-700' : 'text-gray-900 font-medium'}>
-                {NOMBRE_ITEM[i.codigo] ?? i.codigo}
-                {!i.obligatorio && <span className="text-gray-500 font-normal"> (opcional)</span>}
-                {i.detalle && <span className="block text-xs text-gray-500 font-normal">{i.detalle}</span>}
-              </span>
-            </li>
-          ))}
+        <p className={`text-sm font-semibold ${pendientesObligatorios.length > 0 ? 'text-amber-900' : 'text-green-800'}`}>
+          {pendientesObligatorios.length > 0
+            ? `Faltan ${pendientesObligatorios.length} de ${obligatorios.length} pasos obligatorios.`
+            : 'Los pasos obligatorios están completos.'}
+        </p>
+      )}
+      {veDetalle && !activo && (
+        <ul className="space-y-1.5">
+          {estado.checklist.map((i) => {
+            const pendiente = !i.ok;
+            const destacado = pendiente && i.obligatorio;
+            const contenido = (
+              <>
+                {i.ok
+                  ? <CheckCircle2 className="w-4 h-4 mt-0.5 text-green-700 shrink-0" aria-label="Completo" />
+                  : destacado
+                    ? <AlertTriangle className="w-4 h-4 mt-0.5 text-amber-700 shrink-0" aria-label="Pendiente" />
+                    : <Circle className="w-4 h-4 mt-0.5 text-gray-400 shrink-0" aria-label="Pendiente (opcional)" />}
+                <span className={`flex-1 ${i.ok ? 'text-gray-700' : 'text-gray-900 font-medium'}`}>
+                  {NOMBRE_ITEM[i.codigo] ?? i.codigo}
+                  {!i.obligatorio && <span className="text-gray-500 font-normal"> (opcional)</span>}
+                  {i.detalle && <span className="block text-xs text-gray-600 font-normal">{i.detalle}</span>}
+                </span>
+                {pendiente && i.cantidad > 0 && (
+                  <span className={`text-xs font-bold rounded-full px-2 py-0.5 whitespace-nowrap ${destacado ? 'bg-red-600 text-white' : 'bg-gray-200 text-gray-700'}`}>
+                    {i.cantidad === 1 ? '1 pendiente' : `${i.cantidad} pendientes`}
+                  </span>
+                )}
+                {puedeConfirmar && <ChevronRight className="w-4 h-4 mt-0.5 text-gray-500 shrink-0" aria-hidden="true" />}
+              </>
+            );
+            const clase = `flex items-start gap-2 text-sm rounded-lg px-3 py-2 border ${destacado ? 'bg-amber-50 border-amber-300' : 'bg-white/60 border-transparent'}`;
+            return (
+              <li key={i.codigo}>
+                {puedeConfirmar
+                  ? <Link to={`/proceso-anual?paso=${i.paso}`} className={`${clase} hover:bg-amber-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-900`}>{contenido}</Link>
+                  : <div className={clase}>{contenido}</div>}
+              </li>
+            );
+          })}
         </ul>
+      )}
+      {!puedeConfirmar && veDetalle && !activo && pendientesObligatorios.length > 0 && (
+        <p className="text-sm text-gray-800 bg-white border border-gray-200 rounded-lg p-3">
+          Pida a su Director/a que complete: {pendientesObligatorios.map((i) => NOMBRE_ITEM[i.codigo] ?? i.codigo).join('; ')}.
+        </p>
       )}
 
       {puedeConfirmar && !activo && (
@@ -96,10 +132,15 @@ export default function ChecklistProceso({ colegio, rol }: Props) {
                 Iniciar proceso
               </button>
             )}
+            {estado.estado !== 'no_iniciado' && (
+              <Link to={`/proceso-anual?paso=${pasoSiguiente}`} className="bg-blue-900 text-white px-4 py-2 rounded-lg text-sm font-semibold hover:bg-blue-800">
+                Continuar configuración
+              </Link>
+            )}
             <button
               className="bg-green-700 text-white px-4 py-2 rounded-lg text-sm font-semibold hover:bg-green-800 disabled:opacity-50"
               disabled={acciones.trabajando || !estado.puede_activar} onClick={() => ejecutar(acciones.activar)}
-              title={estado.puede_activar ? '' : 'Complete los pasos obligatorios para activar.'}
+              aria-describedby="porque-no-activar"
             >
               Activar proceso {ANIO_PROCESO}
             </button>
@@ -112,6 +153,11 @@ export default function ChecklistProceso({ colegio, rol }: Props) {
               </button>
             )}
           </div>
+          {!estado.puede_activar && motivos.length > 0 && (
+            <p id="porque-no-activar" className="text-sm text-amber-900">
+              No se puede activar todavía. Falta: {motivos.join(' ')}
+            </p>
+          )}
           {mostrarSae && (
             <div className="bg-white border border-gray-200 rounded-lg p-3 space-y-2">
               <label className="text-sm text-gray-700 flex flex-col gap-1">

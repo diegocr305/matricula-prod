@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { CalendarDays, Save, Trash2 } from 'lucide-react';
 import { puedeConfigurarCalendario, rolActual } from '../../config/roles';
 import SuspensionesClases from './components/SuspensionesClases';
@@ -21,8 +22,13 @@ const fechaCorta = (iso: string) => {
 };
 const entradaClase = 'border border-gray-300 rounded-lg px-3 py-2 text-sm bg-white disabled:bg-gray-100 disabled:text-gray-500';
 
+/** Solo se vuelve a rutas internas del proceso anual (evita redirecciones abiertas a otros sitios). */
+const volverValido = (v: string | null): string | null =>
+  v && v.startsWith('/proceso-anual') && !v.startsWith('//') && !v.includes('://') ? v : null;
 export default function ConfiguracionCalendario() {
   const h = useConfiguracionCalendario();
+  const navegar = useNavigate();
+  const volver = volverValido(useSearchParams()[0].get('volver'));
   const puedeEditar = puedeConfigurarCalendario(rolActual());
   const [mensaje, setMensaje] = useState<{ tipo: 'ok' | 'error'; texto: string } | null>(null);
   const [regimen, setRegimen] = useState<RegimenColegio | null>(null);
@@ -40,6 +46,18 @@ export default function ConfiguracionCalendario() {
     try {
       await accion();
       setMensaje({ tipo: 'ok', texto: exito });
+    } catch (e: any) {
+      setMensaje({ tipo: 'error', texto: e.message });
+    }
+  };
+  // Tras guardar el regimen, si se llego desde el asistente del proceso anual se vuelve a el solo.
+  const guardarRegimenYVolver = async () => {
+    if (!regimen) return;
+    setMensaje(null);
+    try {
+      await h.guardarRegimen({ ...regimen, rex_numero: rex });
+      setMensaje({ tipo: 'ok', texto: volver ? 'Régimen guardado. Volviendo al asistente…' : 'Régimen guardado.' });
+      if (volver) window.setTimeout(() => navegar(volver), 1200);
     } catch (e: any) {
       setMensaje({ tipo: 'error', texto: e.message });
     }
@@ -88,6 +106,9 @@ export default function ConfiguracionCalendario() {
         {selectorAnio}
       </div>
 
+      {volver && (
+        <Link to={volver} className="inline-block text-sm font-semibold text-blue-900 underline">Volver al asistente</Link>
+      )}
       {mensaje && (
         <div className={`rounded-lg border px-4 py-3 text-sm ${mensaje.tipo === 'ok' ? 'bg-green-50 border-green-200 text-green-800' : 'bg-red-50 border-red-200 text-red-700'}`}>
           {mensaje.texto}
@@ -150,7 +171,7 @@ export default function ConfiguracionCalendario() {
             {puedeEditar ? (
               <button
                 className="inline-flex items-center gap-2 bg-blue-900 text-white px-4 py-2 rounded-lg text-sm font-semibold hover:bg-blue-800"
-                onClick={() => ejecutar(() => h.guardarRegimen({ ...regimen, rex_numero: rex }), 'Régimen guardado.')}
+                onClick={guardarRegimenYVolver}
               >
                 <Save className="w-4 h-4" /> Guardar régimen
               </button>
