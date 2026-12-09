@@ -123,7 +123,8 @@ def contenido():
                          "21. Firma manual (papel) cuando no hay Clave Única",
                          "22. Emitir documento: certificado de matrícula o de alumno regular",
                          "23. Ayuda dentro del sistema: glosario y editor de actas",
-                         "24. Preguntas frecuentes y soporte"]),
+                         "24. Novedades: Pre-kínder en la estructura, restricciones de personas y educación de adultos",
+                         "25. Preguntas frecuentes y soporte"]),
         PageBreak(),
     ]
 
@@ -974,7 +975,31 @@ def contenido():
                    "El editor solo se abre en estado <b>borrador</b>. Al enviar a firma el contenido se bloquea; los documentos antiguos sin formato se ven como antes.",
                    "El PDF final conserva negritas, listas y tablas, y lleva el sello, el QR y el código de verificación."]),
           PageBreak()]
-    h += [P("24. Preguntas frecuentes y soporte", "h1")]
+    h += [P("24. Novedades: Pre-kínder en la estructura, restricciones de personas y educación de adultos", "h1"),
+          P("Pre-kínder y Kínder en la estructura del año", "h2"),
+          P("En <b>Proceso de matrícula 2027 > Cursos y cupos</b> el selector de tipo de enseñanza ahora incluye <b>Parvularia</b>, además de básica, media y los tipos técnico-profesionales que su colegio imparte. "
+            "Al elegir Parvularia, el grado se escribe como <b>Pre-kínder (NT1)</b> o <b>Kínder (NT2)</b>. Si su colegio tiene Pre-kínder, la propuesta lo repite desde el año anterior. "
+            "En la proyección, Pre-kínder pasa a Kínder y Kínder a 1° básico."),
+          P("Si no puede pedir acceso para su equipo", "h2"),
+          P("Pedir acceso a otras personas ya no se bloquea: puede solicitar cualquier perfil. Para <b>Profesor jefe</b> se piden cursos del año; "
+            "ahora aparecen también los cursos de su oferta educativa, aunque aún no tengan matrículas. Si no ve el curso que necesita, regístrelo primero en Cursos y cupos."),
+          P("Restricciones de personas sobre un estudiante", "h2"),
+          P("Sirve para dejar en evidencia a quién <b>no se debe entregar o informar al estudiante</b>, por ejemplo por una orden judicial o una medida de protección. "
+            "Es solo una <b>alerta</b>: no bloquea ninguna acción."),
+          vinetas(["<b>Registrar (Director/a):</b> abra la ficha del estudiante, sección de restricciones, e indique RUN y nombre de la persona, tipo "
+                   "(no puede retirar, no se le debe informar, prohibición de acercamiento u otra), descripción de 10 a 500 caracteres, vigencia y, si lo tiene, el documento (PDF o imagen).",
+                   "<b>Dónde se ve:</b> banner rojo en la ficha y un ícono en las listas de Estudiantes y Admisión Escolar; avisos al retirar (si no puede retirar, pide confirmar), "
+                   "emitir documentos, confirmar renovación y matricular.",
+                   "<b>Quién ve:</b> Director/a, Matriculador, Profesor jefe (solo sus cursos) y Visualizador colegio, además de TI y Admisión SLEP. UATP y los visualizadores del SLEP no la ven.",
+                   "<b>Revocar:</b> el Director/a la revoca indicando el motivo; queda el historial. Cada vez que alguien abre el detalle o el documento queda registrado quién y cuándo."]),
+          nota("Trate esta información con reserva: es un dato sensible. No la comparta ni la copie fuera del sistema."),
+          P("Educación de adultos: sin apoderado", "h2"),
+          P("En los establecimientos de educación de adultos <b>CEIA (RBD 12146)</b> y <b>Centro Educativo Horizonte (RBD 1507)</b> el apoderado es opcional: el propio estudiante es quien firma. "
+            "Al matricular no se le pide apoderado ni suplente; el sistema registra al estudiante como su propio titular (parentesco «Otro») para que pueda firmar en SIMPLE con su Clave Única. "
+            "En la firma manual (papel), la ficha lleva la firma del o la estudiante. La falta de apoderado no baja el semáforo de calidad del dato. "
+            "Otros colegios de adultos se suman solo por instrucción de TI."),
+          PageBreak()]
+    h += [P("25. Preguntas frecuentes y soporte", "h1")]
 
     for pregunta, respuesta in [
         ("No puedo guardar la asistencia de un día anterior.",

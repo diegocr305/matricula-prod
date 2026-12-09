@@ -312,7 +312,15 @@ def contenido():
         Spacer(1, 4),
         P("Envíe la solicitud y siga su estado en <b>Mis solicitudes</b>. UATP la aprueba o la rechaza; usted recibe el resultado en la campana y por correo "
           "(si la rechazan, con el motivo). Mientras esté pendiente puede cancelarla."),
-        P("13. Cómo pedir ayuda", "h1"),
+        P("13. Novedades", "h1"),
+        vinetas([
+            "<b>Pre-kínder y Kínder:</b> el Director/a ya puede agregarlos en Cursos y cupos eligiendo el tipo <b>Parvularia</b> (Pre-kínder NT1 y Kínder NT2).",
+            "<b>Restricciones de personas:</b> el Director/a registra en la ficha a quién no entregar o informar al estudiante (orden judicial o medida de protección). "
+            "Aparece como banner rojo en la ficha y un ícono en las listas. Es solo una alerta: no bloquea. Dato sensible, trátelo con reserva.",
+            "<b>Educación de adultos (RBD 12146 y 1507):</b> no se pide apoderado; firma el propio estudiante.",
+            "<b>Pedir acceso para su equipo</b> no se bloquea: puede solicitar cualquier perfil.",
+        ]),
+        P("14. Cómo pedir ayuda", "h1"),
         vinetas([
             "Dentro del sistema: menú <b>Ayuda y manuales</b> (en el menú lateral y en Inicio). Ahí están esta guía, el Manual de Directores "
             "y la presentación del sistema.",

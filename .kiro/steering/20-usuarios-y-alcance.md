@@ -201,3 +201,14 @@ Estado: IMPLEMENTADO; la migración `apply_restriccion_persona_migration.py` **N
 - **Permisos** (`roles.puede_ver_restricciones` / `puede_gestionar_restricciones`, espejo en `roles.ts`): gestionan Director/a (colegio con matrícula vigente del alumno), TI y Admision_SLEP; ven además Matriculador, Docente_Jefe (dentro de su alcance) y Visualizador_Colegio. UATP, Visualizador_SLEP y Planificacion_SLEP: 403. Alumno fuera del colegio o curso: 404 uniforme.
 - **UI**: banner rojo en la ficha con gestión, ícono en las grillas, avisos no bloqueantes en retiro (`no_retirar` exige confirmación), emisión de documentos, confirmar renovación y wizard (destaca coincidencia de RUN con titular o suplente).
 - **Despliegue**: `apply_restriccion_persona_migration.py` (DRY-RUN, luego `--apply`) antes del restart; requiere `apply_auditoria_registro_migration.py`.
+
+### Matriz de permisos de restricciones de personas (detalle en steering 29)
+| Capacidad | TI | Admision_SLEP | UATP / Visualizador_SLEP / Planificacion_SLEP | Colegio (Director/a) | Matriculador | Docente_Jefe | Visualizador_Colegio |
+|---|---|---|---|---|---|---|---|
+| Ver alerta y detalle (`puede_ver_restricciones`) | Sí | Sí | No (403) | Sí | Sí | Sí, solo alumnos de sus cursos | Sí |
+| Registrar, editar vigencia, adjuntar y revocar (`puede_gestionar_restricciones`) | Sí | Sí | No | Sí (colegio con matrícula vigente del alumno) | No | No | No |
+Alumno fuera del colegio o del curso: 404 uniforme. Cada consulta del detalle y del documento queda en `restriccion_persona_acceso`.
+
+## Educación de adultos sin apoderado (RBD 12146 y 1507)
+El apoderado es opcional y el propio alumno firma. Lista parametrizable, decisiones y despliegue en steering 29. No cambia roles ni permisos.
+
