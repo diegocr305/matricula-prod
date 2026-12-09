@@ -75,7 +75,9 @@ export default function EstructuraAnual({ colegio, estado, propuesta, proyeccion
 
   const tipos = useMemo(() => Array.from(new Set([110, 310, ...filas.map((f) => f.cod_tipo_ensenanza).filter((t) => t === 110 || t >= 310)])).sort((a, b) => a - b), [filas]);
   const avisos = useMemo(() => avisosEnVivo(filas, propuesta, proyeccion), [filas, propuesta, proyeccion]);
-  const hayCritica = avisos.some((a) => a.nivel === 'critica');
+  // Solo bloquea confirmar lo que el servidor tambien rechaza al activar: cupos sobre la capacidad autorizada.
+  // El deficit de cupos o un grado sin cursos son alertas (steering 28): se muestran en rojo pero no impiden confirmar.
+  const hayCritica = avisos.some((a) => a.nivel === 'critica' && a.clave.startsWith('cap-'));
   const incompletas = filas.some((f) => f.capacidad_autorizada === null || f.cupos_ofrecidos === null);
   const motivoValido = !activo || (motivo.trim().length >= 10 && motivo.trim().length <= 500);
 
