@@ -9,6 +9,7 @@ import Stepper from '../../components/Stepper';
 import SelectParentesco from '../../components/SelectParentesco';
 import SelectComuna from '../../components/SelectComuna';
 import { formatearRun, mensajeRun } from '../../utils/rut';
+import AvisoRestriccionesEstudiante from '../restricciones/AvisoRestriccionesEstudiante';
 import { normalizarTelefono, validarTelefono } from '../../utils/telefono';
 import { correoPersonalEsObligatorio, validarCorreoPersonal } from '../../config/reglasEstudiante';
 import SeccionFichaEde from '../../components/SeccionFichaEde';
@@ -418,6 +419,9 @@ export default function ConfirmarRenovacion() {
           />
         </div>
 
+        <div className="mt-4">
+          <AvisoRestriccionesEstudiante rut={rutEstudiante || stateNav.rut} contexto="Verifique que el apoderado titular o suplente que firma no sea una de estas personas." rutsIngresados={[apoderado.rut, suplente.rut]} />
+        </div>
         <div className="mt-6 pt-5 border-t border-gray-100">
           <Stepper
             pasoActual={pasoRenovacion}

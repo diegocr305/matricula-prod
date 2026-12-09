@@ -21,6 +21,9 @@ import { formatearRUT } from './hooks/useCrearEstudiante';
 import { API_BASE_URL } from '../../config/api';
 import ModalDetalleMotivo from '../matriculas/components/ModalDetalleMotivo';
 import CalificacionesAlumno from './components/CalificacionesAlumno';
+import SeccionRestriccionesFicha from '../restricciones/SeccionRestriccionesFicha';
+import IconoRestriccion from '../restricciones/IconoRestriccion';
+import { useMarcasRestricciones } from '../restricciones/hooks/useRestricciones';
 import SelectParentesco from '../../components/SelectParentesco';
 import SelectComuna from '../../components/SelectComuna';
 import { PARENTESCO_REQUIERE_DOCUMENTO } from '../../config/parentescos';
@@ -50,6 +53,7 @@ export default function Estudiantes() {
   } = useEstudiantes();
 
   const navigate = useNavigate();
+  const { tieneRestriccion } = useMarcasRestricciones(estudiantesFiltrados.map((est: any) => est.run));
   // ¿Ya tiene matrícula activa este año en el establecimiento seleccionado? Entonces se ofrece 'Ver matrícula' en vez de 'Matricular'.
   const matriculaActivaAqui = !!colegioSeleccionado && (datosEstudiante?.historial || []).some((h: any) =>
     h.estado === 'Activa' && String(h.id_establecimiento) === String(colegioSeleccionado) && Number(h.anio) === new Date().getFullYear());
@@ -373,7 +377,7 @@ export default function Estudiantes() {
                               className="block max-w-full text-left font-semibold text-gray-800 hover:text-[#006BB9] truncate focus:outline-none focus-visible:ring-2 focus-visible:ring-[#006BB9] rounded"
                               title={est.nombre_completo}
                             >
-                              {est.nombre_completo}
+                              {est.nombre_completo} {tieneRestriccion(est.run) && <IconoRestriccion />}
                             </button>
                             <span className="block text-xs font-mono text-gray-500 tabular-nums">{est.run}</span>
                           </td>
@@ -472,6 +476,7 @@ export default function Estudiantes() {
         return (
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 animate-in slide-in-from-right-8 duration-300">
             
+            <SeccionRestriccionesFicha rut={datosEstudiante.personal.run} />
             {/* Columna Izquierda: Identificación e Historial */}
             <div className="space-y-6 lg:col-span-1">
               <div className="bg-white p-6 rounded-xl shadow-sm border border-gray-200 h-fit">

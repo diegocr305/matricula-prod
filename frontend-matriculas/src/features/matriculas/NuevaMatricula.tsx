@@ -9,6 +9,7 @@ import { useNuevaMatricula, ETIQUETAS_RESPALDO, MOTIVO_PENDIENTE_MIN } from './h
 import type { TipoRespaldo } from './hooks/useNuevaMatricula';
 import Stepper from '../../components/Stepper';
 import BannerSae from '../sae/BannerSae';
+import AvisoRestriccionesEstudiante from '../restricciones/AvisoRestriccionesEstudiante';
 import { rolActual } from '../../config/roles';
 import { ModalFaltantes } from './components/ModalFaltantes';
 import { ModalExito } from './components/ModalExito';
@@ -237,6 +238,7 @@ export default function NuevaMatricula() {
                 nombreAlumno={estudiante ? `${estudiante.nombres ?? ''} ${estudiante.apellidos ?? ''}`.trim() : undefined}
               />
 
+            {estudiante && <AvisoRestriccionesEstudiante rut={rutSae} contexto="Verifique que el apoderado titular o suplente de esta matrícula no sea una de estas personas." rutsIngresados={[formFaltantes.rut_apoderado, formFaltantes.rut_suplente]} />}
             {sinResultados && !estudiante && (
               <div className="flex flex-col gap-3 border border-blue-200 bg-blue-50 p-4 sm:flex-row sm:items-center sm:justify-between">
                 <p className="text-sm text-blue-900">No encontramos a este estudiante en el SLEP Valparaíso. Si viene de otro sostenedor, de un colegio particular o del extranjero, regístrelo aquí y quedará matriculado al terminar.</p>

@@ -239,3 +239,10 @@ export const puedeMatricularSobreCapacidad = (rol?: string | null): boolean =>
 
 export const puedeSolicitarExcepcionSae = (rol?: string | null): boolean =>
   ['Matriculador', 'Docente_Jefe'].includes(canonicoDe(rol) ?? '');
+
+/** Ve las restricciones de personas sobre un estudiante (orden judicial): personal del colegio, TI y Admisión SLEP. El nivel central (UATP, visualizadores SLEP, Planificación) no. Espejo de roles.puede_ver_restricciones. */
+export const puedeVerRestricciones = (rol?: string | null): boolean =>
+  ['Colegio', 'Matriculador', 'Docente_Jefe', 'Visualizador_Colegio', 'admin_slep', 'Admision_SLEP'].includes(canonicoDe(rol) ?? '');
+/** Registra, edita la vigencia y revoca restricciones: Director/a, TI y Admisión SLEP. Espejo de roles.puede_gestionar_restricciones. */
+export const puedeGestionarRestricciones = (rol?: string | null): boolean =>
+  ['Colegio', 'admin_slep', 'Admision_SLEP'].includes(canonicoDe(rol) ?? '');

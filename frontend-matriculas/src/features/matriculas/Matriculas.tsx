@@ -14,6 +14,9 @@ import { listaParaEmitir } from './utils/reingreso';
 import ModalFirmaManual from './components/ModalFirmaManual';
 import { faltaFichaFirmadaPapel, firmaManualDisponible, firmadaEnPapel, verEscaneoFirmaManual } from './utils/firmaManual';
 import ModalEmisionDocumento from '../../components/ModalEmisionDocumento';
+import IconoRestriccion from '../restricciones/IconoRestriccion';
+import BannerRestricciones from '../restricciones/BannerRestricciones';
+import { useMarcasRestricciones, useRestriccionesEstudiante } from '../restricciones/hooks/useRestricciones';
 import ModalDescargaExcel from './components/ModalDescargaExcel';
 import ModalLibroMatricula from './components/ModalLibroMatricula';
 import ModalDetalleMotivo from './components/ModalDetalleMotivo';
@@ -71,6 +74,13 @@ export default function Matriculas() {
   // SAE: excepciones usadas (badge), alumnos que se van con pre-matricula abierta (No renueva) y solicitudes pendientes.
   const puedeAutorizarSae = puedeAutorizarExcepcionSae(rolUsuario);
   const { excepciones: excepcionesSae, seVa: seVaSae, recargar: recargarSae } = useSaeGrilla(Number(filtroAnio) || anioActual, colegioSeleccionado, puedeAutorizarSae);
+  // Restricciones de personas (orden judicial): ícono en la grilla y aviso en el retiro (no_retirar pide confirmación explícita).
+  const { tieneRestriccion } = useMarcasRestricciones(matriculasProcesadas.map((m: any) => m.estudiante_rut));
+  const { restricciones: restriccionesRetiro } = useRestriccionesEstudiante(modalAbierto ? matriculaSeleccionada?.estudiante_rut : null);
+  const [confirmaNoRetirar, setConfirmaNoRetirar] = useState(false);
+  const hayNoRetirar = restriccionesRetiro.some((r) => r.tipo === 'no_retirar');
+  const bloqueaRetiro = hayNoRetirar && !confirmaNoRetirar;
+  React.useEffect(() => { if (!modalAbierto) setConfirmaNoRetirar(false); }, [modalAbierto]);
   const excepcionPorMatricula = React.useMemo(() => {
     const m = new Map<number, string>();
     excepcionesSae.forEach(e => { if (e.estado === 'usada' && e.id_matricula != null) m.set(e.id_matricula, e.motivo); });
@@ -615,6 +625,7 @@ export default function Matriculas() {
                       <td className="px-3 py-1.5 max-w-[240px]">
                         <div className="flex items-center gap-1.5">
                           <p className="font-bold text-gray-800 truncate" title={mat.estudiante_nombre}>{mat.estudiante_nombre}</p>
+                          {tieneRestriccion(mat.estudiante_rut) && <IconoRestriccion />}
                           {mat.es_excedente && (
                             <span className="px-1.5 py-0.5 bg-orange-100 text-orange-800 rounded text-[10px] font-bold uppercase tracking-wider border border-orange-200 shrink-0" title={mat.numero_resolucion_excedente || 'Estudiante Excedente'}>
                               Excedente
@@ -965,7 +976,18 @@ export default function Matriculas() {
               </div>
             )}
 
-            <form onSubmit={confirmarRetiro} className="space-y-4">
+            {restriccionesRetiro.length > 0 && (
+              <div className="mb-4 space-y-2">
+                <BannerRestricciones restricciones={restriccionesRetiro} contexto="Antes de continuar, verifique que quien solicita el retiro no sea una de estas personas." rutsIngresados={[matriculaSeleccionada?.apoderado_rut, matriculaSeleccionada?.suplente_rut]} />
+                {hayNoRetirar && (
+                  <label className="flex items-start gap-2 rounded-lg border-2 border-red-600 bg-white p-3 text-sm font-bold text-red-900">
+                    <input type="checkbox" checked={confirmaNoRetirar} onChange={(e) => setConfirmaNoRetirar(e.target.checked)} className="mt-0.5 h-4 w-4" />
+                    Confirmo que revisé las restricciones y que la persona que solicita el retiro no está impedida de retirar al estudiante.
+                  </label>
+                )}
+              </div>
+            )}
+            <form onSubmit={(e) => { if (bloqueaRetiro) { e.preventDefault(); return; } confirmarRetiro(e); }} className="space-y-4">
               <div>
                 <label className="block text-xs font-bold text-gray-700 uppercase mb-1">Fecha Prevista de Retiro</label>
                 <input type="date" required value={fechaRetiro} onChange={(e) => setFechaRetiro(e.target.value)} className="w-full border border-gray-300 rounded-lg p-2 text-sm" />
@@ -987,7 +1009,7 @@ export default function Matriculas() {
 
               <div className="flex justify-end gap-3 mt-6 pt-4 border-t">
                 <button type="button" onClick={() => setModalAbierto(false)} className="px-4 py-2 text-gray-600 bg-gray-100 hover:bg-gray-200 rounded-lg text-sm font-medium">Cancelar</button>
-                <button type="submit" disabled={procesandoRetiro} className="px-4 py-2 bg-red-600 hover:bg-red-700 text-white rounded-lg text-sm font-medium disabled:opacity-50">
+                <button type="submit" disabled={procesandoRetiro || bloqueaRetiro} className="px-4 py-2 bg-red-600 hover:bg-red-700 text-white rounded-lg text-sm font-medium disabled:opacity-50">
                   {procesandoRetiro ? 'Procesando...' : 'Enviar Solicitud y Cuestionario al Apoderado'}
                 </button>
               </div>
@@ -1005,6 +1027,7 @@ export default function Matriculas() {
           onClose={() => setModalEmisionAbierto(false)}
           idMatricula={datosEmision.id}
           nombreAlumno={datosEmision.nombre}
+          rutAlumno={datosEmision.rut}
           tipoDocumento={datosEmision.tipo}
         />
       )}

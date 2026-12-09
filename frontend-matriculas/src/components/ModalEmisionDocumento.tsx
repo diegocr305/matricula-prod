@@ -2,6 +2,7 @@ import React from 'react';
 import { FileText, Mail, X, CheckCircle, Send, Download, Eye } from 'lucide-react';
 import { useModalEmisionDocumento } from './hooks/useModalEmisionDocumento';
 import { API_BASE_URL } from '../config/api';
+import AvisoRestriccionesEstudiante from '../features/restricciones/AvisoRestriccionesEstudiante';
 
 interface ModalEmisionProps {
   isOpen: boolean;
@@ -10,10 +11,12 @@ interface ModalEmisionProps {
   nombreAlumno: string;
   emailApoderado?: string; 
   tipoDocumento: 'MATRICULA' | 'RETIRO' | 'CAMBIO_CURSO';
+  /** RUN del estudiante: si tiene restricciones vigentes (orden judicial) se muestra un aviso antes de emitir o enviar. */
+  rutAlumno?: string;
 }
 
 export default function ModalEmisionDocumento({
-  isOpen, onClose, idMatricula, nombreAlumno, emailApoderado, tipoDocumento
+  isOpen, onClose, idMatricula, nombreAlumno, emailApoderado, tipoDocumento, rutAlumno
 }: ModalEmisionProps) {
   
   const {
@@ -52,6 +55,7 @@ export default function ModalEmisionDocumento({
             </div>
           ) : (
             <>
+              <AvisoRestriccionesEstudiante rut={rutAlumno} contexto="Antes de entregar o enviar el documento, verifique a quién se le entrega." />
               <div className="bg-blue-50 text-blue-800 p-3 rounded-lg text-sm font-medium flex justify-between items-center">
                 <div>
                   <p className="text-xs text-blue-600 uppercase font-bold">Estudiante</p>

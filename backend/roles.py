@@ -336,3 +336,15 @@ def puede_registrar_firma_manual(rol) -> bool:
     lo acota el alcance por curso), TI y Admision SLEP. UATP y visualizadores no. Espejo: puedeRegistrarFirmaManual en roles.ts."""
     return canonico(rol) in (COLEGIO, MATRICULADOR, DOCENTE_JEFE, ADMIN_SLEP, ADMISION_SLEP)
 
+
+def puede_ver_restricciones(rol) -> bool:
+    """Ve las restricciones de personas sobre un estudiante (orden judicial, medida de protección): personal del colegio
+    del alumno (Director/a, Matriculador, Profesor jefe dentro de su alcance, Visualizador_Colegio), TI y Admision SLEP.
+    El nivel central (UATP, Visualizador_SLEP, Planificacion_SLEP) no la ve. Espejo: puedeVerRestricciones en roles.ts."""
+    return canonico(rol) in (COLEGIO, MATRICULADOR, DOCENTE_JEFE, VISUALIZADOR_COLEGIO, ADMIN_SLEP, ADMISION_SLEP)
+
+
+def puede_gestionar_restricciones(rol) -> bool:
+    """Registra, edita la vigencia y revoca restricciones: Director/a (de un colegio donde el alumno tiene matrícula vigente),
+    TI y Admision SLEP. Espejo: puedeGestionarRestricciones en roles.ts."""
+    return canonico(rol) in (COLEGIO, ADMIN_SLEP, ADMISION_SLEP)

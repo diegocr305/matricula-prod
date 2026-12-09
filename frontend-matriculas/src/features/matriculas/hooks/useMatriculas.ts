@@ -374,6 +374,7 @@ export const useMatriculas = () => {
   const [datosEmision, setDatosEmision] = useState<{
     id: number;
     nombre: string;
+    rut?: string;
     tipo: 'MATRICULA' | 'RETIRO' | 'CAMBIO_CURSO';
   } | null>(null);
 
@@ -574,6 +575,7 @@ export const useMatriculas = () => {
       setDatosEmision({
         id: matricula.id_matricula,
         nombre: matricula.estudiante_nombre,
+        rut: matricula.estudiante_rut,
         tipo: tipo
       });
       setModalEmisionAbierto(true);
