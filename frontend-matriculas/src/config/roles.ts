@@ -219,6 +219,10 @@ export const puedeSolicitarAccesoEquipo = (rol?: string | null): boolean =>
 /** Solicita la anulación (el Director/a la resuelve): Matriculador y Profesor jefe. Espejo de roles.puede_solicitar_anulacion. */
 export const puedeSolicitarAnulacion = (rol?: string | null): boolean =>
   ['Matriculador', 'Docente_Jefe'].includes(canonicoDe(rol) ?? '');
+/** Registra la firma en papel con el apoderado presente: Director/a, Matriculador, Profesor jefe (sus cursos), TI y Admisión SLEP.
+ *  Espejo de roles.puede_registrar_firma_manual. */
+export const puedeRegistrarFirmaManual = (rol?: string | null): boolean =>
+  ['Colegio', 'Matriculador', 'Docente_Jefe', 'admin_slep', 'Admision_SLEP'].includes(canonicoDe(rol) ?? '');
 /** Carga la lista de resultados SAE de un colegio: Director/a, UATP, Admisión SLEP y TI. Espejo de roles.puede_cargar_lista_sae. */
 export const puedeCargarListaSae = (rol?: string | null): boolean =>
   ['Colegio', 'UATP', 'admin_slep', 'Admision_SLEP'].includes(canonicoDe(rol) ?? '');

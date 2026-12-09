@@ -328,6 +328,12 @@ def obtener_todas_matriculas_db(
             sql_anul += ", m.correo_estado_enviado_en, m.invitacion_firma_enviada_en"
         else:
             sql_anul += ", NULL, NULL"
+        # Firma manual (papel): solo si la migracion esta aplicada (si no, false/NULL).
+        from services import firma_manual_service
+        if firma_manual_service.migracion_aplicada(cur):
+            sql_anul += ", (m.ruta_documento_firma_manual IS NOT NULL), m.firma_manual_en"
+        else:
+            sql_anul += ", false, NULL"
         data_query = data_query.replace("m.estado_firma, m.metodo_firma", "m.estado_firma, m.metodo_firma" + sql_anul, 1)
         cur.execute(data_query, tuple(parametros) + (page_size, offset))
 
@@ -356,6 +362,8 @@ def obtener_todas_matriculas_db(
             "anulacion_solicitada": bool(f[34]),
             "correo_estado_enviado_en": f[35].isoformat() if f[35] else None,
             "invitacion_firma_enviada_en": f[36].isoformat() if f[36] else None,
+            "tiene_escaneo_firma_manual": bool(f[37]),
+            "firma_manual_en": f[38].isoformat() if f[38] else None,
             "resolucion_pendiente": resolucion_pendiente(f[17], f[20]),
         } for f in cur.fetchall()]
 

@@ -330,3 +330,9 @@ def puede_solicitar_anulacion(rol) -> bool:
     """Solicita la anulacion (el Director/a la resuelve): Matriculador y Profesor jefe."""
     return canonico(rol) in (MATRICULADOR, DOCENTE_JEFE)
 
+
+def puede_registrar_firma_manual(rol) -> bool:
+    """Registra la firma en papel (con el apoderado presente): Director/a, Matriculador, Profesor jefe (solo sus cursos,
+    lo acota el alcance por curso), TI y Admision SLEP. UATP y visualizadores no. Espejo: puedeRegistrarFirmaManual en roles.ts."""
+    return canonico(rol) in (COLEGIO, MATRICULADOR, DOCENTE_JEFE, ADMIN_SLEP, ADMISION_SLEP)
+

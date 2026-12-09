@@ -671,6 +671,8 @@ export default function NuevaMatricula() {
         anioEscolar={formulario.anio_escolar}
         documentosPendientes={pendientes}
         invitacionFirma={invitacionFirma}
+        idMatricula={idMatriculaCreada}
+        nombreEstudiante={[estudiante?.nombres, estudiante?.apellido_paterno].filter(Boolean).join(' ') + (formulario.cursoSeleccionado ? ` · ${formulario.cursoSeleccionado}` : '')}
         onReintentarDocumento={(clave) => reintentarSubida(clave as 'resolucion' | 'traslado' | 'promocion')}
       />
 

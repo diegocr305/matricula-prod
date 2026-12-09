@@ -1,6 +1,8 @@
 import React, { useState } from 'react';
 import { CheckCircle, Mail, Download, ArrowRight, Copy, Check, QrCode } from 'lucide-react';
 import { QRCodeSVG } from 'qrcode.react';
+import ModalFirmaManual from './ModalFirmaManual';
+import { puedeRegistrarFirmaManual, rolActual } from '../../../config/roles';
 
 // URL del trámite de firma en SIMPLE (login con Clave Única -> inicia el trámite 59).
 export const URL_FIRMA_SIMPLE =
@@ -23,6 +25,9 @@ interface ModalExitoProps {
   // Documentos que no alcanzaron a subirse: la matrícula existe, solo falta adjuntarlos.
   documentosPendientes?: { clave: string; etiqueta: string; mensaje?: string }[];
   onReintentarDocumento?: (clave: string) => void;
+  // Para ofrecer la firma manual (papel) si el apoderado no puede firmar con Clave Única.
+  idMatricula?: number | null;
+  nombreEstudiante?: string;
 }
 
 export const ModalExito: React.FC<ModalExitoProps> = ({
@@ -35,8 +40,12 @@ export const ModalExito: React.FC<ModalExitoProps> = ({
   documentosPendientes = [],
   onReintentarDocumento,
   invitacionFirma,
+  idMatricula,
+  nombreEstudiante,
 }) => {
   const [copiado, setCopiado] = useState(false);
+  const [firmaManualAbierta, setFirmaManualAbierta] = useState(false);
+  const [firmadaManual, setFirmadaManual] = useState(false);
 
   if (!isOpen) return null;
 
@@ -123,6 +132,18 @@ export const ModalExito: React.FC<ModalExitoProps> = ({
                   {invitacionFirma.estado === 'desactivada' && <p><span className="font-bold">La invitación automática por correo está desactivada.</span> Use el QR o «Reenviar invitación a firmar» en Admisión Escolar.</p>}
                 </div>
               )}
+              {idMatricula && puedeRegistrarFirmaManual(rolActual()) && (
+                <div className="border border-gray-200 rounded-lg p-3 text-xs text-gray-700">
+                  {firmadaManual ? (
+                    <p role="status" className="font-bold text-emerald-700">Firma manual (papel) registrada.</p>
+                  ) : (
+                    <>
+                      <p className="mb-2">¿El apoderado no puede firmar con Clave Única (bloqueada, SIMPLE caído o sin Clave Única)?</p>
+                      <button type="button" onClick={() => setFirmaManualAbierta(true)} className="w-full py-2 rounded-lg border border-[#006BB9] text-[#006BB9] hover:bg-blue-50 font-bold">Firma manual (papel)</button>
+                    </>
+                  )}
+                </div>
+              )}
               <div className="bg-blue-50 border border-blue-200 p-3 rounded-lg flex items-start gap-2">
                 <Mail className="text-blue-600 mt-0.5 shrink-0" size={16} />
                 <p className="text-xs text-blue-700">
@@ -157,6 +178,9 @@ export const ModalExito: React.FC<ModalExitoProps> = ({
           </div>
         </div>
       </div>
+      {firmaManualAbierta && idMatricula && (
+        <ModalFirmaManual idMatricula={idMatricula} estudiante={nombreEstudiante} onCerrar={() => setFirmaManualAbierta(false)} onListo={() => setFirmadaManual(true)} />
+      )}
     </div>
   );
 };

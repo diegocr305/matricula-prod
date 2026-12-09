@@ -10,6 +10,8 @@ import MenuAcciones from '../../components/MenuAcciones';
 import type { ItemMenuAcciones } from '../../components/MenuAcciones';
 import { badgeEstadoMatricula, badgeRenovacion, badgeFirmaPendiente, firmaDigitalPendiente } from './utils/estadoBadge';
 import { ModalQrFirma } from './components/ModalQrFirma';
+import ModalFirmaManual from './components/ModalFirmaManual';
+import { firmaManualDisponible, firmadaEnPapel, verEscaneoFirmaManual } from './utils/firmaManual';
 import ModalEmisionDocumento from '../../components/ModalEmisionDocumento';
 import ModalDescargaExcel from './components/ModalDescargaExcel';
 import ModalLibroMatricula from './components/ModalLibroMatricula';
@@ -19,7 +21,7 @@ import AlertasOtroColegio from './components/AlertasOtroColegio';
 import ChecklistProceso from '../proceso-anual/ChecklistProceso';
 import ModalAnularMatricula from '../../components/ModalAnularMatricula';
 import ModalSolicitudesAnulacion from '../../components/ModalSolicitudesAnulacion';
-import { puedeAnularMatricula, puedeSolicitarAnulacion, puedeAutorizarExcepcionSae, esSlep } from '../../config/roles';
+import { puedeAnularMatricula, puedeSolicitarAnulacion, puedeAutorizarExcepcionSae, puedeRegistrarFirmaManual, esSlep } from '../../config/roles';
 import { useSaeGrilla, claveRunSae } from '../sae/hooks/useSae';
 import ModalNoRenuevaSae from '../sae/ModalNoRenuevaSae';
 import ModalSolicitudesSae from '../sae/ModalSolicitudesSae';
@@ -63,6 +65,8 @@ export default function Matriculas() {
   const puedeAnular = puedeAnularMatricula(rolUsuario);
   const puedeSolicitar = puedeSolicitarAnulacion(rolUsuario);
   const [anulando, setAnulando] = useState<{ id: number; nombre: string } | null>(null);
+  const puedeFirmaManual = puedeRegistrarFirmaManual(rolUsuario);
+  const [firmaManual, setFirmaManual] = useState<{ id: number; nombre: string } | null>(null);
   // SAE: excepciones usadas (badge), alumnos que se van con pre-matricula abierta (No renueva) y solicitudes pendientes.
   const puedeAutorizarSae = puedeAutorizarExcepcionSae(rolUsuario);
   const { excepciones: excepcionesSae, seVa: seVaSae, recargar: recargarSae } = useSaeGrilla(Number(filtroAnio) || anioActual, colegioSeleccionado, puedeAutorizarSae);
@@ -261,6 +265,18 @@ export default function Matriculas() {
         texto: 'Ver QR / enlace de firma',
         onClick: () => setQrFirma({ nombre: `${mat.estudiante_nombre} · ${mat.curso}`, rut: mat.estudiante_rut, anio: mat.anio_escolar }),
         oculto: !firmaDigitalPendiente(mat),
+      },
+      {
+        clave: 'firma-manual',
+        texto: 'Firma manual (papel)',
+        onClick: () => setFirmaManual({ id: mat.id_matricula, nombre: `${mat.estudiante_nombre} · ${mat.curso}` }),
+        oculto: !(puedeFirmaManual && firmaManualDisponible(mat)),
+      },
+      {
+        clave: 'escaneo-firma-manual',
+        texto: 'Ver escaneo de firma manual',
+        onClick: () => { verEscaneoFirmaManual(mat.id_matricula).catch((e: any) => window.alert(e.message || 'No se pudo abrir el escaneo.')); },
+        oculto: !mat.tiene_escaneo_firma_manual,
       },
       {
         clave: 'reenviar-invitacion',
@@ -638,6 +654,9 @@ export default function Matriculas() {
                             </span>
                           )}
                           {bf && <Badge tono={bf.tono} titulo={bf.titulo}>{bf.texto}</Badge>}
+                          {firmadaEnPapel(mat) && mat.estado !== 'Anulada' && (
+                            <Badge tono="exito" titulo={`Firmada en papel${mat.firma_manual_en ? ` el ${new Date(mat.firma_manual_en).toLocaleDateString('es-CL')}` : ''}`}>Firmada (papel)</Badge>
+                          )}
                           {mat.resolucion_pendiente && mat.estado !== 'Anulada' && <Badge tono="aviso" titulo="Matrícula en sobrecupo sin la resolución adjunta. Súbala desde Documentos de la matrícula.">Resolución pendiente</Badge>}
                           {mat.correo_estado_enviado_en && mat.estado !== 'Anulada' && <Badge tono="exito" titulo={`Certificado enviado por correo al apoderado titular el ${new Date(mat.correo_estado_enviado_en).toLocaleDateString('es-CL')}`}>Correo enviado al apoderado</Badge>}
                           {excepcionPorMatricula.has(mat.id_matricula) && <Badge tono="aviso" titulo={`Matrícula autorizada por excepción del Director/a pese a la lista SAE. Motivo: ${excepcionPorMatricula.get(mat.id_matricula)}`}>Excepción SAE</Badge>}
@@ -1000,6 +1019,9 @@ export default function Matriculas() {
       <ModalRespaldos isOpen={!!respaldos} onClose={() => setRespaldos(null)} idMatricula={respaldos?.id ?? null}
         estudiante={respaldos?.nombre} puedeEditar={puedeEditar} onCambio={cargarMatriculas} observaciones={respaldos?.observaciones} />
 
+      {firmaManual && (
+        <ModalFirmaManual idMatricula={firmaManual.id} estudiante={firmaManual.nombre} onCerrar={() => setFirmaManual(null)} onListo={cargarMatriculas} />
+      )}
       <ModalQrFirma isOpen={!!qrFirma} onClose={() => setQrFirma(null)} estudiante={qrFirma?.nombre} rutAlumno={qrFirma?.rut} anioEscolar={qrFirma?.anio} />
 
       <ModalAnularMatricula

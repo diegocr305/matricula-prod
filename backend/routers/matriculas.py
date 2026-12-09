@@ -1,6 +1,8 @@
 # routers/matriculas.py
-from fastapi import APIRouter, Depends, UploadFile, File, Query, HTTPException, BackgroundTasks
-from fastapi.responses import StreamingResponse
+from fastapi import APIRouter, Depends, UploadFile, File, Form, Query, HTTPException, BackgroundTasks
+from fastapi.responses import StreamingResponse, Response
+import reglas_firma_manual
+from services import firma_manual_service
 from typing import Optional, List
 from pydantic import BaseModel
 from schemas import MatriculaCreate, MatriculaUpdate, CuestionarioRetiro
@@ -375,6 +377,41 @@ async def subir_documento_resolucion(
     return matricula_service.guardar_documento_resolucion_db(
         id_matricula, contenido, archivo.filename, usuario_actual
     )
+
+@router.get("/{id_matricula}/ficha-firma-manual")
+def ficha_firma_manual(id_matricula: int, usuario_actual: dict = Depends(obtener_usuario_actual)):
+    """PDF imprimible para que el apoderado firme a mano (Clave Única bloqueada, SIMPLE caído o sin Clave Única)."""
+    pdf, datos = firma_manual_service.generar_ficha(id_matricula, usuario_actual)
+    return StreamingResponse(
+        pdf, media_type="application/pdf",
+        headers={"Content-Disposition": f'attachment; filename="Ficha_firma_manual_{id_matricula}.pdf"'})
+
+
+@router.post("/{id_matricula}/firma-manual")
+async def registrar_firma_manual(
+    id_matricula: int,
+    opcion_religion: str = Form(...),
+    acepta_compromiso: str = Form(...),
+    autoriza_entrevista: str = Form(...),
+    autoriza_imagen: str = Form(...),
+    declaracion_presente: str = Form(...),
+    archivo: Optional[UploadFile] = File(None),
+    usuario_actual: dict = Depends(verificar_escritura),
+):
+    """Registra la firma en papel: 4 respuestas transcritas + escaneo obligatorio (PDF/JPG/PNG)."""
+    respuestas = reglas_firma_manual.validar_respuestas(
+        opcion_religion, acepta_compromiso, autoriza_entrevista, autoriza_imagen, declaracion_presente)
+    contenido = await archivo.read() if archivo is not None else b""
+    return firma_manual_service.registrar(id_matricula, respuestas, contenido, archivo.filename if archivo else None, usuario_actual)
+
+
+@router.get("/{id_matricula}/firma-manual/escaneo")
+def escaneo_firma_manual(id_matricula: int, usuario_actual: dict = Depends(obtener_usuario_actual)):
+    """Escaneo de la ficha firmada en papel (autenticado, se transmite desde el servidor)."""
+    contenido, tipo, nombre = firma_manual_service.obtener_escaneo(id_matricula, usuario_actual)
+    return Response(content=contenido, media_type=tipo,
+                    headers={"Content-Disposition": f'inline; filename="{nombre}"', "Cache-Control": "no-store"})
+
 
 @router.post("/{id_matricula}/documento-traslado")
 async def subir_documento_traslado(
