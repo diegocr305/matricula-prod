@@ -49,6 +49,7 @@ export default function NuevaMatricula() {
     archivoTraslado, setArchivoTraslado,
     pasoActual, irSiguientePaso, irPasoAnterior,
     modalSalidaAbierto, confirmarSalida, cancelarSalida,
+    modalAnioAbierto, setModalAnioAbierto, anioSiguiente, anioActualForm, cambiarAAnioSiguiente,
     fichaConfirmada, estadoActualizacion, mensajeAntiguedad, fechaUltimaActualizacion,
     formFaltantes, setFormFaltantes, handleFaltantesChange, guardarDatosFaltantes, guardandoFaltantes, copiarDomicilio,
     cargandoPreseleccion,
@@ -672,6 +673,37 @@ export default function NuevaMatricula() {
         invitacionFirma={invitacionFirma}
         onReintentarDocumento={(clave) => reintentarSubida(clave as 'resolucion' | 'traslado' | 'promocion')}
       />
+
+      {modalAnioAbierto && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" role="dialog" aria-modal="true" aria-labelledby="modal-anio-titulo">
+          <div className="w-full max-w-lg rounded-lg bg-white p-6 shadow-xl">
+            <h2 id="modal-anio-titulo" className="mb-3 text-lg font-semibold text-amber-800">¿Matricular en {anioActualForm}?</h2>
+            <p className="mb-2 text-sm text-gray-700">
+              El período vigente de admisión es el año <strong>{anioSiguiente}</strong>. Matricular en {anioActualForm} solo corresponde a un ingreso o
+              traslado para el año que está terminando.
+            </p>
+            <p className="mb-5 text-sm text-gray-700">
+              Si el alumno viene de otro colegio, esta matrícula cerrará como traslado la matrícula del colegio de origen.
+            </p>
+            <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+              <button
+                type="button"
+                onClick={() => { setModalAnioAbierto(false); handleSubmit({ preventDefault() {} } as React.FormEvent, true); }}
+                className="rounded border border-gray-300 px-4 py-2 text-sm text-gray-700 hover:bg-gray-50"
+              >
+                Sí, matricular en {anioActualForm}
+              </button>
+              <button
+                type="button"
+                onClick={cambiarAAnioSiguiente}
+                className="rounded bg-[#25306B] px-4 py-2 text-sm font-medium text-white hover:bg-[#1d2650]"
+              >
+                Cambiar a {anioSiguiente}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       <ModalSalida isOpen={modalSalidaAbierto} onCancelar={cancelarSalida} onConfirmar={confirmarSalida} />
 

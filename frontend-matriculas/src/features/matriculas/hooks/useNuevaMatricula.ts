@@ -294,6 +294,8 @@ export const useNuevaMatricula = () => {
 
   // Años en que se puede matricular (lo define el servidor; hasta que responda se usa el año actual).
   const [aniosDisponibles, setAniosDisponibles] = useState<number[]>(() => aniosPermitidos(false));
+  const [siguienteAbierto, setSiguienteAbierto] = useState(false);
+  const [modalAnioAbierto, setModalAnioAbierto] = useState(false);
   useEffect(() => {
     let activo = true;
     (async () => {
@@ -306,6 +308,7 @@ export const useNuevaMatricula = () => {
         const lista: number[] = (d.anios_permitidos || []).map((a: any) => Number(a)).filter((a: number) => !isNaN(a));
         if (!activo || lista.length === 0) return;
         setAniosDisponibles(lista);
+        setSiguienteAbierto(!!d.siguiente_abierto);
         // Con el período de admisión del año siguiente abierto, ese año es el que se propone por defecto
         // (matricular para el año en curso es la excepción: traslados). Antes quedaba el año actual y se
         // registraban matrículas 2027 como 2026 por no cambiar el selector.
@@ -1244,7 +1247,15 @@ export const useNuevaMatricula = () => {
     setError(''); setPasoActual(1);
   };
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  const anioSiguiente = aniosDisponibles.length > 0 ? Math.max(...aniosDisponibles) : null;
+  const anioActualForm = aniosDisponibles.length > 0 ? Math.min(...aniosDisponibles) : null;
+
+  const cambiarAAnioSiguiente = () => {
+    if (anioSiguiente !== null) setFormulario(prev => ({ ...prev, anio_escolar: String(anioSiguiente) }));
+    setModalAnioAbierto(false);
+  };
+
+  const handleSubmit = async (e: React.FormEvent, anioConfirmado = false) => {
     e.preventDefault();
     if (!estudiante || !fichaConfirmada) return;
     // Reintento tras una matrícula ya creada: solo se vuelven a intentar las subidas pendientes.
@@ -1270,6 +1281,13 @@ export const useNuevaMatricula = () => {
     const rankDest = obtenerRangoCurso(formulario.cursoSeleccionado);
     if (rankPrev > 0 && rankDest > 0 && rankDest < rankPrev) {
       toast.error(`No está permitido matricular al estudiante en un curso inferior al ya cursado (${cursoPrevio} ➜ ${formulario.cursoSeleccionado}).`);
+      return;
+    }
+
+    // Período de admisión del año siguiente abierto y se intenta guardar en el año en curso: pedir confirmación.
+    if (!anioConfirmado && siguienteAbierto && anioSiguiente !== null && anioActualForm !== null
+        && anioSiguiente !== anioActualForm && parseInt(formulario.anio_escolar) === anioActualForm) {
+      setModalAnioAbierto(true);
       return;
     }
 
@@ -1443,6 +1461,7 @@ export const useNuevaMatricula = () => {
     esMigrante, setEsMigrante, idEstudianteCreado, archivoPromocion, setArchivoPromocion,
     subidas, reintentarSubida, idMatriculaCreada, invitacionFirma, setPasoActual,
     aniosDisponibles,
+    modalAnioAbierto, setModalAnioAbierto, anioSiguiente, anioActualForm, cambiarAAnioSiguiente,
     // SAE (lista de resultados de admision)
     rutSae, evaluacionSae, cargandoSae, refrescarSae, bloqueoSae, precargaSae,
     tipoRespaldo, cambiarTipoRespaldo, archivoRespaldo, setArchivoRespaldo,
