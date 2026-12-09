@@ -10,6 +10,7 @@ import MenuAcciones from '../../components/MenuAcciones';
 import type { ItemMenuAcciones } from '../../components/MenuAcciones';
 import { badgeEstadoMatricula, badgeRenovacion, badgeFirmaPendiente, firmaDigitalPendiente } from './utils/estadoBadge';
 import { ModalQrFirma } from './components/ModalQrFirma';
+import { listaParaEmitir } from './utils/reingreso';
 import ModalFirmaManual from './components/ModalFirmaManual';
 import { firmaManualDisponible, firmadaEnPapel, verEscaneoFirmaManual } from './utils/firmaManual';
 import ModalEmisionDocumento from '../../components/ModalEmisionDocumento';
@@ -169,7 +170,9 @@ export default function Matriculas() {
   // Una acción principal visible según el estado + menú "⋯" con el resto (mismas condiciones que la grilla anterior)
   const renderAcciones = (mat: any) => {
     const pendienteTraslado = !!mat.motivo_cambio_curso?.startsWith('PENDIENTE_TRASLADO');
+    // «Pendiente Firma» con firma digital ya recibida (Firmada) está lista para emitir mientras el barrido la pasa a Activa.
     const esActiva = mat.estado === 'Activa';
+    const listaEmitir = listaParaEmitir(mat);
     const esRetirada = mat.estado === 'Inactiva' || mat.estado === 'Retirado' || mat.estado === 'Retirada';
     const enRenovacion = mat.estado_renovacion === 'Por renovar' || mat.estado_renovacion === 'Pendiente firma';
     const muestraMotivoTraslado = (mat.motivo_cambio_curso && !pendienteTraslado) ||
@@ -200,7 +203,7 @@ export default function Matriculas() {
           Completar encuesta
         </a>
       );
-    } else if (esActiva && !enRenovacion) {
+    } else if (listaEmitir && !enRenovacion) {
       primaria = (
         <button
           type="button"

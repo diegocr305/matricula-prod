@@ -17,6 +17,7 @@ import { MAX_FILE_SIZE_BYTES } from '../../utils/fileValidation';
 import SubirArchivo from '../../components/SubirArchivo';
 import FormEstudianteNuevo from '../estudiantes/components/FormEstudianteNuevo';
 import { etiquetaColegio } from '../../utils/colegio';
+import { motivoSaltoValido, MOTIVO_SALTO_MIN, MOTIVO_SALTO_MAX } from './utils/reingreso';
 
 const TIPOS_ARCHIVO = '.pdf,.png,.jpg,.jpeg';
 const CLASE_PRIMARIO = 'inline-flex items-center gap-2 h-10 px-5 bg-[#006BB9] hover:bg-[#25306B] text-white text-sm font-bold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#006BB9] focus-visible:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed';
@@ -40,7 +41,7 @@ export default function NuevaMatricula() {
     formulario, handleChange, establecimientosDb, esPerfilColegio,
     codigosDisponibles, cursosDisponibles, seleccionarCurso,
     colegioProcedencia, esTraslado, idEstablecimientoPrevio,
-    alertasTransicion,
+    alertasTransicion, tipoTransicion, motivoSalto, setMotivoSalto,
     alertasOferta, sobrecupoBloqueado, cursoNoConfirmado,
     checkCertNotas, setCheckCertNotas, checkCertRetiro, setCheckCertRetiro,
     handleSubmit, generarComprobantePDF,
@@ -405,6 +406,21 @@ export default function NuevaMatricula() {
                     <p>{alerta.texto}</p>
                   </div>
                 ))}
+                {tipoTransicion === 'salto' && (
+                  <div className="border border-red-200 bg-white p-3" data-testid="motivo-salto">
+                    <label htmlFor="nm-motivo-salto" className="mb-1 block text-sm font-medium text-gray-700">
+                      Motivo del salto de curso <span className="text-red-600">*</span>
+                    </label>
+                    <textarea
+                      id="nm-motivo-salto" rows={2} value={motivoSalto} onChange={(e) => setMotivoSalto(e.target.value)}
+                      maxLength={MOTIVO_SALTO_MAX}
+                      placeholder="Ej: Estudió en un colegio particular y rindió validación de estudios."
+                      aria-invalid={!motivoSaltoValido(motivoSalto)}
+                      className={CLASE_CAMPO}
+                    />
+                    <p className="mt-1 text-xs text-gray-500">De {MOTIVO_SALTO_MIN} a {MOTIVO_SALTO_MAX} caracteres. Queda en las observaciones de la matrícula como «[Salto de curso]».</p>
+                  </div>
+                )}
               </div>
             )}
 
@@ -502,7 +518,7 @@ export default function NuevaMatricula() {
 
             <div className="flex justify-between border-t border-gray-100 pt-4">
               <button type="button" onClick={irPasoAnterior} className={CLASE_SECUNDARIO}><ChevronLeft size={18} aria-hidden="true" /> Volver</button>
-              <button type="button" onClick={irSiguientePaso} disabled={hayPeligro || bloqueoSae || sobrecupoBloqueado || !formulario.cursoSeleccionado} className={CLASE_PRIMARIO}>Continuar <ChevronRight size={18} aria-hidden="true" /></button>
+              <button type="button" onClick={irSiguientePaso} disabled={hayPeligro || bloqueoSae || sobrecupoBloqueado || !formulario.cursoSeleccionado || (tipoTransicion === 'salto' && !motivoSaltoValido(motivoSalto))} className={CLASE_PRIMARIO}>Continuar <ChevronRight size={18} aria-hidden="true" /></button>
             </div>
           </div>
         )}
@@ -530,6 +546,11 @@ export default function NuevaMatricula() {
                 </select>
               </div>
 
+              {(tipoTransicion === 'reingreso' || tipoTransicion === 'salto') && (
+                <p className="border border-amber-300 bg-amber-50 p-3 text-sm font-medium text-amber-900" data-testid="aviso-certificado-reingreso">
+                  Obligatorio: certificado de promoción del último curso aprobado. Suba el archivo o marque «No presentó documento» e indique la fecha o nota de entrega.
+                </p>
+              )}
               <label className="flex cursor-pointer items-center gap-2 text-sm text-gray-700">
                 <input type="checkbox" checked={noPresento} onChange={(e) => setNoPresento(e.target.checked)} className="h-4 w-4" />
                 No presentó documento

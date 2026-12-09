@@ -50,7 +50,11 @@ def test_matriculado_ignora_pre_matriculas():
     # Las pre-matriculas no cuentan como matriculadas: el SQL las excluye y las informa aparte.
     assert "NOT IN ('por renovar', 'pendiente firma')" in r.SQL_ES_MATRICULADO
     assert "'Activa', 'Pendiente Retiro'" in r.SQL_ES_MATRICULADO and "fecha_retiro IS NULL" in r.SQL_ES_MATRICULADO
-    assert "'Pendiente Firma'" not in r.SQL_ES_MATRICULADO.replace("'por renovar', 'pendiente firma'", "")
+    # 'Pendiente Firma' solo cuenta como matriculada si la firma digital ya llego (estado_firma 'Firmada').
+    sin_listas = r.SQL_ES_MATRICULADO.replace("'por renovar', 'pendiente firma'", "")
+    assert "m.estado = 'Pendiente Firma' AND lower(COALESCE(m.estado_firma, '')) = 'firmada'" in sin_listas
+    assert sin_listas.count("'Pendiente Firma'") == 1
+    assert "NOT (m.estado = 'Pendiente Firma' AND lower(COALESCE(m.estado_firma, '')) = 'firmada')" in r.SQL_ES_EN_PROCESO
     assert "IN ('por renovar', 'pendiente firma')" in r.SQL_ES_EN_PROCESO and "fecha_retiro IS NULL" in r.SQL_ES_EN_PROCESO
     assert r.ESTADOS_MATRICULADO == ("Activa", "Pendiente Retiro")
 

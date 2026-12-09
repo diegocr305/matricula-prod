@@ -15,13 +15,18 @@ RENOVACION_EN_PROCESO = ("por renovar", "pendiente firma")  # en minusculas: se 
 
 # Fragmentos SQL (alias m = matriculas.matricula). Una sola definicion para listado, monitoreo y wizard.
 _LISTA_EN_PROCESO = ", ".join(f"'{e}'" for e in RENOVACION_EN_PROCESO)
+# 'Pendiente Firma' con estado_firma 'Firmada' (firma digital ya recibida; el barrido la pasara a 'Activa') cuenta como
+# MATRICULADA y no como en proceso, mientras el barrido no corre.
+_SQL_FIRMADA_PENDIENTE_ACTIVAR = "(m.estado = 'Pendiente Firma' AND lower(COALESCE(m.estado_firma, '')) = 'firmada')"
 SQL_ES_EN_PROCESO = (
     "(m.fecha_retiro IS NULL AND m.estado IN ('Activa', 'Pendiente Retiro', 'Pendiente Firma') "
-    f"AND (m.estado = 'Pendiente Firma' OR lower(COALESCE(m.estado_renovacion, '')) IN ({_LISTA_EN_PROCESO})))"
+    f"AND (m.estado = 'Pendiente Firma' OR lower(COALESCE(m.estado_renovacion, '')) IN ({_LISTA_EN_PROCESO})) "
+    f"AND NOT {_SQL_FIRMADA_PENDIENTE_ACTIVAR})"
 )
 SQL_ES_MATRICULADO = (
-    "(m.fecha_retiro IS NULL AND m.estado IN ('Activa', 'Pendiente Retiro') "
-    f"AND lower(COALESCE(m.estado_renovacion, '')) NOT IN ({_LISTA_EN_PROCESO}))"
+    "(m.fecha_retiro IS NULL AND ((m.estado IN ('Activa', 'Pendiente Retiro') "
+    f"AND lower(COALESCE(m.estado_renovacion, '')) NOT IN ({_LISTA_EN_PROCESO})) "
+    f"OR {_SQL_FIRMADA_PENDIENTE_ACTIVAR}))"
 )
 
 SEMAFOROS = ("sin_datos", "sin_reconocimiento", "sobre_capacidad", "en_capacidad", "ok")

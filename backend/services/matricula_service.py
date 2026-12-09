@@ -39,6 +39,8 @@ from services.utils import determinar_nivel_backend, normalizar_texto_curso
 from services import storage_service
 from services.establecimientos_service import obtener_capacidad_curso
 import unicodedata
+from typing import Optional
+import reglas_reingreso as rr
 import reglas_correo_estado
 import re
 
@@ -165,6 +167,43 @@ def obtener_rango_curso(curso_str: str, nivel_str: str = None, cod_grado: int = 
         return 100 + cod_grado
 
     return 0
+
+def _evaluar_reingreso(matricula, matriculas_previas, rank_solicitado, ev_sae) -> Optional[str]:
+    """Reglas de reingreso y salto (reglas_reingreso). Devuelve la nota de observaciones del reingreso (o None).
+    Un salto real exige el motivo '[Salto de curso] <motivo>' (422 si falta); nunca bloquea por otra razon."""
+    grado_dest = rr.grado_absoluto_desde_rango(rank_solicitado)
+    anio_dest = matricula.anio_escolar
+    previa = None
+    for mp in matriculas_previas:
+        if mp[4] is not None and anio_dest is not None and mp[4] < anio_dest and \
+                rr.grado_absoluto_desde_rango(obtener_rango_curso(mp[1], mp[2], mp[3])) is not None:
+            previa = mp
+            break
+    if grado_dest is None or previa is None:
+        return None
+    grado_prev = rr.grado_absoluto_desde_rango(obtener_rango_curso(previa[1], previa[2], previa[3]))
+    res_sae = (ev_sae or {}).get("resultado") or {}
+    coincide_sae = False
+    try:
+        cod_grado_sae, cod_tipo_sae = res_sae.get("cod_grado"), res_sae.get("cod_tipo_ensenanza")
+        cod_grado, cod_tipo = getattr(matricula, 'cod_grado', None), getattr(matricula, 'cod_tipo_ensenanza', None)
+        coincide_sae = (cod_grado_sae is not None and cod_grado is not None and int(cod_grado_sae) == int(cod_grado)
+                        and (cod_tipo_sae is None or cod_tipo is None or int(cod_tipo_sae) == int(cod_tipo)))
+    except (TypeError, ValueError):
+        coincide_sae = False
+    ev = rr.evaluar_transicion(grado_prev, previa[4], grado_dest, anio_dest, coincide_sae)
+    if ev["tipo"] == rr.SALTO:
+        if not rr.motivo_salto_valido(rr.extraer_motivo_salto(getattr(matricula, 'observaciones', None))):
+            raise HTTPException(
+                status_code=422,
+                detail=f"El curso elegido adelanta al estudiante más grados que los años transcurridos desde su último registro "
+                       f"('{previa[1]}', {previa[4]}). Indique el motivo (de {rr.MOTIVO_SALTO_MIN} a {rr.MOTIVO_SALTO_MAX} caracteres) "
+                       f"para registrar el salto de curso.")
+        return None
+    if ev["tipo"] == rr.REINGRESO:
+        return f"{rr.MARCA_REINGRESO} {rr.texto_reingreso(ev['anios'], previa[1], previa[4])}"
+    return None
+
 
 def formatear_nivel_curso(curso_str: str) -> str:
     texto = (curso_str or "").upper()
@@ -727,6 +766,9 @@ def crear_nueva_matricula_db(matricula, usuario_actual=None):
                            f"El estudiante ya tiene registro en '{mp[1]}' (Año {mp[4]}), por lo que no puede descender a '{matricula.curso}'."
                 )
 
+        # Reingreso tras anios fuera del SLEP y salto de curso (reglas_reingreso). El salto no bloquea: exige motivo.
+        nota_reingreso = _evaluar_reingreso(matricula, matriculas_previas, rank_solicitado, ev_sae)
+
         if usa_correlativo_ede(matricula.anio_escolar):
             nuevo_correlativo = siguiente_correlativo_ede(
                 cursor, matricula.id_establecimiento, matricula.anio_escolar, matricula.cod_tipo_ensenanza)
@@ -745,6 +787,8 @@ def crear_nueva_matricula_db(matricula, usuario_actual=None):
             obs_acumuladas_nueva.append(matricula.observaciones.strip())
         if obs_documento_pendiente:
             obs_acumuladas_nueva.append(obs_documento_pendiente)
+        if nota_reingreso:
+            obs_acumuladas_nueva.append(nota_reingreso)
 
         # 2. Procesamiento de matrículas previas:
         # A) Mismo año escolar (Intra-anual)

@@ -16,6 +16,10 @@ import { ocupacionDesdeApi, resolverOcupacion, type OcupacionOferta } from '../.
 import { useEvaluacionSae, usePrecargaSae, estaBloqueadoSae } from '../../sae/hooks/useSae';
 import { puedeMatricularSobreCapacidad } from '../../../config/roles';
 import { useEstructuraCursos } from '../../proceso-anual/hooks/useEstructuraCursos';
+import {
+  evaluarTransicion, textoReingreso, motivoSaltoValido, observacionesMatricula, MOTIVO_SALTO_MIN, MOTIVO_SALTO_MAX,
+  type TipoTransicion,
+} from '../utils/reingreso';
 
 export type TipoRespaldo = 'certificado_promocion' | 'certificado_traslado' | 'convalidacion_estudios';
 export const ETIQUETAS_RESPALDO: Record<TipoRespaldo, string> = {
@@ -112,6 +116,10 @@ export const useNuevaMatricula = () => {
         toast.error(`No está permitido matricular al estudiante en un curso inferior al ya cursado (${cursoPrevio} ➜ ${formulario.cursoSeleccionado}).`);
         return;
       }
+      if (tipoTransicion === 'salto' && !motivoSaltoValido(motivoSalto)) {
+        toast.warning(`Indique el motivo del salto de curso (de ${MOTIVO_SALTO_MIN} a ${MOTIVO_SALTO_MAX} caracteres).`);
+        return;
+      }
     }
     if (pasoActual === 4) {
       if (formulario.es_excedente && !archivoResolucion) {
@@ -145,7 +153,10 @@ export const useNuevaMatricula = () => {
   const [huboPrecarga, setHuboPrecarga] = useState(false);
   const [cursoPrevio, setCursoPrevio] = useState(''); 
   const [codigoPrevio, setCodigoPrevio] = useState<number | null>(null); 
-  const [alertasTransicion, setAlertasTransicion] = useState<{texto: string, tipo: 'info' | 'alerta' | 'peligro'}[]>([]);
+  const [anioPrevio, setAnioPrevio] = useState<number | null>(null);
+  const [tipoTransicion, setTipoTransicion] = useState<TipoTransicion>('sin_regla');
+  const [motivoSalto, setMotivoSalto] = useState('');
+  const [alertasTransicion, setAlertasTransicion] = useState<{texto: string, tipo: 'info' | 'alerta' | 'peligro' | 'salto'}[]>([]);
   const [datosFaltantes, setDatosFaltantes] = useState<string[]>([]);
   const [modalFaltantes, setModalFaltantes] = useState(false);
   const { colegioSeleccionado } = useOutletContext<any>() || { colegioSeleccionado: '' };
@@ -321,7 +332,8 @@ export const useNuevaMatricula = () => {
 
   // Paso 4: tipo de respaldo según el caso, y archivo o «No presentó documento» con motivo.
   const tipoRespaldoDefecto: TipoRespaldo =
-    situacion.situacion === 'traslado' || (!!estudiante && !modoEstudianteNuevo && idEstablecimientoPrevio !== null && idEstablecimientoPrevio !== String(formulario.id_establecimiento))
+    (tipoTransicion === 'reingreso' || tipoTransicion === 'salto') ? 'certificado_promocion'
+    : situacion.situacion === 'traslado' || (!!estudiante && !modoEstudianteNuevo && idEstablecimientoPrevio !== null && idEstablecimientoPrevio !== String(formulario.id_establecimiento))
       ? 'certificado_traslado'
       : (modoEstudianteNuevo && esMigrante ? 'convalidacion_estudios' : 'certificado_promocion');
   const [tipoRespaldoElegido, setTipoRespaldoElegido] = useState<TipoRespaldo | ''>('');
@@ -1020,6 +1032,8 @@ export const useNuevaMatricula = () => {
 
     if (ultimaMatricula) {
       setCursoPrevio(ultimaMatricula.curso || '');
+      const anioUlt = Number(ultimaMatricula.anio ?? ultimaMatricula.anio_escolar);
+      setAnioPrevio(Number.isFinite(anioUlt) && anioUlt > 0 ? anioUlt : null);
       setCodigoPrevio(ultimaMatricula.cod_tipo_ensenanza ? Number(ultimaMatricula.cod_tipo_ensenanza) : null);
 
       if (!huboPrecarga && ultimaMatricula.curso) {
@@ -1033,6 +1047,7 @@ export const useNuevaMatricula = () => {
       }
     } else {
       setCursoPrevio('');
+      setAnioPrevio(null);
       setCodigoPrevio(null);
       setHuboPrecarga(false);
     }
@@ -1238,7 +1253,7 @@ export const useNuevaMatricula = () => {
   const reiniciarBusqueda = () => {
     setEstudiante(null); setEstudianteCompleto(null); setProcedencia(null);
     handleEscribirBuscador(''); setHuboPrecarga(false);
-    setCursoPrevio(''); setCodigoPrevio(null); setAlertasTransicion([]);
+    setCursoPrevio(''); setAnioPrevio(null); setMotivoSalto(''); setCodigoPrevio(null); setAlertasTransicion([]);
     setCheckCertNotas(false); setCheckCertRetiro(false); setIdEstablecimientoPrevio(null);
     setFichaConfirmada(false);
     setModoEstudianteNuevo(false); setEsMigrante(false); setIdEstudianteCreado(null);
@@ -1284,6 +1299,11 @@ export const useNuevaMatricula = () => {
       return;
     }
 
+    if (tipoTransicion === 'salto' && !motivoSaltoValido(motivoSalto)) {
+      toast.error(`Indique el motivo del salto de curso (de ${MOTIVO_SALTO_MIN} a ${MOTIVO_SALTO_MAX} caracteres).`);
+      return;
+    }
+
     // Período de admisión del año siguiente abierto y se intenta guardar en el año en curso: pedir confirmación.
     if (!anioConfirmado && siguienteAbierto && anioSiguiente !== null && anioActualForm !== null
         && anioSiguiente !== anioActualForm && parseInt(formulario.anio_escolar) === anioActualForm) {
@@ -1310,7 +1330,7 @@ export const useNuevaMatricula = () => {
       estado: formulario.metodo_firma === 'Digital' ? 'Pendiente Firma' : 'Activa',
       fecha_retiro: null,
       motivo_retiro: null,
-      observaciones: 'Matrícula ingresada desde portal transaccional.',
+      observaciones: observacionesMatricula('Matrícula ingresada desde portal transaccional.', tipoTransicion === 'salto', motivoSalto),
       id_usuario_ejecutor: 1,
       cod_tipo_ensenanza: formulario.cod_tipo_ensenanza ? parseInt(formulario.cod_tipo_ensenanza) : null,
       cod_grado: formulario.cod_grado,
@@ -1377,10 +1397,12 @@ export const useNuevaMatricula = () => {
   useEffect(() => {
     if (!estudiante || !cursoPrevio || !formulario.cursoSeleccionado) {
       setAlertasTransicion([]);
+      setTipoTransicion('sin_regla');
       return;
     }
 
-    const alertas: {texto: string, tipo: 'info' | 'alerta' | 'peligro'}[] = [];
+    const alertas: {texto: string, tipo: 'info' | 'alerta' | 'peligro' | 'salto'}[] = [];
+    let tipo: TipoTransicion = 'sin_regla';
 
     if (codigoPrevio && formulario.cod_tipo_ensenanza && String(codigoPrevio) !== String(formulario.cod_tipo_ensenanza)) {
       alertas.push({texto: `Cambio de Plan de Estudio (de Cod. ${codigoPrevio} a Cod. ${formulario.cod_tipo_ensenanza}).`, tipo: 'alerta'});
@@ -1413,14 +1435,25 @@ export const useNuevaMatricula = () => {
       const gradoPrevio = gradoAbsoluto(numPrevioMatch, cursoPrevio, codigoPrevio);
       const gradoDestino = gradoAbsoluto(numDestinoMatch, formulario.cursoSeleccionado, formulario.cod_tipo_ensenanza);
 
-      if (gradoDestino === gradoPrevio + 1) {
+      // Grado que asigna la lista SAE vigente (si hay) para este alumno y colegio.
+      const gSae = evaluacionSae?.grado_sugerido;
+      const coincideSae = !!gSae && gSae.cod_grado != null && Number(gSae.cod_grado) === Number(formulario.cod_grado)
+        && (gSae.cod_tipo_ensenanza == null || !formulario.cod_tipo_ensenanza
+          || Number(gSae.cod_tipo_ensenanza) === Number(formulario.cod_tipo_ensenanza));
+      const anioDestino = parseInt(formulario.anio_escolar);
+      const ev = evaluarTransicion(gradoPrevio, anioPrevio, gradoDestino, Number.isFinite(anioDestino) ? anioDestino : null, coincideSae);
+      tipo = ev.tipo;
+
+      if (ev.tipo === 'promocion') {
         alertas.push({texto: `Promoción: El estudiante avanza al curso siguiente (de ${cursoPrevio} a ${formulario.cursoSeleccionado}).`, tipo: 'info'});
-      } else if (gradoDestino === gradoPrevio) {
+      } else if (ev.tipo === 'repitencia') {
         alertas.push({texto: `Repitencia: El estudiante mantiene el mismo nivel cursado (${numPrevio}).`, tipo: 'alerta'});
-      } else if (gradoDestino < gradoPrevio) {
+      } else if (ev.tipo === 'retroceso') {
         alertas.push({texto: `Retroceso abrupto: Está matriculando al estudiante en un grado INFERIOR al que ya cursó (de ${cursoPrevio} a ${formulario.cursoSeleccionado}).`, tipo: 'peligro'});
-      } else if (gradoDestino > gradoPrevio + 1) {
-        alertas.push({texto: `Salto abrupto: Está adelantando al estudiante múltiples grados (de ${cursoPrevio} a ${formulario.cursoSeleccionado}).`, tipo: 'peligro'});
+      } else if (ev.tipo === 'reingreso') {
+        alertas.push({texto: textoReingreso(ev.anios ?? 2, cursoPrevio, anioPrevio), tipo: 'alerta'});
+      } else if (ev.tipo === 'salto') {
+        alertas.push({texto: `Salto de curso: el estudiante avanza más grados que los años transcurridos desde su último registro (${cursoPrevio}${anioPrevio ? ` ${anioPrevio}` : ''} a ${formulario.cursoSeleccionado}). No se bloquea, pero debe indicar el motivo y solicitar el certificado de promoción.`, tipo: 'salto'});
       }
     } else {
       const basePrevio = cursoPrevio.replace(/\s*[A-Z]\s*$/i, '').trim().toLowerCase();
@@ -1433,13 +1466,14 @@ export const useNuevaMatricula = () => {
       }
     }
 
+    setTipoTransicion(tipo);
     setAlertasTransicion(alertas);
-  }, [formulario.cursoSeleccionado, formulario.cod_tipo_ensenanza, formulario.anio_escolar, cursoPrevio, codigoPrevio, estudiante]);
+  }, [formulario.cursoSeleccionado, formulario.cod_tipo_ensenanza, formulario.cod_grado, formulario.anio_escolar, cursoPrevio, anioPrevio, codigoPrevio, estudiante, evaluacionSae]);
 
   return {
     navigate, cargando, error, rutBusqueda, setRutBusqueda, estudiante, setEstudiante,
     sugerencias, mostrarSugerencias, setMostrarSugerencias, huboPrecarga, setHuboPrecarga,
-    alertasTransicion, setAlertasTransicion, alertasOferta, sobrecupoBloqueado, cursoNoConfirmado, datosFaltantes, setDatosFaltantes,
+    tipoTransicion, motivoSalto, setMotivoSalto, alertasTransicion, setAlertasTransicion, alertasOferta, sobrecupoBloqueado, cursoNoConfirmado, datosFaltantes, setDatosFaltantes,
     modalFaltantes, setModalFaltantes, esPerfilColegio, matriculaExitosa, setMatriculaExitosa,
     formFaltantes, setFormFaltantes, handleFaltantesChange, colegioProcedencia, esTraslado, guardandoFaltantes,
     establecimientosDb, formulario, checkCertNotas, setCheckCertNotas, checkCertRetiro, setCheckCertRetiro,

@@ -1,0 +1,66 @@
+/**
+ * Reingreso al SLEP tras años sin matrícula y salto de curso. Espejo de backend/reglas_reingreso.py (mismas reglas).
+ *
+ * Grado esperado = último grado registrado + (año destino − año de esa última matrícula).
+ * - Destino menor al ya cursado: retroceso (bloquea, como antes).
+ * - 1 año de diferencia: promoción / repitencia como siempre; adelantar más de un grado es salto.
+ * - 2 o más años: destino ≤ esperado es reingreso (aviso amarillo); mayor es salto.
+ * - Si el grado elegido es el que asigna la lista SAE, nunca es salto.
+ * El salto NO bloquea: pide un motivo (10 a 500 caracteres) que se guarda como «[Salto de curso] <motivo>».
+ */
+export const MARCA_SALTO = '[Salto de curso]';
+export const MOTIVO_SALTO_MIN = 10;
+export const MOTIVO_SALTO_MAX = 500;
+export const OFFSET_MEDIA = 8;
+
+export type TipoTransicion = 'promocion' | 'repitencia' | 'retroceso' | 'reingreso' | 'salto' | 'sin_regla';
+
+export interface ResultadoTransicion {
+  tipo: TipoTransicion;
+  anios: number | null;
+  esperado: number | null;
+}
+
+export function evaluarTransicion(
+  gradoPrevio: number | null,
+  anioPrevio: number | null,
+  gradoDestino: number | null,
+  anioDestino: number | null,
+  coincideSae = false,
+): ResultadoTransicion {
+  if (gradoPrevio === null || gradoDestino === null || !Number.isFinite(gradoPrevio) || !Number.isFinite(gradoDestino)) {
+    return { tipo: 'sin_regla', anios: null, esperado: null };
+  }
+  const diff = anioPrevio !== null && anioDestino !== null ? anioDestino - anioPrevio : 1;
+  const anios = Math.max(Number.isFinite(diff) ? diff : 1, 1);
+  const esperado = gradoPrevio + anios;
+  if (gradoDestino < gradoPrevio) return { tipo: 'retroceso', anios, esperado };
+  if (anios >= 2) {
+    return { tipo: gradoDestino <= esperado || coincideSae ? 'reingreso' : 'salto', anios, esperado };
+  }
+  if (gradoDestino === gradoPrevio + 1) return { tipo: 'promocion', anios, esperado };
+  if (gradoDestino === gradoPrevio) return { tipo: 'repitencia', anios, esperado };
+  return { tipo: coincideSae ? 'promocion' : 'salto', anios, esperado };
+}
+
+export function textoReingreso(anios: number, cursoPrevio: string, anioPrevio: number | null): string {
+  return `Reingreso al SLEP después de ${anios} años sin matrícula en el sistema (último registro: ${cursoPrevio} ${anioPrevio ?? ''}). `
+    + 'Solicite el certificado de promoción del último curso aprobado.';
+}
+
+export function motivoSaltoValido(motivo: string): boolean {
+  const n = motivo.trim().length;
+  return n >= MOTIVO_SALTO_MIN && n <= MOTIVO_SALTO_MAX;
+}
+
+/** Texto de observaciones de la matrícula; con salto agrega «[Salto de curso] <motivo>» (sin barras verticales). */
+export function observacionesMatricula(base: string, salto: boolean, motivo: string): string {
+  return salto ? `${base} ${MARCA_SALTO} ${motivo.trim().replace(/\|/g, '/')}` : base;
+}
+
+/** Una Firmada con Clave Única que el barrido aún no pasa a «Activa» ya está lista para emitir documentos. */
+export function listaParaEmitir(mat: { estado?: string | null; estado_firma?: string | null } | null | undefined): boolean {
+  const estado = (mat?.estado || '').trim().toLowerCase();
+  const firma = (mat?.estado_firma || '').trim().toLowerCase();
+  return estado === 'activa' || (estado === 'pendiente firma' && firma === 'firmada');
+}

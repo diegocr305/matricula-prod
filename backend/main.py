@@ -5,7 +5,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from contextlib import asynccontextmanager
-from config import CORS_ORIGINS, CORREO_ESTADO_AUTOMATICO, CORREO_ESTADO_BARRIDO_SEGUNDOS
+from config import CORS_ORIGINS, CORREO_ESTADO_AUTOMATICO, CORREO_ESTADO_BARRIDO_SEGUNDOS, ACTIVAR_FIRMADAS_BARRIDO_SEGUNDOS
 from database import get_db_pool, close_db_pool
 from contexto_auditoria import MiddlewareContextoAuditoria
 
@@ -32,6 +32,19 @@ async def _bucle_correo_estado():
             await asyncio.to_thread(correo_estado_service.barrer)
         except Exception as e:
             logging.getLogger("uvicorn.error").warning("[CORREO_ESTADO] %s", e)
+
+
+async def _bucle_activar_firmadas():
+    """Barrido liviano: Pendiente Firma + Firmada pasa a Activa. Nunca termina por un error."""
+    from services import activar_firmadas_service
+    while True:
+        try:
+            await asyncio.to_thread(activar_firmadas_service.barrer)
+        except Exception as e:
+            logging.getLogger("uvicorn.error").warning("[ACTIVAR_FIRMADAS] %s", e)
+        await asyncio.sleep(ACTIVAR_FIRMADAS_BARRIDO_SEGUNDOS)
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     # Startup: Inicializar pool de conexiones
@@ -39,7 +52,9 @@ async def lifespan(app: FastAPI):
     firma_otp_mineduc.validar_configuracion()
     _advertir_configuracion_correo()
     tarea_correo = asyncio.create_task(_bucle_correo_estado()) if CORREO_ESTADO_AUTOMATICO else None
+    tarea_activar = asyncio.create_task(_bucle_activar_firmadas())
     yield
+    tarea_activar.cancel()
     if tarea_correo:
         tarea_correo.cancel()
     # Shutdown: Cerrar conexiones del pool de manera limpia
