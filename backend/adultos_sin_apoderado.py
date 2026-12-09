@@ -13,7 +13,7 @@ import os
 # 12146 = CEIA (Centro Educ. Integrada Adulto); 1507 = Centro Educativo Horizonte (carcel).
 RBD_ADULTOS_SIN_APODERADO_DEFECTO = ("12146", "1507")
 # Parentesco con que se registra al alumno adulto como su propio apoderado titular.
-PARENTESCO_ESTUDIANTE = "El/la propio/a estudiante"
+PARENTESCO_ESTUDIANTE = "Otro"  # valor del catalogo (parentescos.py / parentescos.ts)
 
 
 def rbd_adultos_sin_apoderado() -> tuple:

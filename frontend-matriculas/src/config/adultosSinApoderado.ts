@@ -10,7 +10,7 @@ import { useEffect, useState } from 'react';
 import { API_BASE_URL } from './api';
 
 export const RBD_ADULTOS_SIN_APODERADO_DEFECTO: readonly string[] = ['12146', '1507'];
-export const PARENTESCO_ESTUDIANTE_DEFECTO = 'El/la propio/a estudiante';
+export const PARENTESCO_ESTUDIANTE_DEFECTO = 'Otro'; // valor del catalogo (config/parentescos.ts)
 export const TEXTO_ESTUDIANTE_ADULTO = 'Estudiante adulto: no requiere apoderado';
 export const TEXTO_FIRMA_ESTUDIANTE_ADULTO =
   'Firma el propio estudiante. Si no se registra apoderado, el sistema lo deja como su propio apoderado titular para firmar en SIMPLE.';

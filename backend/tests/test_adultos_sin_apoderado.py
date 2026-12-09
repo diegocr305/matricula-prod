@@ -203,3 +203,9 @@ def test_calidad_no_penaliza_adultos():
     from services import dashboard_service as d
     c = d._cond_sin_apoderado_m()
     assert "'12146'" in c and "'1507'" in c and "'1520'" not in c
+
+
+def test_parentesco_del_alumno_adulto_es_del_catalogo():
+    from parentescos import PARENTESCOS, validar_parentesco
+    assert adultos.PARENTESCO_ESTUDIANTE in PARENTESCOS
+    validar_parentesco(adultos.PARENTESCO_ESTUDIANTE)  # no lanza 422

@@ -798,12 +798,11 @@ def crear_estudiante_db(payload: dict):
         run_apod = normalizar_rut(payload.get("run_apoderado"))
 
         # Validación de parentesco (catálogo único) ANTES de escribir nada.
-        if not sin_apoderado:
-            validar_parentesco(
-                payload.get("relacion_estudiante"),
-                _relaciones_guardadas(cur, rut=run_apod),
-                "Parentesco del apoderado titular",
-            )
+        validar_parentesco(
+            payload.get("relacion_estudiante"),
+            _relaciones_guardadas(cur, rut=run_apod),
+            "Parentesco del apoderado titular",
+        )
         if payload.get("tiene_suplente") and payload.get("run_suplente"):
             validar_parentesco(
                 payload.get("relacion_suplente"),
