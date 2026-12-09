@@ -99,12 +99,30 @@ def generar_ficha(id_matricula: int, usuario: dict):
     return generar_ficha_firma_manual_pdf(datos), datos
 
 
-def registrar(id_matricula: int, respuestas: dict, contenido: bytes, nombre_archivo: str, usuario: dict) -> dict:
-    """Registra la firma en papel. `respuestas` ya validada por reglas.validar_respuestas."""
+def _ruta_respaldo(cur, id_matricula: int, id_documento: int) -> str:
+    """Ruta de un respaldo (documento_matricula) vigente de ESA matricula; 422 si no corresponde."""
+    try:
+        cur.execute("SELECT ruta FROM matriculas.documento_matricula "
+                    "WHERE id_documento = %s AND id_matricula = %s AND NOT anulado", (id_documento, id_matricula))
+        fila = cur.fetchone()
+    except Exception as e:
+        raise HTTPException(status_code=422, detail="No se pudo leer el documento adjunto indicado.") from e
+    if not fila or not fila[0]:
+        raise HTTPException(status_code=422, detail="El documento indicado no corresponde a esta matrícula o está anulado.")
+    reglas.extension_escaneo(fila[0])
+    return fila[0]
+
+
+def registrar(id_matricula: int, respuestas: dict, contenido: bytes, nombre_archivo: str, usuario: dict,
+              id_documento: int = None) -> dict:
+    """Registra la firma en papel. `respuestas` ya validada por reglas.validar_respuestas.
+    El escaneo viene como archivo nuevo O como `id_documento` de un respaldo ya adjunto a la matricula (no ambos)."""
     _exigir_permiso(usuario)
-    reglas.exigir_archivo(contenido)
-    ext = reglas.extension_escaneo(nombre_archivo)
-    storage_service.validar_tamano_archivo(contenido, nombre_archivo or "escaneo")
+    reglas.validar_fuente_escaneo(contenido, id_documento)
+    ext = None
+    if id_documento is None:
+        ext = reglas.extension_escaneo(nombre_archivo)
+        storage_service.validar_tamano_archivo(contenido, nombre_archivo or "escaneo")
     verificar_acceso_matricula_db(id_matricula, usuario)
 
     conn = get_db_connection()
@@ -116,8 +134,12 @@ def registrar(id_matricula: int, respuestas: dict, contenido: bytes, nombre_arch
         reglas.validar_firmable(datos["estado"], datos["estado_renovacion"], datos["estado_firma"])
         nuevo_estado = reglas.estado_resultante(datos["estado"])
 
-        clave = f"firmas_manuales/firma_mat_{id_matricula}_{uuid.uuid4().hex[:8]}{ext}"
-        storage_service.guardar_archivo(contenido, clave, content_type=reglas.CONTENT_TYPES[ext])
+        if id_documento is not None:
+            ruta = _ruta_respaldo(cur, id_matricula, id_documento)  # se referencia: no se copia ni se borra
+        else:
+            clave = f"firmas_manuales/firma_mat_{id_matricula}_{uuid.uuid4().hex[:8]}{ext}"
+            storage_service.guardar_archivo(contenido, clave, content_type=reglas.CONTENT_TYPES[ext])
+            ruta = clave
 
         id_usuario = usuario.get("id_usuario")
         cur.execute(
@@ -128,7 +150,7 @@ def registrar(id_matricula: int, respuestas: dict, contenido: bytes, nombre_arch
                    id_usuario_ejecutor = COALESCE(%s, id_usuario_ejecutor)
                WHERE id_matricula = %s""",
             (nuevo_estado, reglas.METODO_FIRMA_MANUAL, respuestas["opcion_religion"], respuestas["acepta_compromiso"],
-             respuestas["autoriza_entrevista"], respuestas["autoriza_imagen"], clave, id_usuario, id_usuario, id_matricula))
+             respuestas["autoriza_entrevista"], respuestas["autoriza_imagen"], ruta, id_usuario, id_usuario, id_matricula))
 
         _registrar_en_firma_matricula(cur, datos, respuestas)
         conn.commit()

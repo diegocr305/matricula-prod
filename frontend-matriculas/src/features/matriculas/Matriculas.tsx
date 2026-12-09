@@ -67,7 +67,7 @@ export default function Matriculas() {
   const puedeSolicitar = puedeSolicitarAnulacion(rolUsuario);
   const [anulando, setAnulando] = useState<{ id: number; nombre: string } | null>(null);
   const puedeFirmaManual = puedeRegistrarFirmaManual(rolUsuario);
-  const [firmaManual, setFirmaManual] = useState<{ id: number; nombre: string } | null>(null);
+  const [firmaManual, setFirmaManual] = useState<{ id: number; nombre: string; paso?: 1 | 2 } | null>(null);
   // SAE: excepciones usadas (badge), alumnos que se van con pre-matricula abierta (No renueva) y solicitudes pendientes.
   const puedeAutorizarSae = puedeAutorizarExcepcionSae(rolUsuario);
   const { excepciones: excepcionesSae, seVa: seVaSae, recargar: recargarSae } = useSaeGrilla(Number(filtroAnio) || anioActual, colegioSeleccionado, puedeAutorizarSae);
@@ -114,7 +114,7 @@ export default function Matriculas() {
   const [idMatriculaDetalleMotivo, setIdMatriculaDetalleMotivo] = useState<number | null>(null);
   const [modoDetalleMotivo, setModoDetalleMotivo] = useState<'retiro' | 'cambio_curso'>('retiro');
 
-  const [respaldos, setRespaldos] = useState<{ id: number; nombre: string; observaciones?: string } | null>(null);
+  const [respaldos, setRespaldos] = useState<{ id: number; nombre: string; observaciones?: string; firmaPendiente?: boolean } | null>(null);
 
   const abrirModalDetalleMotivo = (id: number, modo: 'retiro' | 'cambio_curso') => {
     setIdMatriculaDetalleMotivo(id);
@@ -296,7 +296,8 @@ export default function Matriculas() {
       {
         clave: 'respaldos',
         texto: 'Respaldos',
-        onClick: () => setRespaldos({ id: mat.id_matricula, nombre: `${mat.estudiante_nombre} · ${mat.curso}`, observaciones: mat.observaciones }),
+        onClick: () => setRespaldos({ id: mat.id_matricula, nombre: `${mat.estudiante_nombre} · ${mat.curso}`, observaciones: mat.observaciones,
+          firmaPendiente: puedeFirmaManual && firmaManualDisponible(mat) }),
       },
       {
         clave: 'no-renueva-sae',
@@ -1020,10 +1021,12 @@ export default function Matriculas() {
       />
 
       <ModalRespaldos isOpen={!!respaldos} onClose={() => setRespaldos(null)} idMatricula={respaldos?.id ?? null}
-        estudiante={respaldos?.nombre} puedeEditar={puedeEditar} onCambio={cargarMatriculas} observaciones={respaldos?.observaciones} />
+        estudiante={respaldos?.nombre} puedeEditar={puedeEditar} onCambio={cargarMatriculas} observaciones={respaldos?.observaciones}
+        firmaPendiente={!!respaldos?.firmaPendiente}
+        onFirmaManual={() => { if (respaldos) { setFirmaManual({ id: respaldos.id, nombre: respaldos.nombre, paso: 2 }); setRespaldos(null); } }} />
 
       {firmaManual && (
-        <ModalFirmaManual idMatricula={firmaManual.id} estudiante={firmaManual.nombre} onCerrar={() => setFirmaManual(null)} onListo={cargarMatriculas} />
+        <ModalFirmaManual idMatricula={firmaManual.id} estudiante={firmaManual.nombre} pasoInicial={firmaManual.paso} onCerrar={() => setFirmaManual(null)} onListo={cargarMatriculas} />
       )}
       <ModalQrFirma isOpen={!!qrFirma} onClose={() => setQrFirma(null)} estudiante={qrFirma?.nombre} rutAlumno={qrFirma?.rut} anioEscolar={qrFirma?.anio} />
 

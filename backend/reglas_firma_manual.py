@@ -21,7 +21,7 @@ ESTADOS_CERRADOS = ("Anulada", "Retirado", "Retirada", "Inactiva", "Inactivo", "
 
 
 def _bajo(v) -> str:
-    return str(v or "").strip().lower()
+    return " ".join(str(v or "").split()).lower()
 
 
 def firma_ya_hecha(estado_firma, estado_renovacion) -> bool:
@@ -81,6 +81,17 @@ def extension_escaneo(nombre_archivo) -> str:
     if ext not in EXTENSIONES_ESCANEO:
         raise HTTPException(status_code=422, detail="El escaneo debe ser un archivo PDF, JPG o PNG.")
     return ext
+
+
+def validar_fuente_escaneo(contenido, id_documento) -> None:
+    """El escaneo viene como archivo nuevo o como id_documento de un respaldo ya adjunto: uno y solo uno (422)."""
+    if contenido and id_documento is not None:
+        raise HTTPException(status_code=422, detail="Indique un archivo nuevo o un documento ya adjunto, no ambos.")
+    if id_documento is not None:
+        if isinstance(id_documento, bool) or not isinstance(id_documento, int) or id_documento <= 0:
+            raise HTTPException(status_code=422, detail="El documento adjunto indicado no es válido.")
+        return
+    exigir_archivo(contenido)
 
 
 def exigir_archivo(contenido) -> None:

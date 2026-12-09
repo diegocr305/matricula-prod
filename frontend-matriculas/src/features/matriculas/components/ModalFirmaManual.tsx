@@ -1,8 +1,9 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { FileDown, Loader2, X } from 'lucide-react';
 import { MAX_FILE_SIZE_BYTES, MAX_FILE_SIZE_MB } from '../../../utils/fileValidation';
 import {
-  OPCIONES_RELIGION, EXTENSIONES_ESCANEO, descargarFichaFirmaManual, registrarFirmaManual,
+  OPCIONES_RELIGION, EXTENSIONES_ESCANEO, descargarFichaFirmaManual, registrarFirmaManual, listarRespaldosMatricula,
+  type RespaldoMatricula,
 } from '../utils/firmaManual';
 
 interface Props {
@@ -11,13 +12,17 @@ interface Props {
   onCerrar: () => void;
   /** Se llama tras registrar la firma (para recargar la grilla). */
   onListo: () => void;
+  /** Abrir directo en «Registrar firma manual» (desde Respaldos: la ficha ya está firmada). */
+  pasoInicial?: 1 | 2;
 }
 
 const CLASE_SELECT = 'w-full h-9 border border-gray-300 rounded-md px-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-[#006BB9]';
 
 /** Firma manual (papel): descargar la ficha para firmar y registrar las respuestas con el escaneo. */
-export default function ModalFirmaManual({ idMatricula, estudiante, onCerrar, onListo }: Props) {
-  const [paso, setPaso] = useState<1 | 2>(1);
+export default function ModalFirmaManual({ idMatricula, estudiante, onCerrar, onListo, pasoInicial = 1 }: Props) {
+  const [paso, setPaso] = useState<1 | 2>(pasoInicial);
+  const [respaldos, setRespaldos] = useState<RespaldoMatricula[]>([]);
+  const [idDocumento, setIdDocumento] = useState('');
   const [religion, setReligion] = useState('');
   const [acepta, setAcepta] = useState('');
   const [entrevista, setEntrevista] = useState('');
@@ -29,9 +34,13 @@ export default function ModalFirmaManual({ idMatricula, estudiante, onCerrar, on
   const [enviando, setEnviando] = useState(false);
   const [error, setError] = useState('');
   const [listo, setListo] = useState(false);
+  useEffect(() => {
+    if (idMatricula == null || paso !== 2) return;
+    listarRespaldosMatricula(idMatricula).then(setRespaldos).catch(() => setRespaldos([]));
+  }, [idMatricula, paso]);
   if (idMatricula == null) return null;
 
-  const completo = !!religion && !!acepta && !!entrevista && !!imagen && presente && !!archivo && !errorArchivo;
+  const completo = !!religion && !!acepta && !!entrevista && !!imagen && presente && (!!idDocumento || (!!archivo && !errorArchivo));
 
   const elegirArchivo = (f: File | null) => {
     setArchivo(f);
@@ -51,13 +60,14 @@ export default function ModalFirmaManual({ idMatricula, estudiante, onCerrar, on
   };
 
   const registrar = async () => {
-    if (!completo || !archivo) return;
+    if (!completo) return;
     setEnviando(true);
     setError('');
     try {
       await registrarFirmaManual(idMatricula, {
         opcion_religion: religion, acepta_compromiso: acepta === 'SI', autoriza_entrevista: entrevista === 'SI',
-        autoriza_imagen: imagen === 'SI', declaracion_presente: presente, archivo,
+        autoriza_imagen: imagen === 'SI', declaracion_presente: presente,
+        ...(idDocumento ? { id_documento: Number(idDocumento) } : { archivo }),
       });
       setListo(true);
       onListo();
@@ -139,6 +149,21 @@ export default function ModalFirmaManual({ idMatricula, estudiante, onCerrar, on
                   <label htmlFor="fm-imagen" className="block text-xs font-bold text-gray-700 uppercase mb-1">Autorización de uso de imagen</label>
                   {siNo(imagen, setImagen, ['Autoriza', 'No autoriza'], 'fm-imagen')}
                 </div>
+                {respaldos.length > 0 && (
+                  <div>
+                    <label htmlFor="fm-doc" className="block text-xs font-bold text-gray-700 uppercase mb-1">Usar un documento ya adjunto</label>
+                    <select id="fm-doc" value={idDocumento} onChange={(e) => setIdDocumento(e.target.value)} className={CLASE_SELECT}>
+                      <option value="">No, subir un archivo nuevo</option>
+                      {respaldos.map(r => (
+                        <option key={r.id_documento} value={r.id_documento}>
+                          {r.tipo_texto} · {r.nombre_archivo} · {new Date(r.fecha_carga).toLocaleDateString('es-CL')}
+                        </option>
+                      ))}
+                    </select>
+                    <p className="text-[11px] text-gray-500 mt-1">Si el escaneo ya se subió en «Respaldos», elíjalo aquí y no lo suba otra vez.</p>
+                  </div>
+                )}
+                {!idDocumento && (
                 <div>
                   <label htmlFor="fm-archivo" className="block text-xs font-bold text-gray-700 uppercase mb-1">Escaneo de la ficha firmada (obligatorio)</label>
                   <input id="fm-archivo" type="file" accept=".pdf,.jpg,.jpeg,.png" onChange={(e) => elegirArchivo(e.target.files?.[0] || null)}
@@ -146,6 +171,7 @@ export default function ModalFirmaManual({ idMatricula, estudiante, onCerrar, on
                   <p className="text-[11px] text-gray-500 mt-1">PDF, JPG o PNG, máximo {MAX_FILE_SIZE_MB} MB.</p>
                   {errorArchivo && <p className="text-xs text-red-600 mt-1" role="alert">{errorArchivo}</p>}
                 </div>
+                )}
                 <label className="flex items-start gap-2 text-xs text-gray-700 cursor-pointer">
                   <input type="checkbox" checked={presente} onChange={(e) => setPresente(e.target.checked)} className="mt-0.5" />
                   Declaro que el apoderado estuvo presente y firmó esta ficha en mi presencia.

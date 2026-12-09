@@ -13,10 +13,11 @@ const ESTADOS_CERRADOS = ['anulada', 'anulado', 'retirado', 'retirada', 'inactiv
 
 /** Espejo de reglas_firma_manual.validar_firmable: la matrícula espera la firma del apoderado y aún no está firmada. */
 export function firmaManualDisponible(mat: any): boolean {
-  const estado = (mat?.estado || '').trim().toLowerCase();
+  const norm = (v: any): string => String(v ?? '').split(/\s+/).filter(Boolean).join(' ').toLowerCase();
+  const estado = norm(mat?.estado);
   if (ESTADOS_CERRADOS.includes(estado)) return false;
-  const renov = (mat?.estado_renovacion || '').trim().toLowerCase();
-  const firma = (mat?.estado_firma || '').trim().toLowerCase();
+  const renov = norm(mat?.estado_renovacion);
+  const firma = norm(mat?.estado_firma);
   if (firma === 'firmada' || renov === 'firmada') return false;
   return estado === 'pendiente firma' || renov === 'por renovar' || renov === 'pendiente firma';
 }
@@ -55,7 +56,7 @@ export const verEscaneoFirmaManual = (id: number) =>
 
 export async function registrarFirmaManual(id: number, datos: {
   opcion_religion: string; acepta_compromiso: boolean; autoriza_entrevista: boolean; autoriza_imagen: boolean;
-  declaracion_presente: boolean; archivo: File;
+  declaracion_presente: boolean; archivo?: File | null; id_documento?: number | null;
 }): Promise<void> {
   const f = new FormData();
   f.append('opcion_religion', datos.opcion_religion);
@@ -63,9 +64,20 @@ export async function registrarFirmaManual(id: number, datos: {
   f.append('autoriza_entrevista', datos.autoriza_entrevista ? 'SI' : 'NO');
   f.append('autoriza_imagen', datos.autoriza_imagen ? 'SI' : 'NO');
   f.append('declaracion_presente', datos.declaracion_presente ? 'SI' : 'NO');
-  f.append('archivo', datos.archivo);
+  if (datos.id_documento != null) f.append('id_documento', String(datos.id_documento));
+  else if (datos.archivo) f.append('archivo', datos.archivo);
   const resp = await fetch(`${API_BASE_URL}/matriculas/${id}/firma-manual`, {
     method: 'POST', headers: { Authorization: `Bearer ${localStorage.getItem('token')}` }, body: f,
   });
   if (!resp.ok) throw new Error(await mensajeDeError(resp, 'No se pudo registrar la firma manual.'));
+}
+
+export interface RespaldoMatricula { id_documento: number; tipo_texto: string; nombre_archivo: string; fecha_carga: string; observacion?: string | null }
+
+/** Respaldos vigentes de la matrícula (los del modal Respaldos), reutilizables como escaneo de la firma manual. */
+export async function listarRespaldosMatricula(id: number): Promise<RespaldoMatricula[]> {
+  const resp = await fetch(`${API_BASE_URL}/respaldos/matriculas/${id}/documentos`, { headers: { Authorization: `Bearer ${localStorage.getItem('token')}` } });
+  if (!resp.ok) throw new Error(await mensajeDeError(resp, 'No se pudieron cargar los documentos adjuntos.'));
+  const d = await resp.json();
+  return d.documentos || [];
 }

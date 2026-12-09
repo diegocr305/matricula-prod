@@ -16,7 +16,13 @@ interface Props {
   pestanaInicial?: 'documentos' | 'ausencia';
   // Observaciones de la matrícula: de ahí se leen los documentos declarados como «No presentó».
   observaciones?: string | null;
+  // La matrícula espera la firma del apoderado y el usuario puede registrar la firma manual (papel).
+  firmaPendiente?: boolean;
+  // Abre el flujo de firma manual existente (el mismo modal de la grilla), en el paso de registro.
+  onFirmaManual?: () => void;
 }
+
+const TIPO_FIRMA_MANUAL = '__firma_manual__';
 
 // Marcador que escribe el backend: "[Documento pendiente] <Tipo>: <motivo>".
 const extraerPendientes = (obs?: string | null): { tipo: string; motivo: string }[] =>
@@ -36,7 +42,7 @@ const MAX_BYTES = 5 * 1024 * 1024;
 const inp = 'w-full border border-gray-300 rounded-lg p-2 text-sm outline-none focus:ring-2 focus:ring-blue-500 bg-white';
 
 // Respaldos de la matrícula (Circular 30 / EDE) y procedimiento de ausencia prolongada (Res. Ex. 0432/2023).
-export default function ModalRespaldos({ isOpen, onClose, idMatricula, estudiante, puedeEditar, onCambio, pestanaInicial = 'documentos', observaciones }: Props) {
+export default function ModalRespaldos({ isOpen, onClose, idMatricula, estudiante, puedeEditar, onCambio, pestanaInicial = 'documentos', observaciones, firmaPendiente = false, onFirmaManual }: Props) {
   const { toast } = useToast();
   const [pestana, setPestana] = useState(pestanaInicial);
   const [docs, setDocs] = useState<any[]>([]);
@@ -92,6 +98,7 @@ export default function ModalRespaldos({ isOpen, onClose, idMatricula, estudiant
 
   const subirDoc = () => ejecutar(async () => {
     const f = new FormData();
+    if (nuevoDoc.tipo === TIPO_FIRMA_MANUAL) throw new Error('Registre la ficha firmada como firma manual.');
     f.append('tipo', nuevoDoc.tipo); f.append('archivo', nuevoDoc.archivo as File);
     if (nuevoDoc.fecha) f.append('fecha_documento', nuevoDoc.fecha);
     if (nuevoDoc.obs) f.append('observacion', nuevoDoc.obs);
@@ -170,6 +177,16 @@ export default function ModalRespaldos({ isOpen, onClose, idMatricula, estudiant
         <div className="p-5 overflow-y-auto space-y-5">
           {cargando ? <div className="flex justify-center py-10"><Loader2 className="animate-spin text-blue-600" /></div> : pestana === 'documentos' ? (
             <>
+              {firmaPendiente && onFirmaManual && (
+                <div role="status" className="flex flex-wrap items-center justify-between gap-3 border border-blue-300 bg-blue-50 p-3 text-sm text-blue-900 rounded-lg">
+                  <p className="flex-1 min-w-[16rem]">
+                    <span className="font-bold">¿Es la ficha de autorizaciones firmada en papel por el apoderado?</span>{' '}
+                    Regístrela como firma manual para que la matrícula quede Firmada.
+                  </p>
+                  <button type="button" onClick={onFirmaManual}
+                    className="bg-[#006BB9] hover:bg-[#25306B] text-white text-sm font-bold px-4 py-2 rounded-lg">Registrar firma manual</button>
+                </div>
+              )}
               {extraerPendientes(observaciones).map((p, i) => (
                 <div key={i} role="status" className="flex items-start gap-2 border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
                   <AlertTriangle size={16} className="mt-0.5 shrink-0" aria-hidden="true" />
@@ -197,7 +214,15 @@ export default function ModalRespaldos({ isOpen, onClose, idMatricula, estudiant
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <select className={inp} value={nuevoDoc.tipo} onChange={e => setNuevoDoc({ ...nuevoDoc, tipo: e.target.value })}>
                       {Object.entries(tipos).filter(([k]) => k !== 'informe_ausencia').map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+                      {firmaPendiente && onFirmaManual && <option value={TIPO_FIRMA_MANUAL}>Ficha de firma manual (papel)</option>}
                     </select>
+                    {nuevoDoc.tipo === TIPO_FIRMA_MANUAL ? (
+                      <div className="sm:col-span-2 border border-blue-300 bg-blue-50 rounded-lg p-3 text-sm text-blue-900 space-y-2">
+                        <p>La ficha firmada en papel no se sube como respaldo: se registra como firma manual, transcribiendo las 4 respuestas del papel junto con el escaneo, para que la matrícula quede Firmada.</p>
+                        <button type="button" onClick={onFirmaManual}
+                          className="bg-[#006BB9] hover:bg-[#25306B] text-white text-sm font-bold px-4 py-2 rounded-lg">Ir a registrar firma manual</button>
+                      </div>
+                    ) : (<>
                     <input type="date" className={inp} value={nuevoDoc.fecha} onChange={e => setNuevoDoc({ ...nuevoDoc, fecha: e.target.value })} title="Fecha del documento" />
                     <input className={`${inp} sm:col-span-2`} placeholder="Observación (opcional)" value={nuevoDoc.obs} onChange={e => setNuevoDoc({ ...nuevoDoc, obs: e.target.value })} />
                     <SubirArchivo
@@ -207,11 +232,14 @@ export default function ModalRespaldos({ isOpen, onClose, idMatricula, estudiant
                       onAgregar={(a) => { setSubidaDoc(null); setNuevoDoc({ ...nuevoDoc, archivo: a[0] }); }}
                       onQuitar={() => { setSubidaDoc(null); setNuevoDoc({ ...nuevoDoc, archivo: null }); }}
                       onReintentar={subirDoc} />
+                    </>)}
                   </div>
+                  {nuevoDoc.tipo !== TIPO_FIRMA_MANUAL && (
                   <button disabled={!nuevoDoc.archivo || enviando || subidaDoc?.estado === 'completado'} onClick={subirDoc}
                     className="flex items-center gap-2 bg-blue-600 hover:bg-blue-700 disabled:bg-gray-300 text-white text-sm font-bold px-4 py-2 rounded-lg">
                     {enviando ? <Loader2 size={15} className="animate-spin" /> : <Upload size={15} />} Adjuntar
                   </button>
+                  )}
                 </div>
               )}
             </>

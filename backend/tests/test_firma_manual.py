@@ -275,3 +275,85 @@ def test_generar_ficha_ok(entorno):
     entorno(fila())
     pdf, datos = svc.generar_ficha(5, usuario("Colegio"))
     assert pdf.read().startswith(b"%PDF") and datos["rbd"] == "1520"
+
+
+# ------------------------------------------------------------------ escaneo desde un respaldo ya adjunto (id_documento)
+def _con_respaldos(entorno, f, respaldos):
+    """respaldos: {(id_documento, id_matricula): (ruta, anulado)}; simula el WHERE de documento_matricula."""
+    conn = entorno(f)
+    original_exec, original_fetch = conn.cur.execute, conn.cur.fetchone
+    estado = {}
+
+    def execute(sql, params=None):
+        original_exec(sql, params)
+        if "documento_matricula" in sql:
+            ruta_anulado = respaldos.get((params[0], params[1]))
+            estado["fila"] = (ruta_anulado[0],) if ruta_anulado and not ruta_anulado[1] else None
+        else:
+            estado.pop("fila", "x")
+            estado["otra"] = True
+
+    def fetchone():
+        if "documento_matricula" in (conn.cur.ultimo or ""):
+            return estado.get("fila")
+        return original_fetch()
+    conn.cur.execute, conn.cur.fetchone = execute, fetchone
+    return conn
+
+
+def test_registrar_con_id_documento_valido_referencia_la_ruta(entorno):
+    conn = _con_respaldos(entorno, fila(), {(77, 5): ("respaldos/otro/mat_5_abc.pdf", False)})
+    r = svc.registrar(5, RESPUESTAS, b"", None, usuario("Colegio"), id_documento=77)
+    assert r["estado_firma"] == "Firmada" and r["estado"] == "Activa" and conn.commits == 1
+    assert not entorno.guardados  # no se sube nada nuevo
+    upd = [s for s in conn.cur.sqls if s[0].lstrip().startswith("UPDATE matricula")][0]
+    assert upd[1][6] == "respaldos/otro/mat_5_abc.pdf"
+
+
+def test_id_documento_de_otra_matricula_422(entorno):
+    conn = _con_respaldos(entorno, fila(), {(77, 6): ("respaldos/otro/mat_6_abc.pdf", False)})
+    with pytest.raises(HTTPException) as e:
+        svc.registrar(5, RESPUESTAS, b"", None, usuario("Colegio"), id_documento=77)
+    assert e.value.status_code == 422 and conn.commits == 0 and conn.rollbacks == 1 and not entorno.borrados
+
+
+def test_id_documento_anulado_422(entorno):
+    conn = _con_respaldos(entorno, fila(), {(77, 5): ("respaldos/otro/mat_5_abc.pdf", True)})
+    with pytest.raises(HTTPException) as e:
+        svc.registrar(5, RESPUESTAS, b"", None, usuario("Colegio"), id_documento=77)
+    assert e.value.status_code == 422 and conn.commits == 0
+
+
+def test_archivo_e_id_documento_juntos_422(entorno):
+    entorno(fila())
+    with pytest.raises(HTTPException) as e:
+        svc.registrar(5, RESPUESTAS, b"%PDF-1.4 x", "a.pdf", usuario("Colegio"), id_documento=77)
+    assert e.value.status_code == 422 and not entorno.guardados
+
+
+@pytest.mark.parametrize("malo", [0, -3])
+def test_id_documento_invalido_422(entorno, malo):
+    entorno(fila())
+    with pytest.raises(HTTPException) as e:
+        svc.registrar(5, RESPUESTAS, b"", None, usuario("Colegio"), id_documento=malo)
+    assert e.value.status_code == 422
+
+
+def test_router_id_documento_sin_archivo_no_es_422_por_archivo(cliente, monkeypatch):
+    from routers import matriculas as rm
+    vistos = {}
+    monkeypatch.setattr(rm.firma_manual_service, "registrar", lambda *a: vistos.setdefault("a", a) and {"ok": True})
+    datos = {"opcion_religion": "catolica", "acepta_compromiso": "SI", "autoriza_entrevista": "SI",
+             "autoriza_imagen": "SI", "declaracion_presente": "SI", "id_documento": "77"}
+    r = cliente.como("Colegio").post("/matriculas/5/firma-manual", data=datos)
+    assert r.status_code == 200 and vistos["a"][-1] == 77
+
+
+def test_router_sin_archivo_ni_id_documento_422(cliente):
+    datos = {"opcion_religion": "catolica", "acepta_compromiso": "SI", "autoriza_entrevista": "SI",
+             "autoriza_imagen": "SI", "declaracion_presente": "SI"}
+    assert cliente.como("Colegio").post("/matriculas/5/firma-manual", data=datos).status_code == 422
+
+
+def test_firmable_activa_pendiente_firma_con_espacios_y_mayusculas():
+    reglas.validar_firmable("Activa", "  Pendiente   FIRMA ", "Pendiente")

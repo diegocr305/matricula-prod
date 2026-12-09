@@ -396,13 +396,14 @@ async def registrar_firma_manual(
     autoriza_imagen: str = Form(...),
     declaracion_presente: str = Form(...),
     archivo: Optional[UploadFile] = File(None),
+    id_documento: Optional[int] = Form(None),
     usuario_actual: dict = Depends(verificar_escritura),
 ):
-    """Registra la firma en papel: 4 respuestas transcritas + escaneo obligatorio (PDF/JPG/PNG)."""
+    """Registra la firma en papel: 4 respuestas transcritas + escaneo nuevo (PDF/JPG/PNG) o un respaldo ya adjunto (`id_documento`)."""
     respuestas = reglas_firma_manual.validar_respuestas(
         opcion_religion, acepta_compromiso, autoriza_entrevista, autoriza_imagen, declaracion_presente)
     contenido = await archivo.read() if archivo is not None else b""
-    return firma_manual_service.registrar(id_matricula, respuestas, contenido, archivo.filename if archivo else None, usuario_actual)
+    return firma_manual_service.registrar(id_matricula, respuestas, contenido, archivo.filename if archivo else None, usuario_actual, id_documento)
 
 
 @router.get("/{id_matricula}/firma-manual/escaneo")
