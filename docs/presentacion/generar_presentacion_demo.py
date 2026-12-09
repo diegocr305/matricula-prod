@@ -148,16 +148,18 @@ tabla(s, [
 ], [Inches(3.4), Inches(8.7)])
 
 # 4
-s = nueva("Proceso anual 2027: tres pasos antes de matricular", "El Director/a prepara el año; después se matricula",
+s = nueva("Proceso anual 2027: cinco pasos antes de matricular", "El Director/a prepara el año; después se matricula",
     "Antes de matricular, el Director/a usa el asistente 'Proceso de matrícula 2027', de 5 pasos. Lo esencial: "
     "1) Confirmar cursos y cupos: el sistema trae la estructura del año anterior, se agregan o quitan cursos y se confirma. "
     "2) Lista SAE: se sube el archivo del Sistema de Admisión Escolar, o se declara que no aplica con un motivo. "
-    "3) Activar el proceso. Los avisos rojos de déficit de cupos no impiden confirmar; solo bloquea un curso con cupos sobre su capacidad. "
+    "3) Régimen del calendario: se registra en Calendario y el asistente vuelve solo; es obligatorio para activar. 4) Reconocimiento oficial: opcional. 5) Revisión y activar el proceso. Los avisos rojos de déficit de cupos no impiden confirmar; solo bloquea un curso con cupos sobre su capacidad. "
     "Los pendientes llegan como avisos en la campana, con un enlace al paso que falta. Cuando el proceso está activo, solo se puede matricular en los cursos confirmados.")
 vinetas(s, [
     "**1. Confirmar cursos y cupos:** el sistema precarga el año anterior; el Director/a agrega, quita y confirma.",
     "**2. Lista SAE:** subir el archivo del SAE, o declarar que no aplica con un motivo.",
-    "**3. Activar el proceso 2027.**",
+    "**3. Régimen del calendario** (obligatorio; se guarda en Calendario y vuelve al asistente).",
+    "**4. Reconocimiento oficial** (opcional).",
+    "**5. Revisión y activar el proceso 2027.**",
     "Los pendientes llegan a la **campana** con enlace al paso que falta.",
     "Con el proceso activo, solo se matricula en **cursos confirmados**.",
 ], numerar=False)
@@ -286,7 +288,7 @@ texto(s, Inches(0.8), Inches(3.8), Inches(11.5), Inches(1.6),
       ["Continuidad, matrícula nueva y firma con Clave Única", "Preguntas y práctica con casos reales"], 24, BLANCO)
 texto(s, Inches(0.8), Inches(6.3), Inches(11.5), Inches(0.5), "tecnologia@slepvalparaiso.cl · /ayuda", 14, CLARO)
 s.notes_slide.notes_text_frame.text = (
-    "Cierre. Recuerde los tres pasos del Director/a (cursos y cupos, SAE, activar), el plan B en papel y dónde pedir ayuda. "
+    "Cierre. Recuerde los cinco pasos del Director/a (cursos y cupos, SAE, régimen del calendario, reconocimiento opcional, revisión y activar), el plan B en papel y dónde pedir ayuda. "
     "Abra la ronda de preguntas y deje que cada colegio practique con un caso real.")
 
 prs.save(SALIDA)
