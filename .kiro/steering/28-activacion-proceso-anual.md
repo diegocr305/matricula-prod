@@ -134,3 +134,13 @@ Sin `apply_aviso_resuelto_migration.py` el asistente funciona pero la campana no
 
 ## Manuales
 Manual de directores secciones 17 («Asistente del proceso de matrícula 2027») y 18 («Solicitar acceso para mi equipo»), guía de marcha blanca (secciones 11 y 12), manual UATP (sección 3, bandeja de solicitudes) y `docs/MARCHA_BLANCA_1520.md`. Los PDF se regeneran con los `generar_*.py` de `docs/` (el `prebuild` los copia a `public/manuales`, que no se versiona).
+
+## SAE «no aplica» automático para colegios sin lista (dic 2026, rama `sae-todos`)
+Estado: IMPLEMENTADO; el script **NO está ejecutado** contra la BD (DRY-RUN pendiente de un paso posterior).
+Pedido del dueño: los colegios que no participan del SAE no deben tener el requisito de la lista, ni como pendiente ni como bloqueo.
+- **Script** `backend/produccion/26_sae_no_aplica.py --anio 2027 [--apply]` (DRY-RUN por defecto, idempotente). Orden: migraciones de proceso anual y SAE, luego `19_cargar_lista_sae.py --carpeta ... --anio 2027 --apply`, luego este script.
+- **Quiénes**: colegios con matrículas en el año anterior o en el año (y `activo` si la columna existe) sin lista SAE vigente del año. Se omiten los que tienen lista, el RBD 1520 y los procesos `cerrado`. Una fila con `sae_estado` `no_aplica` o `cargada` no se toca.
+- **Qué escribe**: `sae_estado = 'no_aplica'` y motivo «El establecimiento no participa del Sistema de Admisión Escolar 2027 (sin lista de resultados).», más un evento `sae_no_aplica_automatico` (sin usuario) en `proceso_anual_evento`. **Nunca cambia `estado`.**
+- **Decisión de la fila inicial**: si el colegio no tiene fila, se crea con `estado = 'no_iniciado'` (el defecto de la tabla, equivalente a «sin fila»), así el estado visible no cambia, el Director/a inicia el proceso cuando quiera y `iniciar` no pisa `sae_estado`. Es la única forma de guardar el paso sin iniciar el proceso por el Director/a. El checklist ya trata `no_aplica` con motivo como cumplido y la alerta `sin_lista_sae` no se emite.
+- **Reversa**: si se carga una lista a un colegio marcado, `sae_service.escribir_carga` pasa el paso a `cargada` (steering 27).
+- Tests: `backend/tests/test_sae_csv_y_no_aplica.py`.

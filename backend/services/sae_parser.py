@@ -1,5 +1,6 @@
 ﻿"""Parser puro de la lista de resultados SAE (sin BD). Dos filas por alumno: la fila del alumno y la siguiente con
 el Email del apoderado en la columna Contactos (steering 27)."""
+import csv
 import io
 import re
 from collections import Counter
@@ -17,6 +18,17 @@ def rbd_anio_desde_nombre(nombre_archivo):
     if not m:
         return None, None
     return m.group(1), int(m.group(2))
+
+
+_RE_ARCHIVO_CSV = re.compile(r"admision\D*?(\d{3,6})", re.IGNORECASE)
+_COLUMNAS_CSV = ("rbd", "ens", "grado", "curso", "run", "estado")
+_VACIOS = ("no ingresado", "no ingresada", "sin dato", "-")
+
+
+def rbd_desde_nombre_csv(nombre_archivo):
+    """'1502' desde 'lista_admision_1502_2026-12-09 (2).csv'. El ano del nombre es la fecha de descarga: no se usa."""
+    m = _RE_ARCHIVO_CSV.search(nombre_archivo or "")
+    return m.group(1) if m else None
 
 
 def _texto(v) -> str:
@@ -78,8 +90,11 @@ def _contacto(texto: str, prefijo: str):
     return valor
 
 
-def leer_lista_sae(contenido: bytes, nombre_archivo: str) -> dict:
-    """Devuelve {rbd, anio, nombre_colegio, filas, invalidas, resumen}. Una fila mala se informa, no detiene la lectura."""
+def leer_lista_sae(contenido: bytes, nombre_archivo: str, anio=None) -> dict:
+    """Devuelve {rbd, anio, nombre_colegio, filas, invalidas, resumen}. Una fila mala se informa, no detiene la lectura.
+    .xlsx/.xls: RBD y ano salen del nombre. .csv: RBD de la columna rbd y ano escolar = parametro `anio`."""
+    if (nombre_archivo or "").lower().endswith(".csv"):
+        return _leer_csv(contenido, nombre_archivo, anio)
     filas_raw = _leer_filas(contenido, nombre_archivo)
     if not filas_raw:
         raise HTTPException(status_code=422, detail="El archivo esta vacio.")
@@ -133,6 +148,83 @@ def leer_lista_sae(contenido: bytes, nombre_archivo: str) -> dict:
         filas.append(actual)
     for f in filas:
         f.pop("_n", None)
+    return _armar(rbd, anio, nombre_colegio, filas, invalidas)
+
+
+def _decodificar(contenido: bytes) -> str:
+    try:
+        return contenido.decode("utf-8-sig")
+    except UnicodeDecodeError:
+        return contenido.decode("latin-1")
+
+
+def _opcional(valor):
+    v = _texto(valor)
+    return None if not v or rs.normalizar_texto(v) in _VACIOS else v
+
+
+def _leer_csv(contenido: bytes, nombre_archivo: str, anio) -> dict:
+    """CSV de la descarga masiva del SAE: una fila por alumno, separador ';' (steering 27). RBD desde la columna rbd,
+    validado contra el nombre; el ano escolar lo indica el llamador (el del nombre es la fecha de descarga)."""
+    try:
+        filas_raw = list(csv.reader(io.StringIO(_decodificar(contenido), newline=""), delimiter=";"))
+    except csv.Error:
+        raise HTTPException(status_code=422, detail="No se pudo leer el archivo CSV de la lista SAE.")
+    if not filas_raw:
+        raise HTTPException(status_code=422, detail="El archivo esta vacio.")
+    cab = [rs.normalizar_texto(c) for c in filas_raw[0]]
+    if any(c not in cab for c in _COLUMNAS_CSV):
+        raise HTTPException(status_code=422, detail="El CSV no trae las columnas esperadas (rbd, ens, grado, curso, run, estado). Suba el archivo SAE sin modificar.")
+    ix = {c: cab.index(c) for c in cab if c}
+    rbd_nombre = rbd_desde_nombre_csv(nombre_archivo)
+    filas, invalidas, vistos, rbds = [], [], set(), Counter()
+    for n, fila in enumerate(filas_raw[1:], start=2):
+        if not any(_texto(c) for c in fila):
+            continue
+
+        def g(k):
+            return _celda(fila, ix.get(k))
+
+        if g("rbd"):
+            rbds[g("rbd")] += 1
+        rut_txt, estado_txt = g("run"), g("estado")
+        run = rs.normalizar_run(rut_txt)
+        if not run:
+            invalidas.append({"fila": n, "run": rut_txt, "motivo": "RUT no valido o vacio"})
+            continue
+        if not estado_txt:
+            invalidas.append({"fila": n, "run": rut_txt, "motivo": "Estado vacio"})
+            continue
+        if run in vistos:
+            invalidas.append({"fila": n, "run": rut_txt, "motivo": "RUT duplicado en el archivo"})
+            continue
+        vistos.add(run)
+        grado_t, jornada, grado_texto = rs.parsear_grado(g("curso"))
+        try:
+            grado = int(float(g("grado"))) if g("grado") else grado_t
+        except ValueError:
+            grado = grado_t
+        try:
+            ens = int(float(g("ens"))) if g("ens") else None
+        except ValueError:
+            ens = None
+        filas.append({
+            "fila": n, "run": run, "run_original": rut_txt, "nombre": g("nombre"),
+            "estado_sae": rs.normalizar_estado_sae(estado_txt), "estado_original": estado_txt,
+            "cod_tipo_ensenanza": ens, "cod_grado": grado, "grado_texto": grado_texto, "jornada": jornada,
+            "apoderado_nombre": _opcional(g("apoderado")),
+            "apoderado_celular": _opcional(g("celular")),
+            "apoderado_email": _opcional(g("email")),
+        })
+    if len(rbds) > 1:
+        raise HTTPException(status_code=422, detail="El CSV trae filas de mas de un RBD. Cada archivo debe ser de un solo colegio.")
+    rbd = next(iter(rbds), None) or rbd_nombre
+    if rbd_nombre and rbd and str(rbd).strip() != rbd_nombre:
+        raise HTTPException(status_code=422, detail=f"El RBD del contenido ({rbd}) no coincide con el del nombre del archivo ({rbd_nombre}).")
+    return _armar(rbd, int(anio) if anio else None, None, filas, invalidas)
+
+
+def _armar(rbd, anio, nombre_colegio, filas, invalidas) -> dict:
     cuenta = Counter(f["estado_sae"] for f in filas)
     desconocidos = Counter(f["estado_original"] for f in filas if f["estado_sae"] == rs.ESTADO_DESCONOCIDO)
     resumen = {

@@ -65,21 +65,21 @@ export default function ModalCargaSae({ idEstablecimiento, onCerrar, onAplicado 
   return (
     <ModalBase titulo="Cargar lista de resultados SAE" onCerrar={onCerrar} pie={pie} ancho="max-w-2xl">
       <ol className="list-decimal space-y-1 pl-5 text-sm text-gray-700">
-        <li>Suba el archivo Excel del SAE tal como lo entrega el sistema (no cambie su nombre: trae el RBD y el año).</li>
+        <li>Suba el archivo Excel (.xlsx) o CSV del SAE tal como lo entrega el sistema (no cambie su nombre: trae el RBD). En el Excel el año sale del nombre; en el CSV escríbalo en el campo Año.</li>
         <li>Revise la vista previa. <strong>Nada se guarda todavía.</strong></li>
         <li>Presione «Aplicar la lista». Reemplaza la lista vigente de ese colegio y año.</li>
       </ol>
       <div className="flex flex-wrap items-end gap-3">
         <div className="min-w-[16rem] flex-1">
-          <label htmlFor="archivo-sae" className="mb-1 block text-xs font-bold text-gray-600">Archivo (.xlsx)</label>
+          <label htmlFor="archivo-sae" className="mb-1 block text-xs font-bold text-gray-600">Archivo (.xlsx o .csv)</label>
           <input
-            id="archivo-sae" type="file" accept=".xlsx"
+            id="archivo-sae" type="file" accept=".xlsx,.csv"
             onChange={e => { setArchivo(e.target.files?.[0] ?? null); setResultado(null); setError(''); }}
             className="block w-full text-sm text-gray-700 file:mr-3 file:h-9 file:rounded-md file:border file:border-gray-300 file:bg-white file:px-3 file:font-semibold file:text-[#25306B]"
           />
         </div>
         <div>
-          <label htmlFor="anio-sae" className="mb-1 block text-xs font-bold text-gray-600">Año (solo si el nombre no lo trae)</label>
+          <label htmlFor="anio-sae" className="mb-1 block text-xs font-bold text-gray-600">Año (obligatorio en CSV, ej. 2027)</label>
           <input
             id="anio-sae" inputMode="numeric" maxLength={4} value={anioManual} onChange={e => setAnioManual(e.target.value.replace(/\D/g, ''))}
             className="h-9 w-24 rounded-md border border-gray-300 px-2 text-sm"

@@ -97,7 +97,21 @@ def escribir_carga(cur, anio, id_establecimiento, archivo, sha, parsed, id_usuar
         [(id_carga, anio, id_establecimiento, f["run"], f["nombre"], f["estado_sae"], f["estado_original"],
           f["cod_tipo_ensenanza"], f["cod_grado"], f["grado_texto"], f["jornada"], f["apoderado_nombre"],
           f["apoderado_celular"], f["apoderado_email"]) for f in parsed["filas"]])
+    _marcar_proceso_sae_cargada(cur, anio, id_establecimiento, id_usuario)
     return id_carga
+
+
+def _marcar_proceso_sae_cargada(cur, anio, id_establecimiento, id_usuario) -> None:
+    """Si el colegio estaba marcado 'no_aplica' en el proceso anual (steering 28) y ahora tiene lista, pasa a 'cargada'
+    y deja el evento. No cambia el estado del proceso. Sin la tabla o sin fila no hace nada."""
+    if not (existe_tabla(cur, "proceso_anual") and existe_tabla(cur, "proceso_anual_evento")):
+        return
+    cur.execute("UPDATE matriculas.proceso_anual SET sae_estado = 'cargada', sae_motivo_no_aplica = NULL, actualizado_en = now() "
+                "WHERE id_establecimiento = %s AND anio = %s AND sae_estado = 'no_aplica'", (id_establecimiento, anio))
+    if getattr(cur, "rowcount", 0) == 1:
+        cur.execute("INSERT INTO matriculas.proceso_anual_evento (id_establecimiento, anio, tipo, id_usuario, detalle) "
+                    "VALUES (%s, %s, 'sae_cargada', %s, %s::jsonb)",
+                    (id_establecimiento, anio, id_usuario, '{"origen": "carga de lista SAE"}'))
 
 
 def _vista_previa(parsed: dict) -> dict:
@@ -113,10 +127,10 @@ def cargar_lista(actor: dict, id_establecimiento, contenido: bytes, nombre_archi
     id_est = _colegio_efectivo(actor, id_establecimiento)
     if len(contenido) > MAX_BYTES:
         raise HTTPException(status_code=413, detail="El archivo supera 2 MB.")
-    parsed = sae_parser.leer_lista_sae(contenido, nombre_archivo)
+    parsed = sae_parser.leer_lista_sae(contenido, nombre_archivo, anio)
     anio_final = parsed["anio"] or (int(anio) if anio else None)
     if not anio_final:
-        raise HTTPException(status_code=422, detail="No se pudo leer el anio del nombre del archivo. Indique el anio o no renombre el archivo.")
+        raise HTTPException(status_code=422, detail="No se pudo leer el anio del nombre del archivo. Indique el anio (en un CSV siempre es obligatorio) o no renombre el archivo.")
     if not parsed["rbd"]:
         raise HTTPException(status_code=422, detail="No se pudo leer el RBD del nombre del archivo. No renombre el archivo descargado del SAE.")
     if not parsed["filas"]:
