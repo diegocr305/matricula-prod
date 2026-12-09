@@ -306,7 +306,11 @@ export const useNuevaMatricula = () => {
         const lista: number[] = (d.anios_permitidos || []).map((a: any) => Number(a)).filter((a: number) => !isNaN(a));
         if (!activo || lista.length === 0) return;
         setAniosDisponibles(lista);
-        setFormulario(prev => (lista.includes(Number(prev.anio_escolar)) ? prev : { ...prev, anio_escolar: String(d.anio_actual ?? lista[0]) }));
+        // Con el período de admisión del año siguiente abierto, ese año es el que se propone por defecto
+        // (matricular para el año en curso es la excepción: traslados). Antes quedaba el año actual y se
+        // registraban matrículas 2027 como 2026 por no cambiar el selector.
+        const anioDefecto = d.siguiente_abierto ? Math.max(...lista) : Number(d.anio_actual ?? lista[0]);
+        setFormulario(prev => ({ ...prev, anio_escolar: String(lista.includes(anioDefecto) ? anioDefecto : lista[0]) }));
       } catch { /* se mantiene el año actual */ }
     })();
     return () => { activo = false; };
