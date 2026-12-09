@@ -661,7 +661,7 @@ export default function Matriculas() {
                           {firmadaEnPapel(mat) && mat.estado !== 'Anulada' && (
                             <Badge tono="exito" titulo={`Firmada en papel${mat.firma_manual_en ? ` el ${new Date(mat.firma_manual_en).toLocaleDateString('es-CL')}` : ''}`}>Firmada (papel)</Badge>
                           )}
-                          {faltaFichaFirmadaPapel(mat) && <Badge tono="aviso" titulo="La matrícula quedó registrada con firma en papel, pero falta subir la ficha firmada por el apoderado. Use «Firma manual (papel)''."> Falta ficha firmada (papel)</Badge>}
+                          {faltaFichaFirmadaPapel(mat) && <Badge tono="aviso" titulo="La matrícula quedó registrada con firma en papel, pero falta subir la ficha firmada por el apoderado. Use «Firma manual (papel)»."> Falta ficha firmada (papel)</Badge>}
                           {mat.resolucion_pendiente && mat.estado !== 'Anulada' && <Badge tono="aviso" titulo="Matrícula en sobrecupo sin la resolución adjunta. Súbala desde Documentos de la matrícula.">Resolución pendiente</Badge>}
                           {mat.correo_estado_enviado_en && mat.estado !== 'Anulada' && <Badge tono="exito" titulo={`Certificado enviado por correo al apoderado titular el ${new Date(mat.correo_estado_enviado_en).toLocaleDateString('es-CL')}`}>Correo enviado al apoderado</Badge>}
                           {excepcionPorMatricula.has(mat.id_matricula) && <Badge tono="aviso" titulo={`Matrícula autorizada por excepción del Director/a pese a la lista SAE. Motivo: ${excepcionPorMatricula.get(mat.id_matricula)}`}>Excepción SAE</Badge>}
