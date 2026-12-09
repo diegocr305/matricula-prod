@@ -38,6 +38,13 @@ TIPOS_CON_SAE = frozenset(TIPOS_BASICA + TIPOS_MEDIA)
 _NOMBRE_NIVEL = {10: NIVEL_PARVULARIA, 110: NIVEL_BASICA}
 
 
+# Texto canonico del curso de parvularia: el mismo que ya traen matricula.curso y curso.curso_textos (RBD 1534, 2026).
+ETIQUETA_PARVULARIA = {4: "1er nivel de Transición (Pre-kinder)", 5: "2° nivel de Transición (Kinder)"}
+# Grados de entrada sin curso de origen que los alimente (ingresan por SAE o matricula nueva): se proponen con la
+# misma estructura del anio anterior.
+GRADOS_DE_INGRESO = frozenset({(10, 4)})
+
+
 def nivel_de_tipo(cod_tipo):
     if cod_tipo in TIPOS_MEDIA:
         return NIVEL_MEDIA
@@ -51,7 +58,7 @@ def _destino(tipo, grado, label):
 def _construir_mapa():
     mapa = {}
     # Parvularia: solo los pares reales conocidos (NT1 = 4, NT2 = 5). Grados 1 a 3 (sala cuna/medio) no tienen regla.
-    mapa[(10, 4)] = _destino(10, 5, "Kínder")
+    mapa[(10, 4)] = _destino(10, 5, ETIQUETA_PARVULARIA[5])
     mapa[(10, 5)] = _destino(110, 1, "1° básico")
     # Basica 1..7 -> siguiente; 8 -> 1 medio HC (si el colegio no imparte 310, egresa del establecimiento).
     for g in range(1, 8):

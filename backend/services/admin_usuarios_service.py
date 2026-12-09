@@ -162,6 +162,20 @@ def _cursos_existentes(cur, id_establecimiento, anios: Iterable) -> list:
         "WHERE id_establecimiento = %s AND anio_escolar = ANY(%s) AND curso IS NOT NULL AND estado <> 'Anulada'",
         (id_establecimiento, anios),
     )
+    return [(r[0], r[1], r[2]) for r in cur.fetchall()] + _cursos_oferta(cur, id_establecimiento, anios)
+
+
+def _cursos_oferta(cur, id_establecimiento, anios: Iterable) -> list:
+    """Cursos de la estructura del anio (oferta educativa): permiten pedir el acceso de un Profesor jefe antes de que
+    existan matriculas del anio (proceso anual). Sin la tabla devuelve vacio."""
+    from services.modulo_academico import existe_tabla
+    if not existe_tabla(cur, "oferta_educativa"):
+        return []
+    cur.execute(
+        "SELECT anio, curso_etiqueta, cod_tipo_ensenanza FROM oferta_educativa "
+        "WHERE id_establecimiento = %s AND anio = ANY(%s) AND curso_etiqueta IS NOT NULL",
+        (id_establecimiento, sorted({int(a) for a in anios})),
+    )
     return [(r[0], r[1], r[2]) for r in cur.fetchall()]
 
 
@@ -426,7 +440,8 @@ def listar_cursos(id_establecimiento: int, anio: int) -> list:
             "WHERE id_establecimiento = %s AND anio_escolar = %s AND curso IS NOT NULL AND estado <> 'Anulada'",
             (id_establecimiento, anio),
         )
-        return deduplicar_cursos(cur.fetchall())
+        filas = list(cur.fetchall()) + [(c[1], c[2]) for c in _cursos_oferta(cur, id_establecimiento, [anio])]
+        return deduplicar_cursos(filas)
 
     return _con_conexion(_op)
 

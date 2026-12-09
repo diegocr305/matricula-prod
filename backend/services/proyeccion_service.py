@@ -24,6 +24,8 @@ def _etiqueta_grado(tipo: int, grado: int) -> str:
         return f"{grado}° medio" + ("" if tipo == 310 else " técnico-profesional")
     if tipo in rp.TIPOS_BASICA:
         return f"{grado}° básico"
+    if tipo in rp.TIPOS_PARVULARIA and grado in rp.ETIQUETA_PARVULARIA:
+        return "Pre-kínder (NT1)" if grado == 4 else "Kínder (NT2)"
     return f"{nivel or 'Tipo ' + str(tipo)} (grado {grado})"
 def _conteos_por_grado(cur, id_est: int, anio: int) -> dict:
     cur.execute(

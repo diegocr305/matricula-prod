@@ -101,7 +101,7 @@ export default function SolicitarAccesoEquipo() {
                   <p className="block text-xs font-bold text-gray-600 mb-1">
                     Cursos {ANIO_SOLICITUD} {exige ? '(obligatorio, al menos uno)' : '(opcional: sin marcar, ve todo el colegio)'}
                   </p>
-                  {h.cursos.length === 0 && <p className="text-xs text-gray-500">No hay cursos registrados para {ANIO_SOLICITUD} en su establecimiento.</p>}
+                  {h.cursos.length === 0 && <p className="text-xs text-gray-500">Aún no hay cursos {ANIO_SOLICITUD} en su establecimiento (se crean al confirmar la estructura en «Proceso de matrícula» o al matricular).{exige ? ' Para un Profesor/a jefe necesita al menos un curso; mientras tanto puede solicitar los demás perfiles.' : ' Puede enviar la solicitud igual.'}</p>}
                   <div className="flex flex-wrap gap-2">
                     {h.cursos.map(c => {
                       const marcado = p.cursos.includes(c.etiqueta);

@@ -273,6 +273,12 @@ def propuesta_estructura(usuario: dict, anio: int, id_est: int) -> dict:
             p["alumnos_origen"] += n
         else:
             no_siguen.append({"cod_tipo_ensenanza": tipo, "cod_grado": grado, "letra": letra, "alumnos": n, "accion": d["accion"]})
+        if (tipo, grado) in rp.GRADOS_DE_INGRESO:
+            # Pre-kinder: nadie lo alimenta por promocion; se repite el curso del anio anterior (ingresan por SAE o matricula nueva).
+            k = (tipo, grado, letra)
+            propuestas.setdefault(k, {
+                "cod_tipo_ensenanza": tipo, "cod_grado": grado, "letra": letra,
+                "curso_etiqueta": rp.construir_curso(rp.ETIQUETA_PARVULARIA[grado], letra), "alumnos_origen": 0})
     filas = {}
     for k, p in propuestas.items():
         filas[k] = {**p, "reconocimiento_oficial": None, "rex_reconocimiento_numero": None, "rex_reconocimiento_fecha": None,

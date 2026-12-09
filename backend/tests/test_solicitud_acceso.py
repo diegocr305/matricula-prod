@@ -55,6 +55,8 @@ class Cur:
             self._res = [(1,)] if params[0] in bd.pendientes else []
         elif "FROM matricula WHERE id_establecimiento" in s:
             self._res = list(bd.cursos)
+        elif "FROM oferta_educativa" in s:
+            self._res = list(getattr(bd, "oferta", []))
         elif s.startswith("INSERT INTO acceso_solicitud"):
             bd.ids += 1
             self._res = [(bd.ids,)]
@@ -192,6 +194,23 @@ def test_curso_existente_se_guarda(bd):
     svc.crear_solicitudes(DIRECTOR, [persona])
     p = bd.ejecutados("INSERT INTO acceso_solicitud")[0][1]
     assert p[5] == "Docente_Jefe" and '"1° Medio A"' in p[6] or "1\\u00b0" in p[6]
+
+
+@pytest.mark.parametrize("funcion", ["encargado_sae", "encargado_matricula", "inspectoria", "solo_consulta", "otra"])
+def test_sin_cursos_del_anio_se_solicitan_los_perfiles_que_no_los_exigen(bd, funcion):
+    """RBD 1518: sin matriculas 2027 ni estructura, igual se puede pedir todo perfil que no exige cursos."""
+    bd.cursos = []
+    r = svc.crear_solicitudes(DIRECTOR, [{"nombre": "Luis Mora", "correo": "luis.mora@slepvalparaiso.cl", "funcion": funcion}])
+    assert r["creadas"] == 1
+
+
+def test_profesor_jefe_puede_pedir_cursos_de_la_estructura_sin_matriculas_del_anio(bd):
+    """Los cursos de la oferta educativa del anio (proceso anual) cuentan aunque aun no haya matriculas."""
+    bd.cursos = []
+    bd.tablas.add("oferta_educativa")
+    bd.oferta = [(2027, "1° Medio A", 310)]
+    persona = {"nombre": "Pia Rios", "correo": "pia.rios@slepvalparaiso.cl", "funcion": "profesor_jefe", "cursos": [{"anio": 2027, "curso": "1° Medio A"}]}
+    assert svc.crear_solicitudes(DIRECTOR, [persona])["creadas"] == 1
 
 
 def test_422_docente_jefe_sin_cursos(bd):

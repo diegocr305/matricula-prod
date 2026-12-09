@@ -84,6 +84,8 @@ class Cur:
         elif "from acceso_establecimiento" in s:
             v = self.accesos.get((p[0], p[1]))
             self._r = [v] if v else []
+        elif "from oferta_educativa" in s:
+            self._r = []
         elif "from matricula" in s:
             self._r = list(self.cursos)
         elif "to_regclass" in s:

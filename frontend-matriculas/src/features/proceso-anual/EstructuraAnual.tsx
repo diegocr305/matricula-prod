@@ -14,9 +14,19 @@ const claveFila = (f: Pick<FilaPropuesta, 'cod_tipo_ensenanza' | 'cod_grado' | '
 const claveGrado = (f: Pick<FilaPropuesta, 'cod_tipo_ensenanza' | 'cod_grado'>) => `${f.cod_tipo_ensenanza}-${f.cod_grado}`;
 
 function etiquetaCurso(tipo: number, grado: number, letra: string): string {
+  // Parvularia: mismo texto que ya traen las matrículas y curso.curso_textos (ej. «1er nivel de Transición (Pre-kinder) A»).
+  if (tipo === 10) return `${grado === 4 ? '1er' : '2°'} nivel de Transición (${grado === 4 ? 'Pre-kinder' : 'Kinder'}) ${letra}`.trim();
   const nivel = tipo === 110 ? 'Básico' : 'Medio';
   return `${grado}° ${nivel} ${letra}`.trim();
 }
+
+// Tipos de enseñanza que el proceso anual admite (adultos y especial quedan fuera: steering 28, decisión 5).
+const ETIQUETA_TIPO: Record<number, string> = {
+  10: 'Parvularia (10)', 110: 'Básica (110)', 310: 'Media humanista-científica (310)',
+  410: 'Media técnico-profesional comercial (410)', 510: 'Media técnico-profesional industrial (510)',
+  610: 'Media técnico-profesional técnica (610)', 810: 'Media técnico-profesional marítima (810)',
+};
+const GRADOS_PARVULARIA = [{ valor: 4, etiqueta: 'Pre-kínder (NT1)' }, { valor: 5, etiqueta: 'Kínder (NT2)' }];
 
 interface AvisoVivo { clave: string; nivel: 'critica' | 'advertencia'; texto: string }
 
@@ -73,7 +83,12 @@ export default function EstructuraAnual({ colegio, estado, propuesta, proyeccion
 
   useEffect(() => { setFilas(propuesta.filas); }, [propuesta]);
 
-  const tipos = useMemo(() => Array.from(new Set([110, 310, ...filas.map((f) => f.cod_tipo_ensenanza).filter((t) => t === 110 || t >= 310)])).sort((a, b) => a - b), [filas]);
+  // Siempre Parvularia, Básica y Media HC; más los tipos que el colegio imparte (filas de la estructura y cursos del año anterior).
+  const tipos = useMemo(() => Array.from(new Set([
+    10, 110, 310,
+    ...filas.map((f) => f.cod_tipo_ensenanza),
+    ...propuesta.no_siguen.map((n) => n.cod_tipo_ensenanza),
+  ].filter((t) => t in ETIQUETA_TIPO))).sort((a, b) => a - b), [filas, propuesta.no_siguen]);
   const avisos = useMemo(() => avisosEnVivo(filas, propuesta, proyeccion), [filas, propuesta, proyeccion]);
   // Solo bloquea confirmar lo que el servidor tambien rechaza al activar: cupos sobre la capacidad autorizada.
   // El deficit de cupos o un grado sin cursos son alertas (steering 28): se muestran en rojo pero no impiden confirmar.
@@ -88,6 +103,7 @@ export default function EstructuraAnual({ colegio, estado, propuesta, proyeccion
     const grado = parseInt(nuevo.grado, 10);
     const letra = nuevo.letra.trim().toUpperCase();
     const tipo = Number(nuevo.tipo);
+    if (tipo === 10 && ![4, 5].includes(grado)) { setErrorNuevo('Elija Pre-kínder (NT1) o Kínder (NT2).'); return; }
     if (!Number.isInteger(grado) || grado < 1 || grado > 8) { setErrorNuevo('Indique un grado entre 1 y 8.'); return; }
     if (!/^[A-ZÑ]{1,3}$/.test(letra)) { setErrorNuevo('La letra debe tener de 1 a 3 letras.'); return; }
     if (filas.some((f) => claveFila(f) === `${tipo}-${grado}-${letra}`)) { setErrorNuevo('Ese curso ya está en la lista.'); return; }
@@ -206,13 +222,20 @@ export default function EstructuraAnual({ colegio, estado, propuesta, proyeccion
       <div className="flex flex-wrap items-end gap-2 border-t pt-3">
         <label className="text-xs text-gray-600 flex flex-col gap-1">
           Tipo de enseñanza
-          <select className={entrada} value={nuevo.tipo} onChange={(e) => setNuevo({ ...nuevo, tipo: e.target.value })}>
-            {tipos.map((t) => <option key={t} value={t}>{t === 110 ? 'Básica (110)' : `Media (${t})`}</option>)}
+          <select className={entrada} value={nuevo.tipo} onChange={(e) => setNuevo({ ...nuevo, tipo: e.target.value, grado: '' })}>
+            {tipos.map((t) => <option key={t} value={t}>{ETIQUETA_TIPO[t]}</option>)}
           </select>
         </label>
         <label className="text-xs text-gray-600 flex flex-col gap-1">
           Grado
-          <input className={`${entrada} w-16`} inputMode="numeric" value={nuevo.grado} onChange={(e) => setNuevo({ ...nuevo, grado: e.target.value.replace(/\D/g, '').slice(0, 1) })} />
+          {nuevo.tipo === '10' ? (
+            <select className={entrada} value={nuevo.grado} onChange={(e) => setNuevo({ ...nuevo, grado: e.target.value })}>
+              <option value="">Elija el nivel</option>
+              {GRADOS_PARVULARIA.map((g) => <option key={g.valor} value={g.valor}>{g.etiqueta}</option>)}
+            </select>
+          ) : (
+            <input className={`${entrada} w-16`} inputMode="numeric" value={nuevo.grado} onChange={(e) => setNuevo({ ...nuevo, grado: e.target.value.replace(/\D/g, '').slice(0, 1) })} />
+          )}
         </label>
         <label className="text-xs text-gray-600 flex flex-col gap-1">
           Letra
