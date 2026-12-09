@@ -206,7 +206,10 @@ def obtener_documento(id_restriccion: int, usuario: dict):
         fila = cur.fetchone()
         if not fila:
             raise HTTPException(status_code=404, detail=RESTRICCION_NO_ENCONTRADA)
-        _autorizar(usuario, _matriculas(cur, fila[0]), gestionar=False)
+        try:
+            _autorizar(usuario, _matriculas(cur, fila[0]), gestionar=False)
+        except HTTPException:
+            raise HTTPException(status_code=404, detail=RESTRICCION_NO_ENCONTRADA)
         if not fila[1]:
             raise HTTPException(status_code=404, detail="La restricción no tiene documento de respaldo.")
         _registrar_acceso(cur, usuario, fila[0], id_restriccion, "ver_documento", 1)

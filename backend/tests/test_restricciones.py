@@ -355,6 +355,17 @@ def test_documento_registra_acceso(montar, monkeypatch):
     assert [p for s, p in cur.sql if "INSERT INTO restriccion_persona_acceso" in s][0][6] == "ver_documento"
 
 
+def test_documento_404_uniforme_inexistente_y_colegio_ajeno(montar):
+    montar([("SELECT id_estudiante, documento_ruta", [(10, "restricciones/a.pdf")]),
+            ("FROM matricula WHERE id_estudiante", [(18, ANIO, "8° Básico A", "Activa")])])
+    with pytest.raises(HTTPException) as ajeno:
+        svc.obtener_documento(3, usuario("Colegio", 17))
+    montar([("SELECT id_estudiante, documento_ruta", [])])
+    with pytest.raises(HTTPException) as inexistente:
+        svc.obtener_documento(999, usuario("Colegio", 17))
+    assert (ajeno.value.status_code, ajeno.value.detail) == (inexistente.value.status_code, inexistente.value.detail) == (404, svc.RESTRICCION_NO_ENCONTRADA)
+
+
 def test_marcas_filtra_por_colegio(montar):
     montar([("FROM restriccion_persona r", [(10, "123456785"), (11, "222222222")]),
             ("FROM matricula WHERE id_estudiante", [(17, ANIO, "8° Básico A", "Activa")])])
