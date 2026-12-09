@@ -645,6 +645,14 @@ def obtener_ruta_documento_traslado_db(id_matricula: int, usuario_actual: dict) 
         conn.close()
 
 
+def estado_inicial_matricula(metodo_firma) -> str:
+    """Estado con que nace una matrícula nueva. Firma digital (Clave Única en SIMPLE): 'Pendiente Firma' hasta que el
+    apoderado firme (el barrido la pasa a 'Activa' al quedar Firmada). Manual (papel): 'Activa'.
+    MatriculaCreate no trae 'estado': antes se usaba siempre 'Activa', así la invitación a firmar nunca salía y se
+    podía emitir el certificado sin firma."""
+    return "Pendiente Firma" if (metodo_firma or "").strip().lower() == "digital" else "Activa"
+
+
 def anios_matricula_permitidos(hoy=None, siguiente_abierto=None) -> list:
     """Años escolares en que hoy se puede crear una matrícula: el año actual (año calendario) y, si el período
     de admisión siguiente está abierto (config.ANIO_MATRICULA_SIGUIENTE_ABIERTO), también el siguiente.
@@ -901,7 +909,7 @@ def crear_nueva_matricula_db(matricula, usuario_actual=None):
         valores = (
             nuevo_correlativo, matricula.anio_escolar, matricula.id_estudiante, 
             matricula.id_establecimiento, matricula.fecha_matricula, matricula.fecha_matricula, matricula.nivel_ensenanza, 
-            matricula.curso, getattr(matricula, 'estado', 'Activa') or 'Activa', 
+            matricula.curso, estado_inicial_matricula(matricula.metodo_firma), 
             getattr(matricula, 'cod_tipo_ensenanza', None), getattr(matricula, 'cod_grado', None), 
             getattr(matricula, 'letra_curso', None), matricula.id_usuario_ejecutor,
             es_excedente, num_resolucion, fecha_res, es_practica, matricula.opcion_religion, matricula.acepta_compromiso, 
