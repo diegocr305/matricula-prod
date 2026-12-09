@@ -120,7 +120,8 @@ def contenido():
               ["Ver todos los colegios (solo lectura)", "Matricular, editar fichas ni emitir documentos"],
               ["Ver el seguimiento de suspensiones y la oferta educativa de todos los colegios, y exportarlos", "Registrar suspensiones ni la oferta de un colegio (lo hace el Director/a)"],
               ["Crear, editar, desactivar y reactivar accesos de colegio", "Crear usuarios de nivel central (SLEP, UATP, TI)"],
-              ["Asignar cursos a profesores jefes y matriculadores", "Asignar perfiles de nivel central"],
+              ["Asignar cursos a profesores jefes y matriculadores", "Asignar perfiles de nivel central (incluido Admisión SLEP)"],
+              ["Cargar la lista SAE de un colegio y ver el resumen SAE, y resolver solicitudes de acceso", "Autorizar excepciones SAE ni registrar firmas manuales"],
               ["Ver el historial de cambios de cada acceso", "Cambiar la configuración del correo"],
               ["Hacer cargas masivas desde planilla", "Desactivar su propio acceso"],
           ], [8 * cm, 8 * cm]),
@@ -154,10 +155,17 @@ def contenido():
               ["Visualizador SLEP", "Todo el SLEP en lectura, incluidos Oferta educativa y Seguimiento. No administra accesos.", "TI"],
               ["Planificación SLEP", "Lo mismo que el Visualizador SLEP: todo en lectura, con Monitoreo de oferta educativa y "
                                      "Seguimiento de suspensiones. No ve Usuarios y perfiles ni escribe.", "TI"],
+              ["Admisión SLEP", "Encargada/o del Sistema de Admisión Escolar del SLEP. Ve lo mismo que el Visualizador SLEP (sin Usuarios y perfiles) y "
+                                "<b>opera en cualquier colegio</b>: matricula, confirma renovaciones, retira, traslada y cambia de curso, carga la lista SAE, "
+                                "autoriza excepciones SAE, marca «No renueva (SAE)» y anula matrículas (con las mismas reglas del Director/a).", "<b>Solo TI</b>"],
           ], [3.3 * cm, 10.2 * cm, 2.5 * cm]),
           Spacer(1, 4),
-          nota("Planificación SLEP <b>no es un acceso de colegio</b>: no aparece en el alta de accesos ni se puede cargar desde la "
-               "planilla masiva. Si un área necesita este perfil, pídalo a Informática (tecnologia@slepvalparaiso.cl).")]
+          nota("Planificación SLEP y Admisión SLEP <b>no son accesos de colegio</b>: no aparecen en el alta de accesos ni se pueden cargar desde la "
+               "planilla masiva. <b>UATP no puede asignar Admisión SLEP</b> (recibe un error de permisos); lo asigna solo TI desde Usuarios SLEP. "
+               "Si un área necesita este perfil, pídalo a Informática (tecnologia@slepvalparaiso.cl)."),
+          P("Qué no puede hacer Admisión SLEP: usar Usuarios y perfiles, la integración SIGE, la carga masiva SIGE, confirmar o activar el proceso anual, "
+            "editar la oferta educativa o el calendario, tomar asistencia, firmar ni crear documentos."),
+          Spacer(1, 4)]
 
     h += [P("3. Cómo llega una solicitud y bandeja de solicitudes", "h1"),
           P("El Director/a pide los accesos de su equipo desde la pantalla <b>Solicitar acceso para mi equipo</b> y, como alternativa, "
@@ -388,7 +396,7 @@ def contenido():
           P("Al ingresar, todas las personas usuarias aceptan el texto de términos de uso y política de privacidad; cuando cambia la "
             "versión deben aceptarlo de nuevo. Está disponible sin sesión en el enlace <b>Términos y privacidad</b> del pie de página "
             "(/terminos). Las personas que reciban accesos nuevos pueden consultarlo antes de ingresar."),
-          nota("El texto legal es un borrador y debe ser revisado por el área jurídica del SLEP."),
+          nota("El texto de términos y privacidad fue revisado y aprobado por el área jurídica del SLEP (diciembre de 2026)."),
           PageBreak()]
     h += [P("16. Preguntas frecuentes", "h1")]
     for pregunta, respuesta in [
@@ -412,6 +420,15 @@ def contenido():
         ("Un colegio dice que no puede tomar asistencia un día de emergencia.",
          "Revise en Seguimiento de suspensiones si tiene una suspensión En trámite o Autorizada para esa fecha: ese día es "
          "no lectivo. Si fue Rechazada, el día vuelve a ser lectivo."),
+        ("Un Matriculador dice que no puede matricular en un curso lleno.",
+         "Es la regla vigente: si el curso tiene capacidad registrada en Oferta educativa y la matrícula la superaría, el Matriculador y el Profesor jefe "
+         "no avanzan; la hace el Director/a del colegio (o TI y Admisión SLEP) con la resolución de sobrecupo."),
+        ("Un colegio no puede confirmar la estructura de cursos 2027.",
+         "Solo bloquea un curso con cupos sobre su capacidad o con capacidad y cupos sin completar. Los avisos rojos de déficit de cupos no impiden confirmar. "
+         "El asistente del Director/a (pantalla Proceso de matrícula 2027) y los avisos de su campana lo llevan al paso pendiente."),
+        ("Un apoderado no pudo firmar con Clave Única.",
+         "El colegio usa «Firma manual (papel)» en la fila de la matrícula: descarga la ficha, el apoderado firma, transcribe las respuestas y sube el escaneo. "
+         "La fila queda «Firmada (papel)». UATP no registra firmas manuales."),
         ("Un colegio aparece sin datos en la oferta educativa.",
          "El Director/a todavía no registró el reconocimiento, la capacidad ni los cupos. Pídaselo por correo."),
     ]:

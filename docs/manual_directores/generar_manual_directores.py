@@ -118,7 +118,12 @@ def contenido():
                          "16. Proceso de matrícula 2027: confirmar cursos y cupos, y seguir la proyección",
                          "17. Asistente del proceso de matrícula 2027: paso a paso",
                          "18. Solicitar acceso para mi equipo",
-                         "19. Preguntas frecuentes y soporte"]),
+                         "19. Matricular en el año correcto (2026 o 2027)",
+                         "20. Los flujos de matrícula, paso a paso: continuidad, nueva y firma con Clave Única",
+                         "21. Firma manual (papel) cuando no hay Clave Única",
+                         "22. Emitir documento: certificado de matrícula o de alumno regular",
+                         "23. Ayuda dentro del sistema: glosario y editor de actas",
+                         "24. Preguntas frecuentes y soporte"]),
         PageBreak(),
     ]
 
@@ -681,8 +686,13 @@ def contenido():
             "<b>Buscar apoderado por RUT</b> completa los datos de una persona ya registrada (sus nombres quedan solo de lectura). "
             "Si el nombre no calza con el RUT registrado, el sistema lo informa sin cerrar su sesión."),
           P("Sobrecupo", "h2"),
-          P("Si marca matrícula por sobrecupo, el paso de respaldos exige subir la <b>resolución</b>; no se puede guardar sin el "
+          P("Si matricula por sobrecupo, el paso de respaldos exige subir la <b>resolución</b>; no se puede guardar sin el "
             "archivo. En la grilla, una matrícula por sobrecupo sin resolución muestra «Resolución pendiente»."),
+          P("<b>Quién puede matricular en un curso lleno.</b> Si el curso ya tiene registrada su capacidad autorizada en Oferta educativa y la "
+            "matrícula la superaría (se cuentan matriculados más pre-matrículas en proceso), el <b>Matriculador y el Profesor jefe no pueden "
+            "avanzar</b>: el asistente muestra un aviso rojo («el curso no tiene vacantes: la matrícula debe realizarla el Director/a») y el servidor "
+            "también la rechaza. La matrícula sobre capacidad la hace el <b>Director/a</b> (o TI y Admisión SLEP), con la resolución de sobrecupo. "
+            "Si el curso no tiene capacidad registrada, no hay bloqueo."),
           P("Correo automático al apoderado", "h2"),
           P("Cuando la matrícula queda <b>Firmada</b>, el sistema puede enviar al apoderado titular el certificado con su código de "
             "verificación y QR (si Soporte lo tiene activado). Los botones <b>Emitir documento</b> y reenviar a otro correo siguen "
@@ -692,7 +702,7 @@ def contenido():
           P("Al ingresar se muestra el texto de <b>términos de uso y política de privacidad</b> en secciones plegables, y todas las "
             "personas deben aceptarlo de nuevo cuando cambia la versión. El enlace <b>Términos y privacidad</b> del pie de página "
             "lo abre en cualquier momento, incluso sin sesión."),
-          nota("El texto legal es un borrador y debe ser revisado por el área jurídica del SLEP."),
+          nota("El texto de términos y privacidad fue revisado y aprobado por el área jurídica del SLEP (diciembre de 2026)."),
           PageBreak()]
     h += [P("15. Lista SAE: cargar resultados, bloqueos y excepciones", "h1"),
           P("El Sistema de Admisión Escolar (SAE) entrega a cada colegio un archivo Excel con el resultado de sus postulantes. "
@@ -752,7 +762,9 @@ def contenido():
                  "Revise la lista precargada. Puede <b>agregar</b> un curso (tipo, grado y letra) o <b>quitar</b> uno con el icono del tacho.",
                  "Complete la <b>capacidad autorizada</b> y los <b>cupos que ofrece</b> de cada curso. Los cupos no pueden superar la capacidad.",
                  "Mire los avisos de color: <b>agregó de más</b> (sobran cupos respecto de la demanda proyectada), <b>agregó de menos</b> "
-                 "(faltan cupos) y grados con alumnos y sin cursos. Corrija los avisos en rojo antes de confirmar.",
+                 "(faltan cupos) y grados con alumnos y sin cursos. Los avisos rojos de <b>déficit de cupos</b> o de grado sin cursos "
+                 "son alertas: <b>no impiden confirmar</b>. Lo único que bloquea el botón es un curso con <b>cupos sobre su capacidad</b> "
+                 "o con capacidad y cupos sin completar.",
                  "Pulse <b>Confirmar estructura</b>, marque la declaración y confirme. Queda registrado quién confirmó y cuándo.",
                  "Con todos los pasos completos, pulse <b>Activar proceso 2027</b>."]),
           nota("Una vez activo el proceso, cada cambio de la estructura pide un motivo y queda registrado; el nivel central recibe un aviso. "
@@ -839,7 +851,129 @@ def contenido():
           nota("La persona aprobada ingresa con su cuenta Google institucional; la primera vez acepta el aviso de privacidad y crea su PIN. "
                "Los cursos se piden por año: al cambiar de año hay que solicitarlos de nuevo."),
           PageBreak()]
-    h += [P("19. Preguntas frecuentes y soporte", "h1")]
+    # 19 a 23 ---------------------------------------------------------------------------------------
+    h += [P("19. Matricular en el año correcto (2026 o 2027)", "h1"),
+          P("Mientras el período de admisión del año siguiente está abierto, el asistente <b>Matricular estudiante</b> propone el año "
+            "<b>2027</b> en el campo <b>Año escolar</b> del paso 3 (Datos y curso). Así se evita registrar por error una matrícula 2027 como 2026."),
+          pasos(["En el paso 3, revise el campo <b>Año escolar</b>. Con la admisión 2027 abierta debe decir 2027.",
+                 "Si deja 2027, el asistente sigue normalmente.",
+                 "Si elige <b>2026</b> y pulsa el botón final del paso 5, aparece el aviso <b>¿Matricular en 2026?</b>. "
+                 "Explica que el período vigente es 2027 y que matricular en 2026 solo corresponde a un ingreso o traslado para el año que está terminando.",
+                 "Elija <b>Cambiar a 2027</b> para corregir el año, o <b>Sí, matricular en 2026</b> para confirmar que de verdad corresponde."]),
+          nota("Si el alumno viene de otro colegio y confirma 2026, esa matrícula <b>cierra como traslado</b> la matrícula del colegio de origen. "
+               "Use 2026 solo para ingresos o traslados del año que termina."),
+          P("El curso que ve y el curso que se guarda", "h2"),
+          P("En el selector de curso, lo que se guarda es <b>el curso que el selector muestra</b>: el sistema ya no precarga el texto del curso del año anterior. "
+            "Antes de continuar compruebe que el selector muestra el curso correcto (por ejemplo «7° Básico A») y, si aparece vacío, elíjalo. "
+            "Con el proceso anual activo solo se ofrecen los cursos que el Director/a confirmó (sección 16)."),
+          PageBreak(),
+
+          P("20. Los flujos de matrícula, paso a paso: continuidad, nueva y firma con Clave Única", "h1"),
+          P("Ingreso: abra https://matricula.slepvalparaiso.gob.cl. La pantalla de ingreso dice <b>Sistema de Gestión Educativa · Registro General "
+            "de Matrícula</b>. Entre con <b>Iniciar sesión con Google</b> y su correo @slepvalparaiso.cl, acepte el aviso de protección de datos y, "
+            "si su sistema lo pide, escriba el PIN."),
+          P("A. Continuidad: confirmar la renovación de quien ya está en el colegio", "h2"),
+          pasos(["Entre a <b>Admisión Escolar</b> y elija el año <b>2027</b> (y el curso, si quiere).",
+                 "Ubique al estudiante con la insignia <b>Por renovar</b> y pulse <b>Confirmar renovación</b> en su fila.",
+                 "Con el apoderado presente, revise y corrija domicilio del estudiante, apoderado titular (RUT, nombres, teléfono, correo, domicilio) y suplente. "
+                 "Si la lista SAE está cargada y el estudiante figura «Se va», el sistema bloquea (sección 15).",
+                 "Pulse <b>Confirmar y Enviar a Firma</b>. La matrícula queda en <b>Pendiente firma</b> y aparece la ventana con el QR de SIMPLE.",
+                 "El apoderado firma en SIMPLE con su Clave Única (paso C). Si no puede, use la firma manual (sección 21).",
+                 "Cuando la firma llega, la fila pasa sola a <b>Firmada</b>. Desde ahí puede emitir el certificado (sección 22)."]),
+          P("B. Matrícula nueva (sin pre-matrícula, o viene de otro colegio)", "h2"),
+          pasos(["Pulse <b>Matricular estudiante</b> (Inicio o Admisión Escolar). Es un asistente de cinco pasos.",
+                 "<b>1. Buscar:</b> escriba el RUN, IPE o nombre y pulse <b>Buscar</b>. La búsqueda abarca todo el RGM del SLEP; si no hay coincidencias, "
+                 "puede buscar en todo el RGM o registrarlo como nuevo. Con lista SAE cargada, el bloqueo aparece aquí.",
+                 "<b>2. Situación:</b> el sistema muestra la ficha y la procedencia (si viene de otro colegio registra el traslado). Si tiene una "
+                 "renovación pendiente en este colegio, indica usar «Confirmar renovación». Revise la ficha y continúe.",
+                 "<b>3. Datos y curso:</b> colegio, plan, <b>año escolar</b> (sección 19) y curso. Revise los avisos de la oferta educativa. "
+                 "En un curso lleno el Matriculador no avanza (sección 14).",
+                 "<b>4. Respaldos:</b> adjunte los documentos que pida el asistente. Si es sobrecupo, la resolución en PDF es obligatoria.",
+                 "<b>5. Confirmar:</b> elija <b>Envío digital (Clave Única)</b> o <b>Firma presencial (papel)</b> y pulse <b>Registrar y enviar a firma</b> "
+                 "(o <b>Generar documentos para firma</b> si eligió papel)."]),
+          P("Con el envío digital se abre la ventana <b>¡Matrícula registrada! Falta la firma</b>, con el QR, el enlace de SIMPLE, el RUT del estudiante y el año. "
+            "El asistente deja la matrícula en <b>Pendiente Firma</b>."),
+          P("C. Firma del apoderado con Clave Única (SIMPLE, trámite 59)", "h2"),
+          pasos(["El apoderado <b>escanea el QR</b> con su celular o abre el enlace. El computador del colegio no se usa para firmar por él.",
+                 "Entra con su <b>Clave Única</b>.",
+                 "Escribe el <b>RUT del estudiante</b> y el <b>año escolar</b>. SIMPLE no los trae cargados.",
+                 "SIMPLE reconoce la matrícula si quien firma es el apoderado titular o el suplente registrado.",
+                 "Responde y firma: religión, Reglamento Interno y acta de compromiso, autorización de entrevistas y de uso de imagen.",
+                 "SIMPLE le envía una copia por correo y la fila de la grilla queda <b>Firmada</b>."]),
+          P("Si cerró la ventana del QR: en la fila, menú de acciones, <b>Ver QR / enlace de firma</b>. Si el apoderado no recibió el correo de invitación: "
+            "<b>Reenviar invitación a firmar</b> o <b>Enviar invitación a otro correo</b>."),
+          PageBreak(),
+
+          P("21. Firma manual (papel) cuando no hay Clave Única", "h1"),
+          P("Úsela cuando el apoderado envió la firma pero la Clave Única se bloqueó, SIMPLE no responde o la persona no tiene Clave Única. "
+            "El apoderado <b>debe estar presente</b>. La firma manual es para matrículas que esperan firma (<b>Por renovar</b>, <b>Pendiente firma</b> "
+            "o matrícula nueva en <b>Pendiente Firma</b>); no aparece en matrículas ya Firmadas o anuladas."),
+          P("Dónde está el botón", "h2"),
+          vinetas(["En <b>Admisión Escolar</b>, en el menú de acciones de la fila (los tres puntos): <b>Firma manual (papel)</b>.",
+                   "En la ventana <b>¡Matrícula registrada! Falta la firma</b> que aparece al registrar una matrícula con envío digital, el botón <b>Firma manual (papel)</b> "
+                   "bajo la pregunta «¿El apoderado no puede firmar con Clave Única?»."]),
+          pasos(["Pulse <b>Firma manual (papel)</b>. Se abre una ventana de dos pasos.",
+                 "<b>Paso 1:</b> pulse <b>Descargar ficha para firmar</b>. El PDF trae los datos de la matrícula, las cuatro autorizaciones con casillas para marcar a mano, "
+                 "y las líneas de firma, RUN y fecha del apoderado. Imprímalo.",
+                 "El apoderado marca las casillas y firma el papel en su presencia. Escanee la ficha firmada (PDF, JPG o PNG, máximo 5 MB).",
+                 "Vuelva a la ventana y pulse <b>Ya tengo la ficha firmada</b> (paso 2).",
+                 "Transcriba lo que marcó el apoderado: <b>opción de religión</b>, <b>Reglamento Interno y acta de compromiso</b>, "
+                 "<b>autorización de entrevistas</b> y <b>autorización de uso de imagen</b>.",
+                 "Suba el <b>escaneo</b> (obligatorio) y marque la declaración «el apoderado estuvo presente y firmó esta ficha en mi presencia».",
+                 "Pulse <b>Registrar firma manual</b>. Aparece «Firma manual registrada. La matrícula quedó firmada (papel) y el escaneo quedó guardado»."]),
+          P("Qué queda registrado", "h2"),
+          vinetas(["La grilla muestra la insignia <b>Firmada (papel)</b>, con la fecha al pasar el cursor.",
+                   "Una matrícula nueva en Pendiente Firma pasa a <b>Activa</b>.",
+                   "El escaneo queda guardado; en el menú de la fila aparece <b>Ver escaneo de firma manual</b>.",
+                   "Queda el nombre de quien registró la firma y la fecha. El botón no aparece ya sobre una matrícula Firmada: no se puede firmar dos veces.",
+                   "Pueden registrarla el Director/a, el Matriculador y el Profesor jefe (este solo en sus cursos), TI y Admisión SLEP. UATP y los visualizadores no."]),
+          nota("Si después llega igualmente la firma digital desde SIMPLE, la última firma gana en las cuatro respuestas, pero el escaneo se conserva como respaldo. "
+               "La validez jurídica de la firma en papel escaneada la confirma el área jurídica del SLEP."),
+          PageBreak(),
+
+          P("22. Emitir documento: certificado de matrícula o de alumno regular", "h1"),
+          P("Dónde está", "h2"),
+          P("En <b>Admisión Escolar</b>, en la fila del estudiante, el botón verde <b>Emitir documento</b> aparece cuando la matrícula está <b>Activa</b> y "
+            "ya no tiene la renovación pendiente (es decir, no está «Por renovar» ni «Pendiente firma»). En una renovación, queda disponible apenas la fila "
+            "pasa a <b>Firmada</b>, sea por Clave Única o por firma manual. En un estudiante retirado, el menú de la fila ofrece el <b>Certificado de retiro</b>."),
+          pasos(["Pulse <b>Emitir documento</b>. Se abre la ventana de emisión con la vista previa.",
+                 "Lea el recuadro de color: <b>Se emitirá como Alumno Regular</b> (verde), <b>Se emitirá Certificado de matrícula (sin «Alumno Regular»)</b> (amarillo) "
+                 "o <b>Emisión bloqueada</b> (rojo).",
+                 "Pulse <b>Ver PDF</b> para revisarlo o <b>Descargar PDF</b> para guardarlo.",
+                 "Para enviarlo por correo marque <b>Enviar al apoderado titular</b> (usa el correo registrado) y/o <b>Enviar a otro correo</b> y escriba la dirección. "
+                 "Pulse <b>Enviar Correos</b>."]),
+          tabla([["Situación", "Qué se emite"],
+                 ["Desde la fecha de inicio de clases del año de la matrícula", "Certificado de <b>Alumno Regular</b>."],
+                 ["Antes del inicio de clases (por ejemplo, matrícula 2027 en enero)",
+                  "<b>Certificado de matrícula</b>: «matriculado para el año escolar 2027», sin la frase «Alumno Regular» y con la fecha desde la que podrá emitirse el de alumno regular. "
+                  "El Director/a puede elegir, en Calendario y cursos, <b>bloquear</b> la emisión antes de esa fecha."],
+                 ["Años anteriores al actual", "Siempre alumno regular."]],
+                [6 * cm, 10 * cm]),
+          vinetas(["El PDF lleva el sello circular de firma electrónica simple, el RBD, un código <b>RGM-XXXX-XXXX-XXXX</b> y un QR. Cualquiera lo verifica en /verificar.",
+                   "<b>Máximo 3 destinatarios</b> por emisión (el apoderado titular y hasta dos correos adicionales). Si se excede, el sistema lo rechaza.",
+                   "El mismo certificado no se reenvía dos veces al mismo correo el mismo día. Cada envío queda registrado.",
+                   "El correo no lleva datos de salud ni el RUN en el cuerpo."]),
+          nota("La fecha desde la que se emite «Alumno Regular», la opción de bloquear antes y el envío automático al titular se configuran en "
+               "Libro de clases > Calendario y cursos > <b>Certificado de alumno regular</b> (solo Director/a y TI)."),
+
+          P("23. Ayuda dentro del sistema: glosario y editor de actas", "h1"),
+          P("Ayuda contextual y glosario", "h2"),
+          P("Junto a varios términos del sistema (por ejemplo cupos, capacidad, régimen o parvularia) aparece un pequeño icono de interrogación. "
+            "Al pasar el cursor, enfocarlo con el teclado o tocarlo en el celular, se muestra una explicación breve. "
+            "Para ver todos los términos con un buscador, entre a <b>Ayuda y manuales</b> (menú lateral o Inicio) y abra <b>Glosario</b> (ruta /ayuda/glosario). "
+            "La búsqueda funciona sin tildes. En la misma pantalla de ayuda están estos manuales y la guía rápida."),
+          P("Editor de texto de actas y memorándum", "h2"),
+          P("Al redactar un acta o un memorándum (<b>Documentos > Nueva acta</b> o <b>Nuevo memorándum</b>), el desarrollo de cada tema, las observaciones y el cuerpo del memorándum "
+            "tienen una barra de formato: <b>Negrita, Cursiva, Subrayado, Título, Subtítulo, Lista con viñetas, Lista numerada, Insertar tabla de 3 columnas, Deshacer y Rehacer</b>. "
+            "Una vez insertada la tabla, aparecen los botones para agregar o quitar filas y columnas."),
+          vinetas(["Al crear un acta, el sistema arma las secciones habituales de su tipo (entrevista, consejo de profesores con tabla, reunión de apoderados, "
+                   "Consejo Escolar, compromiso); el memorándum parte con un saludo. Puede escribir sobre ellas.",
+                   "El título del tema, los acuerdos y el motivo de la adenda siguen siendo texto simple.",
+                   "No se pueden insertar imágenes ni enlaces. Cada campo admite hasta 20.000 caracteres con formato.",
+                   "El editor solo se abre en estado <b>borrador</b>. Al enviar a firma el contenido se bloquea; los documentos antiguos sin formato se ven como antes.",
+                   "El PDF final conserva negritas, listas y tablas, y lleva el sello, el QR y el código de verificación."]),
+          PageBreak()]
+    h += [P("24. Preguntas frecuentes y soporte", "h1")]
 
     for pregunta, respuesta in [
         ("No puedo guardar la asistencia de un día anterior.",

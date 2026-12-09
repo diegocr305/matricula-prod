@@ -107,7 +107,7 @@ def contenido():
              "El funcionario no firma por él ni usa su Clave Única en el computador del colegio."),
         P("1. Ingreso al sistema", "h1"),
         pasos([
-            "Abra https://matricula.slepvalparaiso.gob.cl y use <b>Iniciar sesión con Google</b>, con su correo "
+            "Abra https://matricula.slepvalparaiso.gob.cl (la pantalla dice <b>Sistema de Gestión Educativa · Registro General de Matrícula</b>) y use <b>Iniciar sesión con Google</b>, con su correo "
             "<b>@slepvalparaiso.cl</b>. Otro dominio no ingresa.",
             "En la pantalla de seguridad lea y <b>acepte el aviso de protección de datos</b>. Solo con ese paso aceptado se habilita el resto del sistema.",
             "Si TI activó el PIN de 6 dígitos, el sistema lo pedirá en esa misma pantalla. Si lo olvidó, use «¿Olvidó su PIN?» "
@@ -183,16 +183,21 @@ def contenido():
     ]
 
     h += [
-        P("5. Apoderado sin Clave Única", "h1"),
-        P("Hay apoderados que no tienen Clave Única (adultos mayores, recién llegados, sin celular). Hoy el sistema funciona así:"),
-        vinetas([
-            "<b>Matrícula nueva</b> (asistente «Matricular estudiante»): en el último paso puede elegir <b>Firma presencial (papel)</b>. "
-            "El sistema genera un PDF con los documentos para imprimir y firmar en el establecimiento.",
-            "<b>Renovación 2027</b> (pantalla Confirmar renovación): solo envía a firma digital. La subida del escaneo de una ficha firmada "
-            "en papel para renovaciones está <b>pendiente de decisión</b> (falta confirmar la validez legal con el área jurídica del SLEP).",
+        P("5. Firma manual (papel): sin Clave Única, o Clave Única bloqueada o SIMPLE caído", "h1"),
+        P("Si el apoderado no tiene Clave Única, se le bloqueó o SIMPLE no responde, el funcionario registra la firma en papel, con el apoderado presente:"),
+        pasos([
+            "En <b>Admisión Escolar</b>, en la fila de la matrícula (que espera firma), abra el menú de acciones y pulse <b>Firma manual (papel)</b>. "
+            "También está en la ventana «Falta la firma» que aparece al registrar una matrícula nueva con envío digital.",
+            "Pulse <b>Descargar ficha para firmar</b>, imprímala y haga que el apoderado marque las 4 autorizaciones y firme.",
+            "Escanee la ficha firmada (PDF, JPG o PNG, máximo 5 MB) y pulse <b>Ya tengo la ficha firmada</b>.",
+            "Transcriba las respuestas: religión, Reglamento Interno y acta de compromiso, entrevistas y uso de imagen.",
+            "Suba el escaneo, marque la declaración «el apoderado estuvo presente y firmó en mi presencia» y pulse <b>Registrar firma manual</b>.",
+            "La fila queda <b>Firmada (papel)</b>; el escaneo se ve con <b>Ver escaneo de firma manual</b>.",
         ]),
-        nota("Mientras tanto, no marque ni fuerce estados: si un apoderado no puede firmar en SIMPLE, deje la matrícula en <b>Pendiente firma</b> "
-             "y avise a UATP o a tecnologia@slepvalparaiso.cl con el curso y el motivo, para coordinar la alternativa."),
+        P("Matrícula nueva: en el último paso del asistente también puede elegir <b>Firma presencial (papel)</b> desde el inicio; "
+          "el sistema genera los documentos para imprimir y firmar en el establecimiento."),
+        nota("Pueden registrarla el Director/a, el Matriculador y el Profesor jefe (solo sus cursos). Una matrícula ya Firmada no admite otra firma. "
+             "Si más tarde llega igual una firma de SIMPLE, esa pasa a ser la vigente y el escaneo queda como respaldo."),
         P("6. Estados y insignias de la grilla", "h1"),
         tabla([
             ["Insignia", "Qué significa", "Qué hacer"],
@@ -202,8 +207,13 @@ def contenido():
             ["No renueva / Egresado", "El estudiante no continúa en el colegio o egresó.", "Sin acción de renovación."],
             ["Promovido / Repitente / Trasladado", "Resultado respecto del año anterior, o traslado a otro colegio.", "Informativo."],
         ], [3.6 * cm, 6.6 * cm, 5.8 * cm]),
-        P("El botón <b>Emitir documento</b> aparece solo en matrículas activas que no estén en renovación (es decir, no «Por renovar» ni «Pendiente firma»). "
-          "En el menú de cada fila hay además acciones como Respaldos, Mover de curso y Retirar."),
+        P("El botón <b>Emitir documento</b> aparece en la fila solo cuando la matrícula está activa y ya no está en renovación (es decir, no «Por renovar» ni «Pendiente firma»): "
+          "en una renovación, apenas queda <b>Firmada</b>. En el menú de cada fila hay además acciones como Firma manual (papel), Respaldos, Mover de curso y Retirar."),
+        P("Año de matrícula (2026 o 2027)", "h2"),
+        P("Con la admisión 2027 abierta, el asistente propone <b>2027</b>. Si elige 2026, un aviso «¿Matricular en 2026?» pide confirmar: solo corresponde a un ingreso "
+          "o traslado del año que termina, y cierra como traslado la matrícula del colegio de origen. Elija <b>Cambiar a 2027</b> si no es el caso. "
+          "El curso que se guarda es el que muestra el selector: revíselo antes de continuar."),
+        P("Curso lleno: el Matriculador y el Profesor jefe no pueden matricular sobre la capacidad registrada del curso; lo hace el Director/a."),
         P("7. Matricular a un estudiante nuevo", "h1"),
         P("Para quien no tiene pre-matrícula (nuevo, o llega de otro colegio) use <b>Matricular estudiante</b> (botón destacado en Inicio). "
           "El asistente tiene cinco pasos:"),
@@ -218,7 +228,8 @@ def contenido():
             ["5. Confirmar", "Elegir «Envío digital (Clave Única)» o «Firma presencial (papel)» y registrar."],
         ], [3.2 * cm, 12.8 * cm]),
         P("Los años de matrícula permitidos dependen de que el período de admisión esté abierto: el año siguiente solo se habilita cuando "
-          "TI lo activa. Si el sistema responde que el período aún no está abierto, consulte a TI."),
+          "TI lo activa. Si el sistema responde que el período aún no está abierto, consulte a TI. Con 2027 abierto, el campo <b>Año escolar</b> del paso 3 propone 2027; "
+          "elegir 2026 pide una confirmación (ver sección 6)."),
         PageBreak(),
     ]
 
@@ -245,10 +256,14 @@ def contenido():
             "El <b>Matriculador</b> y el <b>Profesor jefe</b> no pueden autorizar: pulsan <b>Solicitar excepción</b> con el motivo y el Director/a "
             "recibe un aviso para aprobarla o rechazarla.",
         ]),
+        P("<b>No renueva (SAE):</b> en la pre-matrícula de un alumno que figura «Se va», el Director/a puede marcar «No renueva (SAE)» desde el menú de la fila. "
+          "No borra nada ni cambia el estado de la matrícula."),
         nota("Si el colegio aún no cargó la lista SAE, el sistema funciona como siempre y solo muestra un aviso informativo."),
         P("9. Certificados y verificador público", "h1"),
         pasos([
-            "En Admisión Escolar, en una matrícula activa y sin renovación pendiente, pulse <b>Emitir documento</b> y elija el tipo.",
+            "En Admisión Escolar, en una matrícula activa y sin renovación pendiente, pulse <b>Emitir documento</b>. La ventana indica si se emite como "
+            "<b>Alumno Regular</b> (desde el inicio de clases) o como <b>Certificado de matrícula</b> (antes del inicio, sin la frase «Alumno Regular»).",
+            "Para enviarlo por correo marque <b>Enviar al apoderado titular</b> y/o <b>Enviar a otro correo</b> (máximo 3 destinatarios por emisión) y pulse <b>Enviar Correos</b>.",
             "El PDF lleva el sello «Firma electrónica simple», un código <b>RGM-XXXX-XXXX-XXXX</b> y un <b>código QR</b>.",
             "Cualquier persona (por ejemplo un apoderado) puede comprobar su autenticidad, <b>sin iniciar sesión</b>, escaneando el QR o "
             "ingresando el código en https://matricula.slepvalparaiso.gob.cl/verificar.",
@@ -281,6 +296,7 @@ def contenido():
             "La <b>campana</b> de arriba avisa cada paso pendiente y cada alerta crítica. Al pulsar el aviso se abre el paso. Cuando completa el paso, "
             "el aviso se marca solo como <b>Resuelto</b>.",
             "Matriculador y Visualizador ven el estado sin botones: <b>Pida a su Director/a</b>.",
+            "Los avisos rojos de <b>déficit de cupos</b> no impiden confirmar la estructura; solo bloquea un curso con cupos sobre su capacidad o sin completar.",
         ]),
         P("12. Pedir acceso para su equipo (Director/a)", "h1"),
         P("En <b>Mi cuenta</b> abra la tarjeta <b>Mi equipo</b> (o el ítem del menú <b>Solicitar acceso para mi equipo</b>). Ya trae su colegio. "
@@ -299,6 +315,8 @@ def contenido():
         vinetas([
             "Dentro del sistema: menú <b>Ayuda y manuales</b> (en el menú lateral y en Inicio). Ahí están esta guía, el Manual de Directores "
             "y la presentación del sistema.",
+            "En <b>Ayuda y manuales</b> hay además un <b>Glosario</b> con buscador (ruta /ayuda/glosario); junto a varios términos del sistema aparece un icono de "
+            "interrogación que explica el término al pasar el cursor o tocarlo.",
             "Soporte técnico: Área de Tecnología e Informática, <b>tecnologia@slepvalparaiso.cl</b>.",
             "Accesos de funcionarios (altas, cursos, desactivar): UATP. Pídalos desde <b>Solicitar acceso para mi equipo</b>.",
         ]),
