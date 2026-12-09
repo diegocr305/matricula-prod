@@ -193,3 +193,11 @@ Requisitos previos: `apply_auditoria_registro_migration.py` y `aviso_usuario` (s
 
 ### Manual UATP
 `docs/manual_uatp/generar_manual_uatp.py` describe la bandeja de solicitudes de acceso en su sección 3 (aprobar o rechazar).
+
+## Restricciones de personas sobre el estudiante (orden judicial, medida de protección; rama `parv-restric-adultos`)
+Estado: IMPLEMENTADO; la migración `apply_restriccion_persona_migration.py` **NO está aplicada** (DRY-RUN contra la BD correcto). Sin ella: escribir responde 503 nombrando el script y leer devuelve lista vacía.
+- **Tablas** (`matriculas`): `restriccion_persona` (tipo `no_retirar|no_informar|prohibicion_acercamiento|otra`, descripción 10 a 500, `documento_ruta` opcional vía `storage_service`, vigencia desde/hasta con NULL = indefinida, estado `vigente|revocada`, revocación con motivo; RLS y `fn_auditoria_registro(..., 'ocultar')`; índice único parcial por alumno, persona y tipo vigente) y `restriccion_persona_acceso` (registro append-only de cada consulta del detalle y del documento).
+- **Registro de accesos**: tabla propia y no `auditoria_exportacion`, porque esta no guarda el alumno consultado. La marca de las grillas (`POST /restricciones/marcas`) solo indica existencia y no se registra.
+- **Permisos** (`roles.puede_ver_restricciones` / `puede_gestionar_restricciones`, espejo en `roles.ts`): gestionan Director/a (colegio con matrícula vigente del alumno), TI y Admision_SLEP; ven además Matriculador, Docente_Jefe (dentro de su alcance) y Visualizador_Colegio. UATP, Visualizador_SLEP y Planificacion_SLEP: 403. Alumno fuera del colegio o curso: 404 uniforme.
+- **UI**: banner rojo en la ficha con gestión, ícono en las grillas, avisos no bloqueantes en retiro (`no_retirar` exige confirmación), emisión de documentos, confirmar renovación y wizard (destaca coincidencia de RUN con titular o suplente).
+- **Despliegue**: `apply_restriccion_persona_migration.py` (DRY-RUN, luego `--apply`) antes del restart; requiere `apply_auditoria_registro_migration.py`.
