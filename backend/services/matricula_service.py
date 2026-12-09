@@ -49,6 +49,7 @@ from alcance_cursos import exigir_curso_en_alcance, condicion_alcance_matriculas
 from alcance_cursos import clave_curso, etiqueta_curso
 from filtros_curso import condicion_curso, cursos_por_anio_y_plan, sql_clave
 from services.modulo_academico import existe_tabla
+import adultos_sin_apoderado as adultos
 
 
 def _es_usuario_acotado(usuario_actual) -> bool:
@@ -379,7 +380,9 @@ def obtener_todas_matriculas_db(
         items = [{
             "id_matricula": f[0], "numero_correlativo": f[1], "nivel_ensenanza": f[2], "curso": f[3],
             "fecha_matricula": str(f[4]), "estado": f[5], "estudiante_rut": f[6], "estudiante_nombre": f"{f[7]} {f[8]}".strip(),
-            "apoderado_rut": f[9] or "Sin registro", "apoderado_nombre": formatear_nombre_apoderado_resumido(f[10], f[11]),
+            "apoderado_rut": f[9] or "Sin registro", "apoderado_nombre": ("Estudiante adulto" if (not f[9] and adultos.es_rbd_sin_apoderado(f[14]))
+                                 else formatear_nombre_apoderado_resumido(f[10], f[11])),
+            "sin_apoderado_adulto": adultos.es_rbd_sin_apoderado(f[14]),
             "anio_escolar": f[12], "tipo_ensenanza": f[13] or "Plan General", "rbd": f[14] or "Sin RBD",
             "cod_tipo_ensenanza": f[15], "id_establecimiento": f[16],
             "es_excedente": bool(f[17]),
@@ -436,7 +439,7 @@ def confirmar_renovacion_db(id_matricula: int, usuario_actual: dict):
         cur.execute("""
             SELECT m.id_establecimiento, m.estado_renovacion, m.anio_escolar,
                    e.run_ipe, e.id_apoderado_principal, e.id_apoderado_suplente, m.curso,
-                   m.cod_tipo_ensenanza
+                   m.cod_tipo_ensenanza, m.id_estudiante
             FROM matricula m
             JOIN estudiante e ON e.id_estudiante = m.id_estudiante
             WHERE m.id_matricula = %s
@@ -447,6 +450,7 @@ def confirmar_renovacion_db(id_matricula: int, usuario_actual: dict):
 
         id_est, estado_renov, anio, run_ipe, id_apod_ppal, id_apod_supl, curso_mat = fila[:7]
         cod_tipo_mat = fila[7] if len(fila) > 7 else None
+        id_estudiante_mat = fila[8] if len(fila) > 8 else None
 
         # Permisos: un colegio solo confirma matriculas de su establecimiento.
         if _es_usuario_acotado(usuario_actual):
@@ -470,6 +474,10 @@ def confirmar_renovacion_db(id_matricula: int, usuario_actual: dict):
             )
 
         # Requisito para poder firmar en SIMPLE: debe existir apoderado cargado.
+        # Colegios de adultos sin apoderado: el propio alumno queda como apoderado titular (firma en SIMPLE).
+        if not id_apod_ppal and not id_apod_supl and adultos.es_establecimiento_sin_apoderado(cur, id_est):
+            adultos.asegurar_apoderado_propio(cur, id_estudiante_mat)
+            id_apod_ppal = True
         if not id_apod_ppal and not id_apod_supl:
             raise HTTPException(
                 status_code=422,
@@ -914,6 +922,9 @@ def crear_nueva_matricula_db(matricula, usuario_actual=None):
             cursor, matriculas_previas, matricula.anio_escolar, matricula.id_establecimiento, matricula.id_estudiante,
             nuevo_id, matricula.curso, nombre_est_dest, matricula.id_usuario_ejecutor)
 
+        # Colegios de adultos sin apoderado: el alumno queda como su propio apoderado titular (firma en SIMPLE).
+        if adultos.es_establecimiento_sin_apoderado(cursor, matricula.id_establecimiento):
+            adultos.asegurar_apoderado_propio(cursor, matricula.id_estudiante)
         invitacion = None
         if reglas_correo_estado.puede_invitar(None, getattr(matricula, 'estado', None), matricula.metodo_firma):
             from services import correo_estado_service  # import diferido (evita ciclo)

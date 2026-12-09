@@ -3,6 +3,13 @@ import re
 from fastapi import HTTPException
 from database import get_db_connection
 from alcance_cursos import condicion_alcance_matriculas
+import adultos_sin_apoderado as adultos
+
+
+def _cond_sin_apoderado_m() -> str:
+    """Calidad del dato: en colegios de adultos sin apoderado la ausencia de apoderado no penaliza (steering 20)."""
+    return ("m.id_establecimiento IN (SELECT id_establecimiento FROM establecimiento WHERE rbd IN "
+            + adultos.sql_rbd_sin_apoderado() + ")")
 
 # Comunas conocidas de la región (para detectar/normalizar en direcciones informales).
 _COMUNAS_GEO = [
@@ -301,7 +308,7 @@ def obtener_estadisticas_dashboard_db(establecimiento_id: int = None, anio: int 
         cur.execute(f"""
             SELECT
                 COUNT(*) AS total,
-                COUNT(*) FILTER (WHERE e.id_apoderado_principal IS NOT NULL) AS con_apoderado
+                COUNT(*) FILTER (WHERE e.id_apoderado_principal IS NOT NULL OR {_cond_sin_apoderado_m()}) AS con_apoderado
             FROM matricula m
             JOIN estudiante e ON e.id_estudiante = m.id_estudiante
             WHERE m.estado IN ('Activa', 'Pendiente Retiro') {filtros_sql.replace('id_establecimiento', 'm.id_establecimiento').replace('anio_escolar', 'm.anio_escolar').replace('cod_tipo_ensenanza', 'm.cod_tipo_ensenanza')}
@@ -372,7 +379,7 @@ def obtener_calidad_dato_por_establecimiento_db(establecimiento_id: int = None, 
                          AND length(trim(e.domicilio)) > 8
                          AND e.domicilio ~ '[0-9]'
                    ) AS con_direccion,
-                   COUNT(*) FILTER (WHERE e.id_apoderado_principal IS NOT NULL) AS con_apoderado
+                   COUNT(*) FILTER (WHERE e.id_apoderado_principal IS NOT NULL OR est.rbd IN {adultos.sql_rbd_sin_apoderado()}) AS con_apoderado
             FROM matricula m
             JOIN estudiante e ON e.id_estudiante = m.id_estudiante
             JOIN establecimiento est ON est.id_establecimiento = m.id_establecimiento
@@ -452,7 +459,7 @@ def obtener_panel_reducido_db(establecimiento_id: int, alcance, anio: int = None
                          AND length(trim(e.domicilio)) > 8
                          AND e.domicilio ~ '[0-9]'
                    ) AS con_direccion,
-                   COUNT(*) FILTER (WHERE e.id_apoderado_principal IS NOT NULL) AS con_apoderado
+                   COUNT(*) FILTER (WHERE e.id_apoderado_principal IS NOT NULL OR {_cond_sin_apoderado_m()}) AS con_apoderado
             FROM matricula m
             JOIN estudiante e ON e.id_estudiante = m.id_estudiante
             WHERE m.estado IN ('Activa', 'Pendiente Firma') AND m.curso IS NOT NULL AND {where}

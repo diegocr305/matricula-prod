@@ -11,6 +11,7 @@ from services import ficha_ede_service
 from services.modulo_academico import existe_tabla
 from services import identidad_persona as identidad
 from parentescos import validar_parentesco
+import adultos_sin_apoderado as adultos
 from reglas_estudiante import correo_personal_es_obligatorio, validar_formato_correo
 import re
 import roles
@@ -719,17 +720,59 @@ def obtener_ruta_documento_tutor_db(rut: str, usuario_actual: dict) -> str:
         conn.close()
 
 
+CAMPOS_APODERADO_OBLIGATORIOS = (
+    "run_apoderado", "nombres_apoderado", "apellido_paterno_apoderado", "apellido_materno_apoderado",
+    "domicilio_apoderado", "telefono_apoderado", "correo_apoderado", "relacion_estudiante",
+)
+
+
+def _exigir_campos_apoderado(payload: dict) -> None:
+    """422 si falta un dato del apoderado titular (en los colegios con apoderado, igual que antes)."""
+    faltan = [c for c in CAMPOS_APODERADO_OBLIGATORIOS if payload.get(c) is None]
+    if faltan:
+        raise HTTPException(status_code=422, detail="Faltan datos del apoderado titular: " + ", ".join(faltan) + ".")
+
+
+def _payload_apoderado_propio(payload: dict) -> dict:
+    """Colegio de adultos sin apoderado: el alumno queda registrado como su propio apoderado titular
+    (misma persona), para que SIMPLE acepte su RUN al firmar."""
+    p = dict(payload)
+    p.update({
+        "run_apoderado": payload.get("run"), "nombres_apoderado": payload.get("nombres"),
+        "apellido_paterno_apoderado": payload.get("apellido_paterno"),
+        "apellido_materno_apoderado": payload.get("apellido_materno") or "",
+        "domicilio_apoderado": payload.get("domicilio"),
+        "calle_apoderado": payload.get("calle"), "numero_apoderado": payload.get("numero"),
+        "sector_apoderado": payload.get("sector"), "comuna_apoderado": payload.get("comuna"),
+        "telefono_apoderado": "", "telefono_fijo_apoderado": None, "correo_apoderado": "",
+        "relacion_estudiante": adultos.PARENTESCO_ESTUDIANTE,
+        "pais_origen_apoderado": payload.get("pais_origen_estudiante") or "Chile",
+        "doc_extranjero_apoderado": payload.get("doc_extranjero_estudiante"),
+        "ruta_documento_tutor": None,
+    })
+    return p
+
+
 def crear_estudiante_db(payload: dict):
     conn = get_db_connection()
     cur = conn.cursor()
     try:
+        # Educacion de adultos sin apoderado (RBD de adultos.rbd_adultos_sin_apoderado): el apoderado es
+        # opcional y, si no se informa, el alumno queda como su propio apoderado titular. Otros colegios: igual que antes.
+        sin_apoderado = (adultos.es_establecimiento_sin_apoderado(cur, payload.get("id_establecimiento"))
+                         and not str(payload.get("run_apoderado") or "").strip())
+        if sin_apoderado:
+            payload = _payload_apoderado_propio(payload)
+        else:
+            _exigir_campos_apoderado(payload)
         # Validaciones de datos NUEVOS antes de escribir nada (422 si fallan).
         exigir_run_valido(payload.get("run"), "del estudiante")
         exigir_run_valido(payload.get("run_apoderado"), "del apoderado titular")
         tiene_sup = bool(payload.get("tiene_suplente") and payload.get("run_suplente"))
         if tiene_sup:
             exigir_run_valido(payload.get("run_suplente"), "del apoderado suplente")
-        tel_titular = validar_telefono_cl(payload.get("telefono_apoderado"), "el teléfono del apoderado titular", "movil")
+        tel_titular = ("" if sin_apoderado else
+                       validar_telefono_cl(payload.get("telefono_apoderado"), "el teléfono del apoderado titular", "movil"))
         # Teléfono fijo del titular: opcional (casa u oficina, con código de área)
         tel_fijo_titular = None
         if (payload.get("telefono_fijo_apoderado") or "").strip():
@@ -755,11 +798,12 @@ def crear_estudiante_db(payload: dict):
         run_apod = normalizar_rut(payload.get("run_apoderado"))
 
         # Validación de parentesco (catálogo único) ANTES de escribir nada.
-        validar_parentesco(
-            payload.get("relacion_estudiante"),
-            _relaciones_guardadas(cur, rut=run_apod),
-            "Parentesco del apoderado titular",
-        )
+        if not sin_apoderado:
+            validar_parentesco(
+                payload.get("relacion_estudiante"),
+                _relaciones_guardadas(cur, rut=run_apod),
+                "Parentesco del apoderado titular",
+            )
         if payload.get("tiene_suplente") and payload.get("run_suplente"):
             validar_parentesco(
                 payload.get("relacion_suplente"),

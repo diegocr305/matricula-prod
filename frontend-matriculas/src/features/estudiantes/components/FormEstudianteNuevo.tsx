@@ -15,6 +15,7 @@ import { esIpe, formatearRun } from '../../../utils/rut';
 import { useCrearEstudiante } from '../hooks/useCrearEstudiante';
 import type { PrecargaSae } from '../../sae/hooks/useSae';
 import { normalizarTelefono } from '../../../utils/telefono';
+import { TEXTO_ESTUDIANTE_ADULTO, TEXTO_FIRMA_ESTUDIANTE_ADULTO } from '../../../config/adultosSinApoderado';
 
 interface Props {
   rutInicial?: string;
@@ -23,9 +24,13 @@ interface Props {
   ocultarCabecera?: boolean;
   /** Datos sugeridos desde la lista SAE (alumno nuevo): completan solo campos vacios y siempre son editables. */
   precarga?: PrecargaSae | null;
+  /** Colegio de adultos sin apoderado: el apoderado titular es opcional y firma el propio estudiante. */
+  sinApoderado?: boolean;
+  /** Colegio destino de la matrícula. */
+  idEstablecimiento?: string | number | null;
 }
 
-export default function FormEstudianteNuevo({ rutInicial, onCreado, onCancelar, ocultarCabecera = false, precarga = null }: Props) {
+export default function FormEstudianteNuevo({ rutInicial, onCreado, onCancelar, ocultarCabecera = false, precarga = null, sinApoderado = false, idEstablecimiento = null }: Props) {
   const {
     pasoCrear, irSiguientePasoCrear, irPasoAnteriorCrear,
     nuevoEstudiante, setNuevoEstudiante, handleCrearEstudiante, creando,
@@ -33,7 +38,7 @@ export default function FormEstudianteNuevo({ rutInicial, onCreado, onCancelar, 
     archivoTutor, setArchivoTutor,
     domEstudiante, setDomEstudiante, domApoderado, setDomApoderado, copiarDomicilioAlumno,
     fichaEde, setFichaEde, titularRef, suplenteRef,
-  } = useCrearEstudiante();
+  } = useCrearEstudiante({ sinApoderado, idEstablecimiento });
 
   useEffect(() => {
     if (rutInicial) setNuevoEstudiante(prev => (prev.run ? prev : { ...prev, run: formatearRun(rutInicial) }));
@@ -201,14 +206,19 @@ export default function FormEstudianteNuevo({ rutInicial, onCreado, onCancelar, 
                 {/* Apoderado Titular */}
                 <div className="space-y-4">
                   <h4 className="text-sm font-black text-emerald-800 uppercase tracking-wider flex items-center gap-2">
-                    <span className="w-2.5 h-2.5 rounded-full bg-emerald-500"></span> 1. Apoderado Titular (Obligatorio)
+                    <span className="w-2.5 h-2.5 rounded-full bg-emerald-500"></span> 1. Apoderado Titular ({sinApoderado ? 'Opcional' : 'Obligatorio'})
                   </h4>
                   
+                  {sinApoderado && (
+                    <p className="text-xs bg-blue-50 border border-blue-200 text-blue-900 rounded-lg p-3" role="note">
+                      <strong>{TEXTO_ESTUDIANTE_ADULTO}.</strong> {TEXTO_FIRMA_ESTUDIANTE_ADULTO} Deje estos datos en blanco si el estudiante firma por sí mismo.
+                    </p>
+                  )}
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4 bg-emerald-50/50 p-5 rounded-xl border border-emerald-100">
                     <div className="md:col-span-2">
-                      <label className="block text-xs font-bold text-gray-700 mb-1">Parentesco con el Estudiante <span className="text-red-500">*</span></label>
+                      <label className="block text-xs font-bold text-gray-700 mb-1">Parentesco con el Estudiante {!sinApoderado && <span className="text-red-500">*</span>}</label>
                       <SelectParentesco
-                        required value={nuevoEstudiante.relacion_estudiante}
+                        required={!sinApoderado} value={nuevoEstudiante.relacion_estudiante}
                         onChange={(e) => setNuevoEstudiante({...nuevoEstudiante, relacion_estudiante: e.target.value})}
                         className="w-full border border-gray-300 rounded-lg p-2.5 text-sm bg-white"
                         placeholder="Seleccione parentesco..."
@@ -217,7 +227,7 @@ export default function FormEstudianteNuevo({ rutInicial, onCreado, onCancelar, 
 
                     {nuevoEstudiante.relacion_estudiante === PARENTESCO_REQUIERE_DOCUMENTO && (
                       <div className="md:col-span-2 bg-orange-50 border border-orange-200 p-4 rounded-xl">
-                        <label className="block text-xs font-bold text-orange-900 mb-2">Adjuntar Resolución Judicial / Notarial de Tutoría (PDF) <span className="text-red-500">*</span></label>
+                        <label className="block text-xs font-bold text-orange-900 mb-2">Adjuntar Resolución Judicial / Notarial de Tutoría (PDF) {!sinApoderado && <span className="text-red-500">*</span>}</label>
                         <SubirArchivo
                           etiqueta="Resolución de tutoría" accept=".pdf" maxBytes={MAX_FILE_SIZE_BYTES}
                           ayuda="Formato PDF. Máximo 5 MB."
@@ -228,16 +238,16 @@ export default function FormEstudianteNuevo({ rutInicial, onCreado, onCancelar, 
                     )}
 
                     <div>
-                      <label className="block text-xs font-bold text-gray-700 mb-1">RUT o Pasaporte <span className="text-red-500">*</span></label>
-                      <InputRun id="run-apoderado" required placeholder="Ej: 12345678-5" etiqueta="RUN del apoderado titular" value={nuevoEstudiante.run_apoderado} onChange={(run_apoderado) => setNuevoEstudiante({...nuevoEstudiante, run_apoderado})} />
+                      <label className="block text-xs font-bold text-gray-700 mb-1">RUT o Pasaporte {!sinApoderado && <span className="text-red-500">*</span>}</label>
+                      <InputRun id="run-apoderado" required={!sinApoderado} placeholder="Ej: 12345678-5" etiqueta="RUN del apoderado titular" value={nuevoEstudiante.run_apoderado} onChange={(run_apoderado) => setNuevoEstudiante({...nuevoEstudiante, run_apoderado})} />
                     </div>
 
                     {esIpaApoderado && (
                       <div className="col-span-full bg-emerald-50 border border-emerald-200 p-4 rounded-xl grid grid-cols-1 md:grid-cols-2 gap-4 animate-in fade-in duration-200">
                         <div>
-                          <label className="block text-xs font-bold text-emerald-900 mb-1">País de Origen del Apoderado Titular <span className="text-red-500">*</span></label>
+                          <label className="block text-xs font-bold text-emerald-900 mb-1">País de Origen del Apoderado Titular {!sinApoderado && <span className="text-red-500">*</span>}</label>
                           <input 
-                            required 
+                            required={!sinApoderado} 
                             type="text" 
                             placeholder="Ej: Venezuela, Colombia, Perú, etc." 
                             value={nuevoEstudiante.pais_origen_apoderado || ''} 
@@ -246,9 +256,9 @@ export default function FormEstudianteNuevo({ rutInicial, onCreado, onCancelar, 
                           />
                         </div>
                         <div>
-                          <label className="block text-xs font-bold text-emerald-900 mb-1">Documento Nacional Extranjero (DNI o Pasaporte) <span className="text-red-500">*</span></label>
+                          <label className="block text-xs font-bold text-emerald-900 mb-1">Documento Nacional Extranjero (DNI o Pasaporte) {!sinApoderado && <span className="text-red-500">*</span>}</label>
                           <input 
-                            required type="text" placeholder="N° DNI o Pasaporte del Apoderado" 
+                            required={!sinApoderado} type="text" placeholder="N° DNI o Pasaporte del Apoderado" 
                             value={nuevoEstudiante.doc_extranjero_apoderado || ''} 
                             onChange={(e) => setNuevoEstudiante({...nuevoEstudiante, doc_extranjero_apoderado: e.target.value})} 
                             className="w-full border border-emerald-300 rounded-lg p-2 text-sm bg-white" 
@@ -257,28 +267,28 @@ export default function FormEstudianteNuevo({ rutInicial, onCreado, onCancelar, 
                       </div>
                     )}
                     <div>
-                      <label className="block text-xs font-bold text-gray-700 mb-1">Nombres <span className="text-red-500">*</span></label>
-                      <input required type="text" value={nuevoEstudiante.nombres_apoderado} onChange={(e) => setNuevoEstudiante({...nuevoEstudiante, nombres_apoderado: e.target.value})} className="w-full border border-gray-300 rounded-lg p-2.5 text-sm" />
+                      <label className="block text-xs font-bold text-gray-700 mb-1">Nombres {!sinApoderado && <span className="text-red-500">*</span>}</label>
+                      <input required={!sinApoderado} type="text" value={nuevoEstudiante.nombres_apoderado} onChange={(e) => setNuevoEstudiante({...nuevoEstudiante, nombres_apoderado: e.target.value})} className="w-full border border-gray-300 rounded-lg p-2.5 text-sm" />
                     </div>
                     <div>
-                      <label className="block text-xs font-bold text-gray-700 mb-1">Apellido Paterno <span className="text-red-500">*</span></label>
-                      <input required type="text" value={nuevoEstudiante.apellido_paterno_apoderado} onChange={(e) => setNuevoEstudiante({...nuevoEstudiante, apellido_paterno_apoderado: e.target.value})} className="w-full border border-gray-300 rounded-lg p-2.5 text-sm" />
+                      <label className="block text-xs font-bold text-gray-700 mb-1">Apellido Paterno {!sinApoderado && <span className="text-red-500">*</span>}</label>
+                      <input required={!sinApoderado} type="text" value={nuevoEstudiante.apellido_paterno_apoderado} onChange={(e) => setNuevoEstudiante({...nuevoEstudiante, apellido_paterno_apoderado: e.target.value})} className="w-full border border-gray-300 rounded-lg p-2.5 text-sm" />
                     </div>
                     <div>
                       <label className="block text-xs font-bold text-gray-700 mb-1">Apellido Materno</label>
                       <input type="text" value={nuevoEstudiante.apellido_materno_apoderado} onChange={(e) => setNuevoEstudiante({...nuevoEstudiante, apellido_materno_apoderado: e.target.value})} className="w-full border border-gray-300 rounded-lg p-2.5 text-sm" />
                     </div>
                     <div>
-                      <label className="block text-xs font-bold text-gray-700 mb-1">Teléfono Móvil <span className="text-red-500">*</span></label>
-                      <InputTelefono id="tel-apoderado" required tipo="movil" value={nuevoEstudiante.telefono_apoderado} onChange={(telefono_apoderado) => setNuevoEstudiante({...nuevoEstudiante, telefono_apoderado})} />
+                      <label className="block text-xs font-bold text-gray-700 mb-1">Teléfono Móvil {!sinApoderado && <span className="text-red-500">*</span>}</label>
+                      <InputTelefono id="tel-apoderado" required={!sinApoderado} tipo="movil" value={nuevoEstudiante.telefono_apoderado} onChange={(telefono_apoderado) => setNuevoEstudiante({...nuevoEstudiante, telefono_apoderado})} />
                     </div>
                     <div>
                       <label className="block text-xs font-bold text-gray-700 mb-1">Teléfono fijo <span className="text-gray-400 font-normal">(opcional: casa u oficina)</span></label>
                       <InputTelefono id="tel-fijo-apoderado" tipo="fijo" value={nuevoEstudiante.telefono_fijo_apoderado} onChange={(telefono_fijo_apoderado) => setNuevoEstudiante({...nuevoEstudiante, telefono_fijo_apoderado})} />
                     </div>
                     <div>
-                      <label className="block text-xs font-bold text-gray-700 mb-1">Correo Electrónico <span className="text-red-500">*</span></label>
-                      <input required type="email" value={nuevoEstudiante.correo_apoderado} onChange={(e) => setNuevoEstudiante({...nuevoEstudiante, correo_apoderado: e.target.value})} className="w-full border border-gray-300 rounded-lg p-2.5 text-sm" />
+                      <label className="block text-xs font-bold text-gray-700 mb-1">Correo Electrónico {!sinApoderado && <span className="text-red-500">*</span>}</label>
+                      <input required={!sinApoderado} type="email" value={nuevoEstudiante.correo_apoderado} onChange={(e) => setNuevoEstudiante({...nuevoEstudiante, correo_apoderado: e.target.value})} className="w-full border border-gray-300 rounded-lg p-2.5 text-sm" />
                     </div>
                     <div className="md:col-span-2">
                       <CampoDomicilio idBase="dom-apoderado" titulo="Domicilio del apoderado" value={domApoderado} onChange={setDomApoderado} onCopiar={copiarDomicilioAlumno} textoCopiar="Copiar domicilio del alumno" />

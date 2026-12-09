@@ -7,6 +7,7 @@ from reportlab.lib.pagesizes import letter
 from reportlab.pdfgen import canvas
 
 from services import pdf_institucional as inst
+import adultos_sin_apoderado as adultos
 
 TEXTO_INTRO = (
     "El/la apoderado/a declara haber sido informado/a y marca con una X, de su puño y letra, una opción en cada "
@@ -15,6 +16,11 @@ TEXTO_INTRO = (
 )
 
 # (titulo, texto, opciones)
+TEXTO_INTRO_ESTUDIANTE = (
+    "El/la estudiante declara haber sido informado/a y marca con una X, de su puño y letra, una opción en cada "
+    "una de las siguientes autorizaciones. Esta ficha firmada se escanea y queda registrada en el sistema como "
+    "respaldo de la matrícula."
+)
 SECCIONES = [
     ("1. Clases de religión",
      "Opción de religión para el estudiante durante el año escolar.",
@@ -58,6 +64,8 @@ def generar_ficha_firma_manual_pdf(datos: dict) -> io.BytesIO:
     ancho = width - 2 * margen
 
     inst.dibujar_encabezado(c, width, height)
+    # Educacion de adultos sin apoderado: firma el propio estudiante (misma persona que el apoderado titular).
+    adulto = adultos.es_rbd_sin_apoderado(datos.get("rbd"))
     colegio = inst.con_rbd(str(datos.get("nombre_colegio") or "ESTABLECIMIENTO").split("(")[0].strip().upper(), datos.get("rbd"))
 
     y = height - 105
@@ -83,18 +91,21 @@ def generar_ficha_firma_manual_pdf(datos: dict) -> io.BytesIO:
         ("RUN / IPE estudiante", datos.get("rut_alumno")),
         ("Curso", datos.get("curso")),
         ("Establecimiento", colegio),
+    ) + (() if adulto else (
         ("Apoderado/a titular", str(datos.get("nombre_apoderado") or "").upper()),
         ("RUN apoderado/a", datos.get("rut_apoderado")),
-    ):
+    )):
         _linea_datos(c, margen, y, etiqueta, valor, ancho)
         y -= 14
 
     # Introducción
     y -= 4
-    y = inst.dibujar_parrafo(c, TEXTO_INTRO, margen, y, ancho, inst.estilo("intro", tam=8.5, alinear=4)) - 8
+    y = inst.dibujar_parrafo(c, TEXTO_INTRO_ESTUDIANTE if adulto else TEXTO_INTRO, margen, y, ancho, inst.estilo("intro", tam=8.5, alinear=4)) - 8
 
     # Autorizaciones con casillas
     for titulo, texto, opciones in SECCIONES:
+        if adulto:
+            texto = texto.replace("acta de compromiso del apoderado", "acta de compromiso del estudiante")
         c.setFont("Helvetica-Bold", 9.5)
         c.setFillColorRGB(*inst.AZUL)
         c.drawString(margen, y, titulo)
@@ -121,8 +132,8 @@ def generar_ficha_firma_manual_pdf(datos: dict) -> io.BytesIO:
     c.line(width - margen - 200, y, width - margen, y)
     c.setFont("Helvetica", 8.5)
     c.setFillColorRGB(0, 0, 0)
-    c.drawString(margen, y - 11, "Firma del apoderado/a")
-    c.drawString(width - margen - 200, y - 11, "RUN del apoderado/a")
+    c.drawString(margen, y - 11, "Firma del/la estudiante" if adulto else "Firma del apoderado/a")
+    c.drawString(width - margen - 200, y - 11, "RUN del/la estudiante" if adulto else "RUN del apoderado/a")
     y -= 40
     c.line(margen, y, margen + 200, y)
     c.line(width - margen - 200, y, width - margen, y)

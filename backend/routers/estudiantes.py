@@ -28,21 +28,24 @@ class CrearEstudianteRequest(BaseModel):
     longitud: Optional[str] = ""
     pais_origen_estudiante: Optional[str] = "Chile"
     doc_extranjero_estudiante: Optional[str] = None
+    # Colegio donde se matriculara (solo lo respeta si el usuario es central; un perfil de colegio usa el suyo).
+    id_establecimiento: Optional[int] = None
     
     # 2. Apoderado Titular
-    run_apoderado: str
-    nombres_apoderado: str
-    apellido_paterno_apoderado: str
-    apellido_materno_apoderado: str
-    domicilio_apoderado: str
+    # Obligatorios salvo en colegios de adultos sin apoderado (lo valida el servicio: crear_estudiante_db).
+    run_apoderado: Optional[str] = None
+    nombres_apoderado: Optional[str] = None
+    apellido_paterno_apoderado: Optional[str] = None
+    apellido_materno_apoderado: Optional[str] = None
+    domicilio_apoderado: Optional[str] = None
     calle_apoderado: Optional[str] = None
     numero_apoderado: Optional[str] = None
     sector_apoderado: Optional[str] = None
     comuna_apoderado: Optional[str] = None
-    telefono_apoderado: str
+    telefono_apoderado: Optional[str] = None
     telefono_fijo_apoderado: Optional[str] = None
-    correo_apoderado: str
-    relacion_estudiante: str
+    correo_apoderado: Optional[str] = None
+    relacion_estudiante: Optional[str] = None
     ruta_documento_tutor: Optional[str] = None
     pais_origen_apoderado: Optional[str] = "Chile"
     doc_extranjero_apoderado: Optional[str] = None
@@ -229,7 +232,10 @@ def obtener_ficha_estudiante(rut: str, usuario_actual: dict = Depends(obtener_us
 
 @router.post("")
 def crear_estudiante(payload: CrearEstudianteRequest, usuario_actual: dict = Depends(verificar_escritura)):
-    return estudiante_service.crear_estudiante_db(payload.model_dump())
+    datos = payload.model_dump()
+    if not es_usuario_slep(usuario_actual):
+        datos["id_establecimiento"] = usuario_actual.get("id_establecimiento")
+    return estudiante_service.crear_estudiante_db(datos)
 
 @router.put("/{rut}")
 def actualizar_datos_estudiante(rut: str, req: ActualizarEstudianteRequest, usuario_actual: dict = Depends(verificar_escritura)):

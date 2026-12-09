@@ -16,6 +16,7 @@ import { ocupacionDesdeApi, resolverOcupacion, type OcupacionOferta } from '../.
 import { useEvaluacionSae, usePrecargaSae, estaBloqueadoSae } from '../../sae/hooks/useSae';
 import { puedeMatricularSobreCapacidad } from '../../../config/roles';
 import { useEstructuraCursos } from '../../proceso-anual/hooks/useEstructuraCursos';
+import { useAdultosSinApoderado } from '../../../config/adultosSinApoderado';
 import {
   evaluarTransicion, textoReingreso, motivoSaltoValido, observacionesMatricula, MOTIVO_SALTO_MIN, MOTIVO_SALTO_MAX,
   type TipoTransicion,
@@ -511,6 +512,10 @@ export const useNuevaMatricula = () => {
     return formulario.id_establecimiento || usuario?.id_establecimiento || colegioSeleccionado || null;
   }, [formulario.id_establecimiento, usuario?.id_establecimiento, colegioSeleccionado]);
 
+  // Educación de adultos (RBD configurados en el servidor): el apoderado es opcional y firma el propio estudiante.
+  const { esSinApoderado, esSinApoderadoId } = useAdultosSinApoderado();
+  const sinApoderado = esSinApoderadoId(idEstablecimientoActual)
+    || esSinApoderado(establecimientosDb.find(e => String(e.id_establecimiento) === String(idEstablecimientoActual))?.rbd);
   // Indica si llegamos con rutPreseleccionado desde el wizard y aún estamos buscando al alumno
   const [cargandoPreseleccion, setCargandoPreseleccion] = useState(false);
 
@@ -951,13 +956,16 @@ export const useNuevaMatricula = () => {
 
     const faltan: string[] = [];
     if (!domEst) faltan.push("Domicilio del Estudiante");
-    if (!rutAp || rutAp === "Sin registrar") faltan.push("RUT del Apoderado");
-    if (!nombresApVal || nombresApVal === "Pendiente") faltan.push("Nombres del Apoderado");
-    if (!patApVal) faltan.push("Apellido Paterno del Apoderado");
-    if (!telAp) faltan.push("Teléfono del Apoderado");
-    if (!corAp || corAp === "-") faltan.push("Correo del Apoderado");
-    if (!domAp) faltan.push("Domicilio del Apoderado");
-    if (!relAp) faltan.push("Parentesco del Apoderado");
+    // Estudiante adulto sin apoderado (colegios configurados): el apoderado no se exige.
+    if (!sinApoderado) {
+      if (!rutAp || rutAp === "Sin registrar") faltan.push("RUT del Apoderado");
+      if (!nombresApVal || nombresApVal === "Pendiente") faltan.push("Nombres del Apoderado");
+      if (!patApVal) faltan.push("Apellido Paterno del Apoderado");
+      if (!telAp) faltan.push("Teléfono del Apoderado");
+      if (!corAp || corAp === "-") faltan.push("Correo del Apoderado");
+      if (!domAp) faltan.push("Domicilio del Apoderado");
+      if (!relAp) faltan.push("Parentesco del Apoderado");
+    }
     if (personal.correo_personal_obligatorio && !personal.correo_personal) faltan.push("Correo personal del Estudiante (4° medio)");
 
     setDatosFaltantes(faltan);
@@ -1486,7 +1494,7 @@ export const useNuevaMatricula = () => {
     modalSalidaAbierto, confirmarSalida, cancelarSalida,
     // Estados de antigüedad y barrera
     fichaConfirmada, setFichaConfirmada, estadoActualizacion, mensajeAntiguedad, fechaUltimaActualizacion,
-    cargandoPreseleccion,
+    cargandoPreseleccion, sinApoderado, idEstablecimientoActual,
     // Búsqueda ágil y directa (Separación Local vs Global)
     busquedaGlobal, setBusquedaGlobal, toggleBusquedaGlobal,
     buscarEstudianteDirecto, buscandoSugerencias, buscandoDirecto,

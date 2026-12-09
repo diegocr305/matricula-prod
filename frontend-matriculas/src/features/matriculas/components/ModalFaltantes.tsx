@@ -12,6 +12,8 @@ interface ModalFaltantesProps {
   guardarDatosFaltantes: (e: React.FormEvent) => void;
   guardandoFaltantes: boolean;
   copiarDomicilio: () => void;
+  /** Colegio de adultos sin apoderado: los datos del apoderado son opcionales. */
+  sinApoderado?: boolean;
 }
 
 export const ModalFaltantes: React.FC<ModalFaltantesProps> = ({
@@ -24,6 +26,7 @@ export const ModalFaltantes: React.FC<ModalFaltantesProps> = ({
   guardarDatosFaltantes,
   guardandoFaltantes,
   copiarDomicilio,
+  sinApoderado = false,
 }) => {
   if (!isOpen) return null;
 
@@ -82,7 +85,7 @@ export const ModalFaltantes: React.FC<ModalFaltantesProps> = ({
           <div>
             <div className="flex items-center justify-between mb-3 pb-1 border-b border-gray-200">
               <h4 className="text-xs font-black text-gray-700 uppercase tracking-wider">
-                2. Datos del Apoderado Titular
+                2. Datos del Apoderado Titular{sinApoderado ? ' (opcional)' : ''}
               </h4>
               <button
                 type="button"
@@ -93,17 +96,22 @@ export const ModalFaltantes: React.FC<ModalFaltantesProps> = ({
               </button>
             </div>
 
+            {sinApoderado && (
+              <p className="text-xs bg-blue-50 border border-blue-200 text-blue-900 rounded-lg p-3 mb-3" role="note">
+                <strong>Estudiante adulto: no requiere apoderado.</strong> Firma el propio estudiante.
+              </p>
+            )}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
                 <label className="block text-xs font-bold text-gray-700 mb-1">
-                  RUT / Pasaporte Apoderado <span className="text-red-500">*</span>
+                  RUT / Pasaporte Apoderado {!sinApoderado && <span className="text-red-500">*</span>}
                 </label>
                 <input
                   type="text"
                   name="rut_apoderado"
                   value={formFaltantes.rut_apoderado}
                   onChange={handleFaltantesChange}
-                  required
+                  required={!sinApoderado}
                   placeholder="12345678-9"
                   className="w-full border border-gray-300 rounded-lg p-2 text-sm outline-none focus:ring-2 focus:ring-blue-500 bg-gray-50 focus:bg-white"
                 />
@@ -111,27 +119,27 @@ export const ModalFaltantes: React.FC<ModalFaltantesProps> = ({
 
               <div>
                 <label className="block text-xs font-bold text-gray-700 mb-1">
-                  Parentesco con el Estudiante <span className="text-red-500">*</span>
+                  Parentesco con el Estudiante {!sinApoderado && <span className="text-red-500">*</span>}
                 </label>
                 <SelectParentesco
                   name="relacion_apoderado"
                   value={formFaltantes.relacion_apoderado || 'Madre'}
                   onChange={handleFaltantesChange}
-                  required
+                  required={!sinApoderado}
                   className="w-full border border-gray-300 rounded-lg p-2 text-sm outline-none focus:ring-2 focus:ring-blue-500 bg-gray-50 focus:bg-white"
                 />
               </div>
 
               <div>
                 <label className="block text-xs font-bold text-gray-700 mb-1">
-                  Nombres <span className="text-red-500">*</span>
+                  Nombres {!sinApoderado && <span className="text-red-500">*</span>}
                 </label>
                 <input
                   type="text"
                   name="nombres_apoderado"
                   value={formFaltantes.nombres_apoderado}
                   onChange={handleFaltantesChange}
-                  required
+                  required={!sinApoderado}
                   placeholder="Nombres del apoderado"
                   className="w-full border border-gray-300 rounded-lg p-2 text-sm outline-none focus:ring-2 focus:ring-blue-500 bg-gray-50 focus:bg-white"
                 />
@@ -139,14 +147,14 @@ export const ModalFaltantes: React.FC<ModalFaltantesProps> = ({
 
               <div>
                 <label className="block text-xs font-bold text-gray-700 mb-1">
-                  Apellido Paterno <span className="text-red-500">*</span>
+                  Apellido Paterno {!sinApoderado && <span className="text-red-500">*</span>}
                 </label>
                 <input
                   type="text"
                   name="apellido_paterno_apoderado"
                   value={formFaltantes.apellido_paterno_apoderado}
                   onChange={handleFaltantesChange}
-                  required
+                  required={!sinApoderado}
                   placeholder="Primer apellido"
                   className="w-full border border-gray-300 rounded-lg p-2 text-sm outline-none focus:ring-2 focus:ring-blue-500 bg-gray-50 focus:bg-white"
                 />
@@ -168,14 +176,14 @@ export const ModalFaltantes: React.FC<ModalFaltantesProps> = ({
 
               <div>
                 <label className="block text-xs font-bold text-gray-700 mb-1">
-                  Teléfono de Contacto <span className="text-red-500">*</span>
+                  Teléfono de Contacto {!sinApoderado && <span className="text-red-500">*</span>}
                 </label>
                 <input
                   type="text"
                   name="telefono_apoderado"
                   value={formFaltantes.telefono_apoderado}
                   onChange={handleFaltantesChange}
-                  required
+                  required={!sinApoderado}
                   placeholder="+56 9 1234 5678"
                   className="w-full border border-gray-300 rounded-lg p-2 text-sm outline-none focus:ring-2 focus:ring-blue-500 bg-gray-50 focus:bg-white"
                 />
@@ -183,14 +191,14 @@ export const ModalFaltantes: React.FC<ModalFaltantesProps> = ({
 
               <div className="sm:col-span-2">
                 <label className="block text-xs font-bold text-gray-700 mb-1">
-                  Correo Electrónico <span className="text-red-500">*</span>
+                  Correo Electrónico {!sinApoderado && <span className="text-red-500">*</span>}
                 </label>
                 <input
                   type="email"
                   name="correo_apoderado"
                   value={formFaltantes.correo_apoderado}
                   onChange={handleFaltantesChange}
-                  required
+                  required={!sinApoderado}
                   placeholder="correo@ejemplo.com"
                   className="w-full border border-gray-300 rounded-lg p-2 text-sm outline-none focus:ring-2 focus:ring-blue-500 bg-gray-50 focus:bg-white"
                 />
@@ -198,14 +206,14 @@ export const ModalFaltantes: React.FC<ModalFaltantesProps> = ({
 
               <div className="sm:col-span-2">
                 <label className="block text-xs font-bold text-gray-700 mb-1">
-                  Domicilio del Apoderado <span className="text-red-500">*</span>
+                  Domicilio del Apoderado {!sinApoderado && <span className="text-red-500">*</span>}
                 </label>
                 <input
                   type="text"
                   name="domicilio_apoderado"
                   value={formFaltantes.domicilio_apoderado}
                   onChange={handleFaltantesChange}
-                  required
+                  required={!sinApoderado}
                   placeholder="Dirección del apoderado"
                   className="w-full border border-gray-300 rounded-lg p-2 text-sm outline-none focus:ring-2 focus:ring-blue-500 bg-gray-50 focus:bg-white"
                 />

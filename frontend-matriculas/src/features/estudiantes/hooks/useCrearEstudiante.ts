@@ -97,7 +97,14 @@ const ESTUDIANTE_INICIAL: NuevoEstudianteForm = {
 
 const nombreCompleto = (nombres: string, apPaterno: string) => `${nombres} ${apPaterno}`.trim();
 
-export const useCrearEstudiante = () => {
+export interface OpcionesCrearEstudiante {
+  /** Colegio de adultos sin apoderado: el apoderado titular es opcional y firma el propio estudiante. */
+  sinApoderado?: boolean;
+  /** Colegio destino de la matrícula (el servidor lo usa para decidir si el apoderado es opcional). */
+  idEstablecimiento?: string | number | null;
+}
+
+export const useCrearEstudiante = ({ sinApoderado = false, idEstablecimiento = null }: OpcionesCrearEstudiante = {}) => {
   const { toast } = useToast();
   const [pasoCrear, setPasoCrear] = useState(1);
   const [creando, setCreando] = useState(false);
@@ -184,6 +191,9 @@ export const useCrearEstudiante = () => {
       }
       setPasoCrear(2);
     } else if (pasoCrear === 2) {
+      // Estudiante adulto sin apoderado: si no se informa RUT de apoderado, el alumno firma por sí mismo.
+      const omitirApoderado = sinApoderado && !nuevoEstudiante.run_apoderado.trim();
+      if (!omitirApoderado) {
       if (!nuevoEstudiante.relacion_estudiante) { toast.warning("Seleccione el parentesco del Apoderado Titular."); return; }
       if (nuevoEstudiante.relacion_estudiante === PARENTESCO_REQUIERE_DOCUMENTO && !archivoTutor) {
         toast.warning("Debe adjuntar el documento que acredite la tutoría legal.");
@@ -212,6 +222,7 @@ export const useCrearEstudiante = () => {
       if (!domicilioValido(domApoderado)) {
         toast.warning("Complete el domicilio del apoderado: calle, número y comuna son obligatorios.");
         return;
+      }
       }
       if (nuevoEstudiante.tiene_suplente) {
         if (!nuevoEstudiante.run_suplente.trim()) { toast.warning("Debe ingresar el RUT del Apoderado Suplente."); return; }
@@ -267,6 +278,7 @@ export const useCrearEstudiante = () => {
         ...nuevoEstudiante,
         domicilio: componerDomicilio(domEstudiante),
         domicilio_apoderado: componerDomicilio(domApoderado),
+        id_establecimiento: idEstablecimiento ? Number(idEstablecimiento) : null,
       };
       const respuesta = await fetch(`${API_BASE_URL}/estudiante`, {
         method: 'POST',

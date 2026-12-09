@@ -18,6 +18,7 @@ import { useEvaluacionSae, estaBloqueadoSae } from '../sae/hooks/useSae';
 import { rolActual } from '../../config/roles';
 import { type FichaEde, fichaEdeDesdeApi, fichaEdeParaEnviar, validarFichaEde } from '../../config/catalogosEde';
 import { useEstructuraCursos } from '../proceso-anual/hooks/useEstructuraCursos';
+import { useAdultosSinApoderado, TEXTO_ESTUDIANTE_ADULTO, TEXTO_FIRMA_ESTUDIANTE_ADULTO } from '../../config/adultosSinApoderado';
 
 // Pantalla de "Confirmar Renovación" (Opcion A del piloto):
 // El apoderado viene presencialmente, el funcionario ACTUALIZA sus datos y los del
@@ -82,6 +83,9 @@ export default function ConfirmarRenovacion() {
   const [curso] = useState(stateNav.curso || '');
   const [anio, setAnio] = useState<number | string>(stateNav.anio || '');
   const estructuraCursos = useEstructuraCursos(stateNav.idEstablecimiento, anio);
+  // Educación de adultos (RBD configurados en el servidor): el apoderado es opcional y firma el propio estudiante.
+  const { esSinApoderadoId } = useAdultosSinApoderado();
+  const sinApoderado = esSinApoderadoId(stateNav.idEstablecimiento);
 
   const [domEstudiante, setDomEstudiante] = useState<DomicilioForm>(domicilioVacio);
   const [correoPersonal, setCorreoPersonal] = useState('');
@@ -256,6 +260,8 @@ export default function ConfirmarRenovacion() {
     }
     const errCorreo = validarCorreoPersonal(correoPersonal, curso);
     if (errCorreo) return errCorreo;
+    const exigeApoderado = !sinApoderado || !!apoderado.rut.trim();
+    if (exigeApoderado) {
     if (!apoderado.rut.trim()) return 'Ingrese el RUT del apoderado.';
     const errRutTit = errorRut('titular');
     if (errRutTit) return errRutTit;
@@ -271,6 +277,7 @@ export default function ConfirmarRenovacion() {
     if (!apoderado.correo.trim()) return 'Ingrese el correo del apoderado.';
     if (!apoderado.calle.trim() || !apoderado.numero.trim() || !apoderado.comuna.trim()) {
       return 'Complete el domicilio del apoderado: calle, número y comuna son obligatorios.';
+    }
     }
     const errEde = validarFichaEde(fichaEde);
     if (errEde) return errEde;
@@ -373,7 +380,7 @@ export default function ConfirmarRenovacion() {
 
   // Progreso visual del stepper: avanza según se completan las secciones obligatorias.
   const domicilioOk = !!(domEstudiante.calle.trim() && domEstudiante.numero.trim() && domEstudiante.comuna.trim());
-  const apoderadoOk = !!(
+  const apoderadoOk = sinApoderado || !!(
     apoderado.rut.trim() && apoderado.nombres.trim() && apoderado.apellido_paterno.trim() &&
     apoderado.telefono.trim() && apoderado.correo.trim() &&
     apoderado.calle.trim() && apoderado.numero.trim() && apoderado.comuna.trim()
@@ -491,11 +498,16 @@ export default function ConfirmarRenovacion() {
       <div className="bg-white rounded-2xl shadow-sm border border-gray-200 p-6 space-y-4">
         <div className="flex items-center gap-2 pb-2 border-b border-gray-100">
           <UserCheck className="text-emerald-600" size={20} />
-          <h2 className="text-lg font-bold text-gray-800">Apoderado Titular <span className="text-red-500">*</span></h2>
+          <h2 className="text-lg font-bold text-gray-800">Apoderado Titular {!sinApoderado && <span className="text-red-500">*</span>}{sinApoderado && <span className="text-gray-400 text-sm font-normal">(opcional)</span>}</h2>
         </div>
+        {sinApoderado && (
+          <p className="text-xs bg-blue-50 border border-blue-200 text-blue-900 rounded-lg p-3" role="note">
+            <strong>{TEXTO_ESTUDIANTE_ADULTO}.</strong> {TEXTO_FIRMA_ESTUDIANTE_ADULTO}
+          </p>
+        )}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <div>
-            <label className={labelCls}>RUT <span className="text-red-500">*</span></label>
+            <label className={labelCls}>RUT {!sinApoderado && <span className="text-red-500">*</span>}</label>
             <div className="flex gap-2">
               <input id="rut-titular" className={`${inputCls} ${mostrarErrorRut('titular') ? 'border-red-400' : ''}`} value={apoderado.rut}
                 onChange={(e) => cambiarRut('titular', e.target.value)} onBlur={() => salirRut('titular')}
@@ -516,11 +528,11 @@ export default function ConfirmarRenovacion() {
             <SelectParentesco className={inputCls} value={apoderado.relacion} onChange={(e) => setApoderado({ ...apoderado, relacion: e.target.value })} />
           </div>
           <div>
-            <label className={labelCls}>Nombres <span className="text-red-500">*</span></label>
+            <label className={labelCls}>Nombres {!sinApoderado && <span className="text-red-500">*</span>}</label>
             <input className={`${inputCls} ${busqTitular.bloqueado ? 'bg-gray-100 text-gray-600' : ''}`} value={apoderado.nombres} readOnly={busqTitular.bloqueado} onChange={(e) => setApoderado({ ...apoderado, nombres: e.target.value })} />
           </div>
           <div>
-            <label className={labelCls}>Apellido Paterno <span className="text-red-500">*</span></label>
+            <label className={labelCls}>Apellido Paterno {!sinApoderado && <span className="text-red-500">*</span>}</label>
             <input className={`${inputCls} ${busqTitular.bloqueado ? 'bg-gray-100 text-gray-600' : ''}`} value={apoderado.apellido_paterno} readOnly={busqTitular.bloqueado} onChange={(e) => setApoderado({ ...apoderado, apellido_paterno: e.target.value })} />
           </div>
           <div>
@@ -528,15 +540,15 @@ export default function ConfirmarRenovacion() {
             <input className={`${inputCls} ${busqTitular.bloqueado ? 'bg-gray-100 text-gray-600' : ''}`} value={apoderado.apellido_materno} readOnly={busqTitular.bloqueado} onChange={(e) => setApoderado({ ...apoderado, apellido_materno: e.target.value })} />
           </div>
           <div>
-            <label className={labelCls}>Teléfono <span className="text-red-500">*</span></label>
-            <InputTelefono id="tel-movil-renovacion" tipo="movil" required mostrarErrores={intentoEnvio} value={apoderado.telefono} onChange={(v) => setApoderado({ ...apoderado, telefono: v })} />
+            <label className={labelCls}>Teléfono {!sinApoderado && <span className="text-red-500">*</span>}</label>
+            <InputTelefono id="tel-movil-renovacion" tipo="movil" required={!sinApoderado} mostrarErrores={intentoEnvio} value={apoderado.telefono} onChange={(v) => setApoderado({ ...apoderado, telefono: v })} />
           </div>
           <div>
             <label className={labelCls}>Teléfono fijo <span className="text-gray-400 font-normal">(opcional)</span></label>
             <InputTelefono id="tel-fijo-renovacion" tipo="fijo" value={apoderado.telefono_fijo || ''} onChange={(v) => setApoderado({ ...apoderado, telefono_fijo: v })} />
           </div>
           <div className="md:col-span-2">
-            <label className={labelCls}>Correo Electrónico <span className="text-red-500">*</span></label>
+            <label className={labelCls}>Correo Electrónico {!sinApoderado && <span className="text-red-500">*</span>}</label>
             <input className={inputCls} type="email" value={apoderado.correo} onChange={(e) => setApoderado({ ...apoderado, correo: e.target.value })} placeholder="correo@ejemplo.com" />
           </div>
         </div>
@@ -544,7 +556,7 @@ export default function ConfirmarRenovacion() {
         {/* Domicilio del apoderado (desglosado, no una línea) */}
         <div className="pt-2">
           <div className="flex items-center justify-between mb-2">
-            <h3 className="text-sm font-bold text-emerald-800">Domicilio del Apoderado <span className="text-red-500">*</span></h3>
+            <h3 className="text-sm font-bold text-emerald-800">Domicilio del Apoderado {!sinApoderado && <span className="text-red-500">*</span>}</h3>
             <button
               type="button"
               onClick={() => setApoderado({ ...apoderado, calle: domEstudiante.calle, numero: domEstudiante.numero, sector: domEstudiante.sector, comuna: domEstudiante.comuna })}
@@ -556,11 +568,11 @@ export default function ConfirmarRenovacion() {
           </div>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div>
-              <label className={labelCls}>Calle <span className="text-red-500">*</span></label>
+              <label className={labelCls}>Calle {!sinApoderado && <span className="text-red-500">*</span>}</label>
               <input className={inputCls} value={apoderado.calle} onChange={(e) => setApoderado({ ...apoderado, calle: e.target.value })} />
             </div>
             <div>
-              <label className={labelCls}>Número <span className="text-red-500">*</span></label>
+              <label className={labelCls}>Número {!sinApoderado && <span className="text-red-500">*</span>}</label>
               <input className={inputCls} value={apoderado.numero} onChange={(e) => setApoderado({ ...apoderado, numero: e.target.value })} />
             </div>
             <div>
@@ -568,8 +580,8 @@ export default function ConfirmarRenovacion() {
               <input className={inputCls} value={apoderado.sector} onChange={(e) => setApoderado({ ...apoderado, sector: e.target.value })} />
             </div>
             <div>
-              <label className={labelCls}>Comuna <span className="text-red-500">*</span></label>
-              <SelectComuna className={inputCls} required value={apoderado.comuna} onChange={(c) => setApoderado({ ...apoderado, comuna: c })} />
+              <label className={labelCls}>Comuna {!sinApoderado && <span className="text-red-500">*</span>}</label>
+              <SelectComuna className={inputCls} required={!sinApoderado} value={apoderado.comuna} onChange={(c) => setApoderado({ ...apoderado, comuna: c })} />
             </div>
           </div>
         </div>

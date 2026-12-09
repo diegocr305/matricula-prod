@@ -38,7 +38,7 @@ export default function NuevaMatricula() {
     rutBusqueda, estudiante,
     sugerencias, mostrarSugerencias, setMostrarSugerencias,
     handleEscribirBuscador, seleccionarEstudiante,
-    modalFaltantes, setModalFaltantes,
+    modalFaltantes, setModalFaltantes, sinApoderado, idEstablecimientoActual,
     formulario, handleChange, establecimientosDb, esPerfilColegio,
     codigosDisponibles, cursosDisponibles, seleccionarCurso,
     colegioProcedencia, esTraslado, idEstablecimientoPrevio,
@@ -138,7 +138,7 @@ export default function NuevaMatricula() {
         <div className={CLASE_TARJETA}>
           <h3 className="font-semibold text-gray-700 border-b pb-2">Paso 3: Datos del estudiante nuevo y curso</h3>
           <p className="text-sm text-gray-600">Registre al estudiante con sus apoderados y ficha médica. Luego elegirá el curso.</p>
-          <FormEstudianteNuevo rutInicial={rutBusqueda} onCreado={alCrearseEstudiante} ocultarCabecera precarga={precargaSae} />
+          <FormEstudianteNuevo rutInicial={rutBusqueda} onCreado={alCrearseEstudiante} ocultarCabecera precarga={precargaSae} sinApoderado={sinApoderado} idEstablecimiento={idEstablecimientoActual} />
           <div className="pt-2">
             <button type="button" onClick={irPasoAnterior} className={CLASE_SECUNDARIO}><ChevronLeft size={18} aria-hidden="true" /> Volver</button>
           </div>
@@ -683,6 +683,7 @@ export default function NuevaMatricula() {
         guardarDatosFaltantes={guardarDatosFaltantes}
         guardandoFaltantes={guardandoFaltantes}
         copiarDomicilio={copiarDomicilio}
+        sinApoderado={sinApoderado}
       />
 
       <ModalExito
