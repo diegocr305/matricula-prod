@@ -653,6 +653,10 @@ def exigir_proceso_activo(cur, usuario: dict, anio, id_est, cod_tipo=None, cod_g
     if estado == rpa.CERRADO:
         raise HTTPException(status_code=409, detail=f"El proceso de matricula {anio} de este colegio esta cerrado.")
     if estado != rpa.ACTIVO:
+        # Marcha blanca por colegio: con PROCESO_ANUAL_BLOQUEA_NO_ACTIVOS=false (defecto) un colegio que aun no activa
+        # su proceso matricula como siempre; la validacion de cursos confirmados rige solo para los que ya activaron.
+        if not config.PROCESO_ANUAL_BLOQUEA_NO_ACTIVOS:
+            return
         calc = calcular_estado(cur, id_est, anio)
         faltan = rpa.faltantes(calc["checklist"]) or ["la activacion del proceso por el Director/a"]
         raise HTTPException(status_code=409, detail=f"El proceso de matricula {anio} de este colegio aun no esta activo. "

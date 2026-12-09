@@ -75,6 +75,9 @@ CORREO_CONFIRMACION_MATRICULA = os.getenv("CORREO_CONFIRMACION_MATRICULA", "fals
 # --- Proceso anual de matricula (steering 28) ---
 # Con false (defecto) la activacion por colegio NO bloquea ninguna matricula (marcha blanca del RBD 1520).
 PROCESO_ANUAL_EXIGE_ACTIVACION = os.getenv("PROCESO_ANUAL_EXIGE_ACTIVACION", "false").strip().lower() in ("1", "true", "si", "yes")
+# Con la bandera anterior encendida: false (defecto) = solo se validan los colegios que YA activaron su proceso;
+# true = ademas un colegio sin proceso activo no puede matricular (409).
+PROCESO_ANUAL_BLOQUEA_NO_ACTIVOS = os.getenv("PROCESO_ANUAL_BLOQUEA_NO_ACTIVOS", "false").strip().lower() in ("1", "true", "si", "yes")
 # El gate solo aplica a matriculas con anio_escolar >= este valor.
 try:
     PROCESO_ANUAL_ANIO_DESDE = int(os.getenv("PROCESO_ANUAL_ANIO_DESDE", "2027"))

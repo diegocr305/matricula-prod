@@ -16,6 +16,7 @@ def entorno(monkeypatch):
     instalar(monkeypatch, bd)
     monkeypatch.setattr(pas.config, "PROCESO_ANUAL_EXIGE_ACTIVACION", True)
     monkeypatch.setattr(pas.config, "PROCESO_ANUAL_ANIO_DESDE", 2027)
+    monkeypatch.setattr(pas.config, "PROCESO_ANUAL_BLOQUEA_NO_ACTIVOS", True)
     return bd
 def llamar(bd, usuario=COLEGIO, anio=2027, tipo=310, grado=1, letra="A", curso="1° Medio A"):
     pas.exigir_proceso_activo(Cur(bd), usuario, anio, 17, tipo, grado, letra, curso)
@@ -107,3 +108,26 @@ def test_crear_matricula_pasa_por_el_gate_dentro_de_la_transaccion():
     fuente = (Path(pas.__file__).parent / "matricula_service.py").read_text(encoding="utf-8")
     cuerpo = fuente[fuente.index("def crear_nueva_matricula_db"):]
     assert cuerpo.index("detectar_prematricula_pendiente(") < cuerpo.index("exigir_proceso_activo")
+
+
+def test_sin_bloqueo_de_no_activos_un_colegio_no_activo_matricula(entorno, monkeypatch):
+    monkeypatch.setattr(pas.config, "PROCESO_ANUAL_BLOQUEA_NO_ACTIVOS", False)
+    entorno.cuando("FROM matriculas.proceso_anual", [fila_proceso("en_configuracion")])
+    llamar(entorno, usuario=MATRICULADOR)
+    entorno.cuando("FROM matriculas.proceso_anual", [])
+    llamar(entorno)
+
+
+def test_sin_bloqueo_de_no_activos_el_activo_sigue_validando_el_curso(entorno, monkeypatch):
+    monkeypatch.setattr(pas.config, "PROCESO_ANUAL_BLOQUEA_NO_ACTIVOS", False)
+    entorno.cuando("FROM matriculas.proceso_anual", [fila_proceso("activo")])
+    entorno.cuando("FROM matriculas.oferta_educativa", [])
+    with pytest.raises(HTTPException) as e:
+        llamar(entorno)
+    assert e.value.status_code == 409 and "estructura" in e.value.detail
+
+
+def test_bloqueo_de_no_activos_viene_apagado_por_defecto():
+    import config
+    fuente = Path(config.__file__).read_text(encoding="utf-8")
+    assert re.search(r'PROCESO_ANUAL_BLOQUEA_NO_ACTIVOS", "false"', fuente)
