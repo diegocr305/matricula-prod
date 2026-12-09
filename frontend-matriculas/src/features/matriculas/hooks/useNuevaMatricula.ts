@@ -679,7 +679,9 @@ export const useNuevaMatricula = () => {
         seleccionarCurso(formulario.cursoSeleccionado);
       }
     }
-  }, [formulario.cod_tipo_ensenanza, cursosDisponibles]);
+  // formulario.cursoSeleccionado en las dependencias: un texto que no está en la lista (precarga, cambio de año)
+  // se reemplaza por un curso real, así lo que se ve en el selector es lo que se guarda.
+  }, [formulario.cod_tipo_ensenanza, cursosDisponibles, formulario.cursoSeleccionado]);
 
   const seleccionarCurso = (cursoStr: string) => {
     const matchNumero = cursoStr.match(/\d+/);
@@ -1018,10 +1020,11 @@ export const useNuevaMatricula = () => {
       setCodigoPrevio(ultimaMatricula.cod_tipo_ensenanza ? Number(ultimaMatricula.cod_tipo_ensenanza) : null);
 
       if (!huboPrecarga && ultimaMatricula.curso) {
+        // Solo se precarga el tipo de enseñanza. El curso NO se copia del año anterior: ese texto (p. ej. «6° basico a»)
+        // no existe en la lista del año destino, el selector mostraba otro curso y se guardaba el texto viejo.
         setFormulario(prev => ({
           ...prev,
           cod_tipo_ensenanza: ultimaMatricula.cod_tipo_ensenanza ? String(ultimaMatricula.cod_tipo_ensenanza) : prev.cod_tipo_ensenanza,
-          cursoSeleccionado: ultimaMatricula.curso
         }));
         setHuboPrecarga(true);
       }
