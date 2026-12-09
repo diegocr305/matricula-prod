@@ -28,12 +28,17 @@ def firma_ya_hecha(estado_firma, estado_renovacion) -> bool:
     return _bajo(estado_firma) == "firmada" or _bajo(estado_renovacion) == "firmada"
 
 
-def esta_pendiente_de_firma(estado, estado_renovacion) -> bool:
+def es_metodo_manual(metodo_firma) -> bool:
+    """True si la matricula se registro con firma en papel (wizard: 'Manual'; firma manual registrada: 'manual_papel')."""
+    return _bajo(metodo_firma).startswith("manual")
+def esta_pendiente_de_firma(estado, estado_renovacion, metodo_firma=None) -> bool:
     """True si la matricula espera la firma del apoderado: 'Pendiente Firma' o pre-matricula 'Por renovar' / 'Pendiente firma'."""
+    if es_metodo_manual(metodo_firma):
+        return True  # Wizard Manual (Papel): queda Activa sin renovacion, falta la ficha firmada (steering 06). La firma hecha se descarta antes.
     return _bajo(estado) == "pendiente firma" or _bajo(estado_renovacion) in ("por renovar", "pendiente firma")
 
 
-def validar_firmable(estado, estado_renovacion, estado_firma) -> None:
+def validar_firmable(estado, estado_renovacion, estado_firma, metodo_firma=None) -> None:
     """409 si la matricula esta Anulada, cerrada, ya Firmada o no espera firma."""
     if _bajo(estado) == "anulada":
         raise HTTPException(status_code=409, detail="La matrícula está anulada: no se puede registrar una firma.")
@@ -41,7 +46,7 @@ def validar_firmable(estado, estado_renovacion, estado_firma) -> None:
         raise HTTPException(status_code=409, detail=f"La matrícula está en estado «{estado}»: no se puede registrar una firma.")
     if firma_ya_hecha(estado_firma, estado_renovacion):
         raise HTTPException(status_code=409, detail="La matrícula ya está firmada.")
-    if not esta_pendiente_de_firma(estado, estado_renovacion):
+    if not esta_pendiente_de_firma(estado, estado_renovacion, metodo_firma):
         raise HTTPException(status_code=409, detail="La matrícula no está pendiente de firma.")
 
 

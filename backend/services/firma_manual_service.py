@@ -47,7 +47,7 @@ _SQL_DATOS = """
     SELECT m.id_matricula, m.estado, m.estado_renovacion, m.estado_firma, m.anio_escolar, m.curso,
            m.id_establecimiento, est.nombre, est.rbd,
            e.run_ipe, e.nombres, e.apellido_paterno, e.apellido_materno,
-           a.rut_pasaporte, a.nombres, a.apellido_paterno, a.apellido_materno, a.correo_electronico
+           a.rut_pasaporte, a.nombres, a.apellido_paterno, a.apellido_materno, a.correo_electronico, m.metodo_firma
     FROM matricula m
     JOIN estudiante e ON e.id_estudiante = m.id_estudiante
     JOIN establecimiento est ON est.id_establecimiento = m.id_establecimiento
@@ -65,7 +65,7 @@ def _datos(fila) -> dict:
         "anio": fila[4], "curso": fila[5], "id_establecimiento": fila[6], "nombre_colegio": fila[7], "rbd": fila[8],
         "rut_alumno": fila[9], "nombre_alumno": _nombre(fila[10], fila[11], fila[12]),
         "rut_apoderado": fila[13] or "", "nombre_apoderado": _nombre(fila[14], fila[15], fila[16]),
-        "correo_apoderado": fila[17] or "",
+        "correo_apoderado": fila[17] or "", "metodo_firma": fila[18] if len(fila) > 18 else None,
     }
 
 
@@ -95,7 +95,7 @@ def generar_ficha(id_matricula: int, usuario: dict):
     finally:
         cur.close()
         conn.close()
-    reglas.validar_firmable(datos["estado"], datos["estado_renovacion"], datos["estado_firma"])
+    reglas.validar_firmable(datos["estado"], datos["estado_renovacion"], datos["estado_firma"], datos["metodo_firma"])
     return generar_ficha_firma_manual_pdf(datos), datos
 
 
@@ -131,7 +131,7 @@ def registrar(id_matricula: int, respuestas: dict, contenido: bytes, nombre_arch
     try:
         _exigir_migracion(cur)
         datos = _cargar(cur, id_matricula, usuario, bloquear=True)
-        reglas.validar_firmable(datos["estado"], datos["estado_renovacion"], datos["estado_firma"])
+        reglas.validar_firmable(datos["estado"], datos["estado_renovacion"], datos["estado_firma"], datos["metodo_firma"])
         nuevo_estado = reglas.estado_resultante(datos["estado"])
 
         if id_documento is not None:

@@ -910,7 +910,8 @@ def contenido():
             "o matrícula nueva en <b>Pendiente Firma</b>); no aparece en matrículas ya Firmadas o anuladas."),
           P("Dónde está el botón", "h2"),
           vinetas(["En <b>Admisión Escolar</b>, en el menú de acciones de la fila (los tres puntos): <b>Firma manual (papel)</b>.",
-                   "En la ventana <b>¡Matrícula registrada! Falta la firma</b> que aparece al registrar una matrícula con envío digital, el botón <b>Firma manual (papel)</b> "
+                   "Si al matricular eligió el método <b>Manual (Papel)</b>, la matrícula queda registrada con la marca <b>Falta ficha firmada (papel)</b> hasta que suba la ficha firmada: la ventana final ofrece <b>Descargar ficha para firmar</b> y <b>Registrar firma manual</b>; también está en el menú de la fila.",
+                  "En la ventana <b>¡Matrícula registrada! Falta la firma</b> que aparece al registrar una matrícula con envío digital, el botón <b>Firma manual (papel)</b> "
                    "bajo la pregunta «¿El apoderado no puede firmar con Clave Única?»."]),
           pasos(["Pulse <b>Firma manual (papel)</b>. Se abre una ventana de dos pasos.",
                  "<b>Paso 1:</b> pulse <b>Descargar ficha para firmar</b>. El PDF trae los datos de la matrícula, las cuatro autorizaciones con casillas para marcar a mano, "

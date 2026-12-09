@@ -193,6 +193,7 @@ def contenido():
             "Transcriba las respuestas: religión, Reglamento Interno y acta de compromiso, entrevistas y uso de imagen.",
             "Suba el escaneo, marque la declaración «el apoderado estuvo presente y firmó en mi presencia» y pulse <b>Registrar firma manual</b>.",
             "La fila queda <b>Firmada (papel)</b>; el escaneo se ve con <b>Ver escaneo de firma manual</b>.",
+        "Si eligió <b>Manual (Papel)</b> al matricular, la matrícula queda registrada con la marca <b>Falta ficha firmada (papel)</b>: use <b>Descargar ficha para firmar</b> y <b>Registrar firma manual</b> (en la ventana final o en el menú de la fila) para subir la ficha firmada.",
         ]),
         P("Matrícula nueva: en el último paso del asistente también puede elegir <b>Firma presencial (papel)</b> desde el inicio; "
           "el sistema genera los documentos para imprimir y firmar en el establecimiento."),

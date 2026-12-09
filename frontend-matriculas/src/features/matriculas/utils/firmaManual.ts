@@ -19,9 +19,14 @@ export function firmaManualDisponible(mat: any): boolean {
   const renov = norm(mat?.estado_renovacion);
   const firma = norm(mat?.estado_firma);
   if (firma === 'firmada' || renov === 'firmada') return false;
+  if (norm(mat?.metodo_firma).startsWith('manual')) return true;
   return estado === 'pendiente firma' || renov === 'por renovar' || renov === 'pendiente firma';
 }
 
+/** Matrícula del wizard con método «Manual (Papel)» que aún no tiene la ficha firmada registrada (badge «Falta ficha firmada (papel)»). */
+export function faltaFichaFirmadaPapel(mat: any): boolean {
+  return firmaManualDisponible(mat) && String(mat?.metodo_firma ?? ').trim().toLowerCase().startsWith('manual') && !mat?.tiene_escaneo_firma_manual;
+}
 /** Matrícula firmada en papel (para el badge «Firmada (papel)»). */
 export function firmadaEnPapel(mat: any): boolean {
   return (mat?.metodo_firma || '').trim().toLowerCase() === 'manual_papel' && (mat?.estado_firma || '').toLowerCase() === 'firmada';

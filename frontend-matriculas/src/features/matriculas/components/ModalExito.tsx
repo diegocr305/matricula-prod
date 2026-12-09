@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { CheckCircle, Mail, Download, ArrowRight, Copy, Check, QrCode } from 'lucide-react';
 import { QRCodeSVG } from 'qrcode.react';
 import ModalFirmaManual from './ModalFirmaManual';
+import { descargarFichaFirmaManual } from '../utils/firmaManual';
 import { puedeRegistrarFirmaManual, rolActual } from '../../../config/roles';
 
 // URL del trámite de firma en SIMPLE (login con Clave Única -> inicia el trámite 59).
@@ -153,6 +154,23 @@ export const ModalExito: React.FC<ModalExitoProps> = ({
               </div>
             </>
           ) : (
+            <>
+              <div role="alert" className="bg-amber-50 border border-amber-300 p-3 rounded-lg text-xs text-amber-900">
+                <p className="font-bold">La matrícula quedó registrada, pero falta subir la ficha firmada por el apoderado.</p>
+                <p className="mt-1">Descargue la ficha, pida al apoderado que la firme y luego use «Registrar firma manual» para subir el escaneo. Mientras tanto la matrícula no queda firmada ni permite emitir el comprobante.</p>
+                {idMatricula && puedeRegistrarFirmaManual(rolActual()) && (
+                  <div className="mt-3 space-y-2">
+                    {firmadaManual ? (
+                      <p role="status" className="font-bold text-emerald-700">Firma manual (papel) registrada.</p>
+                    ) : (
+                      <>
+                        <button type="button" onClick={() => { descargarFichaFirmaManual(idMatricula).catch((e: any) => window.alert(e.message || 'No se pudo descargar la ficha.')); }} className="w-full py-2 rounded-lg border border-[#006BB9] text-[#006BB9] hover:bg-blue-50 font-bold">Descargar ficha para firmar</button>
+                        <button type="button" onClick={() => setFirmaManualAbierta(true)} className="w-full py-2 rounded-lg bg-[#006BB9] text-white hover:bg-[#25306B] font-bold">Registrar firma manual</button>
+                      </>
+                    )}
+                  </div>
+                )}
+              </div>
             <button
               type="button"
               onClick={generarComprobantePDF}
@@ -165,6 +183,7 @@ export const ModalExito: React.FC<ModalExitoProps> = ({
                 Imprima este archivo para la firma presencial del apoderado.
               </span>
             </button>
+            </>
           )}
 
           <div className="border-t border-gray-100 pt-4 mt-2">

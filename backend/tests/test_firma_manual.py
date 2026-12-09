@@ -357,3 +357,22 @@ def test_router_sin_archivo_ni_id_documento_422(cliente):
 
 def test_firmable_activa_pendiente_firma_con_espacios_y_mayusculas():
     reglas.validar_firmable("Activa", "  Pendiente   FIRMA ", "Pendiente")
+
+
+# ------------------------------------------------------------------ wizard "Manual (Papel)": Activa + Manual + Pendiente
+@pytest.mark.parametrize("metodo", ["Manual", "manual", " Manual  (Papel) "])
+def test_wizard_manual_activa_permite_firma_manual(metodo):
+    reglas.validar_firmable("Activa", None, "Pendiente", metodo)
+
+
+def test_wizard_manual_firmada_y_anulada_409():
+    for estado, renov, firma in [("Activa", "Firmada", "Firmada"), ("Activa", None, "Firmada"), ("Anulada", None, "Pendiente")]:
+        with pytest.raises(HTTPException) as e:
+            reglas.validar_firmable(estado, renov, firma, "Manual")
+        assert e.value.status_code == 409
+
+
+def test_activa_sin_metodo_manual_sigue_409():
+    with pytest.raises(HTTPException) as e:
+        reglas.validar_firmable("Activa", None, "Pendiente", "Digital")
+    assert e.value.status_code == 409
