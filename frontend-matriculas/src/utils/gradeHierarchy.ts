@@ -14,6 +14,11 @@ export const obtenerRangoCurso = (cursoStr?: string, nivelStr?: string, codGrado
   const n = (nivelStr || '').toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim();
 
   // 1. Parvularia
+  // Grupo heterogeneo (edades mezcladas, p. ej. jardines VTF: «Nivel Medio Heterogéneo 2»): sin grado comparable.
+  // 0 = no se compara (igual que obtener_rango_curso del servidor). Antes caía en «Media» por la palabra «medio».
+  if (c.includes('heterog')) return 0;
+  if (/transicion\s*1\b/.test(c)) return 40;
+  if (/transicion\s*2\b/.test(c)) return 50;
   if (c.includes('sala cuna')) return 10;
   if (c.includes('medio menor')) return 20;
   if (c.includes('medio mayor')) return 30;
