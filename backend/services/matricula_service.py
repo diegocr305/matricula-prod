@@ -485,7 +485,7 @@ def confirmar_renovacion_db(id_matricula: int, usuario_actual: dict, repitente: 
       observaciones. 422 si el curso no existe; rigen alcance por curso, proceso anual, sobrecupo y SAE (steering 28).
     - `cambio_letra` ({"letra": "P", "cod_tipo_ensenanza"?, "cod_grado"?}): el alumno pasa a otro curso del MISMO grado (en media, de cualquier
       tipo 310-810, y se mueve cod_tipo_ensenanza; en basica, el mismo tipo) en la misma transaccion y con las mismas reglas, y se
-      agrega `[Cambio de curso] <asignado> (tipo) -> <nuevo> (tipo)` a observaciones.
+      agrega `[Cambio de letra] <asignado> -> <nuevo>` a observaciones.
       Es excluyente con `repitente` (422).
     """
     conn = get_db_connection()
@@ -555,7 +555,7 @@ def confirmar_renovacion_db(id_matricula: int, usuario_actual: dict, repitente: 
             if (destino_rep["tipo"], destino_rep["letra"].upper()) == (cod_tipo_mat, (letra_mat or "").upper()):
                 destino_rep = None  # mismo curso asignado: nada que cambiar
             else:
-                nota_obs = f"[Cambio de curso] {curso_mat} ({cod_tipo_mat}) -> {destino_rep['curso_etiqueta']} ({destino_rep['tipo']})"
+                nota_obs = f"[Cambio de letra] {curso_mat} -> {destino_rep['curso_etiqueta']}"
         elif repitente is not None:
             cur.execute("SELECT cod_grado, COALESCE(letra_curso, '') FROM matricula WHERE id_matricula = %s", (id_matricula,))
             grado_mat, letra_mat = cur.fetchone()

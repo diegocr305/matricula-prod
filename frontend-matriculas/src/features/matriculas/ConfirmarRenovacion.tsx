@@ -119,16 +119,16 @@ export default function ConfirmarRenovacion() {
     disponible: boolean; origen?: string; letra_origen?: string; mensaje?: string | null; cursos: { letra: string; curso_etiqueta: string }[];
   } | null>(null);
   const [cargandoRep, setCargandoRep] = useState(false);
-  // Cambiar curso: otro curso del MISMO grado (en media, de cualquier tipo HC o TP; en básica, el mismo tipo). Excluyente con repitente.
+  // Cambiar curso: otro curso del MISMO grado (mismo tipo de enseñanza). Excluyente con repitente.
   const [cambiarLetra, setCambiarLetra] = useState(false);
   const [letraCambio, setLetraCambio] = useState('');
   const [opcionesCL, setOpcionesCL] = useState<{
-    disponible: boolean; mensaje?: string | null; tipo_actual_nombre?: string;
-    cursos: { letra: string; curso_etiqueta: string; cod_tipo_ensenanza: number; tipo_nombre: string; cambia_tipo: boolean }[];
+    disponible: boolean; mensaje?: string | null;
+    cursos: { letra: string; curso_etiqueta: string; cod_tipo_ensenanza: number; tipo_nombre: string }[];
   } | null>(null);
   const [cargandoCL, setCargandoCL] = useState(false);
   // Modal al elegir un curso distinto del asignado por defecto (cambio de curso o repitente con otra letra).
-  const [modalLetra, setModalLetra] = useState<{ tipo: 'cambio' | 'repitente'; letra: string; nuevo: string; asignado: string; planNuevo?: string; planActual?: string } | null>(null);
+  const [modalLetra, setModalLetra] = useState<{ tipo: 'cambio' | 'repitente'; letra: string; nuevo: string; asignado: string} | null>(null);
   // La opción elegida se identifica con tipo|letra (en media la misma letra puede existir en HC y en TP).
   const cursoCL = (clave: string) => opcionesCL?.cursos.find((c) => `${c.cod_tipo_ensenanza}|${c.letra}` === clave);
 
@@ -526,13 +526,12 @@ export default function ConfirmarRenovacion() {
                   const nueva = e.target.value;
                   if (!nueva) { setLetraCambio(''); return; }
                   const sel = cursoCL(nueva);
-                  setModalLetra({ tipo: 'cambio', letra: nueva, nuevo: sel?.curso_etiqueta || nueva, asignado: curso,
-                    ...(sel?.cambia_tipo ? { planNuevo: sel.tipo_nombre, planActual: opcionesCL?.tipo_actual_nombre || '' } : {}) });
+                  setModalLetra({ tipo: 'cambio', letra: nueva, nuevo: sel?.curso_etiqueta || nueva, asignado: curso });
                 }}>
                 <option value="">Seleccione…</option>
                 {opcionesCL.cursos.map((c) => (
                   <option key={c.cod_tipo_ensenanza + '|' + c.letra} value={c.cod_tipo_ensenanza + '|' + c.letra}>
-                    {c.curso_etiqueta}{c.cambia_tipo ? ' (' + c.tipo_nombre + ')' : ''}
+                    {c.curso_etiqueta}
                   </option>
                 ))}
               </select>
@@ -904,7 +903,7 @@ export default function ConfirmarRenovacion() {
           <div className="w-full max-w-md rounded-xl bg-white p-6 shadow-xl">
             <h3 className="flex items-center gap-2 text-lg font-black text-gray-800"><AlertTriangle size={20} className="text-yellow-600" /> Curso distinto al asignado</h3>
             <p className="mt-3 text-sm text-gray-700">
-              El estudiante quedará en <strong>{modalLetra.nuevo}</strong>{modalLetra.planNuevo ? <> ({modalLetra.planNuevo})</> : null} y no en <strong>{modalLetra.asignado}</strong>{modalLetra.planNuevo ? <> ({modalLetra.planActual})</> : null}{modalLetra.planNuevo ? <>: <strong>cambia de plan de estudio</strong>. ¿Confirma?</> : <>. ¿Confirma el cambio?</>}
+              El estudiante quedará en <strong>{modalLetra.nuevo}</strong>y no en <strong>{modalLetra.asignado}</strong>. ¿Confirma el cambio?
             </p>
             <div className="mt-5 flex justify-end gap-3">
               <button type="button" data-testid="cancelar-cambio-letra"
