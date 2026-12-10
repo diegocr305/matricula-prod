@@ -19,6 +19,7 @@ import BannerRestricciones from '../restricciones/BannerRestricciones';
 import { useMarcasRestricciones, useRestriccionesEstudiante } from '../restricciones/hooks/useRestricciones';
 import ModalDescargaExcel from './components/ModalDescargaExcel';
 import ModalLibroMatricula from './components/ModalLibroMatricula';
+import BotonFichaEnBlanco from './components/BotonFichaEnBlanco';
 import ModalDetalleMotivo from './components/ModalDetalleMotivo';
 import ModalRespaldos from './components/ModalRespaldos';
 import AlertasOtroColegio from './components/AlertasOtroColegio';
@@ -374,6 +375,7 @@ export default function Matriculas() {
               </label>
             </>
           )}
+          <BotonFichaEnBlanco anio={Number(filtroAnio) || anioActual} colegioSeleccionado={colegioSeleccionado} />
           <MenuAcciones
             etiqueta="Exportar"
             textoBoton="Exportar"

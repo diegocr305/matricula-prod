@@ -41,11 +41,19 @@ class FilaEstructuraIn(BaseModel):
     capacidad_autorizada: Optional[int] = Field(default=None, ge=0, le=100000)
     cupos_ofrecidos: Optional[int] = Field(default=None, ge=0, le=100000)
     observaciones: Optional[str] = Field(default=None, max_length=1000)
+class ReasignacionQuitarIn(BaseModel):
+    cod_tipo_ensenanza: int
+    cod_grado: int
+    letra_origen: str = Field(default="", max_length=5)
+    letra_destino: str = Field(default="", max_length=5)
+    sin_curso: bool = False
+    mover_confirmadas: bool = False
 class EstructuraIn(BaseModel):
     anio: int
     filas: List[FilaEstructuraIn] = Field(max_length=300)
     confirmar: bool = False
     motivo: Optional[str] = Field(default=None, max_length=600)
+    reasignaciones: List[ReasignacionQuitarIn] = Field(default_factory=list, max_length=100)
 class AnioIn(BaseModel):
     anio: int
 class SaeNoAplicaIn(BaseModel):
@@ -95,7 +103,7 @@ def guardar_estructura(datos: EstructuraIn, establecimiento_id: Optional[int] = 
     _exigir_confirmar(usuario)
     id_est = _colegio(usuario, establecimiento_id)
     return svc.guardar_estructura(usuario, datos.anio, id_est, [f.model_dump(mode="json") for f in datos.filas],
-                                  datos.confirmar, datos.motivo)
+                                  datos.confirmar, datos.motivo, [r.model_dump() for r in datos.reasignaciones])
 @router.post("/sae-no-aplica")
 def sae_no_aplica(datos: SaeNoAplicaIn, establecimiento_id: Optional[int] = None, usuario: dict = Depends(_guardia)):
     _exigir_confirmar(usuario)
@@ -124,3 +132,4 @@ def repitente(id_matricula: int, usuario: dict = Depends(_guardia)):
     _exigir_confirmar(usuario)
     _exigir_sin_alcance(usuario)
     return svc.marcar_repitente(usuario, id_matricula)
+

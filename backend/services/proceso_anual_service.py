@@ -244,6 +244,15 @@ def leer_estado(usuario: dict, anio: int, id_est: int) -> dict:
     finally:
         cur.close()
         conn.close()
+def _conteo_vigentes_por_curso(cur, id_est: int, anio: int) -> dict:
+    """{(tipo, grado, letra): (vigentes, ya_firmadas_o_confirmadas)} del anio: lo que hay que reasignar al quitar un curso."""
+    cur.execute(
+        f"SELECT m.cod_tipo_ensenanza, m.cod_grado, upper(COALESCE(m.letra_curso, '')), COUNT(*), "
+        f"COUNT(*) FILTER (WHERE NOT (m.estado = 'Pendiente Firma' OR lower(COALESCE(m.estado_renovacion, '')) "
+        f"IN ('por renovar', 'pendiente firma'))) FROM matriculas.matricula m WHERE m.id_establecimiento = %s "
+        f"AND m.anio_escolar = %s AND {SQL_ES_VIGENTE} AND m.cod_tipo_ensenanza IS NOT NULL AND m.cod_grado IS NOT NULL "
+        f"GROUP BY 1, 2, 3", (id_est, anio))
+    return {(r[0], r[1], r[2]): (int(r[3] or 0), int(r[4] or 0)) for r in cur.fetchall()}
 def propuesta_estructura(usuario: dict, anio: int, id_est: int) -> dict:
     """Estructura propuesta del anio desde los cursos activos del anio anterior (reglas_promocion), mezclada con lo ya
     guardado en oferta_educativa. Los cursos del anio anterior que no siguen salen en 'no_siguen' con su motivo."""
@@ -261,6 +270,7 @@ def propuesta_estructura(usuario: dict, anio: int, id_est: int) -> dict:
         cur.execute("SELECT DISTINCT m.cod_tipo_ensenanza, m.cod_grado FROM matriculas.matricula m "
                     "WHERE m.id_establecimiento = %s AND m.cod_tipo_ensenanza IS NOT NULL AND m.cod_grado IS NOT NULL", (id_est,))
         historicos = [(r[0], r[1]) for r in cur.fetchall()]
+        vigentes_anio = _conteo_vigentes_por_curso(cur, id_est, anio)
     finally:
         cur.close()
         conn.close()
@@ -301,6 +311,9 @@ def propuesta_estructura(usuario: dict, anio: int, id_est: int) -> dict:
         previo = filas.get(k)
         filas[k] = {**g, "alumnos_origen": previo["alumnos_origen"] if previo else 0,
                     "origen": "ambos" if previo else "borrador"}
+    for k, f in filas.items():
+        total, confirmadas = vigentes_anio.get(k, (0, 0))
+        f["vigentes"], f["confirmadas"] = total, confirmadas
     ordenadas = sorted(filas.values(), key=lambda f: (f["cod_tipo_ensenanza"], f["cod_grado"], f["letra"]))
     return {"anio": anio, "id_establecimiento": id_est, "estado": (fila or {}).get("estado") or rpa.NO_INICIADO,
             "confirmada": bool((fila or {}).get("estructura_confirmada_en")), "filas": ordenadas,
@@ -347,10 +360,11 @@ def _quitar_curso(cur, id_est: int, anio: int, o: dict) -> None:
             cur.execute("RELEASE SAVEPOINT quitar_curso")
         except Exception:  # el curso tiene datos del libro de clases: se deja
             cur.execute("ROLLBACK TO SAVEPOINT quitar_curso")
-def guardar_estructura(usuario: dict, anio: int, id_est: int, filas: list, confirmar: bool = False, motivo=None) -> dict:
+def guardar_estructura(usuario: dict, anio: int, id_est: int, filas: list, confirmar: bool = False, motivo=None,
+                       reasignaciones: Optional[list] = None) -> dict:
     """Guarda la estructura completa del anio (reemplaza la lista). Sin activar: borrador o confirmada (confirmar=True exige
-    capacidad y cupos). Con el proceso ACTIVO el cambio exige motivo, queda como evento y no se puede quitar un curso con
-    alumnos ni bajar los cupos de un curso bajo sus matriculados (409)."""
+    capacidad y cupos). Con el proceso ACTIVO el cambio exige motivo y queda como evento. Quitar un curso con alumnos exige
+    indicar el curso destino en `reasignaciones` (409 con la cantidad si falta); no se bajan los cupos bajo los matriculados."""
     _exigir_puede_confirmar(usuario)
     validas, errores = rpa.validar_estructura(filas, confirmar=confirmar)
     if errores:
@@ -372,7 +386,8 @@ def guardar_estructura(usuario: dict, anio: int, id_est: int, filas: list, confi
         if estado == rpa.ACTIVO:
             motivo = rpa.validar_motivo(motivo)
             _verificar_acto_confirmacion(usuario, anio, id_est, "modificar_estructura")
-            _validar_modificacion_activa(cur, id_est, anio, actuales, nuevas, quitados)
+            _validar_modificacion_activa(cur, id_est, anio, actuales, nuevas)
+        movidas = _reasignar_al_quitar(cur, id_est, anio, quitados, nuevas, reasignaciones, id_usuario)
         for v in validas:
             _upsert_estructura(cur, id_est, anio, v, id_usuario)
         for o in quitados:
@@ -382,6 +397,8 @@ def guardar_estructura(usuario: dict, anio: int, id_est: int, filas: list, confi
         alineadas = len(alineacion_curso_service.alinear_texto_curso(cur, anio, id_establecimiento=id_est))
         detalle = {"cursos": len(validas), "agregados": agregados, "quitados": [o["curso_etiqueta"] for o in quitados],
                    "matriculas_alineadas": alineadas}
+        if movidas:
+            detalle["reasignaciones"] = movidas
         if estado == rpa.ACTIVO:
             detalle["motivo"] = motivo
             _evento(cur, id_est, anio, "estructura_modificada", id_usuario, detalle)
@@ -405,19 +422,74 @@ def guardar_estructura(usuario: dict, anio: int, id_est: int, filas: list, confi
         _sincronizar_seguro(cur, id_est, anio)
         conn.commit()
         return {"guardadas": len(validas), "confirmada": bool(confirmar) or estado == rpa.ACTIVO,
-                "estado": resultado_estado, "agregados": agregados, "quitados": detalle["quitados"]}
+                "estado": resultado_estado, "agregados": agregados, "quitados": detalle["quitados"],
+                "reasignadas": sum(m["movidas"] for m in movidas)}
     except Exception:
         conn.rollback()
         raise
     finally:
         cur.close()
         conn.close()
-def _validar_modificacion_activa(cur, id_est, anio, actuales: dict, nuevas: dict, quitados: list) -> None:
-    for o in quitados:
+def _texto_sin_letra(etiqueta: str, letra: str) -> str:
+    t = normalizar_texto_curso(etiqueta)
+    if letra and t.upper().endswith(" " + letra.upper()):
+        t = t[: -(len(letra) + 1)].rstrip()
+    return t
+def _reasignar_al_quitar(cur, id_est: int, anio: int, quitados: list, nuevas: dict, reasignaciones, id_usuario) -> list:
+    """Mueve, en la misma transaccion, las matriculas vigentes de cada curso que se quita al curso destino indicado.
+    Pre-matriculas (Por renovar, Pendiente firma) se mueven siempre; Firmadas o Activas confirmadas solo con
+    `mover_confirmadas`. Sin destino, o con cupos insuficientes en el destino, responde 409 con la cantidad."""
+    mapa_q = {(o["cod_tipo_ensenanza"], o["cod_grado"], o["letra"]): o for o in quitados}
+    try:
+        reglas = rpa.validar_reasignaciones(reasignaciones, mapa_q, nuevas)
+    except ValueError as e:
+        raise HTTPException(status_code=422, detail=str(e))
+    agregado_destino: dict = {}
+    resumen = []
+    for k, o in mapa_q.items():
         n = _contar_curso(cur, id_est, anio, o["curso_etiqueta"])["vigentes"]
-        if n:
-            raise HTTPException(status_code=409, detail=f"No se puede quitar {o['curso_etiqueta']}: tiene {n} alumnos. "
-                                                        "Reasignelos primero a otro curso.")
+        if not n:
+            continue
+        regla = reglas.get(k)
+        if not regla:
+            hay_otro = any(c[0] == k[0] and c[1] == k[1] for c in nuevas)
+            ayuda = "Elija el curso destino de ese grado." if hay_otro else "Puede dejarlos sin curso asignado."
+            raise HTTPException(status_code=409, detail=f"No se puede quitar {o['curso_etiqueta']}: tiene {n} alumnos "
+                                                        f"(matriculas y pre-matriculas vigentes). {ayuda}")
+        cur.execute(
+            f"SELECT m.id_matricula, m.estado, m.estado_renovacion FROM matriculas.matricula m WHERE m.id_establecimiento = %s "
+            f"AND m.anio_escolar = %s AND {SQL_ES_VIGENTE} AND ((m.cod_tipo_ensenanza = %s AND m.cod_grado = %s "
+            f"AND upper(COALESCE(m.letra_curso, '')) = %s) OR {sql_clave('m.curso')} = %s) FOR UPDATE",
+            (id_est, anio, k[0], k[1], k[2].upper(), clave_curso(o["curso_etiqueta"])))
+        filas = cur.fetchall()
+        ids = [f[0] for f in filas]
+        confirmadas = [f[0] for f in filas if not rpa.es_movible_sin_confirmar(f[1], f[2])]
+        if confirmadas and not regla["mover_confirmadas"]:
+            raise HTTPException(status_code=409, detail=f"{o['curso_etiqueta']}: {len(confirmadas)} de {len(ids)} matriculas ya estan "
+                                                        "firmadas o confirmadas. Confirme expresamente moverlas para quitar el curso.")
+        if regla["sin_curso"]:
+            curso_txt, letra_d = _texto_sin_letra(o["curso_etiqueta"], k[2]), None
+        else:
+            destino = nuevas[(k[0], k[1], regla["letra_destino"])]
+            curso_txt, letra_d = normalizar_texto_curso(destino["curso_etiqueta"]), regla["letra_destino"]
+            cap = destino.get("capacidad_autorizada")
+            if cap is not None:
+                actual = _contar_curso(cur, id_est, anio, destino["curso_etiqueta"])["vigentes"] + agregado_destino.get(
+                    (k[0], k[1], regla["letra_destino"]), 0)
+                if reglas_oferta.bloquea_sobrecupo(cap, actual, len(ids) - 1):
+                    raise HTTPException(status_code=409, detail=reglas_oferta.mensaje_sobrecupo(
+                        destino["curso_etiqueta"], actual + len(ids), int(cap)) + " Suba la capacidad del curso destino o elija otro.")
+            agregado_destino[(k[0], k[1], regla["letra_destino"])] = agregado_destino.get(
+                (k[0], k[1], regla["letra_destino"]), 0) + len(ids)
+        if ids:
+            cur.execute("UPDATE matriculas.matricula SET curso = %s, letra_curso = %s WHERE id_matricula = ANY(%s)",
+                        (curso_txt, letra_d, ids))
+        item = {"cod_tipo": k[0], "cod_grado": k[1], "letra_origen": k[2], "letra_destino": regla["letra_destino"],
+                "sin_curso": regla["sin_curso"], "movidas": len(ids), "confirmadas_movidas": len(confirmadas)}
+        _evento(cur, id_est, anio, "reasignacion_al_quitar_curso", id_usuario, item)
+        resumen.append(item)
+    return resumen
+def _validar_modificacion_activa(cur, id_est, anio, actuales: dict, nuevas: dict) -> None:
     for k, v in nuevas.items():
         if k in actuales and v["cupos_ofrecidos"] is not None:
             mat = _contar_curso(cur, id_est, anio, v["curso_etiqueta"])["matriculados"]
@@ -691,3 +763,4 @@ def exigir_proceso_activo(cur, usuario: dict, anio, id_est, cod_tipo=None, cod_g
         nombre = curso_texto or "El curso elegido"
         raise HTTPException(status_code=409, detail=f"{nombre} no esta en la estructura de cursos confirmada por el Director/a "
                                                     f"para {anio}. Pida al Director/a agregarlo antes de matricular.")
+

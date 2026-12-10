@@ -5,7 +5,8 @@ from pydantic import BaseModel
 from security import obtener_usuario_actual, verificar_escritura, es_usuario_slep
 import roles
 
-from services import estudiante_service
+from fastapi.responses import StreamingResponse
+from services import estudiante_service, ficha_imprimible_service
 from services.storage_service import validar_tamano_archivo
 
 router = APIRouter(prefix="/estudiante", tags=["Estudiantes"])
@@ -226,6 +227,12 @@ def obtener_estudiantes(
 def buscar_apoderado(rut_apoderado: str, usuario_actual: dict = Depends(obtener_usuario_actual)):
     return estudiante_service.buscar_apoderado_por_rut_db(rut_apoderado)
 
+@router.get("/{rut}/ficha-pdf")
+def ficha_pdf(rut: str, anio: Optional[int] = None, usuario_actual: dict = Depends(obtener_usuario_actual)):
+    """PDF imprimible de la ficha (sin datos de salud, restricciones ni encuestas de retiro). Cada impresion queda auditada."""
+    buffer, datos = ficha_imprimible_service.generar_ficha_estudiante(rut, anio, usuario_actual)
+    return StreamingResponse(buffer, media_type="application/pdf", headers={
+        "Content-Disposition": f'attachment; filename="Ficha_estudiante_{datos["anio"]}.pdf"', "Cache-Control": "no-store"})
 @router.get("/{rut}")
 def obtener_ficha_estudiante(rut: str, usuario_actual: dict = Depends(obtener_usuario_actual)):
     return estudiante_service.obtener_ficha_estudiante_db(rut, usuario_actual)

@@ -3,7 +3,7 @@ import { AlertTriangle, Plus, Trash2 } from 'lucide-react';
 import { nombreCurso } from '../../utils/gradoCurso';
 import {
   ANIO_PROCESO, useAccionesProceso,
-  type EstadoProcesoColegio, type FilaPropuesta, type Propuesta, type Proyeccion,
+  type EstadoProcesoColegio, type FilaPropuesta, type Propuesta, type Proyeccion, type ReasignacionQuitar,
 } from './hooks/useProcesoAnual';
 
 // Mismos umbrales que backend/reglas_proyeccion.py (solo para el aviso en vivo; el servidor es la autoridad).
@@ -85,9 +85,35 @@ export default function EstructuraAnual({ colegio, estado, propuesta, proyeccion
   const [modal, setModal] = useState(false);
   const [acepta, setAcepta] = useState(false);
   const [motivo, setMotivo] = useState('');
+  // Curso que se esta quitando (modal de reasignacion) y lo decidido para cada curso ya quitado.
+  const [quitando, setQuitando] = useState<FilaPropuesta | null>(null);
+  const [destino, setDestino] = useState('');
+  const [moverConfirmadas, setMoverConfirmadas] = useState(false);
+  const [reasignaciones, setReasignaciones] = useState<Record<string, ReasignacionQuitar>>({});
   const activo = estado.estado === 'activo';
 
-  useEffect(() => { setFilas(propuesta.filas); }, [propuesta]);
+  useEffect(() => { setFilas(propuesta.filas); setReasignaciones({}); }, [propuesta]);
+  // Solo viaja lo que sigue valido: el curso ya no esta en la lista y su destino (si lo hay) sigue en ella.
+  const reasignacionesVigentes = (lista: FilaPropuesta[]): ReasignacionQuitar[] => Object.values(reasignaciones).filter((r) => (
+    !lista.some((f) => claveFila(f) === `${r.cod_tipo_ensenanza}-${r.cod_grado}-${r.letra_origen}`)
+    && (r.sin_curso || lista.some((f) => claveFila(f) === `${r.cod_tipo_ensenanza}-${r.cod_grado}-${r.letra_destino}`))));
+  const quitarFila = (f: FilaPropuesta) => {
+    if ((f.vigentes ?? 0) > 0) { setQuitando(f); setDestino(''); setMoverConfirmadas(false); return; }
+    setFilas((p) => p.filter((x) => claveFila(x) !== claveFila(f)));
+  };
+  const otrosDelGrado = quitando ? filas.filter((f) => f.cod_tipo_ensenanza === quitando.cod_tipo_ensenanza
+    && f.cod_grado === quitando.cod_grado && f.letra !== quitando.letra) : [];
+  const confirmadasQuitando = quitando?.confirmadas ?? 0;
+  const quitarConReasignacion = () => {
+    if (!quitando) return;
+    const sinCurso = otrosDelGrado.length === 0;
+    setReasignaciones((p) => ({ ...p, [claveFila(quitando)]: {
+      cod_tipo_ensenanza: quitando.cod_tipo_ensenanza, cod_grado: quitando.cod_grado, letra_origen: quitando.letra,
+      letra_destino: sinCurso ? '' : destino, sin_curso: sinCurso, mover_confirmadas: moverConfirmadas,
+    } }));
+    setFilas((p) => p.filter((x) => claveFila(x) !== claveFila(quitando)));
+    setQuitando(null);
+  };
 
   // Siempre Parvularia, Básica y Media HC; más los tipos que el colegio imparte (filas de la estructura y cursos del año anterior).
   const tipos = useMemo(() => Array.from(new Set([
@@ -120,6 +146,7 @@ export default function EstructuraAnual({ colegio, estado, propuesta, proyeccion
     } else if (!Number.isInteger(grado) || grado < 1 || grado > 8) { setErrorNuevo('Indique un grado entre 1 y 8.'); return; }
     if (!/^[A-ZÑ]{1,3}$/.test(letra)) { setErrorNuevo('La letra debe tener de 1 a 3 letras.'); return; }
     if (filas.some((f) => claveFila(f) === `${tipo}-${grado}-${letra}`)) { setErrorNuevo('Ese curso ya está en la lista.'); return; }
+    setReasignaciones((p) => { const { [`${tipo}-${grado}-${letra}`]: _quitado, ...resto } = p; return resto; });
     setErrorNuevo('');
     setFilas((p) => [...p, {
       cod_tipo_ensenanza: tipo, cod_grado: grado, letra, curso_etiqueta: etiquetaCurso(tipo, grado, letra),
@@ -129,11 +156,11 @@ export default function EstructuraAnual({ colegio, estado, propuesta, proyeccion
     setNuevo({ ...nuevo, letra: '' });
   };
 
-  const guardarBorrador = async () => { if (await acciones.guardarEstructura(filas, false)) { onCambio(); alGuardar?.(); } };
+  const guardarBorrador = async () => { if (await acciones.guardarEstructura(filas, false, undefined, reasignacionesVigentes(filas))) { onCambio(); alGuardar?.(); } };
   const pendienteFila = (f: FilaPropuesta) => resaltar && (f.capacidad_autorizada === null || f.cupos_ofrecidos === null
     || f.cupos_ofrecidos > f.capacidad_autorizada);
   const confirmar = async () => {
-    const r = await acciones.guardarEstructura(filas, true, activo ? motivo.trim() : undefined);
+    const r = await acciones.guardarEstructura(filas, true, activo ? motivo.trim() : undefined, reasignacionesVigentes(filas));
     if (r) { setModal(false); setAcepta(false); setMotivo(''); onCambio(); alGuardar?.(); }
   };
 
@@ -223,7 +250,7 @@ export default function EstructuraAnual({ colegio, estado, propuesta, proyeccion
                 <td className="py-1">
                   <button
                     type="button" aria-label={`Quitar ${f.curso_etiqueta}`} className="p-1 text-gray-500 hover:text-red-700"
-                    onClick={() => setFilas((p) => p.filter((_, k) => k !== i))}
+                    onClick={() => quitarFila(f)}
                   >
                     <Trash2 className="w-4 h-4" />
                   </button>
@@ -284,6 +311,56 @@ export default function EstructuraAnual({ colegio, estado, propuesta, proyeccion
         </button>
       </div>
 
+      {Object.keys(reasignaciones).length > 0 && reasignacionesVigentes(filas).length > 0 && (
+        <ul className="text-sm text-blue-900 bg-blue-50 border border-blue-200 rounded-lg p-3 space-y-1" aria-label="Alumnos que se reasignan">
+          {reasignacionesVigentes(filas).map((r) => (
+            <li key={`${r.cod_tipo_ensenanza}-${r.cod_grado}-${r.letra_origen}`}>
+              Al guardar, los alumnos de {etiquetaCurso(r.cod_tipo_ensenanza, r.cod_grado, r.letra_origen)} pasan a{' '}
+              {r.sin_curso ? 'sin curso asignado' : etiquetaCurso(r.cod_tipo_ensenanza, r.cod_grado, r.letra_destino)}.
+            </li>
+          ))}
+        </ul>
+      )}
+      {quitando && (
+        <div role="dialog" aria-modal="true" aria-labelledby="titulo-quitar" className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
+          <div className="bg-white rounded-xl shadow-xl max-w-lg w-full p-6 space-y-4">
+            <h3 id="titulo-quitar" className="text-lg font-bold text-blue-900">Quitar {quitando.curso_etiqueta}</h3>
+            <p className="text-sm text-gray-700">
+              Este curso tiene <strong>{quitando.vigentes}</strong> alumno(s) con matrícula o pre-matrícula vigente en {ANIO_PROCESO}.
+              No pueden quedar en un curso que ya no existe.
+            </p>
+            {otrosDelGrado.length > 0 ? (
+              <label className="text-sm text-gray-700 flex flex-col gap-1">
+                Pasarlos a
+                <select className={entrada} value={destino} onChange={(e) => setDestino(e.target.value)}>
+                  <option value="">Elija el curso destino</option>
+                  {otrosDelGrado.map((o) => <option key={o.letra} value={o.letra}>{o.curso_etiqueta}</option>)}
+                </select>
+              </label>
+            ) : (
+              <p role="note" className="text-sm text-amber-800 bg-amber-50 border border-amber-200 rounded-lg p-3">
+                No queda otro curso de este grado en la estructura. Los alumnos quedarán «sin curso asignado» hasta que agregue uno.
+              </p>
+            )}
+            {confirmadasQuitando > 0 && (
+              <label className="flex items-start gap-2 text-sm text-gray-800">
+                <input type="checkbox" className="mt-1" checked={moverConfirmadas} onChange={(e) => setMoverConfirmadas(e.target.checked)} />
+                {confirmadasQuitando} de ellos ya están firmados o confirmados. Confirmo que también se muevan (queda registrado).
+              </label>
+            )}
+            <div className="flex justify-end gap-2">
+              <button className="px-4 py-2 rounded-lg text-sm border border-gray-300" onClick={() => setQuitando(null)}>Cancelar</button>
+              <button
+                className="px-4 py-2 rounded-lg text-sm font-semibold bg-blue-900 text-white disabled:opacity-50"
+                disabled={(otrosDelGrado.length > 0 && !destino) || (confirmadasQuitando > 0 && !moverConfirmadas)}
+                onClick={quitarConReasignacion}
+              >
+                Quitar curso
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
       {modal && (
         <div role="dialog" aria-modal="true" aria-labelledby="titulo-confirmar" className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
           <div className="bg-white rounded-xl shadow-xl max-w-lg w-full p-6 space-y-4">

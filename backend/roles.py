@@ -344,6 +344,11 @@ def puede_ver_restricciones(rol) -> bool:
     return canonico(rol) in (COLEGIO, MATRICULADOR, DOCENTE_JEFE, VISUALIZADOR_COLEGIO, ADMIN_SLEP, ADMISION_SLEP)
 
 
+def puede_imprimir_ficha(rol) -> bool:
+    """Imprime la ficha del estudiante y la ficha en blanco (PDF, sin datos de salud): personal del colegio con acceso a la ficha
+    (Director/a, Matriculador, Profesor jefe dentro de su alcance, Visualizador_Colegio), TI y Admision SLEP. El nivel central
+    de solo lectura (UATP, Visualizador_SLEP, Planificacion_SLEP) no. Espejo: puedeImprimirFicha en roles.ts."""
+    return canonico(rol) in (COLEGIO, MATRICULADOR, DOCENTE_JEFE, VISUALIZADOR_COLEGIO, ADMIN_SLEP, ADMISION_SLEP)
 def puede_gestionar_restricciones(rol) -> bool:
     """Registra, edita la vigencia y revoca restricciones: Director/a (de un colegio donde el alumno tiene matrícula vigente),
     TI y Admision SLEP. Espejo: puedeGestionarRestricciones en roles.ts."""

@@ -22,6 +22,7 @@ import { API_BASE_URL } from '../../config/api';
 import ModalDetalleMotivo from '../matriculas/components/ModalDetalleMotivo';
 import CalificacionesAlumno from './components/CalificacionesAlumno';
 import SeccionRestriccionesFicha from '../restricciones/SeccionRestriccionesFicha';
+import BotonImprimirFicha from './components/BotonImprimirFicha';
 import IconoRestriccion from '../restricciones/IconoRestriccion';
 import { useMarcasRestricciones } from '../restricciones/hooks/useRestricciones';
 import SelectParentesco from '../../components/SelectParentesco';
@@ -483,6 +484,7 @@ export default function Estudiantes() {
                 <div className="flex items-center gap-3 mb-4 pb-4 border-b border-gray-100">
                   <div className="p-2 bg-blue-50 rounded-lg text-blue-600"><User size={24} /></div>
                   <h2 className="text-lg font-bold text-gray-800">Datos Personales</h2>
+                  <div className="ml-auto"><BotonImprimirFicha rut={datosEstudiante.personal.run} anio={Number(filtroAnio) || ultimaMatricula?.anio} /></div>
                 </div>
                 <div className="space-y-4">
                   <div>

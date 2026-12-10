@@ -257,6 +257,14 @@ def obtener_estudiantes_curso(
         establecimiento_id, anio, curso, alcance=usuario_actual.get("alcance_cursos")
     )
 
+@router.get("/ficha-en-blanco")
+def ficha_en_blanco(anio: Optional[int] = Query(None), establecimiento_id: Optional[int] = None,
+                    usuario_actual: dict = Depends(obtener_usuario_actual)):
+    """PDF con el formulario de la ficha vacio (lineas para completar a mano), con el colegio del usuario y el ano."""
+    from services import ficha_imprimible_service
+    buffer, datos = ficha_imprimible_service.generar_ficha_en_blanco(anio, establecimiento_id, usuario_actual)
+    return StreamingResponse(buffer, media_type="application/pdf", headers={
+        "Content-Disposition": f'attachment; filename="Ficha_en_blanco_{datos["anio"]}.pdf"', "Cache-Control": "no-store"})
 @router.get("/libro")
 def exportar_libro_matricula(
     formato: str = Query("pdf", pattern="^(pdf|xlsx)$"),

@@ -47,7 +47,15 @@ export interface EstadoProcesoColegio {
   estructura_cursos?: CursoEstructura[];
 }
 
+/** Que hacer con los alumnos de un curso que se quita de la estructura (steering 28). */
+export interface ReasignacionQuitar {
+  cod_tipo_ensenanza: number; cod_grado: number; letra_origen: string;
+  letra_destino: string; sin_curso: boolean; mover_confirmadas: boolean;
+}
 export interface FilaPropuesta {
+  /** Matriculas y pre-matriculas vigentes del curso en el ano, y cuantas ya estan firmadas o confirmadas. */
+  vigentes?: number;
+  confirmadas?: number;
   cod_tipo_ensenanza: number;
   cod_grado: number;
   letra: string;
@@ -178,9 +186,9 @@ export const useAccionesProceso = (colegio: string | number | undefined | null, 
   const iniciar = () => ejecutar('/iniciar', { anio }, 'Proceso iniciado.');
   const activar = () => ejecutar('/activar', { anio }, 'El proceso quedó activo.');
   const saeNoAplica = (motivo: string) => ejecutar('/sae-no-aplica', { anio, motivo }, 'Paso SAE declarado como no aplica.');
-  const guardarEstructura = (filas: FilaPropuesta[], confirmar: boolean, motivo?: string) =>
+  const guardarEstructura = (filas: FilaPropuesta[], confirmar: boolean, motivo?: string, reasignaciones: ReasignacionQuitar[] = []) =>
     ejecutar<{ guardadas: number; confirmada: boolean; estado: EstadoProceso }>('/estructura', {
-      anio, confirmar, motivo: motivo || undefined,
+      anio, confirmar, motivo: motivo || undefined, reasignaciones,
       filas: filas.map((f) => ({
         cod_tipo_ensenanza: f.cod_tipo_ensenanza, cod_grado: f.cod_grado, letra: f.letra, curso_etiqueta: f.curso_etiqueta,
         reconocimiento_oficial: f.reconocimiento_oficial,

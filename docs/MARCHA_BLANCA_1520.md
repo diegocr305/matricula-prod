@@ -88,6 +88,7 @@ Checklist del Director/a con el asistente (secciones 16 y 17 del manual de direc
 - `sudo journalctl -u matriculas-backend -n 100`: errores 5xx, avisos `[CORREO]`, límites de correo.
 - Trazabilidad y Auditoría (TI, UATP): cambios inesperados en fichas.
 
+- Quitar un curso de la estructura con alumnos: el sistema pide elegir el curso destino del mismo grado (steering 28). «Imprimir ficha» (ficha del estudiante) y «Ficha en blanco» (Admisión Escolar) generan el PDF para completar a mano (steering 30).
 ## 7. Cómo reportar incidencias
 
 El colegio escribe a `tecnologia@slepvalparaiso.cl` con: correo del funcionario, RBD, RUT del estudiante (no la ficha completa), pantalla, qué pulsó y el mensaje que apareció. Accesos y cursos: UATP. Para el dueño: registrar cada incidencia con fecha y resolución en este archivo o en el steering 12.

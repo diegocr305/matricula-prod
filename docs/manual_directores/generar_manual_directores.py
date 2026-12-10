@@ -769,7 +769,8 @@ def contenido():
                  "Pulse <b>Confirmar estructura</b>, marque la declaración y confirme. Queda registrado quién confirmó y cuándo.",
                  "Con todos los pasos completos, pulse <b>Activar proceso 2027</b>."]),
           nota("Una vez activo el proceso, cada cambio de la estructura pide un motivo y queda registrado; el nivel central recibe un aviso. "
-               "No se puede quitar un curso que tiene alumnos: primero reasígnelos."),
+               "Si quita un curso que tiene alumnos (por ejemplo 6° B), el sistema muestra cuántos son y le pide elegir el curso del mismo grado al que pasan; no quedan alumnos en un curso que ya no existe. "
+               "En la ficha del estudiante, el botón <b>Imprimir ficha</b> genera un PDF con sus datos y autorizaciones (sin datos de salud); en Admisión Escolar, <b>Ficha en blanco</b> entrega el formulario vacío para completar a mano."),
           P("La proyección del Director/a", "h2"),
           P("La pantalla muestra, por grado, los alumnos que continúan, los nuevos del SAE que aún no se matriculan, la demanda total, los cupos y la diferencia. "
             "Cada grado se marca como <b>Déficit de cupos</b>, <b>Cupos de sobra</b> o <b>Equilibrado</b>. Al hacer clic en un grado ve el detalle por curso "

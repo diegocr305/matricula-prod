@@ -208,3 +208,41 @@ def faltantes(checklist: list) -> list:
     return [_TEXTO_FALTANTE.get(i["codigo"], i["codigo"]) for i in checklist if i["obligatorio"] and not i["ok"]]
 def puede_activar(checklist: list) -> bool:
     return not faltantes(checklist)
+
+
+# ------------------------------------------------------------------ reasignacion al quitar un curso (steering 28)
+ESTADOS_RENOVACION_MOVIBLES = ("por renovar", "pendiente firma")
+
+
+def es_movible_sin_confirmar(estado, estado_renovacion) -> bool:
+    """Pre-matriculas (Por renovar, Pendiente firma) se mueven solas; Firmadas o Activas confirmadas piden confirmacion."""
+    if str(estado or "").strip().lower() == "pendiente firma":
+        return True
+    return str(estado_renovacion or "").strip().lower() in ESTADOS_RENOVACION_MOVIBLES
+
+
+def validar_reasignaciones(reasignaciones, quitados: dict, nuevas: dict) -> dict:
+    """quitados y nuevas: {(tipo, grado, letra): fila}. Devuelve {(tipo, grado, letra_origen): reasignacion normalizada}.
+    El destino debe ser otro curso del mismo grado y tipo que queda en la estructura; sin curso solo si no hay otro del grado."""
+    salida = {}
+    for r in reasignaciones or []:
+        tipo, grado = int(r["cod_tipo_ensenanza"]), int(r["cod_grado"])
+        origen = (r.get("letra_origen") or "").strip().upper()
+        destino = (r.get("letra_destino") or "").strip().upper()
+        sin_curso = bool(r.get("sin_curso"))
+        if (tipo, grado, origen) not in quitados:
+            raise ValueError("La reasignacion indica un curso que no se esta quitando de la estructura.")
+        if (tipo, grado, origen) in salida:
+            raise ValueError("Hay dos reasignaciones para el mismo curso.")
+        otros = [k for k in nuevas if k[0] == tipo and k[1] == grado]
+        if sin_curso:
+            if otros:
+                raise ValueError("Hay otro curso del mismo grado en la estructura: elija uno como destino.")
+            destino = ""
+        else:
+            if not destino or destino == origen or (tipo, grado, destino) not in nuevas:
+                raise ValueError("El curso destino debe ser otro curso del mismo grado que queda en la estructura.")
+        salida[(tipo, grado, origen)] = {"cod_tipo_ensenanza": tipo, "cod_grado": grado, "letra_origen": origen,
+                                         "letra_destino": destino, "sin_curso": sin_curso,
+                                         "mover_confirmadas": bool(r.get("mover_confirmadas"))}
+    return salida
