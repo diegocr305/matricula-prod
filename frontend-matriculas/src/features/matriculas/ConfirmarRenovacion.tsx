@@ -81,6 +81,8 @@ export default function ConfirmarRenovacion() {
   const [nombreEstudiante, setNombreEstudiante] = useState('');
   const [rutEstudiante, setRutEstudiante] = useState(stateNav.rut || '');
   const [curso] = useState(stateNav.curso || '');
+  // Códigos reales de la matrícula (tipo, grado, letra): «Kinder A» y «2° nivel de Transición (Kinder) A» son el mismo curso.
+  const [codigoCurso, setCodigoCurso] = useState<{ tipo: number | null; grado: number | null; letra: string | null } | null>(null);
   const [anio, setAnio] = useState<number | string>(stateNav.anio || '');
   const estructuraCursos = useEstructuraCursos(stateNav.idEstablecimiento, anio);
   // Educación de adultos (RBD configurados en el servidor): el apoderado es opcional y firma el propio estudiante.
@@ -136,6 +138,11 @@ export default function ConfirmarRenovacion() {
         const a = data.apoderado || {};
         const s = data.salud;
         setFichaEde(fichaEdeDesdeApi(data.ficha_ede));
+        const filaCurso = (Array.isArray(data.historial) ? data.historial : []).find((h: any) =>
+          String(h.anio_escolar ?? h.anio ?? '') === String(stateNav.anio ?? '') && h.curso === stateNav.curso
+          && (stateNav.idEstablecimiento == null || stateNav.idEstablecimiento === ''
+            || String(h.id_establecimiento ?? '') === String(stateNav.idEstablecimiento)));
+        if (filaCurso) setCodigoCurso({ tipo: filaCurso.cod_tipo_ensenanza ?? null, grado: filaCurso.cod_grado ?? null, letra: filaCurso.letra_curso ?? null });
 
         setNombreEstudiante(`${p.nombres || ''} ${p.apellidos || ''}`.trim());
         setRutEstudiante(p.run || rut);
@@ -413,7 +420,7 @@ export default function ConfirmarRenovacion() {
           {curso && <span className="px-3 py-1 bg-blue-50 text-blue-800 rounded-lg"><strong>Curso {anio}:</strong> {curso}</span>}
         </div>
 
-        {estructuraCursos.noConfirmado(curso) && (
+        {estructuraCursos.noConfirmado(curso, codigoCurso) && (
           <p role="status" className="mt-4 border border-yellow-300 bg-yellow-50 p-3 text-sm font-medium text-yellow-900" data-testid="aviso-curso-no-confirmado">
             Este curso no está en la estructura de cursos confirmada por el Director/a para el año. Pida que lo confirme antes de continuar.
           </p>

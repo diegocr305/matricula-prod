@@ -531,7 +531,7 @@ def obtener_ficha_estudiante_db(rut: str, usuario_actual: dict = None):
             SELECT m.id_matricula, m.anio_escolar, m.nivel_ensenanza, m.curso, m.estado, m.fecha_matricula, m.observaciones,
                    est.rbd, est.nombre, m.motivo_retiro, m.fecha_retiro, m.ruta_documento_traslado, m.motivo_cambio_curso,
                    m.estado_renovacion, m.cod_tipo_ensenanza, m.id_establecimiento,
-                   m.estado_firma, m.metodo_firma
+                   m.estado_firma, m.metodo_firma, m.cod_grado, m.letra_curso
             FROM matricula m
             INNER JOIN establecimiento est ON m.id_establecimiento = est.id_establecimiento
             WHERE m.id_estudiante = %s 
@@ -626,7 +626,9 @@ def obtener_ficha_estudiante_db(rut: str, usuario_actual: dict = None):
                     "cod_tipo_ensenanza": f[14],
                     "id_establecimiento": f[15],
                     "estado_firma": f[16],
-                    "metodo_firma": f[17]
+                    "metodo_firma": f[17],
+                    "cod_grado": f[18],
+                    "letra_curso": f[19]
                 } 
                 for f in historial_db
             ]

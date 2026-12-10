@@ -781,7 +781,9 @@ def crear_nueva_matricula_db(matricula, usuario_actual=None):
             for mp in matriculas_previas)
         oferta_service.exigir_vacante_curso(
             cursor, usuario_actual or {}, matricula.id_establecimiento, matricula.anio_escolar,
-            matricula.curso, ya_cuenta=_ya_cuenta)
+            matricula.curso, ya_cuenta=_ya_cuenta,
+            codigo=(getattr(matricula, "cod_tipo_ensenanza", None), getattr(matricula, "cod_grado", None),
+                    getattr(matricula, "letra_curso", None)))
 
         rank_solicitado = obtener_rango_curso(
             matricula.curso, 

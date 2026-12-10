@@ -52,6 +52,16 @@ def _tipos_impartidos(cur, id_est, anio_origen, anio_destino):
     return tipos
 
 
+def _etiquetas_curso(cur, id_est, anio_destino):
+    """{(tipo, grado, LETRA): curso_etiqueta} de la estructura (tabla curso) del anio destino. Si el colegio ya tiene el
+    curso, la pre-matricula usa su etiqueta y no la generica («Kinder A» vs «2° nivel de Transicion (Kinder) A»)."""
+    if not existe_tabla(cur, "curso"):
+        return {}
+    cur.execute("SELECT cod_tipo_ensenanza, cod_grado, letra, curso_etiqueta FROM curso "
+                "WHERE anio = %s AND id_establecimiento = %s", (anio_destino, id_est))
+    return {(t, g, (letra or "").strip().upper()): etiqueta for t, g, letra, etiqueta in cur.fetchall() if etiqueta}
+
+
 def _runs_se_va(cur, anio_destino, id_est):
     """(hay_lista, conjunto de claves de RUN con estado 'se_va'). Sin tabla o sin lista vigente: (False, set())."""
     from services import sae_service
@@ -75,6 +85,7 @@ def procesar_colegio(cur, id_est, anio_origen, anio_destino, aplicar, id_usuario
     ya_destino = {r[0] for r in cur.fetchall()}
     impartidos = _tipos_impartidos(cur, id_est, anio_origen, anio_destino)
     hay_lista, se_va = _runs_se_va(cur, anio_destino, id_est)
+    etiquetas_curso = _etiquetas_curso(cur, id_est, anio_destino)
 
     r = {"activos_origen": len(alumnos), "a_crear": 0, "egresan": 0, "egresan_establecimiento": 0,
          "omitidos_existentes": 0, "omitidos_se_va": 0, "excluidos": Counter(), "sin_regla": Counter(),
@@ -108,7 +119,8 @@ def procesar_colegio(cur, id_est, anio_origen, anio_destino, aplicar, id_usuario
             continue
         creados.add(id_est_alumno)
         letra_limpia = (letra or "").strip()
-        curso = rp.construir_curso(decision["label"], letra_limpia)
+        curso = etiquetas_curso.get((decision["cod_tipo_ensenanza"], decision["cod_grado"], letra_limpia.upper())) \
+            or rp.construir_curso(decision["label"], letra_limpia)
         r["por_curso"][curso] += 1
         a_crear.append((id_est_alumno, curso, decision["cod_grado"], decision["cod_tipo_ensenanza"],
                         letra_limpia or None, decision["nivel"]))

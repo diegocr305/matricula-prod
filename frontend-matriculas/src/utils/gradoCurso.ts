@@ -52,6 +52,11 @@ export function resolverGradoLetra(curso: string, tipo: number): { cod_grado: nu
     const hit = Object.entries(tabla).find(([, et]) => clave(et) === k);
     if (hit) return { cod_grado: Number(hit[0]), letra };
   }
+  if (tipo === 10) {
+    // Nombres cortos que dejaron la pre-matrícula automática y los textos antiguos: «Kínder A», «Pre-kínder A».
+    if (/^(pre ?-? ?kinder|prekinder)$/.test(k)) return { cod_grado: 4, letra };
+    if (k === 'kinder') return { cod_grado: 5, letra };
+  }
   const m = k.match(/^(\d+)\s*(basico|medio)\b/);
   if (m) return { cod_grado: parseInt(m[1], 10), letra };
   const n = curso.match(/\d+/);

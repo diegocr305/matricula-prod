@@ -18,7 +18,7 @@ import roles
 from alcance_cursos import clave_curso
 from database import get_db_connection
 from filtros_curso import sql_clave
-from services import aviso_service, calendario_service, oferta_service, sae_service
+from services import alineacion_curso_service, aviso_service, calendario_service, oferta_service, sae_service
 from services.modulo_academico import exigir_tablas, existe_tabla
 from services.utils import normalizar_texto_curso
 logger = logging.getLogger(__name__)
@@ -378,7 +378,10 @@ def guardar_estructura(usuario: dict, anio: int, id_est: int, filas: list, confi
         for o in quitados:
             _quitar_curso(cur, id_est, anio, o)
         agregados = [v["curso_etiqueta"] for k, v in nuevas.items() if k not in actuales]
-        detalle = {"cursos": len(validas), "agregados": agregados, "quitados": [o["curso_etiqueta"] for o in quitados]}
+        # Misma transaccion: el texto de las matriculas del anio queda alineado con la etiqueta de la estructura.
+        alineadas = len(alineacion_curso_service.alinear_texto_curso(cur, anio, id_establecimiento=id_est))
+        detalle = {"cursos": len(validas), "agregados": agregados, "quitados": [o["curso_etiqueta"] for o in quitados],
+                   "matriculas_alineadas": alineadas}
         if estado == rpa.ACTIVO:
             detalle["motivo"] = motivo
             _evento(cur, id_est, anio, "estructura_modificada", id_usuario, detalle)

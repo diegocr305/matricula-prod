@@ -236,39 +236,49 @@ def _sin_datos(no_disponible: bool) -> dict:
             "capacidad_registrada": False, "curso_encontrado": False}
 
 
-def estado_curso_destino(id_establecimiento: int, anio: int, curso_texto: str) -> dict:
+def estado_curso_destino(id_establecimiento: int, anio: int, curso_texto: str, codigo: Optional[tuple] = None) -> dict:
     """Estado del curso destino para el aviso del wizard. Solo conteos y estado, sin datos personales.
+    `codigo` = (cod_tipo_ensenanza, cod_grado, letra) identifica el curso sin depender del texto libre.
     Nunca lanza: sin migracion o ante cualquier fallo responde 'sin_datos' con no_disponible (el aviso es accesorio)."""
     try:
-        return _estado_curso_destino(id_establecimiento, anio, curso_texto)
+        return _estado_curso_destino(id_establecimiento, anio, curso_texto, codigo)
     except Exception as e:  # el wizard no debe romperse por un aviso
         print(f"[OFERTA] No se pudo calcular el estado del curso destino: {e}")
         return _sin_datos(True)
 
 
-def _estado_curso_destino(id_establecimiento: int, anio: int, curso_texto: str) -> dict:
+def _estado_curso_destino(id_establecimiento: int, anio: int, curso_texto: str, codigo: Optional[tuple] = None) -> dict:
     conn = get_db_connection()
     cur = conn.cursor()
     try:
-        return _estado_curso_destino_cur(cur, id_establecimiento, anio, curso_texto)
+        return _estado_curso_destino_cur(cur, id_establecimiento, anio, curso_texto, codigo)
     finally:
         cur.close()
         conn.close()
-def _estado_curso_destino_cur(cur, id_establecimiento: int, anio: int, curso_texto: str) -> dict:
+def _estado_curso_destino_cur(cur, id_establecimiento: int, anio: int, curso_texto: str, codigo: Optional[tuple] = None) -> dict:
     clave = clave_curso(curso_texto)
-    if not clave:
+    if not clave and not codigo:
         return _sin_datos(False)
     if not (existe_tabla(cur, T_OFERTA) and existe_tabla(cur, T_CURSO)):
         return _sin_datos(True)
     cursos, ofertas = _leer(cur, anio, id_establecimiento)
-    cur.execute(
-        """SELECT cod_tipo_ensenanza, cod_grado, letra FROM matriculas.curso
-           WHERE id_establecimiento = %s AND anio = %s AND (curso_clave = %s OR %s = ANY(curso_textos))
-           LIMIT 1""",
-        (id_establecimiento, anio, clave, curso_texto),
-    )
-    f = cur.fetchone()
-    llave = (f[0], f[1], f[2] or "")
+    llave = None
+    if codigo and codigo[0] is not None and codigo[1] is not None:
+        # Por codigos (tipo, grado, letra): el texto libre puede ser otro nombre del mismo curso («Kinder A»).
+        pedida = (int(codigo[0]), int(codigo[1]), (codigo[2] or "").strip().upper())
+        llave = next((reglas.llave_curso(x) for x in reglas.combinar_cursos_y_oferta(cursos, ofertas)
+                      if (x["cod_tipo_ensenanza"], x["cod_grado"], str(x.get("letra") or "").upper()) == pedida), None)
+    if llave is None:
+        cur.execute(
+            """SELECT cod_tipo_ensenanza, cod_grado, letra FROM matriculas.curso
+               WHERE id_establecimiento = %s AND anio = %s AND (curso_clave = %s OR %s = ANY(curso_textos))
+               LIMIT 1""",
+            (id_establecimiento, anio, clave, curso_texto),
+        )
+        f = cur.fetchone()
+        if not f:
+            return _sin_datos(False)
+        llave = (f[0], f[1], f[2] or "")
     fila = next((x for x in reglas.combinar_cursos_y_oferta(cursos, ofertas) if reglas.llave_curso(x) == llave), None)
     if not fila:
         return _sin_datos(False)
@@ -284,7 +294,7 @@ def _estado_curso_destino_cur(cur, id_establecimiento: int, anio: int, curso_tex
         "avisos": reglas.avisos_wizard(oferta, fila["matriculados"], fila["en_proceso"]),
     }
 def exigir_vacante_curso(cur, usuario, id_establecimiento: int, anio: int, curso_texto: str,
-                         ya_cuenta: bool = False) -> None:
+                         ya_cuenta: bool = False, codigo: Optional[tuple] = None) -> None:
     """Bloqueo de sobrecupo en el servidor (steering 23, decision 1 modificada). Llamar dentro de la transaccion de
     matricular o cambiar de curso. 409 si el rol no puede matricular sobre capacidad y el curso destino tiene capacidad
     registrada y quedaria sobre ella. Sin capacidad registrada, sin tablas o ante cualquier fallo de lectura: no bloquea."""
@@ -292,7 +302,7 @@ def exigir_vacante_curso(cur, usuario, id_establecimiento: int, anio: int, curso
         return
     cur.execute("SAVEPOINT oferta_vacante")
     try:
-        estado = _estado_curso_destino_cur(cur, id_establecimiento, anio, curso_texto)
+        estado = _estado_curso_destino_cur(cur, id_establecimiento, anio, curso_texto, codigo)
         cur.execute("RELEASE SAVEPOINT oferta_vacante")
     except Exception as e:  # el chequeo no debe romper la matricula si la lectura falla
         print(f"[OFERTA] No se pudo evaluar la vacante del curso destino: {e}")

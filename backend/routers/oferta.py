@@ -92,9 +92,12 @@ def exportar_monitoreo(
 # ------------------------------------------------------------------ wizard
 @router.get("/curso-destino")
 def curso_destino(anio: int, curso: str = Query(min_length=1, max_length=120),
-                  establecimiento_id: Optional[int] = None, usuario: dict = Depends(_guardia_wizard)):
+                  establecimiento_id: Optional[int] = None, cod_tipo_ensenanza: Optional[int] = None,
+                  cod_grado: Optional[int] = None, letra: Optional[str] = Query(default=None, max_length=3),
+                  usuario: dict = Depends(_guardia_wizard)):
     id_est = _colegio(usuario, establecimiento_id)
-    return oferta_service.estado_curso_destino(id_est, anio, curso)
+    codigo = (cod_tipo_ensenanza, cod_grado, letra) if cod_tipo_ensenanza is not None and cod_grado is not None else None
+    return oferta_service.estado_curso_destino(id_est, anio, curso, codigo)
 
 
 # ------------------------------------------------------------------ colegio

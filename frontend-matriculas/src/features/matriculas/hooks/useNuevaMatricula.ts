@@ -1,5 +1,5 @@
 // hooks/useNuevaMatricula.ts
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { rutParaEditar } from '../../../utils/rutPendiente';
 import { useNavigate, useLocation, useOutletContext } from 'react-router-dom';
 import { API_BASE_URL } from '../../../config/api';
@@ -413,6 +413,10 @@ export const useNuevaMatricula = () => {
       anio: String(formulario.anio_escolar),
       curso: formulario.cursoSeleccionado,
       establecimiento_id: String(formulario.id_establecimiento),
+      // El servidor identifica el curso por (tipo, grado, letra) y usa el texto solo como respaldo.
+      cod_tipo_ensenanza: String(formulario.cod_tipo_ensenanza),
+      cod_grado: String(formulario.cod_grado),
+      letra: String(formulario.letra_curso || ''),
     });
     fetch(`${API_BASE_URL}/oferta/curso-destino?${params.toString()}`, {
       headers: { 'Authorization': `Bearer ${localStorage.getItem('token')}` },
@@ -425,7 +429,7 @@ export const useNuevaMatricula = () => {
       })
       .catch(() => { if (vigente) { setAlertasOferta([]); setOcupacionOferta(null); } });
     return () => { vigente = false; };
-  }, [formulario.id_establecimiento, formulario.anio_escolar, formulario.cursoSeleccionado]);
+  }, [formulario.id_establecimiento, formulario.anio_escolar, formulario.cursoSeleccionado, formulario.cod_tipo_ensenanza, formulario.cod_grado, formulario.letra_curso]);
 
   // Sobrecupo (steering 23): Matriculador y Docente_Jefe no matriculan en un curso sin vacantes (matriculados + en proceso + 1
   // sobre la capacidad registrada); lo hace el Director/a. El servidor es la autoridad (409); esto solo evita el intento.
@@ -677,11 +681,22 @@ export const useNuevaMatricula = () => {
   const alcanceCursos = useAlcanceCursos();
   // Estructura de cursos confirmada por el Director/a (steering 28): con el proceso activo y la bandera del servidor, solo se ofrecen los confirmados.
   const estructuraCursos = useEstructuraCursos(formulario.id_establecimiento, formulario.anio_escolar);
-  const cursosDisponibles = useMemo(
-    () => estructuraCursos.filtrar(filtrarCursosPorAlcance(cursosBase, alcanceCursos, formulario.anio_escolar)),
-    [cursosBase, alcanceCursos, formulario.anio_escolar, estructuraCursos.filtrar],
+  // Un curso se identifica por (tipo, grado, letra), no solo por su texto: «Kinder A» y «2° nivel de Transición (Kinder) A» son el mismo.
+  const codigoDeCurso = useCallback((curso: string) => {
+    const tipo = Number(formulario.cod_tipo_ensenanza);
+    if (!tipo) return null;
+    const { cod_grado, letra } = resolverGradoLetra(curso, tipo);
+    return { tipo, grado: cod_grado, letra };
+  }, [formulario.cod_tipo_ensenanza]);
+  const cursosDisponibles = useMemo(() => {
+    const lista = estructuraCursos.filtrar(filtrarCursosPorAlcance(cursosBase, alcanceCursos, formulario.anio_escolar), codigoDeCurso);
+    // El selector muestra el nombre que el colegio dio al curso en su estructura confirmada (sin repetidos).
+    return Array.from(new Set(lista.map(c => estructuraCursos.etiquetar(c, codigoDeCurso(c)))));
+  }, [cursosBase, alcanceCursos, formulario.anio_escolar, estructuraCursos.filtrar, estructuraCursos.etiquetar, codigoDeCurso]);
+  const cursoNoConfirmado = estructuraCursos.noConfirmado(
+    formulario.cursoSeleccionado,
+    { tipo: formulario.cod_tipo_ensenanza, grado: formulario.cod_grado, letra: formulario.letra_curso },
   );
-  const cursoNoConfirmado = estructuraCursos.noConfirmado(formulario.cursoSeleccionado);
 
   useEffect(() => {
     if (codigosDisponibles.length > 0) {
