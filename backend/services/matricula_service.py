@@ -946,7 +946,9 @@ def crear_nueva_matricula_db(matricula, usuario_actual=None):
         if adultos.es_establecimiento_sin_apoderado(cursor, matricula.id_establecimiento):
             adultos.asegurar_apoderado_propio(cursor, matricula.id_estudiante)
         invitacion = None
-        if reglas_correo_estado.puede_invitar(None, getattr(matricula, 'estado', None), matricula.metodo_firma):
+        # MatriculaCreate no trae 'estado': se usa el estado con que realmente se guardo (antes era None y la
+        # invitacion a firmar nunca salia para matriculas nuevas con firma digital).
+        if reglas_correo_estado.puede_invitar(None, estado_inicial_matricula(matricula.metodo_firma), matricula.metodo_firma):
             from services import correo_estado_service  # import diferido (evita ciclo)
             invitacion = correo_estado_service.preparar_invitacion(cursor, nuevo_id)
         conn.commit()
