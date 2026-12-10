@@ -38,8 +38,10 @@ export function validarRun(valor: string): boolean {
     const i = s.lastIndexOf('-');
     cuerpo = s.slice(0, i);
     dv = s.slice(i + 1);
+    // IPE con guion: cuerpo de 9 o mÃ¡s dÃ­gitos (fuera del rango de un RUN); el dÃ­gito final no se valida.
+    if (/^\d{9,}$/.test(cuerpo) && Number(cuerpo) > RUN_MAX && /^[0-9K]$/.test(dv)) return true;
   } else {
-    if (esIpe(s)) return true;
+    if (esIpe(s) || /^\d{10,}$/.test(s)) return true;
     cuerpo = s.slice(0, -1);
     dv = s.slice(-1);
   }
@@ -48,7 +50,6 @@ export function validarRun(valor: string): boolean {
   if (n < RUN_MIN || n > RUN_MAX) return false;
   return dv === calcularDV(cuerpo);
 }
-
 /**
  * Formatea mientras se escribe: '12345678K' -> '12345678-K'.
  * Un IPE (9 o más dígitos que empiezan con 100 y que no forman un RUN válido) se deja sin guion,

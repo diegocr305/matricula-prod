@@ -3,7 +3,7 @@ Normalizacion de estado y RUN, lectura del grado, nombre sugerido y mensajes."""
 import re
 import unicodedata
 
-from services.utils import calcular_dv, es_ipe, normalizar_rut, validar_rut
+from services.utils import calcular_dv, es_ipe, es_ipe_libre, normalizar_rut, validar_rut
 
 ESTADO_CONTINUA = "continua"
 ESTADO_NUEVO = "nuevo"
@@ -54,7 +54,12 @@ def normalizar_run(valor):
         return None
     if validar_rut(primero):
         limpio = re.sub(r"[.\s]", "", primero)
-        return limpio if "-" not in limpio and es_ipe(limpio) else normalizar_rut(primero)
+        if "-" in limpio:
+            cuerpo = limpio.rpartition("-")[0]
+            if es_ipe_libre(cuerpo):  # IPE con guion (100... o los nuevos 200...): se guarda sin DV, como siempre
+                return cuerpo
+            return normalizar_rut(primero)
+        return limpio if es_ipe(limpio) else normalizar_rut(primero)
     m = re.match(r"^(100\d{6,})-?([0-9kK])$", primero.replace(".", ""))
     if m and calcular_dv(m.group(1)) == m.group(2).upper():
         return m.group(1)

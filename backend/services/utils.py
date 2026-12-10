@@ -32,18 +32,28 @@ def calcular_dv(cuerpo) -> str:
     return dv_rut(cuerpo)
 
 
+def es_ipe_libre(cuerpo: str) -> bool:
+    """IPE (Identificador Provisorio Escolar): nÃºmero de 9 o mÃ¡s dÃ­gitos que excede el rango de un RUN
+    (cuerpo > 99.999.999). Desde dic-2026 los IPE ya no parten solo con 100 (p. ej. 200087694-4) y su dÃ­gito
+    final no sigue el mÃ³dulo 11, asÃ­ que se acepta sin validar el DV."""
+    return cuerpo.isdigit() and len(cuerpo) >= 9 and int(cuerpo) > RUN_MAX
+
+
 def validar_rut(valor) -> bool:
-    """True si el valor es un RUN con dígito verificador correcto o un IPE.
-    - IPE: solo dígitos, sin guion, 9 o más dígitos y parte con 100 (se acepta sin DV).
-    - RUN: cuerpo de 1.000.000 a 99.999.999 más DV válido (con o sin guion y puntos; K en mayúscula o minúscula).
-    Un valor con guion se valida siempre como RUN."""
+    """True si el valor es un RUN con dÃ­gito verificador correcto o un IPE.
+    - RUN: cuerpo de 1.000.000 a 99.999.999 mÃ¡s DV vÃ¡lido (con o sin guion y puntos; K en mayÃºscula o minÃºscula).
+    - IPE: cualquier nÃºmero cuyo cuerpo tenga 9 o mÃ¡s dÃ­gitos (mayor que el rango de un RUN), con o sin guion;
+      no se valida el dÃ­gito final. Ej.: 200087694-4, 2000876944, 100587549-4.
+    Solo se valida el DV cuando el nÃºmero tiene forma de RUN."""
     s = re.sub(r"[.\s]", "", str(valor or "")).upper()
     if not s:
         return False
     if "-" in s:
         cuerpo, _, dv = s.rpartition("-")
+        if es_ipe_libre(cuerpo) and re.fullmatch(r"[0-9K]", dv or ""):
+            return True
     else:
-        if es_ipe(s):
+        if es_ipe(s) or (s.isdigit() and len(s) >= 10):
             return True
         cuerpo, dv = s[:-1], s[-1:]
     if not cuerpo.isdigit() or len(dv) != 1:

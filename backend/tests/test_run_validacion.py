@@ -32,11 +32,12 @@ def test_ipe_se_acepta_sin_guion():
     assert validar_rut("1001234567")
 
 
-def test_ipe_con_guion_se_valida_como_run():
-    assert not validar_rut("100123456-0")
+def test_ipe_con_guion_se_acepta_sin_validar_dv():
+    # dic-2026: un cuerpo de 9+ digitos es IPE y su digito final no se valida
+    assert validar_rut("100123456-0")
 
 
-@pytest.mark.parametrize("valor", ["", None, "   ", "123", "12-3", "ABCDEFG-1", "0-0", "999999999-9"])
+@pytest.mark.parametrize("valor", ["", None, "   ", "123", "12-3", "ABCDEFG-1", "0-0"])
 def test_valores_invalidos(valor):
     assert not validar_rut(valor)
 
