@@ -664,13 +664,14 @@ export default function Matriculas() {
                       <td className="px-3 py-1.5">
                         <div className="flex flex-col gap-1 items-start">
                           <Badge tono={be.tono} titulo={be.titulo}>{be.texto}</Badge>
-                          {br && (
+                          {/* Firmada en papel: se muestra solo «Firmada (papel)»; el chip «Firmada» (SIMPLE) se omite para no duplicar. */}
+                          {br && !(firmadaEnPapel(mat) && /^firmada$/i.test(br.texto)) && (
                             <span className="inline-flex items-center gap-1">
                               <Badge tono={br.tono} titulo={br.titulo}>{br.texto}</Badge>
                               {claveGlosarioRenovacion(br.texto) && <AyudaTermino termino={claveGlosarioRenovacion(br.texto)!} />}
                             </span>
                           )}
-                          {bf && <Badge tono={bf.tono} titulo={bf.titulo}>{bf.texto}</Badge>}
+                          {bf && !(firmadaEnPapel(mat) && /^firmada$/i.test(bf.texto)) && <Badge tono={bf.tono} titulo={bf.titulo}>{bf.texto}</Badge>}
                           {esRepitenteRenovacion(mat) && <Badge tono="aviso" titulo={mat.observaciones || undefined}>Repitente</Badge>}
                           {firmadaEnPapel(mat) && mat.estado !== 'Anulada' && (
                             <Badge tono="exito" titulo={`Firmada en papel${mat.firma_manual_en ? ` el ${new Date(mat.firma_manual_en).toLocaleDateString('es-CL')}` : ''}`}>Firmada (papel)</Badge>
