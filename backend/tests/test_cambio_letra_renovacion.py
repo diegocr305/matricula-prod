@@ -43,7 +43,7 @@ def test_cambio_de_letra_del_mismo_grado_deja_nota_en_observaciones(renov):
     assert r["estado_renovacion"] == "Pendiente firma" and renov.commits == 1
     assert actualizacion(renov)[0][1] == (610, 4, "A", "4° Medio A", "Media", 300)
     obs = renov.ejecutado("SET observaciones")
-    assert obs and obs[0][1][0] == "[Cambio de letra] 4° Medio P -> 4° Medio A"
+    assert obs and obs[0][1][0] == "[Cambio de curso] 4° Medio P (610) -> 4° Medio A (610)"
     assert renov.ejecutado("SET estado_renovacion = 'Pendiente firma'")
 
 
@@ -117,7 +117,7 @@ def test_opciones_lista_los_otros_cursos_del_mismo_grado_en_media(renov):
     renov.cuando("SELECT id_establecimiento, anio_escolar, estado_renovacion, cod_tipo_ensenanza",
                  [(17, 2027, "Por renovar", 610, 4, "P", "4° Medio P")])
     op = ms.opciones_cambio_letra_db(300, COLEGIO)
-    assert op["disponible"] and [(c["cod_tipo_ensenanza"], c["letra"]) for c in op["cursos"]] == [(610, "A"), (610, "B")]
+    assert op["disponible"] and [(c["cod_tipo_ensenanza"], c["letra"]) for c in op["cursos"]] == [(310, "A"), (610, "A"), (610, "B"), (310, "C")]
 
 
 def test_opciones_sin_otras_letras_explica_donde_agregarlas(renov):
@@ -130,17 +130,24 @@ def test_opciones_sin_otras_letras_explica_donde_agregarlas(renov):
     assert not op["disponible"] and "Cursos y cupos" in op["mensaje"]
 
 
-def test_de_tecnico_profesional_a_humanista_cientifico_es_422(renov):
-    with pytest.raises(HTTPException) as e:
-        ms.confirmar_renovacion_db(300, COLEGIO, cambio_letra={"letra": "A", "cod_tipo_ensenanza": 310})
-    assert e.value.status_code == 422 and renov.commits == 0 and not actualizacion(renov)
-def test_proceso_anual_recibe_el_tipo_de_la_pre_matricula(renov, monkeypatch):
+def test_de_tecnico_profesional_a_humanista_cientifico_mismo_grado(renov):
+    # caso RBD 1521: 4° Medio P (610) -> 4° Medio A (310); se mueve tambien cod_tipo_ensenanza
+    r = ms.confirmar_renovacion_db(300, COLEGIO, cambio_letra={"letra": "A", "cod_tipo_ensenanza": 310})
+    assert r["estado_renovacion"] == "Pendiente firma" and renov.commits == 1
+    assert actualizacion(renov)[0][1] == (310, 4, "A", "4° Medio A", "Media", 300)
+    assert renov.ejecutado("SET observaciones")[0][1][0] == "[Cambio de curso] 4° Medio P (610) -> 4° Medio A (310)"
+
+
+def test_proceso_anual_recibe_el_tipo_destino(renov, monkeypatch):
     llamadas = []
     monkeypatch.setattr(pas, "exigir_proceso_activo", lambda cur, u, anio, id_est, **k: llamadas.append(k))
-    ms.confirmar_renovacion_db(300, COLEGIO, cambio_letra={"letra": "A"})
-    assert llamadas[0]["cod_tipo"] == 610 and llamadas[0]["letra"] == "A"
-def test_opciones_solo_incluyen_el_mismo_tipo_y_grado(renov):
+    ms.confirmar_renovacion_db(300, COLEGIO, cambio_letra={"letra": "A", "cod_tipo_ensenanza": 310})
+    assert llamadas[0]["cod_tipo"] == 310 and llamadas[0]["letra"] == "A"
+
+
+def test_opciones_en_media_incluyen_otros_tipos_y_marcan_el_cambio_de_plan(renov):
     renov.cuando("SELECT id_establecimiento, anio_escolar, estado_renovacion, cod_tipo_ensenanza",
                  [(17, 2027, "Por renovar", 610, 4, "P", "4° Medio P")])
     op = ms.opciones_cambio_letra_db(300, COLEGIO)
-    assert [(c["cod_tipo_ensenanza"], c["letra"]) for c in op["cursos"]] == [(610, "A"), (610, "B")]
+    pares = [(c["cod_tipo_ensenanza"], c["letra"], c["cambia_tipo"]) for c in op["cursos"]]
+    assert (310, "A", True) in pares and (610, "A", False) in pares and all(t != 110 for t, _, _ in pares)
