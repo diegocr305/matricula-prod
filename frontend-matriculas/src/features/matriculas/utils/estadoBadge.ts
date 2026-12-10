@@ -66,3 +66,8 @@ export function badgeEstadoSimple(estado?: string | null): InfoBadge | null {
   if (e === 'retirada' || e === 'retirado' || e === 'inactiva') return { tono: 'peligro', texto: estado };
   return { tono: 'neutro', texto: estado };
 }
+
+/** Matrícula marcada como repitente al confirmar la renovación (el estado sigue siendo Activa; la marca va en observaciones). */
+export function esRepitenteRenovacion(mat: any): boolean {
+  return (mat.estado || '').trim().toLowerCase() !== 'repitente' && String(mat.observaciones || '').includes('[Repitente]');
+}

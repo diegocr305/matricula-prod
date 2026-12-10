@@ -112,6 +112,14 @@ export default function ConfirmarRenovacion() {
   const [invitacion, setInvitacion] = useState<{ estado: string; destinos?: string[] } | null>(null);
   const [datosQR, setDatosQR] = useState<{ rut: string; anio: string | number }>({ rut: '', anio: '' });
 
+  // Alumno/a repitente: el curso del año se elige entre las letras del MISMO grado y tipo que cursó el año anterior.
+  const [repitente, setRepitente] = useState(false);
+  const [letraRepite, setLetraRepite] = useState('');
+  const [opcionesRep, setOpcionesRep] = useState<{
+    disponible: boolean; origen?: string; letra_origen?: string; mensaje?: string | null; cursos: { letra: string; curso_etiqueta: string }[];
+  } | null>(null);
+  const [cargandoRep, setCargandoRep] = useState(false);
+
   // Evaluacion SAE al abrir: si el alumno se va o no figura, no se puede confirmar sin excepcion autorizada.
   const { evaluacion: evaluacionSae, cargando: cargandoSae, refrescar: refrescarSae } = useEvaluacionSae({
     rut: rutEstudiante || stateNav.rut || '', anio, idEstablecimiento: stateNav.idEstablecimiento,
@@ -120,6 +128,29 @@ export default function ConfirmarRenovacion() {
 
   const token = localStorage.getItem('token');
   const authHeaders = { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` };
+
+  // Al marcar «Alumno/a repitente» se piden los cursos del grado de origen; por defecto, la misma letra de origen.
+  useEffect(() => {
+    if (!repitente || !idMatricula) return;
+    let vivo = true;
+    setCargandoRep(true);
+    (async () => {
+      try {
+        const res = await fetch(`${API_BASE_URL}/matriculas/${idMatricula}/opciones-repitente`, { headers: authHeaders });
+        const data = await res.json().catch(() => ({}));
+        if (!vivo) return;
+        if (!res.ok) { setOpcionesRep({ disponible: false, cursos: [], mensaje: data.detail || 'No se pudieron cargar los cursos.' }); return; }
+        setOpcionesRep(data);
+        const porDefecto = (data.cursos || []).find((c: any) => c.letra === data.letra_origen) || (data.cursos || [])[0];
+        setLetraRepite(porDefecto ? porDefecto.letra : '');
+      } catch {
+        if (vivo) setOpcionesRep({ disponible: false, cursos: [], mensaje: 'Error al conectar con el servidor.' });
+      } finally {
+        if (vivo) setCargandoRep(false);
+      }
+    })();
+    return () => { vivo = false; };
+  }, [repitente, idMatricula]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Carga la ficha del estudiante para prellenar.
   useEffect(() => {
@@ -265,6 +296,9 @@ export default function ConfirmarRenovacion() {
     if (!domEstudiante.calle.trim() || !domEstudiante.numero.trim() || !domEstudiante.comuna.trim()) {
       return 'Complete el domicilio del estudiante: calle, número y comuna son obligatorios.';
     }
+    if (repitente && (!opcionesRep?.disponible || !letraRepite)) {
+      return opcionesRep?.mensaje || 'No hay un curso del mismo grado para que el alumno repita. Desmarque «Alumno/a repitente» o pida agregar el curso.';
+    }
     const errCorreo = validarCorreoPersonal(correoPersonal, curso);
     if (errCorreo) return errCorreo;
     const exigeApoderado = !sinApoderado || !!apoderado.rut.trim();
@@ -364,6 +398,7 @@ export default function ConfirmarRenovacion() {
       // 2) Confirmar la renovación -> pasa a 'Pendiente firma'.
       const resConf = await fetch(`${API_BASE_URL}/matriculas/${idMatricula}/confirmar-renovacion`, {
         method: 'PUT', headers: authHeaders,
+        body: JSON.stringify(repitente ? { repitente: true, letra: letraRepite } : { repitente: false }),
       });
       if (!resConf.ok) {
         const err = await resConf.json().catch(() => ({}));
@@ -417,10 +452,35 @@ export default function ConfirmarRenovacion() {
         <div className="mt-4 flex flex-wrap gap-3 text-sm">
           <span className="px-3 py-1 bg-gray-100 rounded-lg"><strong>Estudiante:</strong> {nombreEstudiante || '—'}</span>
           <span className="px-3 py-1 bg-gray-100 rounded-lg"><strong>RUT:</strong> {rutEstudiante}</span>
-          {curso && <span className="px-3 py-1 bg-blue-50 text-blue-800 rounded-lg"><strong>Curso {anio}:</strong> {curso}</span>}
+          {curso && <span className="px-3 py-1 bg-blue-50 text-blue-800 rounded-lg"><strong>Curso {anio}:</strong> {(repitente && letraRepite && opcionesRep?.cursos.find((c) => c.letra === letraRepite)?.curso_etiqueta) || curso}</span>}
         </div>
 
-        {estructuraCursos.noConfirmado(curso, codigoCurso) && (
+        <div className="mt-3 flex flex-wrap items-center gap-3 text-sm" data-testid="bloque-repitente">
+          <label className="flex items-center gap-2 cursor-pointer font-bold text-gray-700">
+            <input type="checkbox" checked={repitente} data-testid="check-repitente"
+              onChange={(e) => { setRepitente(e.target.checked); if (!e.target.checked) { setOpcionesRep(null); setLetraRepite(''); } }} />
+            Alumno/a repitente
+          </label>
+          {repitente && cargandoRep && <span className="text-gray-500 inline-flex items-center gap-1"><Loader2 size={14} className="animate-spin" /> Buscando cursos…</span>}
+          {repitente && !cargandoRep && opcionesRep?.disponible && (
+            <label className="flex items-center gap-2">
+              <span className="text-xs font-bold text-gray-600">Repite en ({opcionesRep.origen}):</span>
+              <select value={letraRepite} onChange={(e) => setLetraRepite(e.target.value)} className="border border-gray-300 rounded-lg p-2 text-sm" data-testid="select-curso-repitente">
+                {opcionesRep.cursos.map((c) => <option key={c.letra} value={c.letra}>{c.curso_etiqueta}</option>)}
+              </select>
+            </label>
+          )}
+        </div>
+        {repitente && !cargandoRep && opcionesRep && !opcionesRep.disponible && (
+          <p role="alert" className="mt-2 border border-red-300 bg-red-50 p-3 text-sm font-medium text-red-800" data-testid="aviso-sin-curso-repitente">
+            {opcionesRep.mensaje || 'No hay un curso del mismo grado disponible. No se puede confirmar como repitente.'}
+          </p>
+        )}
+        {repitente && opcionesRep?.disponible && (
+          <p className="mt-2 text-xs text-gray-500">El alumno repite el mismo grado que cursó el año anterior. Al desmarcar vuelve al curso propuesto ({curso}).</p>
+        )}
+
+        {!repitente && estructuraCursos.noConfirmado(curso, codigoCurso) && (
           <p role="status" className="mt-4 border border-yellow-300 bg-yellow-50 p-3 text-sm font-medium text-yellow-900" data-testid="aviso-curso-no-confirmado">
             Este curso no está en la estructura de cursos confirmada por el Director/a para el año. Pida que lo confirme antes de continuar.
           </p>

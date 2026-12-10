@@ -119,6 +119,26 @@ def verificar_acceso_matricula_db(id_matricula: int, usuario_actual) -> None:
         conn.close()
 
 
+def opciones_repitente_db(id_matricula: int, usuario_actual: dict) -> dict:
+    """Cursos del mismo grado y tipo de ensenanza que el alumno cursaba el anio anterior, para marcar repitente en
+    «Confirmar renovacion». Solo pre-matriculas 'Por renovar'. Mismo control de colegio y alcance que confirmar."""
+    verificar_acceso_matricula_db(id_matricula, usuario_actual)
+    conn = get_db_connection()
+    cur = conn.cursor()
+    try:
+        cur.execute("SELECT id_establecimiento, id_estudiante, anio_escolar, estado_renovacion FROM matricula WHERE id_matricula = %s",
+                    (id_matricula,))
+        f = cur.fetchone()
+        if not f:
+            raise HTTPException(status_code=404, detail="Matrícula no encontrada.")
+        if (f[3] or "").strip().lower() != "por renovar":
+            return {"disponible": False, "cursos": [], "mensaje": "Solo se puede marcar repitente una matrícula 'Por renovar'."}
+        from services import proceso_anual_service  # import diferido (evita ciclo)
+        return proceso_anual_service.opciones_repitente(cur, f[0], f[1], f[2])
+    finally:
+        cur.close()
+        conn.close()
+
 def normalizar_texto_curso(t: str) -> str:
     if not t: return ''
     nfkd = unicodedata.normalize('NFKD', str(t))
@@ -426,7 +446,7 @@ def obtener_todas_matriculas_db(
         cur.close()
         conn.close()
 
-def confirmar_renovacion_db(id_matricula: int, usuario_actual: dict):
+def confirmar_renovacion_db(id_matricula: int, usuario_actual: dict, repitente: Optional[dict] = None):
     """Confirma la renovacion de una matricula PRE-CREADA (Opcion A): pasa
     estado_renovacion de 'Por renovar' a 'Pendiente firma'. No crea matricula
     nueva. Los datos de estudiante/apoderado/ficha se guardan aparte con
@@ -437,6 +457,9 @@ def confirmar_renovacion_db(id_matricula: int, usuario_actual: dict):
     - El colegio solo puede confirmar matriculas de su establecimiento (403).
     - Solo se confirma si estado_renovacion = 'Por renovar' (409 en otro caso,
       salvo que ya este 'Pendiente firma' -> idempotente, devuelve ok).
+    - `repitente` ({"letra": "B"} o {}): el alumno repite. En la misma transaccion la pre-matricula pasa al mismo tipo y
+      grado que cursaba el anio anterior (letra elegida; por defecto la de origen) y se agrega `[Repitente] Repite <curso>` a
+      observaciones. 422 si el curso no existe; rigen alcance por curso, proceso anual, sobrecupo y SAE (steering 28).
     """
     conn = get_db_connection()
     cur = conn.cursor()
@@ -491,11 +514,34 @@ def confirmar_renovacion_db(id_matricula: int, usuario_actual: dict):
 
         # Proceso anual (steering 28): con la bandera activa, el colegio debe tener el proceso activo y el curso en la estructura.
         from services import proceso_anual_service  # import diferido (evita ciclo)
-        proceso_anual_service.exigir_proceso_activo(cur, usuario_actual, anio, id_est, cod_tipo=cod_tipo_mat, curso_texto=curso_mat)
+        destino_rep = None
+        if repitente is not None:
+            cur.execute("SELECT cod_grado, COALESCE(letra_curso, '') FROM matricula WHERE id_matricula = %s", (id_matricula,))
+            grado_mat, letra_mat = cur.fetchone()
+            destino_rep = proceso_anual_service.resolver_destino_repitente(
+                cur, id_est, id_estudiante_mat, anio, cod_tipo_mat, grado_mat, letra=(repitente or {}).get("letra"), desde_confirmacion=True)
+            # El destino tambien debe estar dentro del alcance por curso del usuario.
+            if _es_usuario_acotado(usuario_actual):
+                exigir_curso_en_alcance(usuario_actual, anio, destino_rep["curso"])
+            # Sobrecupo (steering 23): Matriculador y Docente_Jefe no pasan a un curso sin vacantes; si ya esta contado ahi, no suma.
+            from services import oferta_service  # import diferido (evita ciclo)
+            mismo = (destino_rep["tipo"], destino_rep["grado"], destino_rep["letra"].upper()) == (cod_tipo_mat, grado_mat, (letra_mat or "").upper())
+            oferta_service.exigir_vacante_curso(
+                cur, usuario_actual or {}, id_est, anio, destino_rep["curso"], ya_cuenta=mismo,
+                codigo=(destino_rep["tipo"], destino_rep["grado"], destino_rep["letra"]))
+            cod_tipo_mat, curso_mat = destino_rep["tipo"], destino_rep["curso"]
+        proceso_anual_service.exigir_proceso_activo(
+            cur, usuario_actual, anio, id_est, cod_tipo=cod_tipo_mat, curso_texto=curso_mat,
+            **({"cod_grado": destino_rep["grado"], "letra": destino_rep["letra"]} if destino_rep else {}))
         # Reglas de la lista SAE (steering 27): un alumno que el SAE marca como 'se va' no se confirma sin excepcion.
         from services import sae_service  # import diferido (evita ciclo)
         ev_sae = sae_service.exigir_permiso_matricula(cur, usuario_actual, anio, id_est, id_matricula=id_matricula, run=run_ipe)
 
+        if destino_rep:
+            proceso_anual_service.aplicar_destino_repitente(cur, id_matricula, destino_rep)
+            cur.execute("UPDATE matricula SET observaciones = CONCAT(COALESCE(observaciones, ''), "
+                        "CASE WHEN COALESCE(observaciones, '') = '' THEN '' ELSE ' | ' END, %s) WHERE id_matricula = %s",
+                        (f"[Repitente] Repite {destino_rep['curso_etiqueta']}", id_matricula))
         cur.execute(
             "UPDATE matricula SET estado_renovacion = 'Pendiente firma' WHERE id_matricula = %s",
             (id_matricula,),

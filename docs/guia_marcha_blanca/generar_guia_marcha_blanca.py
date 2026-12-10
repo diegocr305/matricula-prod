@@ -156,6 +156,7 @@ def contenido():
              "Verifique el RUT con la cédula del apoderado. Elija el parentesco de la lista; si alguien ya tenía un valor antiguo, se muestra tal cual."),
         P("Si falta un dato obligatorio, el sistema lo indica en rojo y no deja continuar. Si el nombre escrito no calza con el RUT "
           "ya registrado de esa persona, el sistema avisa (409) para evitar mezclar identidades: revise el RUT."),
+        P("<b>Si el alumno o la alumna repite:</b> marque <b>Alumno/a repitente</b> junto al curso, elija la letra del mismo curso que curs? el a?o anterior y confirme; al desmarcar vuelve al curso propuesto."),
         P("4. Firma del apoderado en SIMPLE con Clave Única", "h1"),
         P("Al confirmar, la matrícula queda en <b>Pendiente firma</b> y aparece una ventana con un <b>código QR</b>, el enlace de firma y el "
           "<b>RUT del estudiante y el año</b>. SIMPLE no los trae cargados: el apoderado debe escribirlos."),

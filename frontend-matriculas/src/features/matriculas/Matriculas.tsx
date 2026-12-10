@@ -8,7 +8,7 @@ import AyudaTermino from '../../components/AyudaTermino';
 import { claveGlosarioRenovacion } from '../../config/glosarioEstados';
 import MenuAcciones from '../../components/MenuAcciones';
 import type { ItemMenuAcciones } from '../../components/MenuAcciones';
-import { badgeEstadoMatricula, badgeRenovacion, badgeFirmaPendiente, firmaDigitalPendiente } from './utils/estadoBadge';
+import { badgeEstadoMatricula, badgeRenovacion, badgeFirmaPendiente, firmaDigitalPendiente, esRepitenteRenovacion } from './utils/estadoBadge';
 import { ModalQrFirma } from './components/ModalQrFirma';
 import { listaParaEmitir } from './utils/reingreso';
 import ModalFirmaManual from './components/ModalFirmaManual';
@@ -671,6 +671,7 @@ export default function Matriculas() {
                             </span>
                           )}
                           {bf && <Badge tono={bf.tono} titulo={bf.titulo}>{bf.texto}</Badge>}
+                          {esRepitenteRenovacion(mat) && <Badge tono="aviso" titulo={mat.observaciones || undefined}>Repitente</Badge>}
                           {firmadaEnPapel(mat) && mat.estado !== 'Anulada' && (
                             <Badge tono="exito" titulo={`Firmada en papel${mat.firma_manual_en ? ` el ${new Date(mat.firma_manual_en).toLocaleDateString('es-CL')}` : ''}`}>Firmada (papel)</Badge>
                           )}

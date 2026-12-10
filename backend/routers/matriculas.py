@@ -121,12 +121,26 @@ def actualizar_matricula(
         matricula.id_usuario_ejecutor = usuario_actual.get("id_usuario")
     return matricula_service.actualizar_estado_matricula_db(id_matricula, matricula, usuario_actual, background_tasks=background_tasks)
 
+class ConfirmarRenovacionRequest(BaseModel):
+    repitente: bool = False
+    letra: Optional[str] = None
+
+
+@router.get("/{id_matricula}/opciones-repitente")
+def opciones_repitente(id_matricula: int, usuario_actual: dict = Depends(verificar_escritura)):
+    """Cursos del mismo grado que el alumno cursó el año anterior (para «Alumno/a repitente» en Confirmar renovación)."""
+    return matricula_service.opciones_repitente_db(id_matricula, usuario_actual)
+
+
 @router.put("/{id_matricula}/confirmar-renovacion")
-def confirmar_renovacion(id_matricula: int, background_tasks: BackgroundTasks, usuario_actual: dict = Depends(verificar_escritura)):
+def confirmar_renovacion(id_matricula: int, background_tasks: BackgroundTasks, datos: Optional[ConfirmarRenovacionRequest] = None,
+                         usuario_actual: dict = Depends(verificar_escritura)):
     """Confirma la renovación de una matrícula pre-creada (estado_renovacion
     'Por renovar' -> 'Pendiente firma'). Los datos de estudiante/apoderado/ficha
-    deben guardarse antes con PUT /estudiante/{rut}. No crea matrícula nueva."""
-    resultado = matricula_service.confirmar_renovacion_db(id_matricula, usuario_actual)
+    deben guardarse antes con PUT /estudiante/{rut}. No crea matrícula nueva.
+    Con `repitente=true` el alumno repite: pasa al mismo grado de origen (letra opcional) en la misma transacción."""
+    repitente = {"letra": datos.letra} if (datos and datos.repitente) else None
+    resultado = matricula_service.confirmar_renovacion_db(id_matricula, usuario_actual, repitente=repitente)
     inv = resultado.get("invitacion_firma") if isinstance(resultado, dict) else None
     if inv and inv.get("estado") == "programada":
         background_tasks.add_task(correo_estado_service.enviar_invitacion_bg, id_matricula, inv["destinos"])

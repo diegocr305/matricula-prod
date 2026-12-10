@@ -667,6 +667,59 @@ def reasignar(usuario: dict, anio: int, id_est: int, cod_tipo: int, cod_grado: i
     finally:
         cur.close()
         conn.close()
+def _origen_repitencia(cur, id_est: int, id_alumno: int, anio_m: int):
+    cur.execute("SELECT m.id_matricula, m.cod_tipo_ensenanza, m.cod_grado, COALESCE(m.letra_curso, ''), m.curso, m.nivel_ensenanza "
+                "FROM matriculas.matricula m WHERE m.id_estudiante = %s AND m.id_establecimiento = %s AND m.anio_escolar = %s "
+                "AND m.estado = 'Activa' ORDER BY m.id_matricula DESC LIMIT 1", (id_alumno, id_est, anio_m - 1))
+    return cur.fetchone()
+def cursos_mismo_grado(cur, id_est: int, anio: int, tipo: int, grado: int) -> list:
+    """Cursos (todas las letras) de un grado y tipo de ensenanza en el anio: la estructura (oferta_educativa) del colegio; si no
+    hay ninguna de ese grado, la tabla curso del anio."""
+    cursos = [o for o in _estructura(cur, id_est, anio) if (o["cod_tipo_ensenanza"], o["cod_grado"]) == (int(tipo), int(grado))]
+    if not cursos and existe_tabla(cur, "curso"):
+        cur.execute("SELECT cod_tipo_ensenanza, cod_grado, letra, curso_etiqueta FROM matriculas.curso "
+                    "WHERE anio = %s AND id_establecimiento = %s AND cod_tipo_ensenanza = %s AND cod_grado = %s",
+                    (anio, id_est, int(tipo), int(grado)))
+        cursos = [{"cod_tipo_ensenanza": f[0], "cod_grado": f[1], "letra": f[2] or "", "curso_etiqueta": f[3]} for f in cur.fetchall()]
+    return sorted(cursos, key=lambda c: c["letra"])
+def opciones_repitente(cur, id_est: int, id_alumno: int, anio: int) -> dict:
+    """Origen del alumno (anio-1) y cursos de ese mismo grado en el anio, para el selector de Confirmar renovacion."""
+    o = _origen_repitencia(cur, id_est, id_alumno, anio)
+    if not o:
+        return {"disponible": False, "mensaje": "No hay matricula de origen del anio anterior en este colegio.", "cursos": []}
+    _, tipo_o, grado_o, letra_o, curso_o, _nivel = o
+    cursos = cursos_mismo_grado(cur, id_est, anio, tipo_o, grado_o)
+    if not cursos:
+        return {"disponible": False, "origen": curso_o, "letra_origen": letra_o, "cursos": [],
+                "mensaje": f"No hay cursos de {curso_o} (mismo grado) para {anio}. Agregue el curso a la estructura antes de marcar repitente."}
+    return {"disponible": True, "origen": curso_o, "letra_origen": letra_o, "cod_tipo_ensenanza": tipo_o, "cod_grado": grado_o,
+            "cursos": [{"letra": c["letra"], "curso_etiqueta": c["curso_etiqueta"]} for c in cursos], "mensaje": None}
+def resolver_destino_repitente(cur, id_est: int, id_alumno: int, anio_m: int, tipo_actual, grado_actual,
+                               letra: Optional[str] = None, desde_confirmacion: bool = False) -> dict:
+    """Valida y devuelve el curso destino de un repitente: mismo tipo y grado de origen. `letra` por defecto es la de origen.
+    Endpoint de Director/a: 409. Desde la confirmacion de renovacion: 422 (curso que no existe) y se permite elegir otra letra
+    aunque la pre-matricula ya este en el grado de origen."""
+    codigo = 422 if desde_confirmacion else 409
+    o = _origen_repitencia(cur, id_est, id_alumno, anio_m)
+    if not o:
+        raise HTTPException(status_code=409, detail="No hay matricula de origen del anio anterior en este colegio.")
+    _, tipo_o, grado_o, letra_o, _curso_o, nivel_o = o
+    if not desde_confirmacion and (tipo_o, grado_o) == (tipo_actual, grado_actual):
+        raise HTTPException(status_code=409, detail="La pre-matricula ya esta en el grado de origen.")
+    letra_d = (letra if letra is not None else letra_o or "").strip().upper()
+    destino = _curso_en_estructura(cur, id_est, anio_m, tipo_o, grado_o, letra_d) or next(
+        (c for c in cursos_mismo_grado(cur, id_est, anio_m, tipo_o, grado_o) if (c["letra"] or "").upper() == letra_d), None)
+    if not destino:
+        raise HTTPException(status_code=codigo, detail="El curso del grado de origen no esta en la estructura del anio. Agreguelo primero."
+                            if not desde_confirmacion else
+                            "El curso elegido no existe para el anio en el mismo grado y tipo de ensenanza que el alumno cursaba. "
+                            "Elija una letra de la lista o pida al Director/a que agregue el curso.")
+    return {"tipo": tipo_o, "grado": grado_o, "letra": letra_d, "curso": normalizar_texto_curso(destino["curso_etiqueta"]),
+            "curso_etiqueta": destino["curso_etiqueta"], "nivel": nivel_o}
+def aplicar_destino_repitente(cur, id_matricula: int, destino: dict) -> None:
+    cur.execute("UPDATE matriculas.matricula SET cod_tipo_ensenanza = %s, cod_grado = %s, letra_curso = %s, curso = %s, "
+                "nivel_ensenanza = %s WHERE id_matricula = %s AND lower(COALESCE(estado_renovacion, '')) = 'por renovar'",
+                (destino["tipo"], destino["grado"], destino["letra"], destino["curso"], destino["nivel"], id_matricula))
 def marcar_repitente(usuario: dict, id_matricula: int) -> dict:
     """Decision 8: deja a un alumno en el mismo grado de origen. id_matricula es la pre-matricula 'Por renovar' del anio destino
     (se mueve al grado de origen) o la fila de origen marcada 'Egresado' (se recrea la pre-matricula y se quita 'Egresado')."""
@@ -703,21 +756,8 @@ def marcar_repitente(usuario: dict, id_matricula: int) -> dict:
             cur.execute("UPDATE matriculas.matricula SET estado_renovacion = NULL WHERE id_matricula = %s", (id_matricula,))
             anio_evento, accion = anio_dest, "recrea_prematricula"
         elif renov_n == "por renovar" and estado == "Activa":
-            cur.execute("SELECT m.id_matricula, m.cod_tipo_ensenanza, m.cod_grado, COALESCE(m.letra_curso, ''), m.curso, m.nivel_ensenanza "
-                        "FROM matriculas.matricula m WHERE m.id_estudiante = %s AND m.id_establecimiento = %s AND m.anio_escolar = %s "
-                        "AND m.estado = 'Activa' ORDER BY m.id_matricula DESC LIMIT 1", (id_alumno, id_est, anio_m - 1))
-            o = cur.fetchone()
-            if not o:
-                raise HTTPException(status_code=409, detail="No hay matricula de origen del anio anterior en este colegio.")
-            _, tipo_o, grado_o, letra_o, curso_o, nivel_o = o
-            if (tipo_o, grado_o) == (tipo, grado):
-                raise HTTPException(status_code=409, detail="La pre-matricula ya esta en el grado de origen.")
-            destino = _curso_en_estructura(cur, id_est, anio_m, tipo_o, grado_o, letra_o)
-            if not destino:
-                raise HTTPException(status_code=409, detail="El curso del grado de origen no esta en la estructura del anio. Agreguelo primero.")
-            cur.execute("UPDATE matriculas.matricula SET cod_tipo_ensenanza = %s, cod_grado = %s, letra_curso = %s, curso = %s, "
-                        "nivel_ensenanza = %s WHERE id_matricula = %s AND lower(COALESCE(estado_renovacion, '')) = 'por renovar'",
-                        (tipo_o, grado_o, letra_o, normalizar_texto_curso(destino["curso_etiqueta"]), nivel_o, id_matricula))
+            destino = resolver_destino_repitente(cur, id_est, id_alumno, anio_m, tipo, grado)
+            aplicar_destino_repitente(cur, id_matricula, destino)
             anio_evento, accion = anio_m, "mueve_prematricula"
         else:
             raise HTTPException(status_code=409, detail="Solo se puede marcar repitente una pre-matricula 'Por renovar' o una fila de origen 'Egresado'. "
