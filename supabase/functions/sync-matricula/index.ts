@@ -1,12 +1,22 @@
-// Edge Function: sync-matricula (v final)
-// Reglas: estado "Firmada"/"Pendiente"; año estricto; firmante = principal o suplente;
-// sin apoderado -> 422; upsert por simple_tramite_id.
+// Edge Function: sync-matricula (v10)
+// Callbacks de SIMPLE (tramites.slepvalparaiso.gob.cl) para la firma de matrícula con Clave Única.
 //
-// Recibe callbacks de SIMPLE (tramites.slepvalparaiso.gob.cl) para el flujo de firma de
-// matrícula con Clave Única. Eventos: "ingreso" y "firma".
-// Desplegada con verify_jwt=false (SIMPLE no manda JWT de usuario; la seguridad es el
-// header x-simple-token). Responde preflight OPTIONS y limpia el sufijo &_token=<csrf>
-// que SIMPLE pega al body.
+// Eventos:
+//  - listar_pendientes: recibe rut_firmante (Clave Única) y devuelve los establecimientos y alumnos
+//    con matrícula pendiente de firma de ese apoderado (principal o suplente), año vigente.
+//  - firma: registra la firma. Se identifica la matrícula por id_matricula (lo que el apoderado
+//    eligió en el formulario). Compatibilidad: si no viene id_matricula, usa rut_alumno + anio_escolar.
+//  - ingreso: legado (solo con rut_alumno). No está cableado en el formulario.
+//
+// Reglas:
+//  - estado_firma se escribe "Firmada" / "Pendiente".
+//  - El firmante (RUT Clave Única) es obligatorio y debe ser apoderado principal o suplente.
+//  - Una matrícula ya firmada por otro trámite no se firma de nuevo (409).
+//  - Firma repetida del mismo trámite -> upsert por simple_tramite_id.
+//
+// Seguridad: header x-simple-token == SIMPLE_API_TOKEN. verify_jwt=false (SIMPLE no manda JWT).
+// SIMPLE pega &_token=<csrf> al cuerpo y envía "null"/"false" en campos vacíos: se normaliza.
+// Los logs no incluyen datos personales: solo evento, código y nombres de campos vacíos.
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
@@ -28,11 +38,6 @@ function corsHeaders(req: Request): Record<string, string> {
   };
 }
 
-function normalizarRut(rut: unknown): string {
-  if (!rut) return "";
-  return String(rut).replace(/[.\-\s]/g, "").toUpperCase();
-}
-
 function json(body: unknown, status: number, req: Request): Response {
   return new Response(JSON.stringify(body), {
     status,
@@ -40,16 +45,40 @@ function json(body: unknown, status: number, req: Request): Response {
   });
 }
 
+// Respuesta de error con código estable, y log sin datos personales.
+function fallo(
+  req: Request,
+  status: number,
+  code: string,
+  error: string,
+  evento: string,
+  camposVacios: string[] = [],
+): Response {
+  console.warn(`[sync-matricula] evento=${evento} status=${status} code=${code} campos_vacios=${camposVacios.join(",")}`);
+  return json({ ok: false, code, error }, status, req);
+}
+
+// SIMPLE reemplaza vacíos por "null"/"false" y deja "@@x"/"@!x" si la variable no existe.
+function esVacio(v: unknown): boolean {
+  if (v === null || v === undefined) return true;
+  const s = String(v).trim();
+  if (s === "") return true;
+  const l = s.toLowerCase();
+  return l === "null" || l === "false" || l === "undefined" || s.startsWith("@@") || s.startsWith("@!");
+}
+function texto(v: unknown): string {
+  return esVacio(v) ? "" : String(v).trim();
+}
+function normalizarRut(rut: unknown): string {
+  return texto(rut).replace(/[.\-\s]/g, "").toUpperCase();
+}
+
 function parseBody(raw: string): Record<string, unknown> {
   if (!raw) return {};
-  const intentos: string[] = [];
-  intentos.push(raw);
-  intentos.push(raw.replace(/&_?token=[^&]*/gi, ""));
+  const intentos: string[] = [raw, raw.replace(/&_?token=[^&]*/gi, "")];
   const llave = raw.indexOf("{");
   const cierre = raw.lastIndexOf("}");
-  if (llave !== -1 && cierre !== -1 && cierre > llave) {
-    intentos.push(raw.slice(llave, cierre + 1));
-  }
+  if (llave !== -1 && cierre !== -1 && cierre > llave) intentos.push(raw.slice(llave, cierre + 1));
   for (const t of intentos) {
     try {
       const obj = JSON.parse(t.trim());
@@ -84,149 +113,256 @@ async function leerApoderado(id: number | null) {
   return { rut: normalizarRut(data.rut_pasaporte), correo: data.correo_electronico ?? "", nombre };
 }
 
+interface FilaMatricula {
+  id_matricula: number;
+  anio_escolar: number;
+  rut_alumno: string;
+  id_apoderado_principal: number | null;
+  id_apoderado_suplente: number | null;
+  estado: string | null;
+  estado_firma: string | null;
+  estado_renovacion: string | null;
+  metodo_firma: string | null;
+}
+
+// Ubica la matrícula por id_matricula (flujo nuevo).
+async function buscarPorId(id: number): Promise<FilaMatricula | null> {
+  const { data: m } = await supabase
+    .from("matricula")
+    .select("id_matricula, anio_escolar, id_estudiante, estado, estado_firma, estado_renovacion, metodo_firma")
+    .eq("id_matricula", id)
+    .limit(1)
+    .maybeSingle();
+  if (!m) return null;
+  const { data: e } = await supabase
+    .from("estudiante")
+    .select("run_ipe, id_apoderado_principal, id_apoderado_suplente")
+    .eq("id_estudiante", m.id_estudiante)
+    .limit(1)
+    .maybeSingle();
+  if (!e) return null;
+  return {
+    id_matricula: m.id_matricula,
+    anio_escolar: m.anio_escolar,
+    rut_alumno: normalizarRut(e.run_ipe),
+    id_apoderado_principal: e.id_apoderado_principal,
+    id_apoderado_suplente: e.id_apoderado_suplente,
+    estado: m.estado,
+    estado_firma: m.estado_firma,
+    estado_renovacion: m.estado_renovacion,
+    metodo_firma: m.metodo_firma,
+  };
+}
+
+// Ubica la matrícula por RUT del alumno + año (flujo legado).
+async function buscarPorRut(rutAlumno: string, anio: number | null): Promise<FilaMatricula | null> {
+  const { data, error } = await supabase.rpc("buscar_matricula_por_rut", { p_rut: rutAlumno, p_anio: anio });
+  if (error) throw new Error(error.message);
+  const f = Array.isArray(data) ? data[0] : data;
+  if (!f) return null;
+  const { data: m } = await supabase
+    .from("matricula")
+    .select("estado_firma, estado_renovacion, metodo_firma")
+    .eq("id_matricula", f.id_matricula)
+    .limit(1)
+    .maybeSingle();
+  return {
+    id_matricula: f.id_matricula,
+    anio_escolar: f.anio_escolar,
+    rut_alumno: rutAlumno,
+    id_apoderado_principal: f.id_apoderado_principal,
+    id_apoderado_suplente: f.id_apoderado_suplente,
+    estado: f.estado,
+    estado_firma: m?.estado_firma ?? null,
+    estado_renovacion: m?.estado_renovacion ?? null,
+    metodo_firma: m?.metodo_firma ?? null,
+  };
+}
+
+// ---------------------------------------------------------------- listar_pendientes
+async function listarPendientes(payload: Record<string, unknown>, req: Request): Promise<Response> {
+  const rut = normalizarRut(payload["rut_firmante"]);
+  if (!rut) return fallo(req, 400, "rut_ausente", "No se pudo identificar al apoderado.", "listar_pendientes", ["rut_firmante"]);
+
+  const { data, error } = await supabase.rpc("pendientes_por_apoderado", { p_rut: rut });
+  if (error) {
+    console.warn("[sync-matricula] evento=listar_pendientes code=error_db");
+    return json({ ok: false, code: "error_db", error: "No se pudo consultar las matrículas." }, 500, req);
+  }
+
+  const grupos = new Map<number, { id_establecimiento: number; nombre: string; alumnos: unknown[] }>();
+  let anio: number | null = null;
+  for (const f of (data ?? []) as Array<Record<string, unknown>>) {
+    const idEst = Number(f.id_establecimiento);
+    anio = Number(f.anio_escolar);
+    if (!grupos.has(idEst)) grupos.set(idEst, { id_establecimiento: idEst, nombre: String(f.establecimiento), alumnos: [] });
+    grupos.get(idEst)!.alumnos.push({
+      id_matricula: Number(f.id_matricula),
+      alumno: String(f.alumno),
+      curso: String(f.curso ?? ""),
+      run: String(f.run ?? ""),
+    });
+  }
+  const establecimientos = [...grupos.values()];
+  console.log(`[sync-matricula] evento=listar_pendientes establecimientos=${establecimientos.length}`);
+  return json({ ok: true, evento: "listar_pendientes", anio_escolar: anio, establecimientos }, 200, req);
+}
+
+// ---------------------------------------------------------------- firma / ingreso
+async function procesar(evento: string, payload: Record<string, unknown>, req: Request): Promise<Response> {
+  const idMatriculaPayload = Number(texto(payload["id_matricula"]));
+  const rutAlumnoPayload = normalizarRut(payload["rut_alumno"]);
+  const anioTexto = texto(payload["anio_escolar"]);
+  const anio = anioTexto ? Number(anioTexto) : null;
+
+  let fila: FilaMatricula | null;
+  const usaId = Number.isInteger(idMatriculaPayload) && idMatriculaPayload > 0;
+  if (usaId) {
+    fila = await buscarPorId(idMatriculaPayload);
+  } else if (rutAlumnoPayload) {
+    fila = await buscarPorRut(rutAlumnoPayload, anio);
+  } else {
+    return fallo(req, 400, "alumno_no_indicado", "Debe elegir un alumno.", evento, ["id_matricula", "rut_alumno"]);
+  }
+  if (!fila) return fallo(req, 404, "matricula_no_encontrada", "No se encontró la matrícula.", evento);
+
+  const principal = await leerApoderado(fila.id_apoderado_principal);
+  const suplente = await leerApoderado(fila.id_apoderado_suplente);
+  const tramiteId = texto(payload["simple_tramite_id"]) || null;
+
+  if (evento === "ingreso") {
+    const { error } = await supabase.from("firma_matricula").upsert({
+      id_matricula: fila.id_matricula,
+      simple_tramite_id: tramiteId,
+      rut_alumno: fila.rut_alumno,
+      rut_apoderado: principal?.rut ?? suplente?.rut ?? "",
+      anio_escolar: fila.anio_escolar,
+      estado: "pendiente",
+      correo_apoderado: principal?.correo ?? suplente?.correo ?? "",
+    }, { onConflict: "simple_tramite_id", ignoreDuplicates: true });
+    if (error) return fallo(req, 500, "error_db", "No se pudo registrar el ingreso.", evento);
+    await supabase.from("matricula").update({ estado_firma: "Pendiente" }).eq("id_matricula", fila.id_matricula);
+    return json({ ok: true, evento, id_matricula: fila.id_matricula, estado: "Pendiente" }, 200, req);
+  }
+
+  // ---- firma
+  const rutFirmante = normalizarRut(payload["rut_firmante"]);
+  if (!rutFirmante) {
+    return fallo(req, 422, "firmante_ausente", "No se pudo identificar al firmante con Clave Única.", evento, ["rut_firmante"]);
+  }
+  if (!principal && !suplente) {
+    return fallo(req, 422, "sin_apoderado", "El alumno no tiene apoderado registrado. Debe completarlo el establecimiento.", evento);
+  }
+  const rutsValidos = [principal?.rut, suplente?.rut].filter((r) => r && r !== "");
+  if (!rutsValidos.includes(rutFirmante)) {
+    return fallo(req, 409, "firmante_no_corresponde", "Su RUT no corresponde al apoderado (titular ni suplente) de este alumno.", evento);
+  }
+  if (usaId && fila.estado !== "Activa" && fila.estado !== "Pendiente Firma") {
+    return fallo(req, 409, "matricula_no_activa", "La matrícula no está activa.", evento);
+  }
+  if (String(fila.estado_firma ?? "").toLowerCase() === "firmada") {
+    const { data: previa } = await supabase
+      .from("firma_matricula")
+      .select("id_firma")
+      .eq("id_matricula", fila.id_matricula)
+      .eq("simple_tramite_id", tramiteId ?? "")
+      .limit(1)
+      .maybeSingle();
+    if (!previa) return fallo(req, 409, "ya_firmada", "Esta matrícula ya fue firmada.", evento);
+  } else if (usaId) {
+    // El establecimiento debe haberla enviado a firma (renovación "Pendiente firma" o matrícula Digital pendiente).
+    const enviada = String(fila.estado_renovacion ?? "").toLowerCase() === "pendiente firma" ||
+      (fila.metodo_firma === "Digital" && String(fila.estado_firma ?? "").toLowerCase() === "pendiente");
+    if (!enviada) {
+      return fallo(req, 409, "no_enviada_a_firma", "El establecimiento aún no ha enviado esta matrícula a firma.", evento);
+    }
+  }
+
+  const firmante = (suplente && rutFirmante === suplente.rut) ? suplente : (principal ?? suplente);
+  const nombresFirmante = texto(payload["nombres"]);
+  const apellidosFirmante = texto(payload["apellidos"]);
+  const emailFirmante = texto(payload["email"]);
+  const nombreCompuesto = [nombresFirmante, apellidosFirmante].filter((p) => p !== "").join(" ").trim();
+  const nombreFinal = nombreCompuesto || firmante?.nombre || null;
+  const correoComprobante = emailFirmante || firmante?.correo || null;
+
+  const respuestas = {
+    religion: texto(payload["religion"]) || null,
+    acepta_acta: texto(payload["acepta_acta"]) || null,
+    autoriza_entrevista: texto(payload["autoriza_entrevista"]) || null,
+    autoriza_imagenes: texto(payload["autoriza_imagenes"]) || null,
+  };
+
+  const { error } = await supabase.from("firma_matricula").upsert({
+    id_matricula: fila.id_matricula,
+    simple_tramite_id: tramiteId,
+    rut_alumno: fila.rut_alumno,
+    rut_apoderado: firmante?.rut ?? "",
+    rut_firmante: rutFirmante,
+    nombre_firmante: nombreFinal,
+    nombres_firmante: nombresFirmante || null,
+    apellidos_firmante: apellidosFirmante || null,
+    email_firmante: emailFirmante || null,
+    anio_escolar: fila.anio_escolar,
+    estado: "firmado",
+    metodo: "clave_unica_simple",
+    respuestas,
+    correo_apoderado: correoComprobante,
+    url_pdf_firmado: texto(payload["url_pdf_firmado"]) || null,
+    fecha_firma: new Date().toISOString(),
+  }, { onConflict: "simple_tramite_id" });
+  if (error) return fallo(req, 500, "error_db", "No se pudo registrar la firma.", evento);
+
+  const siNo = (v: unknown) => texto(v).toUpperCase() === "SI";
+  const { error: errUpd } = await supabase
+    .from("matricula")
+    .update({
+      estado_firma: "Firmada",
+      // Columna del flujo de renovación (la que ve el funcionario en el badge de la grilla).
+      estado_renovacion: "Firmada",
+      metodo_firma: "clave_unica_simple",
+      opcion_religion: respuestas.religion,
+      acepta_compromiso: siNo(respuestas.acepta_acta),
+      autoriza_entrevista: siNo(respuestas.autoriza_entrevista),
+      autoriza_imagen: siNo(respuestas.autoriza_imagenes),
+    })
+    .eq("id_matricula", fila.id_matricula);
+  if (errUpd) return fallo(req, 500, "error_db", "La firma se guardó pero no se pudo actualizar la matrícula.", evento);
+
+  console.log(`[sync-matricula] evento=firma ok id_matricula=${fila.id_matricula}`);
+  return json({
+    ok: true,
+    evento,
+    id_matricula: fila.id_matricula,
+    estado: "Firmada",
+    nombre_firmante: nombreFinal,
+    correo_comprobante: correoComprobante,
+  }, 200, req);
+}
+
 Deno.serve(async (req) => {
-  if (req.method === "OPTIONS") {
-    return new Response(null, { status: 204, headers: corsHeaders(req) });
-  }
-  if (req.method !== "POST") {
-    return json({ ok: false, error: "Método no permitido" }, 405, req);
-  }
+  if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: corsHeaders(req) });
+  if (req.method !== "POST") return json({ ok: false, code: "metodo", error: "Método no permitido" }, 405, req);
 
   const token = req.headers.get("x-simple-token") ?? "";
   if (!SIMPLE_API_TOKEN || token !== SIMPLE_API_TOKEN) {
-    console.warn("[sync-matricula] Token invalido o ausente");
-    return json({ ok: false, error: "No autorizado" }, 401, req);
+    console.warn("[sync-matricula] code=no_autorizado");
+    return json({ ok: false, code: "no_autorizado", error: "No autorizado" }, 401, req);
   }
 
   const raw = await req.text();
   const payload = parseBody(raw);
-  if (!payload || Object.keys(payload).length === 0) {
-    console.warn("[sync-matricula] Body no parseable. Raw:", raw);
-    return json({ ok: false, error: "JSON inválido", raw_recibido: raw.slice(0, 500) }, 400, req);
-  }
-  console.log("[sync-matricula] Payload:", JSON.stringify(payload));
-
-  const evento = String(payload["evento"] ?? "");
-  const rutAlumno = normalizarRut(payload["rut_alumno"]);
-  const anio = payload["anio_escolar"] ? Number(payload["anio_escolar"]) : null;
-
-  if (!rutAlumno) {
-    return json({ ok: false, error: "Falta rut_alumno", payload_recibido: payload }, 400, req);
+  if (Object.keys(payload).length === 0) {
+    return fallo(req, 400, "json_invalido", "JSON inválido", "desconocido");
   }
 
-  const { data: encontrado, error: errBuscar } = await supabase.rpc(
-    "buscar_matricula_por_rut",
-    { p_rut: rutAlumno, p_anio: anio },
-  );
-  if (errBuscar) {
-    return json({ ok: false, error: "Error buscando matrícula: " + errBuscar.message }, 500, req);
+  const evento = texto(payload["evento"]);
+  try {
+    if (evento === "listar_pendientes") return await listarPendientes(payload, req);
+    if (evento === "firma" || evento === "ingreso") return await procesar(evento, payload, req);
+  } catch (e) {
+    console.warn(`[sync-matricula] evento=${evento} code=excepcion msg=${(e as Error).message}`);
+    return json({ ok: false, code: "excepcion", error: "Error interno" }, 500, req);
   }
-  const fila = Array.isArray(encontrado) ? encontrado[0] : encontrado;
-  if (!fila) {
-    return json({ ok: false, error: "Matrícula no encontrada para el alumno/año", rut_alumno: rutAlumno, anio_escolar: anio }, 404, req);
-  }
-
-  const idMatricula = fila.id_matricula;
-  const anioMatricula = fila.anio_escolar;
-
-  const principal = await leerApoderado(fila.id_apoderado_principal);
-  const suplente = await leerApoderado(fila.id_apoderado_suplente);
-
-  const tramiteId = payload["simple_tramite_id"] ? String(payload["simple_tramite_id"]) : null;
-
-  if (evento === "ingreso") {
-    const filaIngreso = {
-      id_matricula: idMatricula,
-      simple_tramite_id: tramiteId,
-      rut_alumno: rutAlumno,
-      rut_apoderado: principal?.rut ?? suplente?.rut ?? "",
-      anio_escolar: anioMatricula,
-      estado: "pendiente",
-      correo_apoderado: principal?.correo ?? suplente?.correo ?? "",
-    };
-    const { error } = await supabase
-      .from("firma_matricula")
-      .upsert(filaIngreso, { onConflict: "simple_tramite_id", ignoreDuplicates: true });
-    if (error) {
-      return json({ ok: false, error: "Error registrando ingreso: " + error.message }, 500, req);
-    }
-    await supabase.from("matricula").update({ estado_firma: "Pendiente" }).eq("id_matricula", idMatricula);
-    return json({ ok: true, evento, id_matricula: idMatricula, estado: "Pendiente" }, 200, req);
-  }
-
-  if (evento === "firma") {
-    const rutFirmante = normalizarRut(payload["rut_firmante"]);
-
-    if (!principal && !suplente) {
-      return json({ ok: false, error: "El alumno no tiene apoderado registrado. Complete la matrícula (funcionario) antes de firmar." }, 422, req);
-    }
-
-    const rutsValidos = [principal?.rut, suplente?.rut].filter((r) => r && r !== "");
-    if (rutFirmante && rutsValidos.length > 0 && !rutsValidos.includes(rutFirmante)) {
-      return json({ ok: false, error: "El RUT del firmante no coincide con el apoderado (titular ni suplente) del alumno.", rut_firmante: rutFirmante }, 409, req);
-    }
-
-    const firmante = (suplente && rutFirmante === suplente.rut) ? suplente : (principal ?? suplente);
-
-    const limpiar = (v: unknown) => (v && String(v).trim() !== "") ? String(v).trim() : "";
-    const nombresFirmante = limpiar(payload["nombres"]);
-    const apellidosFirmante = limpiar(payload["apellidos"]);
-    const emailFirmante = limpiar(payload["email"]);
-    const nombreCompuesto = [nombresFirmante, apellidosFirmante].filter((p) => p !== "").join(" ").trim();
-    const nombreFinal = nombreCompuesto || firmante?.nombre || null;
-    const correoComprobante = emailFirmante || firmante?.correo || null;
-
-    const respuestas = {
-      religion: payload["religion"] ?? null,
-      acepta_acta: payload["acepta_acta"] ?? null,
-      autoriza_entrevista: payload["autoriza_entrevista"] ?? null,
-      autoriza_imagenes: payload["autoriza_imagenes"] ?? null,
-    };
-
-    const filaFirma = {
-      id_matricula: idMatricula,
-      simple_tramite_id: tramiteId,
-      rut_alumno: rutAlumno,
-      rut_apoderado: firmante?.rut ?? "",
-      rut_firmante: rutFirmante,
-      nombre_firmante: nombreFinal,
-      nombres_firmante: nombresFirmante || null,
-      apellidos_firmante: apellidosFirmante || null,
-      email_firmante: emailFirmante || null,
-      anio_escolar: anioMatricula,
-      estado: "firmado",
-      metodo: "clave_unica_simple",
-      respuestas,
-      correo_apoderado: correoComprobante,
-      url_pdf_firmado: payload["url_pdf_firmado"] ? String(payload["url_pdf_firmado"]) : null,
-      fecha_firma: new Date().toISOString(),
-    };
-
-    const { error } = await supabase
-      .from("firma_matricula")
-      .upsert(filaFirma, { onConflict: "simple_tramite_id" });
-    if (error) {
-      return json({ ok: false, error: "Error registrando firma: " + error.message }, 500, req);
-    }
-
-    const siNo = (v: unknown) => String(v ?? "").toUpperCase() === "SI";
-    await supabase
-      .from("matricula")
-      .update({
-        estado_firma: "Firmada",
-        // Sincroniza tambien la columna del flujo de renovacion (piloto 2027),
-        // que es la que ve el funcionario en el badge de la grilla.
-        estado_renovacion: "Firmada",
-        metodo_firma: "clave_unica_simple",
-        opcion_religion: payload["religion"] ?? null,
-        acepta_compromiso: siNo(payload["acepta_acta"]),
-        autoriza_entrevista: siNo(payload["autoriza_entrevista"]),
-        autoriza_imagen: siNo(payload["autoriza_imagenes"]),
-      })
-      .eq("id_matricula", idMatricula);
-
-    return json({ ok: true, evento, id_matricula: idMatricula, estado: "Firmada", nombre_firmante: nombreFinal, correo_comprobante: correoComprobante }, 200, req);
-  }
-
-  return json({ ok: false, error: "Evento no reconocido: " + evento }, 400, req);
+  return fallo(req, 400, "evento_desconocido", "Evento no reconocido", evento || "vacio");
 });
