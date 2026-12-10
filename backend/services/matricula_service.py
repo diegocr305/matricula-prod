@@ -139,6 +139,28 @@ def opciones_repitente_db(id_matricula: int, usuario_actual: dict) -> dict:
         cur.close()
         conn.close()
 
+def opciones_cambio_letra_db(id_matricula: int, usuario_actual: dict) -> dict:
+    """Otras letras del MISMO tipo de ensenanza y grado de la pre-matricula (estructura del anio) para «Cambiar letra» en
+    «Confirmar renovacion». Solo pre-matriculas 'Por renovar'. Mismo control de colegio y alcance que confirmar."""
+    verificar_acceso_matricula_db(id_matricula, usuario_actual)
+    conn = get_db_connection()
+    cur = conn.cursor()
+    try:
+        cur.execute("SELECT id_establecimiento, anio_escolar, estado_renovacion, cod_tipo_ensenanza, cod_grado, "
+                    "COALESCE(letra_curso, ''), curso FROM matricula WHERE id_matricula = %s", (id_matricula,))
+        f = cur.fetchone()
+        if not f:
+            raise HTTPException(status_code=404, detail="Matrícula no encontrada.")
+        id_est, anio, renov, tipo, grado, letra, curso = f
+        if (renov or "").strip().lower() != "por renovar":
+            return {"disponible": False, "cursos": [], "curso_actual": curso, "letra_actual": letra,
+                    "mensaje": "Solo se puede cambiar la letra de una matrícula 'Por renovar'."}
+        from services import proceso_anual_service  # import diferido (evita ciclo)
+        return proceso_anual_service.opciones_cambio_letra(cur, id_est, anio, tipo, grado, letra, curso)
+    finally:
+        cur.close()
+        conn.close()
+
 def normalizar_texto_curso(t: str) -> str:
     if not t: return ''
     nfkd = unicodedata.normalize('NFKD', str(t))
@@ -446,7 +468,8 @@ def obtener_todas_matriculas_db(
         cur.close()
         conn.close()
 
-def confirmar_renovacion_db(id_matricula: int, usuario_actual: dict, repitente: Optional[dict] = None):
+def confirmar_renovacion_db(id_matricula: int, usuario_actual: dict, repitente: Optional[dict] = None,
+                            cambio_letra: Optional[dict] = None):
     """Confirma la renovacion de una matricula PRE-CREADA (Opcion A): pasa
     estado_renovacion de 'Por renovar' a 'Pendiente firma'. No crea matricula
     nueva. Los datos de estudiante/apoderado/ficha se guardan aparte con
@@ -460,6 +483,10 @@ def confirmar_renovacion_db(id_matricula: int, usuario_actual: dict, repitente: 
     - `repitente` ({"letra": "B"} o {}): el alumno repite. En la misma transaccion la pre-matricula pasa al mismo tipo y
       grado que cursaba el anio anterior (letra elegida; por defecto la de origen) y se agrega `[Repitente] Repite <curso>` a
       observaciones. 422 si el curso no existe; rigen alcance por curso, proceso anual, sobrecupo y SAE (steering 28).
+    - `cambio_letra` ({"letra": "P", "cod_tipo_ensenanza"?, "cod_grado"?}): el alumno pasa a otro curso del MISMO grado (en media, de cualquier
+      tipo 310-810, y se mueve cod_tipo_ensenanza; en basica, el mismo tipo) en la misma transaccion y con las mismas reglas, y se
+      agrega `[Cambio de curso] <asignado> (tipo) -> <nuevo> (tipo)` a observaciones.
+      Es excluyente con `repitente` (422).
     """
     conn = get_db_connection()
     cur = conn.cursor()
@@ -515,11 +542,27 @@ def confirmar_renovacion_db(id_matricula: int, usuario_actual: dict, repitente: 
         # Proceso anual (steering 28): con la bandera activa, el colegio debe tener el proceso activo y el curso en la estructura.
         from services import proceso_anual_service  # import diferido (evita ciclo)
         destino_rep = None
-        if repitente is not None:
+        nota_obs = None
+        if repitente is not None and cambio_letra is not None:
+            raise HTTPException(status_code=422, detail="«Alumno/a repitente» y «Cambiar letra» no se pueden usar juntos.")
+        grado_mat = letra_mat = None
+        if cambio_letra is not None:
+            cur.execute("SELECT nivel_ensenanza, cod_grado, COALESCE(letra_curso, '') FROM matricula WHERE id_matricula = %s", (id_matricula,))
+            nivel_mat, grado_mat, letra_mat = cur.fetchone()
+            destino_rep = proceso_anual_service.resolver_destino_cambio_letra(
+                cur, id_est, anio, cod_tipo_mat, grado_mat, nivel_mat, cambio_letra.get("letra"),
+                tipo_pedido=cambio_letra.get("cod_tipo_ensenanza"), grado_pedido=cambio_letra.get("cod_grado"))
+            if (destino_rep["tipo"], destino_rep["letra"].upper()) == (cod_tipo_mat, (letra_mat or "").upper()):
+                destino_rep = None  # mismo curso asignado: nada que cambiar
+            else:
+                nota_obs = f"[Cambio de curso] {curso_mat} ({cod_tipo_mat}) -> {destino_rep['curso_etiqueta']} ({destino_rep['tipo']})"
+        elif repitente is not None:
             cur.execute("SELECT cod_grado, COALESCE(letra_curso, '') FROM matricula WHERE id_matricula = %s", (id_matricula,))
             grado_mat, letra_mat = cur.fetchone()
             destino_rep = proceso_anual_service.resolver_destino_repitente(
                 cur, id_est, id_estudiante_mat, anio, cod_tipo_mat, grado_mat, letra=(repitente or {}).get("letra"), desde_confirmacion=True)
+            nota_obs = f"[Repitente] Repite {destino_rep['curso_etiqueta']}"
+        if destino_rep:
             # El destino tambien debe estar dentro del alcance por curso del usuario.
             if _es_usuario_acotado(usuario_actual):
                 exigir_curso_en_alcance(usuario_actual, anio, destino_rep["curso"])
@@ -541,7 +584,7 @@ def confirmar_renovacion_db(id_matricula: int, usuario_actual: dict, repitente: 
             proceso_anual_service.aplicar_destino_repitente(cur, id_matricula, destino_rep)
             cur.execute("UPDATE matricula SET observaciones = CONCAT(COALESCE(observaciones, ''), "
                         "CASE WHEN COALESCE(observaciones, '') = '' THEN '' ELSE ' | ' END, %s) WHERE id_matricula = %s",
-                        (f"[Repitente] Repite {destino_rep['curso_etiqueta']}", id_matricula))
+                        (nota_obs, id_matricula))
         cur.execute(
             "UPDATE matricula SET estado_renovacion = 'Pendiente firma' WHERE id_matricula = %s",
             (id_matricula,),

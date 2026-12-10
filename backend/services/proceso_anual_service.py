@@ -16,6 +16,7 @@ import reglas_promocion as rp
 import reglas_proceso_anual as rpa
 import roles
 from alcance_cursos import clave_curso
+from catalogo_ensenanza import nombre_tipo_ensenanza
 from database import get_db_connection
 from filtros_curso import sql_clave
 from services import alineacion_curso_service, aviso_service, calendario_service, oferta_service, sae_service
@@ -716,6 +717,48 @@ def resolver_destino_repitente(cur, id_est: int, id_alumno: int, anio_m: int, ti
                             "Elija una letra de la lista o pida al Director/a que agregue el curso.")
     return {"tipo": tipo_o, "grado": grado_o, "letra": letra_d, "curso": normalizar_texto_curso(destino["curso_etiqueta"]),
             "curso_etiqueta": destino["curso_etiqueta"], "nivel": nivel_o}
+TIPOS_MEDIA_CAMBIO = (310, 410, 510, 610, 710, 810)  # media HC y TP: se puede pasar de una a otra dentro del mismo grado
+def _tipos_cambio(tipo) -> tuple:
+    """Tipos de ensenanza a los que puede pasar un alumno de `tipo`: toda la media entre si; basica y parvularia, solo el mismo."""
+    return TIPOS_MEDIA_CAMBIO if int(tipo) in TIPOS_MEDIA_CAMBIO else (int(tipo),)
+def _cursos_grado_tipos(cur, id_est: int, anio: int, tipos: tuple, grado: int) -> list:
+    """Cursos de un grado en los tipos dados: la estructura del anio (oferta_educativa) y, si no hay ninguno, la tabla curso."""
+    cursos = [o for o in _estructura(cur, id_est, anio) if o["cod_tipo_ensenanza"] in tipos and o["cod_grado"] == int(grado)]
+    if not cursos and existe_tabla(cur, "curso"):
+        cur.execute("SELECT cod_tipo_ensenanza, cod_grado, letra, curso_etiqueta FROM matriculas.curso "
+                    "WHERE anio = %s AND id_establecimiento = %s AND cod_tipo_ensenanza = ANY(%s) AND cod_grado = %s",
+                    (anio, id_est, list(tipos), int(grado)))
+        cursos = [{"cod_tipo_ensenanza": f[0], "cod_grado": f[1], "letra": f[2] or "", "curso_etiqueta": f[3]} for f in cur.fetchall()]
+    return sorted(cursos, key=lambda c: (c["letra"], c["cod_tipo_ensenanza"]))
+def opciones_cambio_letra(cur, id_est: int, anio: int, tipo, grado, letra_actual: str, curso_actual: str) -> dict:
+    """Otros cursos del MISMO grado para «Cambiar letra»: en media, de cualquier tipo (310 a 810); en basica y parvularia, del mismo tipo."""
+    letra_a = (letra_actual or "").strip().upper()
+    otros = [c for c in _cursos_grado_tipos(cur, id_est, anio, _tipos_cambio(tipo), grado)
+             if (c["cod_tipo_ensenanza"], (c["letra"] or "").strip().upper()) != (int(tipo), letra_a)]
+    base = {"curso_actual": curso_actual, "letra_actual": letra_actual, "cod_tipo_ensenanza": tipo, "cod_grado": grado,
+            "tipo_actual_nombre": nombre_tipo_ensenanza(tipo)}
+    if not otros:
+        return {**base, "disponible": False, "cursos": [],
+                "mensaje": "No hay otros cursos de este nivel en la estructura; el Director/a puede agregarlo en Proceso de matrícula > Cursos y cupos."}
+    return {**base, "disponible": True, "mensaje": None,
+            "cursos": [{"letra": c["letra"], "curso_etiqueta": c["curso_etiqueta"], "cod_tipo_ensenanza": c["cod_tipo_ensenanza"],
+                        "tipo_nombre": nombre_tipo_ensenanza(c["cod_tipo_ensenanza"]),
+                        "cambia_tipo": c["cod_tipo_ensenanza"] != int(tipo)} for c in otros]}
+def resolver_destino_cambio_letra(cur, id_est: int, anio: int, tipo, grado, nivel, letra, tipo_pedido=None, grado_pedido=None) -> dict:
+    """Valida el destino de «Cambiar letra»: MISMO grado (422 si no) y un tipo permitido (media entre si; basica y parvularia el
+    mismo; 422 si no) con un curso que exista en la estructura del anio (422 si no). `tipo_pedido` es el tipo del curso destino."""
+    tipo_d = int(tipo_pedido) if tipo_pedido is not None else int(tipo)
+    if tipo_d not in _tipos_cambio(tipo) or (grado_pedido is not None and int(grado_pedido) != int(grado)):
+        raise HTTPException(status_code=422, detail="El cambio solo puede ser a un curso del mismo grado y, en media, de la enseñanza media (HC o TP).")
+    letra_d = (letra or "").strip().upper()
+    if not letra_d:
+        raise HTTPException(status_code=422, detail="Indique la letra del curso al que pasa el estudiante.")
+    destino = next((c for c in _cursos_grado_tipos(cur, id_est, anio, (tipo_d,), grado) if (c["letra"] or "").strip().upper() == letra_d), None)
+    if not destino:
+        raise HTTPException(status_code=422, detail="El curso elegido no existe para el año en el mismo grado. "
+                            "Elija un curso de la lista o pida al Director/a que lo agregue en Proceso de matrícula > Cursos y cupos.")
+    return {"tipo": tipo_d, "grado": int(grado), "letra": letra_d, "curso": normalizar_texto_curso(destino["curso_etiqueta"]),
+            "curso_etiqueta": destino["curso_etiqueta"], "nivel": nivel}
 def aplicar_destino_repitente(cur, id_matricula: int, destino: dict) -> None:
     cur.execute("UPDATE matriculas.matricula SET cod_tipo_ensenanza = %s, cod_grado = %s, letra_curso = %s, curso = %s, "
                 "nivel_ensenanza = %s WHERE id_matricula = %s AND lower(COALESCE(estado_renovacion, '')) = 'por renovar'",

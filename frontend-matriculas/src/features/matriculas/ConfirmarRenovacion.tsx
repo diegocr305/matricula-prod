@@ -1,7 +1,7 @@
 import AyudaTermino from '../../components/AyudaTermino';
 import InputTelefono from '../../components/InputTelefono';
 import { useEffect, useRef, useState } from 'react';
-import { useParams, useLocation, useNavigate } from 'react-router-dom';
+import { useParams, useLocation, useNavigate, Link } from 'react-router-dom';
 import { UserCheck, Home, HeartPulse, Loader2, AlertTriangle, ChevronLeft, Copy, Users, Search } from 'lucide-react';
 import { API_BASE_URL } from '../../config/api';
 import { ModalExito } from './components/ModalExito';
@@ -119,6 +119,18 @@ export default function ConfirmarRenovacion() {
     disponible: boolean; origen?: string; letra_origen?: string; mensaje?: string | null; cursos: { letra: string; curso_etiqueta: string }[];
   } | null>(null);
   const [cargandoRep, setCargandoRep] = useState(false);
+  // Cambiar curso: otro curso del MISMO grado (en media, de cualquier tipo HC o TP; en básica, el mismo tipo). Excluyente con repitente.
+  const [cambiarLetra, setCambiarLetra] = useState(false);
+  const [letraCambio, setLetraCambio] = useState('');
+  const [opcionesCL, setOpcionesCL] = useState<{
+    disponible: boolean; mensaje?: string | null; tipo_actual_nombre?: string;
+    cursos: { letra: string; curso_etiqueta: string; cod_tipo_ensenanza: number; tipo_nombre: string; cambia_tipo: boolean }[];
+  } | null>(null);
+  const [cargandoCL, setCargandoCL] = useState(false);
+  // Modal al elegir un curso distinto del asignado por defecto (cambio de curso o repitente con otra letra).
+  const [modalLetra, setModalLetra] = useState<{ tipo: 'cambio' | 'repitente'; letra: string; nuevo: string; asignado: string; planNuevo?: string; planActual?: string } | null>(null);
+  // La opción elegida se identifica con tipo|letra (en media la misma letra puede existir en HC y en TP).
+  const cursoCL = (clave: string) => opcionesCL?.cursos.find((c) => `${c.cod_tipo_ensenanza}|${c.letra}` === clave);
 
   // Evaluacion SAE al abrir: si el alumno se va o no figura, no se puede confirmar sin excepcion autorizada.
   const { evaluacion: evaluacionSae, cargando: cargandoSae, refrescar: refrescarSae } = useEvaluacionSae({
@@ -151,6 +163,27 @@ export default function ConfirmarRenovacion() {
     })();
     return () => { vivo = false; };
   }, [repitente, idMatricula]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Al marcar «Cambiar letra» se piden las otras letras del mismo tipo y grado de la pre-matrícula.
+  useEffect(() => {
+    if (!cambiarLetra || !idMatricula) return;
+    let vivo = true;
+    setCargandoCL(true);
+    (async () => {
+      try {
+        const res = await fetch(`${API_BASE_URL}/matriculas/${idMatricula}/opciones-cambio-letra`, { headers: authHeaders });
+        const data = await res.json().catch(() => ({}));
+        if (!vivo) return;
+        if (!res.ok) { setOpcionesCL({ disponible: false, cursos: [], mensaje: data.detail || 'No se pudieron cargar los cursos.' }); return; }
+        setOpcionesCL(data);
+      } catch {
+        if (vivo) setOpcionesCL({ disponible: false, cursos: [], mensaje: 'Error al conectar con el servidor.' });
+      } finally {
+        if (vivo) setCargandoCL(false);
+      }
+    })();
+    return () => { vivo = false; };
+  }, [cambiarLetra, idMatricula]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Carga la ficha del estudiante para prellenar.
   useEffect(() => {
@@ -299,6 +332,9 @@ export default function ConfirmarRenovacion() {
     if (repitente && (!opcionesRep?.disponible || !letraRepite)) {
       return opcionesRep?.mensaje || 'No hay un curso del mismo grado para que el alumno repita. Desmarque «Alumno/a repitente» o pida agregar el curso.';
     }
+    if (cambiarLetra && !letraCambio) {
+      return 'Elija la letra a la que pasa el estudiante o desmarque «Cambiar letra».';
+    }
     const errCorreo = validarCorreoPersonal(correoPersonal, curso);
     if (errCorreo) return errCorreo;
     const exigeApoderado = !sinApoderado || !!apoderado.rut.trim();
@@ -398,7 +434,7 @@ export default function ConfirmarRenovacion() {
       // 2) Confirmar la renovación -> pasa a 'Pendiente firma'.
       const resConf = await fetch(`${API_BASE_URL}/matriculas/${idMatricula}/confirmar-renovacion`, {
         method: 'PUT', headers: authHeaders,
-        body: JSON.stringify(repitente ? { repitente: true, letra: letraRepite } : { repitente: false }),
+        body: JSON.stringify(repitente ? { repitente: true, letra: letraRepite } : cambiarLetra && letraCambio ? { repitente: false, cambio_letra: true, letra_nueva: cursoCL(letraCambio)?.letra, cod_tipo_ensenanza: cursoCL(letraCambio)?.cod_tipo_ensenanza } : { repitente: false }),
       });
       if (!resConf.ok) {
         const err = await resConf.json().catch(() => ({}));
@@ -452,12 +488,13 @@ export default function ConfirmarRenovacion() {
         <div className="mt-4 flex flex-wrap gap-3 text-sm">
           <span className="px-3 py-1 bg-gray-100 rounded-lg"><strong>Estudiante:</strong> {nombreEstudiante || '—'}</span>
           <span className="px-3 py-1 bg-gray-100 rounded-lg"><strong>RUT:</strong> {rutEstudiante}</span>
-          {curso && <span className="px-3 py-1 bg-blue-50 text-blue-800 rounded-lg"><strong>Curso {anio}:</strong> {(repitente && letraRepite && opcionesRep?.cursos.find((c) => c.letra === letraRepite)?.curso_etiqueta) || curso}</span>}
+          {curso && <span className="px-3 py-1 bg-blue-50 text-blue-800 rounded-lg"><strong>Curso {anio}:</strong> {(repitente && letraRepite && opcionesRep?.cursos.find((c) => c.letra === letraRepite)?.curso_etiqueta) || (cambiarLetra && letraCambio && cursoCL(letraCambio)?.curso_etiqueta) || curso}</span>}
         </div>
 
         <div className="mt-3 flex flex-wrap items-center gap-3 text-sm" data-testid="bloque-repitente">
           <label className="flex items-center gap-2 cursor-pointer font-bold text-gray-700">
             <input type="checkbox" checked={repitente} data-testid="check-repitente"
+              disabled={cambiarLetra}
               onChange={(e) => { setRepitente(e.target.checked); if (!e.target.checked) { setOpcionesRep(null); setLetraRepite(''); } }} />
             Alumno/a repitente
           </label>
@@ -465,12 +502,52 @@ export default function ConfirmarRenovacion() {
           {repitente && !cargandoRep && opcionesRep?.disponible && (
             <label className="flex items-center gap-2">
               <span className="text-xs font-bold text-gray-600">Repite en ({opcionesRep.origen}):</span>
-              <select value={letraRepite} onChange={(e) => setLetraRepite(e.target.value)} className="border border-gray-300 rounded-lg p-2 text-sm" data-testid="select-curso-repitente">
+              <select value={letraRepite} onChange={(e) => {
+                const nueva = e.target.value;
+                if (nueva === opcionesRep.letra_origen) { setLetraRepite(nueva); return; }
+                setModalLetra({ tipo: 'repitente', letra: nueva, nuevo: opcionesRep.cursos.find((c) => c.letra === nueva)?.curso_etiqueta || nueva, asignado: opcionesRep.origen || '' });
+              }} className="border border-gray-300 rounded-lg p-2 text-sm" data-testid="select-curso-repitente">
                 {opcionesRep.cursos.map((c) => <option key={c.letra} value={c.letra}>{c.curso_etiqueta}</option>)}
               </select>
             </label>
           )}
+          <span className="text-gray-300">|</span>
+          <label className="flex items-center gap-2 cursor-pointer font-bold text-gray-700">
+            <input type="checkbox" checked={cambiarLetra} data-testid="check-cambiar-letra" disabled={repitente}
+              onChange={(e) => { setCambiarLetra(e.target.checked); if (!e.target.checked) { setOpcionesCL(null); setLetraCambio(''); } }} />
+            Cambiar curso (otra letra del mismo nivel)
+          </label>
+          {cambiarLetra && cargandoCL && <span className="text-gray-500 inline-flex items-center gap-1"><Loader2 size={14} className="animate-spin" /> Buscando cursos…</span>}
+          {cambiarLetra && !cargandoCL && opcionesCL?.disponible && (
+            <label className="flex items-center gap-2">
+              <span className="text-xs font-bold text-gray-600">Pasa a (en lugar de {curso}):</span>
+              <select value={letraCambio} data-testid="select-cambio-letra" className="border border-gray-300 rounded-lg p-2 text-sm"
+                onChange={(e) => {
+                  const nueva = e.target.value;
+                  if (!nueva) { setLetraCambio(''); return; }
+                  const sel = cursoCL(nueva);
+                  setModalLetra({ tipo: 'cambio', letra: nueva, nuevo: sel?.curso_etiqueta || nueva, asignado: curso,
+                    ...(sel?.cambia_tipo ? { planNuevo: sel.tipo_nombre, planActual: opcionesCL?.tipo_actual_nombre || '' } : {}) });
+                }}>
+                <option value="">Seleccione…</option>
+                {opcionesCL.cursos.map((c) => (
+                  <option key={c.cod_tipo_ensenanza + '|' + c.letra} value={c.cod_tipo_ensenanza + '|' + c.letra}>
+                    {c.curso_etiqueta}{c.cambia_tipo ? ' (' + c.tipo_nombre + ')' : ''}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
         </div>
+        {cambiarLetra && !cargandoCL && opcionesCL && !opcionesCL.disponible && (
+          <p role="alert" className="mt-2 border border-yellow-300 bg-yellow-50 p-3 text-sm font-medium text-yellow-900" data-testid="aviso-sin-otras-letras">
+            {opcionesCL.mensaje || 'No hay otros cursos de este nivel en la estructura; el Director/a puede agregarlo en Proceso de matrícula > Cursos y cupos.'}{' '}
+            <Link to="/proceso-anual?paso=cursos" className="underline font-bold">Ir a Cursos y cupos</Link>
+          </p>
+        )}
+        {letraCambio && cursoCL(letraCambio) && (
+          <p className="mt-2 text-xs text-gray-500">El estudiante quedará en {cursoCL(letraCambio)?.curso_etiqueta} (curso asignado por defecto: {curso}).</p>
+        )}
         {repitente && !cargandoRep && opcionesRep && !opcionesRep.disponible && (
           <p role="alert" className="mt-2 border border-red-300 bg-red-50 p-3 text-sm font-medium text-red-800" data-testid="aviso-sin-curso-repitente">
             {opcionesRep.mensaje || 'No hay un curso del mismo grado disponible. No se puede confirmar como repitente.'}
@@ -480,7 +557,7 @@ export default function ConfirmarRenovacion() {
           <p className="mt-2 text-xs text-gray-500">El alumno repite el mismo grado que cursó el año anterior. Al desmarcar vuelve al curso propuesto ({curso}).</p>
         )}
 
-        {!repitente && estructuraCursos.noConfirmado(curso, codigoCurso) && (
+        {!repitente && !letraCambio && estructuraCursos.noConfirmado(curso, codigoCurso) && (
           <p role="status" className="mt-4 border border-yellow-300 bg-yellow-50 p-3 text-sm font-medium text-yellow-900" data-testid="aviso-curso-no-confirmado">
             Este curso no está en la estructura de cursos confirmada por el Director/a para el año. Pida que lo confirme antes de continuar.
           </p>
@@ -822,6 +899,33 @@ export default function ConfirmarRenovacion() {
         anioEscolar={datosQR.anio}
         invitacionFirma={invitacion}
       />
+      {modalLetra && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" role="dialog" aria-modal="true" data-testid="modal-cambio-letra">
+          <div className="w-full max-w-md rounded-xl bg-white p-6 shadow-xl">
+            <h3 className="flex items-center gap-2 text-lg font-black text-gray-800"><AlertTriangle size={20} className="text-yellow-600" /> Curso distinto al asignado</h3>
+            <p className="mt-3 text-sm text-gray-700">
+              El estudiante quedará en <strong>{modalLetra.nuevo}</strong>{modalLetra.planNuevo ? <> ({modalLetra.planNuevo})</> : null} y no en <strong>{modalLetra.asignado}</strong>{modalLetra.planNuevo ? <> ({modalLetra.planActual})</> : null}{modalLetra.planNuevo ? <>: <strong>cambia de plan de estudio</strong>. ¿Confirma?</> : <>. ¿Confirma el cambio?</>}
+            </p>
+            <div className="mt-5 flex justify-end gap-3">
+              <button type="button" data-testid="cancelar-cambio-letra"
+                onClick={() => {
+                  // Cancelar vuelve a la letra por defecto (la asignada, o la de origen si es repitente).
+                  if (modalLetra.tipo === 'cambio') setLetraCambio('');
+                  else setLetraRepite(opcionesRep?.letra_origen || letraRepite);
+                  setModalLetra(null);
+                }}
+                className="px-4 py-2 rounded-lg border border-gray-300 text-sm font-bold text-gray-700 hover:bg-gray-50">Cancelar</button>
+              <button type="button" data-testid="confirmar-cambio-letra"
+                onClick={() => {
+                  if (modalLetra.tipo === 'cambio') setLetraCambio(modalLetra.letra);
+                  else setLetraRepite(modalLetra.letra);
+                  setModalLetra(null);
+                }}
+                className="px-4 py-2 rounded-lg bg-blue-700 text-sm font-black text-white hover:bg-blue-800">Sí, cambiar</button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

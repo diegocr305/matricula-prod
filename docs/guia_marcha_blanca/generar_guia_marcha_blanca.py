@@ -157,6 +157,7 @@ def contenido():
         P("Si falta un dato obligatorio, el sistema lo indica en rojo y no deja continuar. Si el nombre escrito no calza con el RUT "
           "ya registrado de esa persona, el sistema avisa (409) para evitar mezclar identidades: revise el RUT."),
         P("<b>Si el alumno o la alumna repite:</b> marque <b>Alumno/a repitente</b> junto al curso, elija la letra del mismo curso que curs? el a?o anterior y confirme; al desmarcar vuelve al curso propuesto."),
+        P("<b>Si el estudiante pasa a otro curso del mismo grado</b> (por ejemplo, de 4° Medio P a 4° Medio A): marque <b>Cambiar curso (otra letra del mismo nivel)</b>, elija el curso y confirme el aviso; el sistema lo anota en observaciones."),
         P("4. Firma del apoderado en SIMPLE con Clave Única", "h1"),
         P("Al confirmar, la matrícula queda en <b>Pendiente firma</b> y aparece una ventana con un <b>código QR</b>, el enlace de firma y el "
           "<b>RUT del estudiante y el año</b>. SIMPLE no los trae cargados: el apoderado debe escribirlos."),

@@ -124,6 +124,16 @@ def actualizar_matricula(
 class ConfirmarRenovacionRequest(BaseModel):
     repitente: bool = False
     letra: Optional[str] = None
+    cambio_letra: bool = False
+    letra_nueva: Optional[str] = None
+    cod_tipo_ensenanza: Optional[int] = None
+    cod_grado: Optional[int] = None
+
+
+@router.get("/{id_matricula}/opciones-cambio-letra")
+def opciones_cambio_letra(id_matricula: int, usuario_actual: dict = Depends(verificar_escritura)):
+    """Otras letras del mismo tipo de enseñanza y grado de la pre-matrícula (para «Cambiar letra» en Confirmar renovación)."""
+    return matricula_service.opciones_cambio_letra_db(id_matricula, usuario_actual)
 
 
 @router.get("/{id_matricula}/opciones-repitente")
@@ -138,9 +148,12 @@ def confirmar_renovacion(id_matricula: int, background_tasks: BackgroundTasks, d
     """Confirma la renovación de una matrícula pre-creada (estado_renovacion
     'Por renovar' -> 'Pendiente firma'). Los datos de estudiante/apoderado/ficha
     deben guardarse antes con PUT /estudiante/{rut}. No crea matrícula nueva.
-    Con `repitente=true` el alumno repite: pasa al mismo grado de origen (letra opcional) en la misma transacción."""
+    Con `repitente=true` el alumno repite: pasa al mismo grado de origen (letra opcional) en la misma transacción.
+    Con `cambio_letra=true` y `letra_nueva` pasa a otra letra del mismo tipo y grado (excluyente con repitente: 422)."""
     repitente = {"letra": datos.letra} if (datos and datos.repitente) else None
-    resultado = matricula_service.confirmar_renovacion_db(id_matricula, usuario_actual, repitente=repitente)
+    cambio_letra = ({"letra": datos.letra_nueva, "cod_tipo_ensenanza": datos.cod_tipo_ensenanza, "cod_grado": datos.cod_grado}
+                    if (datos and datos.cambio_letra) else None)
+    resultado = matricula_service.confirmar_renovacion_db(id_matricula, usuario_actual, repitente=repitente, cambio_letra=cambio_letra)
     inv = resultado.get("invitacion_firma") if isinstance(resultado, dict) else None
     if inv and inv.get("estado") == "programada":
         background_tasks.add_task(correo_estado_service.enviar_invitacion_bg, id_matricula, inv["destinos"])
