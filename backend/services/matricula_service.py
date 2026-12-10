@@ -686,6 +686,18 @@ def info_anios_matricula(hoy=None, siguiente_abierto=None) -> dict:
     permitidos = anios_matricula_permitidos(hoy, siguiente_abierto)
     return {"anio_actual": hoy.year, "anios_permitidos": permitidos, "siguiente_abierto": len(permitidos) > 1}
 
+def agregar_anios_permitidos(opciones: dict, hoy=None, siguiente_abierto=None) -> dict:
+    """Suma los años de matrícula permitidos (p. ej. 2027 con el período abierto) a las
+    opciones de filtro aunque aún no tengan matrículas. `anios_con_datos` conserva la lista
+    original; `anio_defecto` es el mayor permitido solo si el período siguiente está abierto."""
+    info = info_anios_matricula(hoy, siguiente_abierto)
+    opciones = dict(opciones or {})
+    con_datos = [a for a in (opciones.get("anios") or []) if a]
+    opciones["anios_con_datos"] = con_datos
+    opciones["anios"] = sorted(set(con_datos) | set(info["anios_permitidos"]), reverse=True)
+    opciones["anio_defecto"] = max(info["anios_permitidos"]) if info["siguiente_abierto"] else None
+    return opciones
+
 
 def crear_nueva_matricula_db(matricula, usuario_actual=None):
     # Reglas que no necesitan la BD: se validan antes de abrir conexión.

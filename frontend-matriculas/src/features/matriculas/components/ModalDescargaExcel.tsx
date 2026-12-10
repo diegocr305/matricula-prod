@@ -10,6 +10,7 @@ interface OpcionesFiltro {
   planes: { codigo: number; descripcion: string }[];
   cursos_por_plan: Record<string, string[]>; // key = String(codigo_plan)
   cursos_por_anio?: Record<string, string[]>;
+  anios_con_datos?: number[];
   cursos_por_anio_plan?: Record<string, string[]>;
 }
 
@@ -58,7 +59,7 @@ export default function ModalDescargaExcel({ abierto, onCerrar, colegioSeleccion
       .then(data => {
         setOpciones(data);
         // Preseleccionar el año más reciente
-        if (data.anios?.length) setAnioSel(String(data.anios[0]));
+        if (data.anios?.length) setAnioSel(String(data.anios_con_datos?.[0] ?? data.anios[0]));
       })
       .catch(e => setErrorMsg(e.message))
       .finally(() => setCargandoOpciones(false));
@@ -174,7 +175,7 @@ export default function ModalDescargaExcel({ abierto, onCerrar, colegioSeleccion
                           setAlcance(op);
                           setCursoSel('');
                           setPlanSel('');
-                          if (op !== 'global' && opciones.anios.length) setAnioSel(String(opciones.anios[0]));
+                          if (op !== 'global' && opciones.anios.length) setAnioSel(String(opciones.anios_con_datos?.[0] ?? opciones.anios[0]));
                         }}
                         className="accent-blue-600"
                       />

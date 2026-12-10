@@ -320,3 +320,18 @@ def test_uatp_si_puede_leer(monkeypatch):
                "id_establecimiento": None, "alcance_cursos": None}
     assert _cliente(usuario).get("/matriculas").status_code == 200
 
+
+def test_agregar_anios_permitidos_periodo_abierto_incluye_2027_sin_matriculas():
+    from datetime import date
+    r = matricula_service.agregar_anios_permitidos({"anios": [2026, 2025]}, date(2026, 12, 1), True)
+    assert r["anios"] == [2027, 2026, 2025]
+    assert r["anios_con_datos"] == [2026, 2025]
+    assert r["anio_defecto"] == 2027
+
+
+def test_agregar_anios_permitidos_periodo_cerrado_no_cambia_el_defecto():
+    from datetime import date
+    r = matricula_service.agregar_anios_permitidos({"anios": [2026, 2025]}, date(2026, 6, 1), False)
+    assert r["anios"] == [2026, 2025]
+    assert r["anio_defecto"] is None
+    assert matricula_service.agregar_anios_permitidos({}, date(2026, 6, 1), False)["anios"] == [2026]

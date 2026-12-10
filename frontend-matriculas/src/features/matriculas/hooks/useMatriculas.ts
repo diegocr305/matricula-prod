@@ -221,6 +221,8 @@ export const useMatriculas = () => {
     planes: { codigo: number; descripcion: string }[];
     cursos_por_plan: Record<string, string[]>;
     cursos_por_anio?: Record<string, string[]>;
+    anios_con_datos?: number[];
+    anio_defecto?: number | null;
     cursos_por_anio_plan?: Record<string, string[]>;
   }>({
     anios: [],
@@ -246,6 +248,8 @@ export const useMatriculas = () => {
         // aunque el backend devuelva null/objeto/campo ausente.
         const normalizado = {
           anios: Array.isArray(data?.anios) ? data.anios : [],
+          anios_con_datos: Array.isArray(data?.anios_con_datos) ? data.anios_con_datos : undefined,
+          anio_defecto: typeof data?.anio_defecto === 'number' ? data.anio_defecto : null,
           cursos: Array.isArray(data?.cursos) ? data.cursos : [],
           planes: Array.isArray(data?.planes) ? data.planes : [],
           cursos_por_plan: (data?.cursos_por_plan && typeof data.cursos_por_plan === 'object')
@@ -256,7 +260,9 @@ export const useMatriculas = () => {
         };
         setOpcionesFiltro(normalizado);
         if (normalizado.anios.length > 0) {
-          const ultimoAnioRegistrado = String(normalizado.anios[0]);
+          // Período siguiente abierto: arranca en ese año (2027) aunque no tenga matrículas aún;
+          // si no, el último año con datos. Solo una vez: no pisa la elección del usuario.
+          const ultimoAnioRegistrado = String(normalizado.anio_defecto ?? normalizado.anios_con_datos?.[0] ?? normalizado.anios[0]);
           if (!anioInicializadoRef.current) {
             setFiltroAnio(ultimoAnioRegistrado);
             anioInicializadoRef.current = true;

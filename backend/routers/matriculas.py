@@ -222,9 +222,10 @@ def obtener_opciones_filtro(
     para poblar los selects del modal de descarga Excel.
     """
     establecimiento_id = validar_acceso_colegio(establecimiento_id, usuario_actual)
-    return matricula_service.obtener_opciones_filtro_excel(
+    opciones = matricula_service.obtener_opciones_filtro_excel(
         establecimiento_id, alcance=usuario_actual.get("alcance_cursos")
     )
+    return matricula_service.agregar_anios_permitidos(opciones)
 
 @router.get("/conteo-cursos")
 def obtener_conteo_cursos(

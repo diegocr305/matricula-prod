@@ -143,6 +143,7 @@ export const useEstudiantes = () => {
     planes: { codigo: number; descripcion: string }[];
     cursos_por_plan: Record<string, string[]>;
     cursos_por_anio?: Record<string, string[]>;
+    anios_con_datos?: number[];
     cursos_por_anio_plan?: Record<string, string[]>;
   }>({
     anios: [],
@@ -171,7 +172,7 @@ export const useEstudiantes = () => {
             const aniosDisponibles = data.anios.map(String);
             const anioPorDefecto = aniosDisponibles.includes(anioActual)
               ? anioActual
-              : String(data.anios[0]);
+              : String(data.anios_con_datos?.[0] ?? data.anios[0]);
             setFiltroAnio(anioPorDefecto);
             anioInicializadoRef.current = true;
           }

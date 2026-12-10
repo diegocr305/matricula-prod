@@ -10,6 +10,7 @@ interface OpcionesFiltro {
   planes: { codigo: number; descripcion: string }[];
   cursos_por_plan: Record<string, string[]>;
   cursos_por_anio?: Record<string, string[]>;
+  anios_con_datos?: number[];
   cursos_por_anio_plan?: Record<string, string[]>;
   niveles?: string[];
 }
@@ -47,7 +48,7 @@ export default function ModalLibroMatricula({ abierto, onCerrar, colegioSeleccio
       .then((r) => { if (!r.ok) throw new Error('No se pudieron cargar los filtros.'); return r.json(); })
       .then((data: OpcionesFiltro) => {
         setOpciones(data);
-        if (data.anios?.length) setAnio(String(data.anios[0]));
+        if (data.anios?.length) setAnio(String(data.anios_con_datos?.[0] ?? data.anios[0]));
       })
       .catch((e) => setErrorMsg(e.message))
       .finally(() => setCargandoOpciones(false));
