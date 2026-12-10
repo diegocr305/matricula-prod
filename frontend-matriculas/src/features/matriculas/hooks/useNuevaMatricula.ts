@@ -1435,7 +1435,13 @@ export const useNuevaMatricula = () => {
       return esMedia(curso, codTipo) ? OFFSET_MEDIA + n : n;
     };
 
-    if (numPrevioMatch && numDestinoMatch) {
+    // Parvularia (sala cuna, nivel medio, heterogeneo, transicion, kinder): el numero del texto no es un grado
+    // (p. ej. «Nivel Medio Heterogéneo 3» es el grupo 3, no 3° básico). No se evalua retroceso ni salto: el servidor
+    // compara por nivel real y un grupo heterogeneo no se compara.
+    const esParvularia = (curso: string) => /sala cuna|nivel medio|heterog|transici|kinder|k[ií]nder|parvul/i.test(curso || '');
+    if (esParvularia(cursoPrevio) || esParvularia(formulario.cursoSeleccionado)) {
+      alertas.push({texto: `Ingreso desde o hacia educación parvularia (de ${cursoPrevio} a ${formulario.cursoSeleccionado}). Verifique que el nivel corresponda a la edad del estudiante.`, tipo: 'info'});
+    } else if (numPrevioMatch && numDestinoMatch) {
       const numPrevio = parseInt(numPrevioMatch[0]);
       const numDestino = parseInt(numDestinoMatch[0]);
       const gradoPrevio = gradoAbsoluto(numPrevioMatch, cursoPrevio, codigoPrevio);

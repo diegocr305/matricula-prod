@@ -129,6 +129,11 @@ def obtener_rango_curso(curso_str: str, nivel_str: str = None, cod_grado: int = 
     n = normalizar_texto_curso(nivel_str)
 
     # 1. Parvularia
+    cl = (c or '').lower()
+    # Grupo heterogeneo (edades mezcladas, p. ej. jardines VTF): no tiene un grado comparable; 0 = no se compara.
+    if 'heterog' in cl: return 0
+    if re.search(r'transici[oó]n\s*1\b', cl): return 40
+    if re.search(r'transici[oó]n\s*2\b', cl): return 50
     if 'sala cuna' in c: return 10
     if 'medio menor' in c: return 20
     if 'medio mayor' in c: return 30
