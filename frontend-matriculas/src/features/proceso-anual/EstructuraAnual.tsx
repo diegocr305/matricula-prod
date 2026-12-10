@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { AlertTriangle, Plus, Trash2 } from 'lucide-react';
+import { nombreCurso } from '../../utils/gradoCurso';
 import {
   ANIO_PROCESO, useAccionesProceso,
   type EstadoProcesoColegio, type FilaPropuesta, type Propuesta, type Proyeccion,
@@ -13,20 +14,25 @@ const entrada = 'border border-gray-300 rounded-lg px-2 py-1 text-sm bg-white';
 const claveFila = (f: Pick<FilaPropuesta, 'cod_tipo_ensenanza' | 'cod_grado' | 'letra'>) => `${f.cod_tipo_ensenanza}-${f.cod_grado}-${f.letra}`;
 const claveGrado = (f: Pick<FilaPropuesta, 'cod_tipo_ensenanza' | 'cod_grado'>) => `${f.cod_tipo_ensenanza}-${f.cod_grado}`;
 
-function etiquetaCurso(tipo: number, grado: number, letra: string): string {
-  // Parvularia: mismo texto que ya traen las matrículas y curso.curso_textos (ej. «1er nivel de Transición (Pre-kinder) A»).
-  if (tipo === 10) return `${grado === 4 ? '1er' : '2°'} nivel de Transición (${grado === 4 ? 'Pre-kinder' : 'Kinder'}) ${letra}`.trim();
-  const nivel = tipo === 110 ? 'Básico' : 'Medio';
-  return `${grado}° ${nivel} ${letra}`.trim();
-}
+// Mismo texto que ya traen las matrículas y curso.curso_textos (ej. «1er nivel de Transición (Pre-kinder) A», «Nivel de Transición 1 A»).
+const etiquetaCurso = nombreCurso;
+const esTipoConGradosPropios = (tipo: number) => tipo === 10 || (tipo >= 212 && tipo <= 218);
 
-// Tipos de enseñanza que el proceso anual admite (adultos y especial quedan fuera: steering 28, decisión 5).
+// Tipos de enseñanza que la estructura admite: los del proceso más educación especial (212 a 218; solo oferta y cupos, fuera de la
+// proyección SAE y del gate). Adultos queda fuera (steering 28, decisión 5).
 const ETIQUETA_TIPO: Record<number, string> = {
   10: 'Parvularia (10)', 110: 'Básica (110)', 310: 'Media humanista-científica (310)',
   410: 'Media técnico-profesional comercial (410)', 510: 'Media técnico-profesional industrial (510)',
   610: 'Media técnico-profesional técnica (610)', 810: 'Media técnico-profesional marítima (810)',
+  212: 'Especial: discapacidad intelectual (212)', 213: 'Especial (213)', 214: 'Especial: trastornos específicos del lenguaje (214)',
+  215: 'Especial: trastornos motores (215)', 216: 'Especial: autismo (216)', 217: 'Especial (217)', 218: 'Especial: discapacidad múltiple (218)',
 };
-const GRADOS_PARVULARIA = [{ valor: 4, etiqueta: 'Pre-kínder (NT1)' }, { valor: 5, etiqueta: 'Kínder (NT2)' }];
+// Respaldo si el servidor no envía grados_disponibles: Nivel Medio Mayor, Pre-kínder y Kínder.
+const GRADOS_PARVULARIA = [
+  { cod_tipo_ensenanza: 10, cod_grado: 3, etiqueta: 'Nivel Medio Mayor' },
+  { cod_tipo_ensenanza: 10, cod_grado: 4, etiqueta: '1er nivel de Transición (Pre-kinder)' },
+  { cod_tipo_ensenanza: 10, cod_grado: 5, etiqueta: '2° nivel de Transición (Kinder)' },
+];
 
 interface AvisoVivo { clave: string; nivel: 'critica' | 'advertencia'; texto: string }
 
@@ -88,7 +94,13 @@ export default function EstructuraAnual({ colegio, estado, propuesta, proyeccion
     10, 110, 310,
     ...filas.map((f) => f.cod_tipo_ensenanza),
     ...propuesta.no_siguen.map((n) => n.cod_tipo_ensenanza),
+    ...(propuesta.grados_disponibles ?? []).map((g) => g.cod_tipo_ensenanza),
   ].filter((t) => t in ETIQUETA_TIPO))).sort((a, b) => a - b), [filas, propuesta.no_siguen]);
+  // Grados del selector para parvularia y educación especial: los que envía el servidor (lo que el colegio imparte o impartió).
+  const gradosDe = (tipo: number) => {
+    const delServidor = (propuesta.grados_disponibles ?? []).filter((g) => g.cod_tipo_ensenanza === tipo);
+    return delServidor.length > 0 ? delServidor : tipo === 10 ? GRADOS_PARVULARIA : [];
+  };
   const avisos = useMemo(() => avisosEnVivo(filas, propuesta, proyeccion), [filas, propuesta, proyeccion]);
   // Solo bloquea confirmar lo que el servidor tambien rechaza al activar: cupos sobre la capacidad autorizada.
   // El deficit de cupos o un grado sin cursos son alertas (steering 28): se muestran en rojo pero no impiden confirmar.
@@ -103,8 +115,9 @@ export default function EstructuraAnual({ colegio, estado, propuesta, proyeccion
     const grado = parseInt(nuevo.grado, 10);
     const letra = nuevo.letra.trim().toUpperCase();
     const tipo = Number(nuevo.tipo);
-    if (tipo === 10 && ![4, 5].includes(grado)) { setErrorNuevo('Elija Pre-kínder (NT1) o Kínder (NT2).'); return; }
-    if (!Number.isInteger(grado) || grado < 1 || grado > 8) { setErrorNuevo('Indique un grado entre 1 y 8.'); return; }
+    if (esTipoConGradosPropios(tipo)) {
+      if (!gradosDe(tipo).some((g) => g.cod_grado === grado)) { setErrorNuevo('Elija el nivel de la lista.'); return; }
+    } else if (!Number.isInteger(grado) || grado < 1 || grado > 8) { setErrorNuevo('Indique un grado entre 1 y 8.'); return; }
     if (!/^[A-ZÑ]{1,3}$/.test(letra)) { setErrorNuevo('La letra debe tener de 1 a 3 letras.'); return; }
     if (filas.some((f) => claveFila(f) === `${tipo}-${grado}-${letra}`)) { setErrorNuevo('Ese curso ya está en la lista.'); return; }
     setErrorNuevo('');
@@ -134,6 +147,11 @@ export default function EstructuraAnual({ colegio, estado, propuesta, proyeccion
         </p>
       </div>
 
+      {propuesta.solo_especial && (
+        <p role="note" className="text-sm text-blue-900 bg-blue-50 border border-blue-200 rounded-lg p-3">
+          Su establecimiento es de educación especial: el proceso anual es opcional; puede registrar sus cursos y cupos aquí o matricular directamente desde Admisión Escolar.
+        </p>
+      )}
       {propuesta.no_siguen.length > 0 && (
         <p className="text-xs text-gray-600 bg-gray-50 border border-gray-200 rounded-lg p-2">
           {propuesta.no_siguen.length} curso(s) del año anterior no continúan en la propuesta (egresan, no tienen regla de promoción o están fuera del proceso).
@@ -228,10 +246,10 @@ export default function EstructuraAnual({ colegio, estado, propuesta, proyeccion
         </label>
         <label className="text-xs text-gray-600 flex flex-col gap-1">
           Grado
-          {nuevo.tipo === '10' ? (
+          {esTipoConGradosPropios(Number(nuevo.tipo)) ? (
             <select className={entrada} value={nuevo.grado} onChange={(e) => setNuevo({ ...nuevo, grado: e.target.value })}>
               <option value="">Elija el nivel</option>
-              {GRADOS_PARVULARIA.map((g) => <option key={g.valor} value={g.valor}>{g.etiqueta}</option>)}
+              {gradosDe(Number(nuevo.tipo)).map((g) => <option key={g.cod_grado} value={g.cod_grado}>{g.etiqueta}</option>)}
             </select>
           ) : (
             <input className={`${entrada} w-16`} inputMode="numeric" value={nuevo.grado} onChange={(e) => setNuevo({ ...nuevo, grado: e.target.value.replace(/\D/g, '').slice(0, 1) })} />

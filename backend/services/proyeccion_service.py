@@ -25,7 +25,7 @@ def _etiqueta_grado(tipo: int, grado: int) -> str:
     if tipo in rp.TIPOS_BASICA:
         return f"{grado}° básico"
     if tipo in rp.TIPOS_PARVULARIA and grado in rp.ETIQUETA_PARVULARIA:
-        return "Pre-kínder (NT1)" if grado == 4 else "Kínder (NT2)"
+        return {4: "Pre-kínder (NT1)", 5: "Kínder (NT2)"}.get(grado, rp.ETIQUETA_PARVULARIA[grado])
     return f"{nivel or 'Tipo ' + str(tipo)} (grado {grado})"
 def _conteos_por_grado(cur, id_est: int, anio: int) -> dict:
     cur.execute(
@@ -73,7 +73,9 @@ def proyeccion_cur(cur, id_est: int, anio: int, calc=None) -> dict:
     por_grado = _conteos_por_grado(cur, id_est, anio)
     nuevos = _nuevos_sae_por_grado(cur, id_est, anio) if calc["lista_sae"] else {}
     por_curso = _conteos_por_curso(cur, id_est, anio) if estructura else {}
-    claves = set(por_grado) | set(nuevos) | {(o["cod_tipo_ensenanza"], o["cod_grado"]) for o in estructura}
+    # Educacion especial: alimenta oferta y cupos pero queda fuera de la proyeccion (steering 28, decision 5).
+    claves = {c for c in set(por_grado) | set(nuevos) | {(o["cod_tipo_ensenanza"], o["cod_grado"]) for o in estructura}
+              if not rp.es_especial(c[0])}
     grados = []
     for tipo, grado in sorted(claves):
         cursos = [o for o in estructura if (o["cod_tipo_ensenanza"], o["cod_grado"]) == (tipo, grado)]

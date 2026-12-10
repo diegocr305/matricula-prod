@@ -39,10 +39,39 @@ _NOMBRE_NIVEL = {10: NIVEL_PARVULARIA, 110: NIVEL_BASICA}
 
 
 # Texto canonico del curso de parvularia: el mismo que ya traen matricula.curso y curso.curso_textos (RBD 1534, 2026).
-ETIQUETA_PARVULARIA = {4: "1er nivel de Transición (Pre-kinder)", 5: "2° nivel de Transición (Kinder)"}
+ETIQUETA_PARVULARIA = {
+    3: "Nivel Medio Mayor", 4: "1er nivel de Transición (Pre-kinder)", 5: "2° nivel de Transición (Kinder)",
+    6: "Sala Cuna Menor", 7: "Sala Cuna Heterogéneo", 8: "Nivel Medio Heterogéneo", 10: "Heterogéneo",
+}
+# Educación especial (212 a 218): grados propios del tipo. Grados 1 a 8 = «N° Básico»; 31 y 32 = Laboral.
+ETIQUETA_ESPECIAL = {
+    22: "Nivel Medio Menor", 23: "Nivel Medio Mayor", 24: "Nivel de Transición 1", 25: "Nivel de Transición 2",
+    **{g: f"{g}° Básico" for g in range(1, 9)}, 31: "Laboral 1", 32: "Laboral 2",
+}
+TIPOS_ESPECIAL_RANGO = range(212, 219)
+def es_especial(cod_tipo) -> bool:
+    try:
+        return int(cod_tipo) in TIPOS_ESPECIAL_RANGO
+    except (TypeError, ValueError):
+        return False
+def etiqueta_grado_curso(cod_tipo, cod_grado):
+    """Texto canonico del grado para armar el nombre del curso («Nivel Medio Mayor» + letra). None si no hay etiqueta."""
+    try:
+        tipo, grado = int(cod_tipo), int(cod_grado)
+    except (TypeError, ValueError):
+        return None
+    if tipo in TIPOS_PARVULARIA:
+        return ETIQUETA_PARVULARIA.get(grado)
+    if tipo == 110:
+        return f"{grado}° Básico"
+    if tipo in TIPOS_MEDIA:
+        return f"{grado}° Medio"
+    if es_especial(tipo):
+        return ETIQUETA_ESPECIAL.get(grado)
+    return None
 # Grados de entrada sin curso de origen que los alimente (ingresan por SAE o matricula nueva): se proponen con la
 # misma estructura del anio anterior.
-GRADOS_DE_INGRESO = frozenset({(10, 4)})
+GRADOS_DE_INGRESO = frozenset({(10, 3), (10, 4)})
 
 
 def nivel_de_tipo(cod_tipo):
@@ -58,6 +87,7 @@ def _destino(tipo, grado, label):
 def _construir_mapa():
     mapa = {}
     # Parvularia: solo los pares reales conocidos (NT1 = 4, NT2 = 5). Grados 1 a 3 (sala cuna/medio) no tienen regla.
+    mapa[(10, 3)] = _destino(10, 4, ETIQUETA_PARVULARIA[4])
     mapa[(10, 4)] = _destino(10, 5, ETIQUETA_PARVULARIA[5])
     mapa[(10, 5)] = _destino(110, 1, "1° básico")
     # Basica 1..7 -> siguiente; 8 -> 1 medio HC (si el colegio no imparte 310, egresa del establecimiento).

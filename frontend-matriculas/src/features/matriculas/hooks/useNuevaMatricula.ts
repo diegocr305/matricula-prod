@@ -17,6 +17,7 @@ import { useEvaluacionSae, usePrecargaSae, estaBloqueadoSae } from '../../sae/ho
 import { puedeMatricularSobreCapacidad } from '../../../config/roles';
 import { useEstructuraCursos } from '../../proceso-anual/hooks/useEstructuraCursos';
 import { useAdultosSinApoderado } from '../../../config/adultosSinApoderado';
+import { resolverGradoLetra } from '../../../utils/gradoCurso';
 import {
   evaluarTransicion, textoReingreso, motivoSaltoValido, observacionesMatricula, MOTIVO_SALTO_MIN, MOTIVO_SALTO_MAX,
   type TipoTransicion,
@@ -704,12 +705,9 @@ export const useNuevaMatricula = () => {
   }, [formulario.cod_tipo_ensenanza, cursosDisponibles, formulario.cursoSeleccionado]);
 
   const seleccionarCurso = (cursoStr: string) => {
-    const matchNumero = cursoStr.match(/\d+/);
-    const gradoNum = matchNumero ? parseInt(matchNumero[0], 10) : 1;
-    const partes = cursoStr.trim().split(' ');
-    const letraEncontrada = partes.length > 0 ? partes[partes.length - 1] : 'A';
-    const letraFinal = letraEncontrada.length <= 2 ? letraEncontrada.replace(/[^A-Z]/gi, '') || 'A' : 'A';
     const codigoActual = Number(formulario.cod_tipo_ensenanza) || 110;
+    // Grado y letra del curso real (tipo + etiqueta), no el primer número del texto: «Nivel de Transición 1 A» (214) es el grado 24.
+    const { cod_grado: gradoNum, letra: letraFinal } = resolverGradoLetra(cursoStr, codigoActual);
     const nivelCalculado = determinarNivelInteligente(cursoStr, codigoActual);
 
     setFormulario(prev => ({

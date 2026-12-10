@@ -258,13 +258,26 @@ def propuesta_estructura(usuario: dict, anio: int, id_est: int) -> dict:
         origen = cur.fetchall()
         guardada = _estructura(cur, id_est, anio)
         fila = _leer_fila(cur, id_est, anio) if _tablas_proceso(cur) else None
+        cur.execute("SELECT DISTINCT m.cod_tipo_ensenanza, m.cod_grado FROM matriculas.matricula m "
+                    "WHERE m.id_establecimiento = %s AND m.cod_tipo_ensenanza IS NOT NULL AND m.cod_grado IS NOT NULL", (id_est,))
+        historicos = [(r[0], r[1]) for r in cur.fetchall()]
     finally:
         cur.close()
         conn.close()
+    grados_disponibles = rpa.grados_disponibles(tipos, historicos, [(g["cod_tipo_ensenanza"], g["cod_grado"]) for g in guardada])
+    solo_especial = rpa.solo_especial(tipos)
     propuestas, no_siguen = {}, []
     for tipo, grado, letra, n in origen:
         letra = str(letra or "").strip().upper()
         d = rp.destino_promocion(tipo, grado, tipos)
+        if rp.es_especial(tipo) and rp.etiqueta_grado_curso(tipo, grado):
+            # Educacion especial: sin regla de promocion; los cursos del anio anterior se repiten (alimentan oferta y cupos).
+            k = (tipo, grado, letra)
+            p = propuestas.setdefault(k, {
+                "cod_tipo_ensenanza": tipo, "cod_grado": grado, "letra": letra,
+                "curso_etiqueta": rp.construir_curso(rp.etiqueta_grado_curso(tipo, grado), letra), "alumnos_origen": 0})
+            p["alumnos_origen"] += n
+            continue
         if d["accion"] == rp.ACCION_PROMUEVE:
             k = (d["cod_tipo_ensenanza"], d["cod_grado"], letra)
             p = propuestas.setdefault(k, {
@@ -291,6 +304,7 @@ def propuesta_estructura(usuario: dict, anio: int, id_est: int) -> dict:
     ordenadas = sorted(filas.values(), key=lambda f: (f["cod_tipo_ensenanza"], f["cod_grado"], f["letra"]))
     return {"anio": anio, "id_establecimiento": id_est, "estado": (fila or {}).get("estado") or rpa.NO_INICIADO,
             "confirmada": bool((fila or {}).get("estructura_confirmada_en")), "filas": ordenadas,
+            "grados_disponibles": grados_disponibles, "solo_especial": solo_especial,
             "no_siguen": sorted(no_siguen, key=lambda f: (f["cod_tipo_ensenanza"], f["cod_grado"], f["letra"]))}
 # ------------------------------------------------------------------ escrituras
 def _contar_curso(cur, id_est: int, anio: int, etiqueta: str) -> dict:

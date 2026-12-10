@@ -17,7 +17,7 @@ def test_parvularia_pares_conocidos():
     assert (d["accion"], d["cod_tipo_ensenanza"], d["cod_grado"], d["label"]) == ("promueve", 110, 1, "1° básico")
 
 
-@pytest.mark.parametrize("grado", [1, 2, 3])
+@pytest.mark.parametrize("grado", [1, 2])  # el grado 3 (Nivel Medio Mayor) ya promueve a Pre-kinder
 def test_parvularia_sala_cuna_y_medio_sin_regla(grado):
     assert dest(10, grado)["accion"] == "sin_regla"
 

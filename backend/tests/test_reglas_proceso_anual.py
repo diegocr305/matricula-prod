@@ -96,7 +96,7 @@ def test_tipo_inexistente_y_tipo_excluido():
     _, err = r.validar_estructura([curso(cod_tipo_ensenanza=999)])
     assert "catalogo" in err[0]
     _, err = r.validar_estructura([curso(cod_tipo_ensenanza=363)])
-    assert "adultos y especial" in err[0]
+    assert "adultos" in err[0]
 @pytest.mark.parametrize("grado", [0, 9, 20])
 def test_grado_fuera_de_rango(grado):
     _, err = r.validar_estructura([curso(cod_grado=grado)])

@@ -10,7 +10,7 @@ from typing import Optional
 import reglas_oferta
 from catalogo_ensenanza import TIPOS_ENSENANZA
 from reglas_anulacion import validar_motivo as _validar_motivo
-from reglas_promocion import TIPOS_EXCLUIDOS
+from reglas_promocion import TIPOS_EXCLUIDOS, es_especial
 NO_INICIADO = "no_iniciado"
 EN_CONFIGURACION = "en_configuracion"
 ACTIVO = "activo"
@@ -29,6 +29,50 @@ SAE_ESTADOS = (SAE_PENDIENTE, SAE_CARGADA, SAE_NO_APLICA)
 MOTIVO_MIN = 10
 MOTIVO_MAX = 500
 GRADO_MIN, GRADO_MAX = 1, 8
+# Grados reales por tipo: parvularia usa 3 a 8 y 10 (1 y 2 existen con texto incoherente; se aceptan sin etiqueta fija) y
+# educacion especial usa 22 a 25 (niveles), 1 a 8 y 31/32 (laboral).
+GRADOS_PARVULARIA = tuple(range(1, 11))
+GRADOS_ESPECIAL = (22, 23, 24, 25, 1, 2, 3, 4, 5, 6, 7, 8, 31, 32)
+def tipo_admite_estructura(cod_tipo) -> bool:
+    """La estructura (cursos y cupos) admite todo tipo del proceso mas la educacion especial (212 a 218). Adultos no."""
+    return tipo_en_proceso(cod_tipo) or es_especial(cod_tipo)
+def solo_especial(tipos) -> bool:
+    """True si el colegio imparte educacion especial y ningun otro tipo del proceso (el proceso anual es opcional)."""
+    tipos = {int(t) for t in (tipos or []) if t is not None}
+    return bool(tipos) and all(es_especial(t) for t in tipos)
+def grados_disponibles(tipos, historicos=(), guardados=()) -> list:
+    """Grados que el selector de la estructura ofrece, por tipo. Parvularia: siempre Medio Mayor (3), Pre-kinder (4) y Kinder (5);
+    mas los grados historicos del colegio. Especial: los grados de los tipos que el colegio imparte. Devuelve dicts
+    {cod_tipo_ensenanza, cod_grado, etiqueta} sin repetir, ordenados."""
+    from reglas_promocion import etiqueta_grado_curso
+    pares = set()
+    tipos = {int(t) for t in (tipos or []) if t is not None}
+    pares |= {(10, 3), (10, 4), (10, 5)}  # el selector siempre ofrece parvularia (steering 28)
+    for t in sorted(t for t in tipos if es_especial(t)):
+        pares |= {(t, g) for g in GRADOS_ESPECIAL}
+    for t, g in list(historicos or []) + list(guardados or []):
+        try:
+            t, g = int(t), int(g)
+        except (TypeError, ValueError):
+            continue
+        if t == 10 or es_especial(t):
+            pares.add((t, g))
+    salida = []
+    for t, g in sorted(pares):
+        if t == 10 and g not in GRADOS_PARVULARIA:
+            continue
+        if es_especial(t) and g not in GRADOS_ESPECIAL:
+            continue
+        et = etiqueta_grado_curso(t, g)
+        if et:
+            salida.append({"cod_tipo_ensenanza": t, "cod_grado": g, "etiqueta": et})
+    return salida
+def grado_valido(cod_tipo, grado) -> bool:
+    if int(cod_tipo) == 10:
+        return grado in GRADOS_PARVULARIA
+    if es_especial(cod_tipo):
+        return grado in GRADOS_ESPECIAL
+    return GRADO_MIN <= grado <= GRADO_MAX
 _PATRON_LETRA = re.compile(r"^[A-Z]{1,3}$")
 def transicion_valida(origen: str, destino: str) -> bool:
     return destino in TRANSICIONES.get(origen, ())
@@ -58,14 +102,14 @@ def validar_estructura(filas: list, confirmar: bool = False) -> tuple:
             errores.append(f"Fila {i}: {e}")
             continue
         et = v["curso_etiqueta"]
-        if v["cod_tipo_ensenanza"] not in TIPOS_ENSENANZA:
+        if v["cod_tipo_ensenanza"] not in TIPOS_ENSENANZA and not es_especial(v["cod_tipo_ensenanza"]):
             errores.append(f"{et}: el tipo de ensenanza {v['cod_tipo_ensenanza']} no existe en el catalogo.")
             continue
-        if not tipo_en_proceso(v["cod_tipo_ensenanza"]):
-            errores.append(f"{et}: los cursos de adultos y especial no entran al proceso anual.")
+        if not tipo_admite_estructura(v["cod_tipo_ensenanza"]):
+            errores.append(f"{et}: los cursos de adultos no entran al proceso anual.")
             continue
-        if not (GRADO_MIN <= v["cod_grado"] <= GRADO_MAX):
-            errores.append(f"{et}: el grado debe estar entre {GRADO_MIN} y {GRADO_MAX}.")
+        if not grado_valido(v["cod_tipo_ensenanza"], v["cod_grado"]):
+            errores.append(f"{et}: el grado {v['cod_grado']} no corresponde al tipo de ensenanza {v['cod_tipo_ensenanza']}.")
             continue
         if not _PATRON_LETRA.match(v["letra"]):
             errores.append(f"{et}: la letra debe tener de 1 a 3 letras (A-Z).")

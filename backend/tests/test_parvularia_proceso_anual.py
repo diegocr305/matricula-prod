@@ -21,9 +21,9 @@ def test_la_estructura_acepta_parvularia_y_tp():
     assert errores == [] and len(validas) == 3
 
 
-def test_adultos_y_especial_siguen_fuera():
-    _v, errores = rpa.validar_estructura([_fila(165, 1, "A", "1° Básico Adultos A"), _fila(212, 1, "A", "Especial A")])
-    assert len(errores) == 2
+def test_adultos_siguen_fuera_y_especial_entra_a_la_estructura():
+    _v, errores = rpa.validar_estructura([_fila(165, 1, "A", "1° Básico Adultos A"), _fila(212, 1, "A", "1° Básico A")])
+    assert len(errores) == 1 and "adultos" in errores[0]
 
 
 def test_la_propuesta_incluye_parvularia_con_el_texto_canonico(monkeypatch):
