@@ -349,6 +349,13 @@ def _upsert_estructura(cur, id_est: int, anio: int, v: dict, id_usuario) -> None
         "curso_clave = EXCLUDED.curso_clave, curso_etiqueta = EXCLUDED.curso_etiqueta, "
         "curso_textos = (SELECT array_agg(DISTINCT x) FROM unnest(matriculas.curso.curso_textos || EXCLUDED.curso_textos) x)",
         (anio, id_est, v["cod_tipo_ensenanza"], v["cod_grado"], v["letra"], clave_curso(canonico), canonico[:80], canonico))
+def _cursos_con_vigentes(cur, id_est: int, anio: int) -> dict:
+    """{(tipo, grado, letra): etiqueta} de los cursos con matriculas vigentes del anio (la etiqueta sale del texto de la matricula)."""
+    cur.execute(
+        f"SELECT m.cod_tipo_ensenanza, m.cod_grado, upper(m.letra_curso), max(m.curso) FROM matriculas.matricula m "
+        f"WHERE m.id_establecimiento = %s AND m.anio_escolar = %s AND {SQL_ES_VIGENTE} AND m.cod_tipo_ensenanza IS NOT NULL "
+        f"AND m.cod_grado IS NOT NULL AND COALESCE(m.letra_curso, '') <> '' GROUP BY 1, 2, 3", (id_est, anio))
+    return {(r[0], r[1], r[2]): (r[3] or "") for r in cur.fetchall()}
 def _quitar_curso(cur, id_est: int, anio: int, o: dict) -> None:
     cur.execute("DELETE FROM matriculas.oferta_educativa WHERE id_establecimiento = %s AND anio = %s AND cod_tipo_ensenanza = %s "
                 "AND cod_grado = %s AND letra = %s", (id_est, anio, o["cod_tipo_ensenanza"], o["cod_grado"], o["letra"]))
@@ -383,6 +390,10 @@ def guardar_estructura(usuario: dict, anio: int, id_est: int, filas: list, confi
         actuales = {(o["cod_tipo_ensenanza"], o["cod_grado"], o["letra"]): o for o in _estructura(cur, id_est, anio)}
         nuevas = {reglas_oferta.llave_curso(v): v for v in validas}
         quitados = [o for k, o in actuales.items() if k not in nuevas]
+        # Cursos del borrador (promovidos, sin fila en oferta_educativa) con matriculas vigentes que ya no estan en la estructura.
+        for k, etiqueta in _cursos_con_vigentes(cur, id_est, anio).items():
+            if k not in nuevas and k not in actuales:
+                quitados.append({"cod_tipo_ensenanza": k[0], "cod_grado": k[1], "letra": k[2], "curso_etiqueta": etiqueta})
         if estado == rpa.ACTIVO:
             motivo = rpa.validar_motivo(motivo)
             _verificar_acto_confirmacion(usuario, anio, id_est, "modificar_estructura")

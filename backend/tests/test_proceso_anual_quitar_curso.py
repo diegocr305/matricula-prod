@@ -114,3 +114,17 @@ def test_reglas_puras_de_movilidad():
     assert rpa.es_movible_sin_confirmar("Pendiente Firma", None)
     assert not rpa.es_movible_sin_confirmar("Activa", "Firmada")
     assert not rpa.es_movible_sin_confirmar("Activa", None)
+
+
+def test_curso_del_borrador_sin_fila_en_oferta_tambien_se_reasigna(monkeypatch):
+    """7B/6B promovidos: tienen pre-matriculas pero aun no estan en oferta_educativa (solo en la propuesta)."""
+    filas = [(1, "Activa", "Por renovar"), (2, "Activa", "Por renovar")]
+    bd = _entorno(monkeypatch, filas=filas, estructura=[_curso("A")], vigentes_b=2)
+    bd.cuando("max(m.curso)", [(110, 6, "B", "6° Básico B")])
+    with pytest.raises(HTTPException) as e:
+        pas.guardar_estructura(DIRECTOR, 2027, 17, [_fila_nueva("A")])
+    assert e.value.status_code == 409 and "tiene 2 alumnos" in e.value.detail
+    r = pas.guardar_estructura(DIRECTOR, 2027, 17, [_fila_nueva("A")],
+                               reasignaciones=[{"cod_tipo_ensenanza": 110, "cod_grado": 6, "letra_origen": "B", "letra_destino": "A"}])
+    assert r["reasignadas"] == 2 and r["quitados"] == ["6° Básico B"]
+    assert bd.ejecutado("UPDATE matriculas.matricula SET curso = %s, letra_curso")
