@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import { AlertTriangle, Plus, Trash2 } from 'lucide-react';
+import AyudaTermino from '../../components/AyudaTermino';
 import { nombreCurso } from '../../utils/gradoCurso';
+import { calcularVacantes, TEXTO_SOLO_CAPACIDAD } from '../../utils/vacantesCurso';
 import {
   ANIO_PROCESO, useAccionesProceso,
   type EstadoProcesoColegio, type FilaPropuesta, type Propuesta, type Proyeccion, type ReasignacionQuitar,
@@ -39,11 +41,6 @@ interface AvisoVivo { clave: string; nivel: 'critica' | 'advertencia'; texto: st
 /** Avisos en vivo "agregó de más / de menos" de la estructura que se está editando contra la demanda proyectada. */
 function avisosEnVivo(filas: FilaPropuesta[], propuesta: Propuesta, proyeccion: Proyeccion | null): AvisoVivo[] {
   const avisos: AvisoVivo[] = [];
-  for (const f of filas) {
-    if (f.cupos_ofrecidos !== null && f.capacidad_autorizada !== null && f.cupos_ofrecidos > f.capacidad_autorizada) {
-      avisos.push({ clave: `cap-${claveFila(f)}`, nivel: 'critica', texto: `${f.curso_etiqueta}: los cupos (${f.cupos_ofrecidos}) superan la capacidad autorizada (${f.capacidad_autorizada}).` });
-    }
-  }
   const base = new Set(propuesta.filas.map(claveFila));
   const agregados = filas.filter((f) => !base.has(claveFila(f)));
   if (agregados.length > 0 && propuesta.filas.length > 0) {
@@ -52,7 +49,7 @@ function avisosEnVivo(filas: FilaPropuesta[], propuesta: Propuesta, proyeccion: 
   if (!proyeccion) return avisos;
   for (const g of proyeccion.grados) {
     const delGrado = filas.filter((f) => claveGrado(f) === `${g.cod_tipo_ensenanza}-${g.cod_grado}`);
-    const oferta = delGrado.reduce((s, f) => s + (f.cupos_ofrecidos ?? 0), 0);
+    const oferta = delGrado.reduce((s, f) => s + (f.capacidad_autorizada ?? 0), 0);
     if (g.demanda > 0 && delGrado.length === 0) {
       avisos.push({ clave: `sin-${g.etiqueta}`, nivel: 'critica', texto: `${g.etiqueta}: hay ${g.demanda} alumno(s) proyectados y ningún curso.` });
     } else if (oferta < g.demanda) {
@@ -128,10 +125,10 @@ export default function EstructuraAnual({ colegio, estado, propuesta, proyeccion
     return delServidor.length > 0 ? delServidor : tipo === 10 ? GRADOS_PARVULARIA : [];
   };
   const avisos = useMemo(() => avisosEnVivo(filas, propuesta, proyeccion), [filas, propuesta, proyeccion]);
-  // Solo bloquea confirmar lo que el servidor tambien rechaza al activar: cupos sobre la capacidad autorizada.
   // El deficit de cupos o un grado sin cursos son alertas (steering 28): se muestran en rojo pero no impiden confirmar.
-  const hayCritica = avisos.some((a) => a.nivel === 'critica' && a.clave.startsWith('cap-'));
-  const incompletas = filas.some((f) => f.capacidad_autorizada === null || f.cupos_ofrecidos === null);
+  // Solo se exige la capacidad autorizada: los cupos y las vacantes los calcula el sistema.
+  const incompletas = filas.some((f) => f.capacidad_autorizada === null);
+  const vacantes = useMemo(() => calcularVacantes(filas), [filas]);
   const motivoValido = !activo || (motivo.trim().length >= 10 && motivo.trim().length <= 500);
 
   const cambiar = (i: number, c: Partial<FilaPropuesta>) => setFilas((p) => p.map((f, k) => (k === i ? { ...f, ...c } : f)));
@@ -151,14 +148,14 @@ export default function EstructuraAnual({ colegio, estado, propuesta, proyeccion
     setFilas((p) => [...p, {
       cod_tipo_ensenanza: tipo, cod_grado: grado, letra, curso_etiqueta: etiquetaCurso(tipo, grado, letra),
       capacidad_autorizada: null, cupos_ofrecidos: null, reconocimiento_oficial: null,
+      matriculados: 0, en_proceso: 0, nuevos_sae_grado: filas.find((x) => claveGrado(x) === `${tipo}-${grado}`)?.nuevos_sae_grado ?? 0,
       rex_reconocimiento_numero: null, rex_reconocimiento_fecha: null, observaciones: null, origen: 'borrador' as const,
     }].sort((a, b) => a.cod_tipo_ensenanza - b.cod_tipo_ensenanza || a.cod_grado - b.cod_grado || a.letra.localeCompare(b.letra)));
     setNuevo({ ...nuevo, letra: '' });
   };
 
   const guardarBorrador = async () => { if (await acciones.guardarEstructura(filas, false, undefined, reasignacionesVigentes(filas))) { onCambio(); alGuardar?.(); } };
-  const pendienteFila = (f: FilaPropuesta) => resaltar && (f.capacidad_autorizada === null || f.cupos_ofrecidos === null
-    || f.cupos_ofrecidos > f.capacidad_autorizada);
+  const pendienteFila = (f: FilaPropuesta) => resaltar && f.capacidad_autorizada === null;
   const confirmar = async () => {
     const r = await acciones.guardarEstructura(filas, true, activo ? motivo.trim() : undefined, reasignacionesVigentes(filas));
     if (r) { setModal(false); setAcepta(false); setMotivo(''); onCambio(); alGuardar?.(); }
@@ -169,11 +166,12 @@ export default function EstructuraAnual({ colegio, estado, propuesta, proyeccion
       <div>
         <h2 className="font-bold text-blue-900">Cursos y cupos {ANIO_PROCESO}</h2>
         <p className="text-sm text-gray-500">
-          La lista parte de la estructura del año anterior. Confirme, agregue o quite cursos y complete la capacidad y los cupos de cada uno.
+          La lista parte de la estructura del año anterior. Confirme, agregue o quite cursos y indique la capacidad autorizada de cada uno.
           {activo && ' El proceso ya está activo: cada cambio exige un motivo y queda registrado.'}
         </p>
       </div>
 
+      <p role="note" className="text-sm text-blue-900 bg-blue-50 border border-blue-200 rounded-lg p-3">{TEXTO_SOLO_CAPACIDAD}</p>
       {propuesta.solo_especial && (
         <p role="note" className="text-sm text-blue-900 bg-blue-50 border border-blue-200 rounded-lg p-3">
           Su establecimiento es de educación especial: el proceso anual es opcional; puede registrar sus cursos y cupos aquí o matricular directamente desde Admisión Escolar.
@@ -201,8 +199,12 @@ export default function EstructuraAnual({ colegio, estado, propuesta, proyeccion
             <tr>
               <th className="py-1 pr-3 font-medium">Curso</th>
               <th className="py-1 pr-3 font-medium">Alumnos del año anterior</th>
-              <th className="py-1 pr-3 font-medium">Capacidad autorizada</th>
-              <th className="py-1 pr-3 font-medium">Cupos que ofrece</th>
+              <th className="py-1 pr-3 font-medium">Capacidad autorizada <AyudaTermino termino="capacidad_autorizada" /></th>
+              <th className="py-1 pr-3 font-medium">Continúan (por confirmar) <AyudaTermino termino="continuan_por_confirmar" /></th>
+              <th className="py-1 pr-3 font-medium">Nuevos SAE <AyudaTermino termino="nuevos_sae" /></th>
+              <th className="py-1 pr-3 font-medium">Matriculados <AyudaTermino termino="matriculados" /></th>
+              <th className="py-1 pr-3 font-medium">Vacantes <AyudaTermino termino="vacantes" /></th>
+              <th className="py-1 pr-3 font-medium">Vacantes hoy <AyudaTermino termino="vacantes_hoy" /></th>
               <th className="py-1 pr-3 font-medium">Reconocimiento oficial (opcional)</th>
               <th className="py-1 font-medium"><span className="sr-only">Quitar</span></th>
             </tr>
@@ -213,7 +215,7 @@ export default function EstructuraAnual({ colegio, estado, propuesta, proyeccion
                 <td className="py-1 pr-3 font-semibold text-blue-900">
                   {f.curso_etiqueta}
                   {f.origen === 'borrador' && <span className="ml-1 text-xs font-normal text-gray-500">(agregado)</span>}
-                  {pendienteFila(f) && <span className="block text-xs font-normal text-amber-800">Falta indicar capacidad y cupos</span>}
+                  {pendienteFila(f) && <span className="block text-xs font-normal text-amber-800">Falta indicar la capacidad</span>}
                 </td>
                 <td className="py-1 pr-3">{f.alumnos_origen ?? '—'}</td>
                 <td className="py-1 pr-3">
@@ -222,12 +224,14 @@ export default function EstructuraAnual({ colegio, estado, propuesta, proyeccion
                     value={f.capacidad_autorizada ?? ''} onChange={(e) => cambiar(i, { capacidad_autorizada: numero(e.target.value.replace(/\D/g, '')) })}
                   />
                 </td>
-                <td className="py-1 pr-3">
-                  <input
-                    aria-label={`Cupos de ${f.curso_etiqueta}`} className={`${entrada} w-24`} inputMode="numeric"
-                    value={f.cupos_ofrecidos ?? ''} onChange={(e) => cambiar(i, { cupos_ofrecidos: numero(e.target.value.replace(/\D/g, '')) })}
-                  />
+                <td className="py-1 pr-3 text-gray-700">{f.en_proceso ?? 0}</td>
+                <td className="py-1 pr-3 text-gray-700">{f.nuevos_sae_grado ?? 0}{(f.cursos_en_grado ?? 1) > 1 && <span className="block text-xs text-gray-500">(del grado)</span>}</td>
+                <td className="py-1 pr-3 text-gray-700">{f.matriculados ?? 0}</td>
+                <td className={`py-1 pr-3 font-semibold ${(vacantes[claveFila(f)]?.vacantes ?? 0) < 0 ? 'text-red-700' : 'text-blue-900'}`}>
+                  {vacantes[claveFila(f)]?.vacantes ?? '—'}
+                  {vacantes[claveFila(f)]?.delGrado && <span className="block text-xs font-normal text-gray-500">(del grado)</span>}
                 </td>
+                <td className="py-1 pr-3 text-gray-700">{vacantes[claveFila(f)]?.hoy ?? '—'}</td>
                 <td className="py-1 pr-3">
                   <div className="flex flex-wrap gap-2 items-center">
                     <select
@@ -258,7 +262,7 @@ export default function EstructuraAnual({ colegio, estado, propuesta, proyeccion
               </tr>
             ))}
             {filas.length === 0 && (
-              <tr><td colSpan={6} className="py-3 text-gray-500">No hay cursos. Agregue los cursos del colegio para {ANIO_PROCESO}.</td></tr>
+              <tr><td colSpan={11} className="py-3 text-gray-500">No hay cursos. Agregue los cursos del colegio para {ANIO_PROCESO}.</td></tr>
             )}
           </tbody>
         </table>
@@ -303,8 +307,8 @@ export default function EstructuraAnual({ colegio, estado, propuesta, proyeccion
         )}
         <button
           className="bg-blue-900 text-white px-4 py-2 rounded-lg text-sm font-semibold hover:bg-blue-800 disabled:opacity-50"
-          disabled={acciones.trabajando || filas.length === 0 || incompletas || hayCritica}
-          title={incompletas ? 'Complete la capacidad y los cupos de todos los cursos.' : hayCritica ? 'Corrija los avisos en rojo.' : ''}
+          disabled={acciones.trabajando || filas.length === 0 || incompletas}
+          title={incompletas ? 'Indique la capacidad autorizada de todos los cursos.' : ''}
           onClick={() => setModal(true)}
         >
           {activo ? 'Guardar cambios de la estructura' : 'Confirmar estructura'}
@@ -368,7 +372,7 @@ export default function EstructuraAnual({ colegio, estado, propuesta, proyeccion
               {activo ? 'Guardar cambios de la estructura' : `Confirmar la estructura ${ANIO_PROCESO}`}
             </h3>
             <p className="text-sm text-gray-700">
-              Usted confirma {filas.length} curso(s) con {filas.reduce((s, f) => s + (f.cupos_ofrecidos ?? 0), 0)} cupos en total.
+              Usted confirma {filas.length} curso(s) con una capacidad total de {filas.reduce((s, f) => s + (f.capacidad_autorizada ?? 0), 0)} estudiantes.
               Quedan registrados su nombre y la fecha. Solo los cursos confirmados estarán disponibles para matricular.
             </p>
             {activo && (
@@ -379,7 +383,7 @@ export default function EstructuraAnual({ colegio, estado, propuesta, proyeccion
             )}
             <label className="flex items-start gap-2 text-sm text-gray-800">
               <input type="checkbox" className="mt-1" checked={acepta} onChange={(e) => setAcepta(e.target.checked)} />
-              Declaro que revisé los cursos, la capacidad y los cupos, y que corresponden a la oferta real del colegio.
+              Declaro que revisé los cursos y la capacidad autorizada, y que corresponden a la oferta real del colegio.
             </label>
             {acciones.error && <p role="alert" className="text-sm text-red-700">{acciones.error}</p>}
             <div className="flex justify-end gap-2">

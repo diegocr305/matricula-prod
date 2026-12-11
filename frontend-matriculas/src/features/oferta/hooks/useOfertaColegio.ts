@@ -18,6 +18,8 @@ export interface FilaOferta {
   matriculados: number;
   en_proceso: number;
   vacantes: number | null;
+  nuevos_sae_grado?: number;
+  cursos_en_grado?: number;
   semaforo: SemaforoOferta;
 }
 
@@ -76,14 +78,14 @@ export const useOfertaColegio = () => {
         anio,
         // Solo se guardan los cursos que tienen algun dato registrado: un curso sin datos sigue "sin datos".
         filas: filas
-          .filter((f) => f.reconocimiento_oficial !== null || f.capacidad_autorizada !== null || f.cupos_ofrecidos !== null
+          .filter((f) => f.reconocimiento_oficial !== null || f.capacidad_autorizada !== null
             || !!f.rex_reconocimiento_numero || !!f.observaciones)
           .map((f) => ({
             cod_tipo_ensenanza: f.cod_tipo_ensenanza, cod_grado: f.cod_grado, letra: f.letra, curso_etiqueta: f.curso_etiqueta,
             reconocimiento_oficial: f.reconocimiento_oficial,
             rex_reconocimiento_numero: f.rex_reconocimiento_numero || null,
             rex_reconocimiento_fecha: f.rex_reconocimiento_fecha || null,
-            capacidad_autorizada: f.capacidad_autorizada, cupos_ofrecidos: f.cupos_ofrecidos,
+            capacidad_autorizada: f.capacidad_autorizada,
             observaciones: f.observaciones || null,
           })),
       };

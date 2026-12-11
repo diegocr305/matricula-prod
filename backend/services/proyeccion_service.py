@@ -80,12 +80,12 @@ def proyeccion_cur(cur, id_est: int, anio: int, calc=None) -> dict:
     for tipo, grado in sorted(claves):
         cursos = [o for o in estructura if (o["cod_tipo_ensenanza"], o["cod_grado"]) == (tipo, grado)]
         c = por_grado.get((tipo, grado), {})
-        p = rpy.proyectar_grado(c.get("continuidad", 0), nuevos.get((tipo, grado), 0), [o["cupos_ofrecidos"] or 0 for o in cursos])
+        p = rpy.proyectar_grado(c.get("continuidad", 0), nuevos.get((tipo, grado), 0), [reglas_oferta.limite_cupos(o["capacidad_autorizada"], o["cupos_ofrecidos"]) or 0 for o in cursos])
         p.update({
             "cod_tipo_ensenanza": tipo, "cod_grado": grado, "etiqueta": _etiqueta_grado(tipo, grado),
             "avance": rpy.avance(c.get("matriculados", 0), c.get("confirmados", 0), c.get("firmados", 0), p["demanda"]),
             "cursos": [{"letra": o["letra"], "etiqueta": o["curso_etiqueta"], "capacidad": o["capacidad_autorizada"],
-                        "cupos": o["cupos_ofrecidos"], "matriculados": por_curso.get((tipo, grado, o["letra"]), (0, 0))[0],
+                        "cupos": reglas_oferta.limite_cupos(o["capacidad_autorizada"], o["cupos_ofrecidos"]), "matriculados": por_curso.get((tipo, grado, o["letra"]), (0, 0))[0],
                         "en_proceso": por_curso.get((tipo, grado, o["letra"]), (0, 0))[1]} for o in cursos],
         })
         grados.append(p)
@@ -95,7 +95,8 @@ def proyeccion_cur(cur, id_est: int, anio: int, calc=None) -> dict:
     alertas = rpy.construir_alertas(
         estado_proceso=fila.get("estado") or rpa.NO_INICIADO, sae_aplicable=calc["sae_aplicable"], lista_sae=calc["lista_sae"],
         sae_no_aplica=calc["no_aplica"], estructura_confirmada=bool(fila.get("estructura_confirmada_en")), grados=grados,
-        cursos=[{"etiqueta": o["curso_etiqueta"], "capacidad": o["capacidad_autorizada"], "cupos": o["cupos_ofrecidos"]} for o in estructura],
+        cursos=[{"etiqueta": o["curso_etiqueta"], "capacidad": o["capacidad_autorizada"],
+                  "cupos": reglas_oferta.limite_cupos(o["capacidad_autorizada"], o["cupos_ofrecidos"])} for o in estructura],
         pasos_pendientes=rpa.faltantes(calc["checklist"]),
         prematricula_fuera_lista=conteos_sae.get("prematriculas_fuera_de_lista") if sae else None,
         continua_sin_prematricula=conteos_sae.get("continua_sin_prematricula") if sae else None,

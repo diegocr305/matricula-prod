@@ -86,10 +86,15 @@ def test_guardar_borrador_borra_la_confirmacion_anterior(entorno):
     entorno.cuando("FROM matriculas.proceso_anual", [fila_proceso("en_configuracion", confirmada=True)])
     pas.guardar_estructura(DIRECTOR, 2027, 17, [dict(FILA_NUEVA, capacidad_autorizada=None, cupos_ofrecidos=None)], confirmar=False)
     assert entorno.ejecutado("estructura_confirmada_en = NULL")
-def test_confirmar_con_cupos_sobre_capacidad_da_422_y_no_escribe(entorno):
+def test_confirmar_sin_capacidad_da_422_y_no_escribe(entorno):
     with pytest.raises(HTTPException) as e:
-        pas.guardar_estructura(DIRECTOR, 2027, 17, [dict(FILA_NUEVA, cupos_ofrecidos=50)], confirmar=True)
+        pas.guardar_estructura(DIRECTOR, 2027, 17, [dict(FILA_NUEVA, capacidad_autorizada=None, cupos_ofrecidos=None)], confirmar=True)
     assert e.value.status_code == 422 and entorno.sqls == []
+def test_confirmar_solo_con_capacidad_escribe_cupos_igual_a_la_capacidad(entorno):
+    pas.guardar_estructura(DIRECTOR, 2027, 17, [dict(FILA_NUEVA, capacidad_autorizada=45, cupos_ofrecidos=None)], confirmar=True)
+    inserts = [p for s, p in entorno.ejecutado("INSERT INTO matriculas.oferta_educativa")]
+    assert inserts and 45 in inserts[0]
+    assert inserts[0].count(45) == 2  # capacidad_autorizada y cupos_ofrecidos
 def test_tras_activar_el_cambio_exige_motivo(entorno):
     entorno.cuando("FROM matriculas.proceso_anual", [fila_proceso("activo")])
     with pytest.raises(HTTPException) as e:
@@ -114,12 +119,12 @@ def test_tras_activar_no_se_quita_un_curso_con_alumnos(entorno, monkeypatch):
         pas.guardar_estructura(DIRECTOR, 2027, 17, [FILA_NUEVA], motivo="Se quita el curso A por baja demanda")
     assert e.value.status_code == 409 and "tiene 12 alumnos" in e.value.detail
     assert not entorno.ejecutado("INSERT INTO matriculas.oferta_educativa") and entorno.rollbacks == 1
-def test_tras_activar_no_se_bajan_los_cupos_bajo_los_matriculados(entorno, monkeypatch):
+def test_tras_activar_no_se_baja_la_capacidad_bajo_los_matriculados(entorno, monkeypatch):
     entorno.cuando("FROM matriculas.proceso_anual", [fila_proceso("activo")])
     monkeypatch.setattr(pas, "_estructura", lambda *a: [CURSO])
     entorno.cuando("COUNT(*) FILTER", [(30, 28)])
     with pytest.raises(HTTPException) as e:
-        pas.guardar_estructura(DIRECTOR, 2027, 17, [dict(CURSO, cupos_ofrecidos=20)], motivo="Se bajan los cupos por falta de sala")
+        pas.guardar_estructura(DIRECTOR, 2027, 17, [dict(CURSO, capacidad_autorizada=20)], motivo="Se baja la capacidad por falta de sala")
     assert e.value.status_code == 409 and "matriculados (28)" in e.value.detail
 def test_estructura_en_proceso_cerrado_da_409(entorno):
     entorno.cuando("FROM matriculas.proceso_anual", [fila_proceso("cerrado")])

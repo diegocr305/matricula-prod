@@ -1,4 +1,6 @@
+import { useMemo } from 'react';
 import AyudaTermino from '../../components/AyudaTermino';
+import { calcularVacantes, TEXTO_SOLO_CAPACIDAD } from '../../utils/vacantesCurso';
 import { Copy, Save, School } from 'lucide-react';
 import { ETIQUETA_SEMAFORO, useOfertaColegio } from './hooks/useOfertaColegio';
 
@@ -9,6 +11,7 @@ const numeroONulo = (valor: string): number | null => (valor === '' ? null : Mat
 export default function OfertaColegio() {
   const h = useOfertaColegio();
   const editable = h.puedeEscribir;
+  const vacantes = useMemo(() => calcularVacantes(h.filas.map((f) => ({ ...f, matriculados: f.matriculados, en_proceso: f.en_proceso }))), [h.filas]);
 
   return (
     <div className="space-y-6">
@@ -18,7 +21,7 @@ export default function OfertaColegio() {
           <div>
             <h1 className="text-2xl font-bold text-blue-900">Oferta educativa</h1>
             <p className="text-sm text-gray-500">
-              Reconocimiento oficial, capacidad autorizada y cupos ofrecidos por curso. Los matriculados y las vacantes los calcula el sistema.
+              Reconocimiento oficial y capacidad autorizada por curso. Las vacantes las calcula el sistema.
               {!editable && ' Vista de solo lectura.'}
             </p>
           </div>
@@ -49,6 +52,7 @@ export default function OfertaColegio() {
       {h.error && <p role="alert" className="text-sm text-red-700 bg-red-50 border border-red-200 rounded-lg p-3">{h.error}</p>}
       {h.mensaje && <p className="text-sm text-green-800 bg-green-50 border border-green-200 rounded-lg p-3">{h.mensaje}</p>}
 
+      <p role="note" className="text-sm text-blue-900 bg-blue-50 border border-blue-200 rounded-lg p-3">{TEXTO_SOLO_CAPACIDAD}</p>
       <section className="bg-white rounded-xl border border-gray-200 shadow-sm p-4 overflow-x-auto">
         {h.cargando ? (
           <p className="text-sm text-gray-500">Cargando…</p>
@@ -63,10 +67,11 @@ export default function OfertaColegio() {
                 <th className="py-2 pr-3 font-medium">N° resolución</th>
                 <th className="py-2 pr-3 font-medium">Fecha resolución</th>
                 <th className="py-2 pr-3 font-medium">Capacidad <AyudaTermino termino="capacidad_autorizada" /></th>
-                <th className="py-2 pr-3 font-medium">Cupos ofrecidos <AyudaTermino termino="cupos_ofrecidos" /></th>
+                <th className="py-2 pr-3 font-medium">Continúan (por confirmar) <AyudaTermino termino="continuan_por_confirmar" /></th>
+                <th className="py-2 pr-3 font-medium">Nuevos SAE <AyudaTermino termino="nuevos_sae" /></th>
                 <th className="py-2 pr-3 font-medium">Matriculados <AyudaTermino termino="matriculados" /></th>
-                <th className="py-2 pr-3 font-medium">En proceso <AyudaTermino termino="en_proceso" /></th>
                 <th className="py-2 pr-3 font-medium">Vacantes <AyudaTermino termino="vacantes" /></th>
+                <th className="py-2 pr-3 font-medium">Vacantes hoy <AyudaTermino termino="vacantes_hoy" /></th>
                 <th className="py-2 pr-3 font-medium">Estado</th>
               </tr>
             </thead>
@@ -108,18 +113,20 @@ export default function OfertaColegio() {
                         onChange={(e) => h.cambiar(i, { capacidad_autorizada: numeroONulo(e.target.value) })}
                       />
                     </td>
-                    <td className="py-2 pr-3">
-                      <input
-                        type="number" min={0} className={`${entradaClase} w-20`} disabled={!editable} value={f.cupos_ofrecidos ?? ''}
-                        aria-label={`Cupos ofrecidos ${f.curso_etiqueta}`}
-                        onChange={(e) => h.cambiar(i, { cupos_ofrecidos: numeroONulo(e.target.value) })}
-                      />
-                    </td>
-                    <td className="py-2 pr-3 text-center">{f.matriculados}</td>
                     <td className="py-2 pr-3 text-center">{f.en_proceso}</td>
-                    <td className={`py-2 pr-3 text-center font-semibold ${f.vacantes !== null && f.vacantes < 0 ? 'text-red-700' : ''}`}>
-                      {f.vacantes ?? '—'}
-                    </td>
+                    <td className="py-2 pr-3 text-center">{f.nuevos_sae_grado ?? 0}{(f.cursos_en_grado ?? 1) > 1 && <span className="block text-xs text-gray-500">(del grado)</span>}</td>
+                    <td className="py-2 pr-3 text-center">{f.matriculados}</td>
+                    {(() => {
+                      const v = vacantes[`${f.cod_tipo_ensenanza}-${f.cod_grado}-${f.letra}`];
+                      return (
+                        <>
+                          <td className={`py-2 pr-3 text-center font-semibold ${v?.vacantes != null && v.vacantes < 0 ? 'text-red-700' : ''}`}>
+                            {v?.vacantes ?? '—'}{v?.delGrado && <span className="block text-xs font-normal text-gray-500">(del grado)</span>}
+                          </td>
+                          <td className="py-2 pr-3 text-center">{v?.hoy ?? '—'}</td>
+                        </>
+                      );
+                    })()}
                     <td className="py-2 pr-3">
                       <span className={`text-xs font-semibold px-2 py-0.5 rounded-full border whitespace-nowrap ${estado.clase}`}>{estado.texto}</span>
                     </td>
@@ -130,7 +137,7 @@ export default function OfertaColegio() {
           </table>
         )}
         <p className="text-xs text-gray-400 mt-3">
-          Matriculados: matrículas activas del año (incluye retiros pendientes). En proceso: pre-matrículas por renovar o pendientes de firma; no descuentan vacantes.
+          Matriculados: matrículas activas del año (incluye retiros pendientes). Continúan (por confirmar): pre-matrículas por renovar o pendientes de firma. Vacantes = capacidad - matriculados - por confirmar - nuevos SAE.
         </p>
       </section>
     </div>

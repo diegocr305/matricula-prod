@@ -65,6 +65,6 @@ def test_la_proyeccion_de_parvularia_usa_el_mapa_y_no_se_rompe(monkeypatch):
     r = proyeccion_service.proyeccion_cur(cur, 27, 2027, calc)
     por_grado = {(g["cod_tipo_ensenanza"], g["cod_grado"]): g for g in r["grados"]}
     assert por_grado[(10, 4)]["etiqueta"] == "Pre-kínder (NT1)" and por_grado[(10, 5)]["etiqueta"] == "Kínder (NT2)"
-    assert por_grado[(10, 5)]["demanda"] == 40 and por_grado[(10, 5)]["oferta"] == 30
+    assert por_grado[(10, 5)]["demanda"] == 40 and por_grado[(10, 5)]["oferta"] == 35
     assert por_grado[(10, 5)]["cursos"][0]["etiqueta"] == KINDER_A
     assert r["totales"]["demanda"] == 78

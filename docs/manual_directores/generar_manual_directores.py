@@ -439,19 +439,22 @@ def contenido():
                "(sección 2.3)."),
           P("8. Registrar la oferta educativa del colegio", "h1"),
           P("La <b>oferta educativa</b> es, por cada curso y año, si el curso tiene <b>reconocimiento oficial</b>, su "
-            "<b>capacidad autorizada</b> y los <b>cupos que ofrece</b>. El Director/a es el dueño de este dato; el SLEP lo "
+            "<b>capacidad autorizada</b> (el máximo de estudiantes de la sala). El Director/a es el dueño de este dato; el SLEP lo "
             "consulta para monitorear el reconocimiento oficial y la capacidad de cada colegio."),
           pasos(["Abra <b>Oferta educativa</b> en el menú y elija el <b>Año</b>. La tabla lista los cursos del colegio.",
                  "Para cada curso indique si tiene <b>Reconocimiento oficial</b> (Sí o No). Si marca Sí, escriba el "
                  "<b>N° de la resolución</b> (obligatorio) y su fecha.",
-                 "Escriba la <b>capacidad autorizada</b> y los <b>cupos ofrecidos</b> (números de 0 en adelante).",
+                 "Escriba <b>solo la capacidad autorizada</b> (número de 0 en adelante). Indique solo la capacidad autorizada de cada sala (máximo de estudiantes). El sistema descuenta automáticamente a los estudiantes que continúan y a los nuevos asignados por el SAE para calcular las vacantes. No reste usted esos alumnos.",
                  "Presione <b>Guardar</b>. Un curso sin ningún dato no se guarda y sigue «sin datos»."]),
           P("El sistema calcula solo estas columnas:", "p"),
           tabla([
               ["Columna", "Cómo se calcula"],
               ["Matriculados", "Matrículas del curso en el año con estado Activa o Pendiente Retiro, sin fecha de retiro. No incluye las pre-matrículas."],
               ["En proceso", "Pre-matrículas de renovación (Por renovar o Pendiente firma). No descuentan vacantes."],
-              ["Vacantes", "Cupos ofrecidos menos matriculados. Puede ser negativa si hay más matriculados que cupos."],
+              ["Continúan (por confirmar)", "Pre-matrículas de renovación (Por renovar o Pendiente firma) que aún no confirman. Se descuentan de las vacantes."],
+              ["Nuevos SAE", "Estudiantes que el SAE asignó al grado y que aún no tienen matrícula del año."],
+              ["Vacantes", "Capacidad autorizada menos matriculados, menos los que continúan por confirmar, menos los nuevos SAE. Puede ser negativa si el curso está sobre su capacidad."],
+              ["Vacantes hoy", "Capacidad autorizada menos los ya matriculados."],
           ], [3.5 * cm, 12.5 * cm]),
           Spacer(1, 4),
           tabla([
@@ -766,11 +769,10 @@ def contenido():
           P("Confirmar la estructura", "h2"),
           pasos(["Entre a <b>Proceso de matrícula 2027</b> (menú, grupo Trabajo diario) o pulse <b>Configurar cursos y cupos</b> en el recuadro.",
                  "Revise la lista precargada. Puede <b>agregar</b> un curso (tipo, grado y letra) o <b>quitar</b> uno con el icono del tacho.",
-                 "Complete la <b>capacidad autorizada</b> y los <b>cupos que ofrece</b> de cada curso. Los cupos no pueden superar la capacidad.",
+                 "Indique solo la <b>capacidad autorizada</b> de cada curso (máximo de estudiantes de la sala). Indique solo la capacidad autorizada de cada sala (máximo de estudiantes). El sistema descuenta automáticamente a los estudiantes que continúan y a los nuevos asignados por el SAE para calcular las vacantes. No reste usted esos alumnos. Las columnas Continúan, Nuevos SAE, Matriculados y Vacantes las calcula el sistema.",
                  "Mire los avisos de color: <b>agregó de más</b> (sobran cupos respecto de la demanda proyectada), <b>agregó de menos</b> "
                  "(faltan cupos) y grados con alumnos y sin cursos. Los avisos rojos de <b>déficit de cupos</b> o de grado sin cursos "
-                 "son alertas: <b>no impiden confirmar</b>. Lo único que bloquea el botón es un curso con <b>cupos sobre su capacidad</b> "
-                 "o con capacidad y cupos sin completar.",
+                 "son alertas: <b>no impiden confirmar</b>. Lo único que bloquea el botón es un curso con la <b>capacidad sin completar</b>.",
                  "Pulse <b>Confirmar estructura</b>, marque la declaración y confirme. Queda registrado quién confirmó y cuándo.",
                  "Con todos los pasos completos, pulse <b>Activar proceso 2027</b>."]),
           nota("Una vez activo el proceso, cada cambio de la estructura pide un motivo y queda registrado; el nivel central recibe un aviso. "

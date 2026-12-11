@@ -66,20 +66,35 @@ def _por_colegio(items: list) -> dict:
 
 
 # ------------------------------------------------------------------ colegio
+def nuevos_sae_por_grado_seguro(cur, id_establecimiento: int, anio: int) -> dict:
+    """{(tipo, grado): nuevos SAE sin matricula del anio}. Sin tabla SAE, sin lista o ante cualquier fallo: {} (no rompe la pantalla)."""
+    try:
+        if not existe_tabla(cur, "sae_resultado"):
+            return {}
+        from services import proyeccion_service
+        cur.execute("SAVEPOINT nuevos_sae")
+        try:
+            return proyeccion_service._nuevos_sae_por_grado(cur, id_establecimiento, anio)
+        except Exception:
+            cur.execute("ROLLBACK TO SAVEPOINT nuevos_sae")
+            return {}
+    except Exception:
+        return {}
 def listar_oferta(id_establecimiento: int, anio: int) -> list:
     conn = get_db_connection()
     cur = conn.cursor()
     try:
         exigir_tablas(cur, T_OFERTA, T_CURSO)
         cursos, ofertas = _leer(cur, anio, id_establecimiento)
-        return reglas.combinar_cursos_y_oferta(cursos, ofertas)
+        filas = reglas.combinar_cursos_y_oferta(cursos, ofertas)
+        return reglas.anexar_vacantes(filas, nuevos_sae_por_grado_seguro(cur, id_establecimiento, anio))
     finally:
         cur.close()
         conn.close()
 
 
 def ocupacion_cursos(id_establecimiento: int, anio: int, usuario: Optional[dict] = None) -> dict:
-    """Tabla «Ocupacion por curso»: una fila por curso del colegio y ano con cupos, matriculados, por confirmar y
+    """Tabla Â«Ocupacion por cursoÂ»: una fila por curso del colegio y ano con cupos, matriculados, por confirmar y
     vacantes (steering 23). Solo conteos, sin datos personales. Un perfil acotado por curso ve solo sus cursos.
     Sin migracion responde no_disponible (no 503: es una vista informativa)."""
     conn = get_db_connection()
@@ -287,7 +302,7 @@ def _estado_curso_destino_cur(cur, id_establecimiento: int, anio: int, curso_tex
     cursos, ofertas = _leer(cur, anio, id_establecimiento)
     llave = None
     if codigo and codigo[0] is not None and codigo[1] is not None:
-        # Por codigos (tipo, grado, letra): el texto libre puede ser otro nombre del mismo curso («Kinder A»).
+        # Por codigos (tipo, grado, letra): el texto libre puede ser otro nombre del mismo curso (Â«Kinder AÂ»).
         pedida = (int(codigo[0]), int(codigo[1]), (codigo[2] or "").strip().upper())
         llave = next((reglas.llave_curso(x) for x in reglas.combinar_cursos_y_oferta(cursos, ofertas)
                       if (x["cod_tipo_ensenanza"], x["cod_grado"], str(x.get("letra") or "").upper()) == pedida), None)

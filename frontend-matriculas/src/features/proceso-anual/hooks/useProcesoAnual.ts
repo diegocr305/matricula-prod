@@ -67,6 +67,11 @@ export interface FilaPropuesta {
   rex_reconocimiento_fecha: string | null;
   observaciones: string | null;
   alumnos_origen?: number;
+  /** Calculados por el servidor (solo lectura). */
+  matriculados?: number;
+  en_proceso?: number;
+  nuevos_sae_grado?: number;
+  cursos_en_grado?: number;
   origen?: 'promocion' | 'borrador' | 'ambos';
 }
 export interface NoSigue { cod_tipo_ensenanza: number; cod_grado: number; letra: string; alumnos: number; accion: string }
@@ -194,7 +199,7 @@ export const useAccionesProceso = (colegio: string | number | undefined | null, 
         reconocimiento_oficial: f.reconocimiento_oficial,
         rex_reconocimiento_numero: f.rex_reconocimiento_numero || null,
         rex_reconocimiento_fecha: f.rex_reconocimiento_fecha || null,
-        capacidad_autorizada: f.capacidad_autorizada, cupos_ofrecidos: f.cupos_ofrecidos,
+        capacidad_autorizada: f.capacidad_autorizada,
         observaciones: f.observaciones || null,
       })),
     }, confirmar ? 'Estructura confirmada.' : 'Borrador guardado.', 'PUT');

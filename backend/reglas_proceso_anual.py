@@ -119,12 +119,9 @@ def validar_estructura(filas: list, confirmar: bool = False) -> tuple:
             errores.append(f"{et}: el curso esta repetido.")
             continue
         vistas.add(llave)
-        cap, cup = v["capacidad_autorizada"], v["cupos_ofrecidos"]
-        if cap is not None and cup is not None and cup > cap:
-            errores.append(f"{et}: los cupos ofrecidos ({cup}) no pueden superar la capacidad autorizada ({cap}).")
-            continue
-        if confirmar and (cap is None or cup is None):
-            errores.append(f"{et}: para confirmar indique la capacidad autorizada y los cupos ofrecidos.")
+        # Solo se pide la capacidad autorizada; los cupos se calculan (validar_fila_oferta los iguala a la capacidad).
+        if confirmar and v["capacidad_autorizada"] is None:
+            errores.append(f"{et}: para confirmar indique la capacidad autorizada (maximo de estudiantes de la sala).")
             continue
         validas.append(v)
     if confirmar and not filas:
@@ -137,16 +134,15 @@ def calcular_checklist(estado_fila: Optional[dict], estructura: list, lista_sae:
     reconocimiento: {con_dato, total} o None (se calcula de la estructura)."""
     fila = estado_fila or {}
     cursos = list(estructura or [])
-    incompletos = [c for c in cursos if c.get("capacidad_autorizada") is None or c.get("cupos_ofrecidos") is None]
-    sobre = [c for c in cursos if c.get("capacidad_autorizada") is not None and c.get("cupos_ofrecidos") is not None
-             and c["cupos_ofrecidos"] > c["capacidad_autorizada"]]
+    incompletos = [c for c in cursos if c.get("capacidad_autorizada") is None]
+    sobre = []  # los cupos ya no se ingresan: son iguales a la capacidad
     confirmada = bool(fila.get("estructura_confirmada_en")) and bool(cursos) and not incompletos and not sobre
     if not cursos:
         det_est = "Aun no hay cursos registrados para el anio."
     elif sobre:
         det_est = f"{len(sobre)} curso(s) con cupos sobre la capacidad autorizada."
     elif incompletos:
-        det_est = f"{len(incompletos)} curso(s) sin capacidad o cupos."
+        det_est = f"{len(incompletos)} curso(s) sin capacidad autorizada."
     elif not fila.get("estructura_confirmada_en"):
         det_est = "Cursos registrados, falta que el Director/a confirme la estructura."
     else:

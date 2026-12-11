@@ -336,7 +336,7 @@ def contenido():
           PageBreak(),
           P("12. Vista de Oferta educativa", "h1"),
           P("Cada Director/a registra, por curso y año, el <b>reconocimiento oficial</b> (con el N° de resolución), la "
-            "<b>capacidad autorizada</b> y los <b>cupos ofrecidos</b>. El sistema calcula los matriculados y las vacantes. "
+            "<b>capacidad autorizada</b> (máximo de estudiantes de la sala; es lo único que ingresa). El sistema calcula los matriculados y las vacantes (capacidad menos matriculados, los que continúan por confirmar y los nuevos SAE). "
             "UATP, Visualizador SLEP, Planificación SLEP y TI ven todos los colegios en <b>Monitoreo de oferta educativa</b>, "
             "en solo lectura."),
           pasos(["Abra <b>Monitoreo de oferta educativa</b> en el menú (o la tarjeta del Inicio).",
@@ -361,7 +361,7 @@ def contenido():
               ["Dato", "Cómo se calcula"],
               ["Matriculados", "Matrículas del año con estado Activa o Pendiente Retiro y sin fecha de retiro. No incluye las pre-matrículas."],
               ["En proceso", "Pre-matrículas de renovación (Por renovar, Pendiente firma). No descuentan vacantes ni cuentan para «sobre capacidad»."],
-              ["Vacantes", "Cupos ofrecidos menos matriculados. Puede ser negativa."],
+              ["Vacantes", "Capacidad autorizada menos matriculados, por confirmar y nuevos SAE. Puede ser negativa."],
           ], [3.5 * cm, 12.5 * cm]),
           Spacer(1, 4),
           nota("En el wizard de matrícula el colegio recibe un <b>aviso</b> (amarillo o rojo) cuando el curso no tiene "

@@ -94,19 +94,34 @@ export const GLOSARIO = {
   capacidad_autorizada: {
     termino: 'Capacidad autorizada',
     categoria: 'Oferta y cupos',
-    definicion: 'Máximo de alumnos que el curso puede tener según lo registrado en Oferta educativa. Si no está registrada, la pantalla muestra un valor referencial y lo indica.',
+    definicion: 'Es lo único que ingresa el Director/a: el máximo de estudiantes que cabe en la sala del curso. Es el límite de bloqueo de la matrícula (sobrecupo). El sistema descuenta solo a los alumnos que continúan y a los nuevos del SAE para calcular las vacantes; no los reste usted.',
     sinonimos: ['capacidad'],
   },
   cupos_ofrecidos: {
     termino: 'Cupos ofrecidos',
     categoria: 'Oferta y cupos',
-    definicion: 'Cantidad de vacantes que el colegio decide ofrecer en el curso. Al activar el proceso anual no deben superar la capacidad autorizada.',
+    definicion: 'Ya no se ingresa. Los cupos los calcula el sistema y el total del curso es la capacidad autorizada (internamente se guarda igual). Lo que queda disponible son las vacantes.',
     sinonimos: ['cupos'],
   },
   vacantes: {
     termino: 'Vacantes',
     categoria: 'Oferta y cupos',
-    definicion: 'Cupos ofrecidos menos alumnos matriculados. Puede ser negativa si hay más matriculados que cupos.',
+    definicion: 'Lugares que quedan en el curso, calculados por el sistema: capacidad autorizada menos matriculados, menos alumnos que continúan por confirmar, menos nuevos SAE pendientes. Puede ser negativa si el curso está sobre su capacidad.',
+  },
+  continuan_por_confirmar: {
+    termino: 'Continúan (por confirmar)',
+    categoria: 'Oferta y cupos',
+    definicion: 'Alumnos del curso con pre-matrícula (Por renovar o Pendiente firma) que aún no confirman. Se descuentan de las vacantes porque se cuenta con que continuarán; si no se matriculan, el cupo se libera.',
+  },
+  nuevos_sae: {
+    termino: 'Nuevos SAE',
+    categoria: 'Oferta y cupos',
+    definicion: 'Estudiantes que el SAE asignó al grado y que aún no tienen matrícula del año. El SAE asigna por grado (sin letra), por eso con varios cursos en el grado se descuentan del grado completo.',
+  },
+  vacantes_hoy: {
+    termino: 'Vacantes hoy',
+    categoria: 'Oferta y cupos',
+    definicion: 'Capacidad autorizada menos los alumnos ya matriculados. No descuenta a los que continúan por confirmar ni a los nuevos SAE.',
   },
   en_proceso: {
     termino: 'En proceso',

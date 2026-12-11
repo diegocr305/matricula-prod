@@ -76,7 +76,7 @@ def test_validar_normaliza_letra_y_acepta_valida():
 
 
 @pytest.mark.parametrize("cambio", [
-    {"capacidad_autorizada": -1}, {"cupos_ofrecidos": -5}, {"curso_etiqueta": "  "},
+    {"capacidad_autorizada": -1}, {"capacidad_autorizada": None, "cupos_ofrecidos": -5}, {"curso_etiqueta": "  "},
     {"rex_reconocimiento_numero": " "}, {"reconocimiento_oficial": "si"}, {"capacidad_autorizada": "abc"},
 ])
 def test_validar_rechaza_datos_invalidos(cambio):

@@ -254,6 +254,14 @@ def _conteo_vigentes_por_curso(cur, id_est: int, anio: int) -> dict:
         f"AND m.anio_escolar = %s AND {SQL_ES_VIGENTE} AND m.cod_tipo_ensenanza IS NOT NULL AND m.cod_grado IS NOT NULL "
         f"GROUP BY 1, 2, 3", (id_est, anio))
     return {(r[0], r[1], r[2]): (int(r[3] or 0), int(r[4] or 0)) for r in cur.fetchall()}
+def _ocupacion_por_curso_letra(cur, id_est: int, anio: int) -> dict:
+    """{(tipo, grado, letra): (matriculados, por confirmar)} del anio, con las mismas definiciones de la oferta (steering 23)."""
+    cur.execute(
+        f"SELECT m.cod_tipo_ensenanza, m.cod_grado, upper(COALESCE(m.letra_curso, '')), "
+        f"COUNT(*) FILTER (WHERE {reglas_oferta.SQL_ES_MATRICULADO}), COUNT(*) FILTER (WHERE {reglas_oferta.SQL_ES_EN_PROCESO}) "
+        f"FROM matriculas.matricula m WHERE m.id_establecimiento = %s AND m.anio_escolar = %s "
+        f"AND m.cod_tipo_ensenanza IS NOT NULL AND m.cod_grado IS NOT NULL GROUP BY 1, 2, 3", (id_est, anio))
+    return {(r[0], r[1], r[2]): (int(r[3] or 0), int(r[4] or 0)) for r in cur.fetchall()}
 def propuesta_estructura(usuario: dict, anio: int, id_est: int) -> dict:
     """Estructura propuesta del anio desde los cursos activos del anio anterior (reglas_promocion), mezclada con lo ya
     guardado en oferta_educativa. Los cursos del anio anterior que no siguen salen en 'no_siguen' con su motivo."""
@@ -272,6 +280,9 @@ def propuesta_estructura(usuario: dict, anio: int, id_est: int) -> dict:
                     "WHERE m.id_establecimiento = %s AND m.cod_tipo_ensenanza IS NOT NULL AND m.cod_grado IS NOT NULL", (id_est,))
         historicos = [(r[0], r[1]) for r in cur.fetchall()]
         vigentes_anio = _conteo_vigentes_por_curso(cur, id_est, anio)
+        ocupacion = _ocupacion_por_curso_letra(cur, id_est, anio)
+        from services import oferta_service
+        nuevos_sae = oferta_service.nuevos_sae_por_grado_seguro(cur, id_est, anio)
     finally:
         cur.close()
         conn.close()
@@ -315,6 +326,9 @@ def propuesta_estructura(usuario: dict, anio: int, id_est: int) -> dict:
     for k, f in filas.items():
         total, confirmadas = vigentes_anio.get(k, (0, 0))
         f["vigentes"], f["confirmadas"] = total, confirmadas
+        f["matriculados"], f["en_proceso"] = ocupacion.get(k, (0, 0))
+    # Columnas de solo lectura (steering 23 y 28): el Director/a solo ingresa la capacidad.
+    reglas_oferta.anexar_vacantes(list(filas.values()), nuevos_sae)
     ordenadas = sorted(filas.values(), key=lambda f: (f["cod_tipo_ensenanza"], f["cod_grado"], f["letra"]))
     return {"anio": anio, "id_establecimiento": id_est, "estado": (fila or {}).get("estado") or rpa.NO_INICIADO,
             "confirmada": bool((fila or {}).get("estructura_confirmada_en")), "filas": ordenadas,
@@ -503,10 +517,10 @@ def _reasignar_al_quitar(cur, id_est: int, anio: int, quitados: list, nuevas: di
     return resumen
 def _validar_modificacion_activa(cur, id_est, anio, actuales: dict, nuevas: dict) -> None:
     for k, v in nuevas.items():
-        if k in actuales and v["cupos_ofrecidos"] is not None:
+        if k in actuales and v["capacidad_autorizada"] is not None:
             mat = _contar_curso(cur, id_est, anio, v["curso_etiqueta"])["matriculados"]
-            if v["cupos_ofrecidos"] < mat:
-                raise HTTPException(status_code=409, detail=f"{v['curso_etiqueta']}: los cupos ({v['cupos_ofrecidos']}) no pueden "
+            if v["capacidad_autorizada"] < mat:
+                raise HTTPException(status_code=409, detail=f"{v['curso_etiqueta']}: la capacidad ({v['capacidad_autorizada']}) no puede "
                                                             f"quedar bajo los matriculados ({mat}).")
 def declarar_sae_no_aplica(usuario: dict, anio: int, id_est: int, motivo) -> dict:
     _exigir_puede_confirmar(usuario)

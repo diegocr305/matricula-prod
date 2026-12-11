@@ -288,7 +288,7 @@ def contenido():
         P("Antes de matricular, el Director/a deja lista la configuración del colegio con el <b>asistente</b>. Si no sabe qué falta, "
           "en <b>Admisión Escolar</b> pulse <b>Continuar configuración</b> en el recuadro <b>Proceso de matrícula 2027</b>: lo lleva al primer paso pendiente."),
         pasos([
-            "<b>Cursos y cupos:</b> revise los cursos precargados, agregue o quite, complete capacidad y cupos y pulse <b>Confirmar estructura</b>.",
+            "<b>Cursos y cupos:</b> revise los cursos precargados, agregue o quite e indique <b>solo la capacidad autorizada</b> de cada sala (máximo de estudiantes). El sistema descuenta solo a los que continúan y a los nuevos del SAE: no reste usted. Luego pulse <b>Confirmar estructura</b>.",
             "<b>Lista SAE:</b> pulse <b>Subir lista SAE</b>, o <b>Declarar que no aplica</b> con el motivo. Si alguien de su equipo debe ayudar con el SAE, "
             "pulse <b>Solicitar acceso del Encargado/a SAE</b>.",
             "<b>Régimen del calendario:</b> se abre Calendario y cursos; registre semestral o trimestral, guarde y pulse <b>Volver al asistente</b>.",
@@ -302,7 +302,7 @@ def contenido():
             "La <b>campana</b> de arriba avisa cada paso pendiente y cada alerta crítica. Al pulsar el aviso se abre el paso. Cuando completa el paso, "
             "el aviso se marca solo como <b>Resuelto</b>.",
             "Matriculador y Visualizador ven el estado sin botones: <b>Pida a su Director/a</b>.",
-            "Los avisos rojos de <b>déficit de cupos</b> no impiden confirmar la estructura; solo bloquea un curso con cupos sobre su capacidad o sin completar.",
+            "Los avisos rojos de <b>déficit de cupos</b> no impiden confirmar la estructura; solo bloquea un curso sin capacidad autorizada.",
         ]),
         P("12. Pedir acceso para su equipo (Director/a)", "h1"),
         P("En <b>Mi cuenta</b> abra la tarjeta <b>Mi equipo</b> (o el ítem del menú <b>Solicitar acceso para mi equipo</b>). Ya trae su colegio. "

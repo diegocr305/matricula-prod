@@ -4,7 +4,7 @@ Decision (plan, punto 2): MATRICULADO = matricula del ano y colegio con estado I
 fecha_retiro IS NULL, que NO sea una pre-matricula. Las pre-matriculas (estado 'Pendiente Firma' o
 estado_renovacion 'Por renovar' / 'Pendiente firma') se informan aparte como EN PROCESO: no descuentan
 vacantes ni cuentan para 'sobre capacidad' en el semaforo; solo el aviso del wizard las suma.
-Vacantes = cupos_ofrecidos - matriculados (puede ser negativa).
+Vacantes = capacidad autorizada - matriculados (puede ser negativa). `cupos_ofrecidos` ya no se ingresa: se guarda igual a la capacidad.
 Espejo de umbrales: no hay espejo en el frontend; el servidor entrega el semaforo y los avisos ya calculados.
 """
 from typing import Optional
@@ -43,7 +43,8 @@ ETIQUETA_SEMAFORO = {
 
 
 def calcular_vacantes(cupos_ofrecidos: Optional[int], matriculados: int, capacidad: Optional[int] = None) -> dict:
-    """vacantes = cupos_ofrecidos - matriculados (None si no hay cupos registrados);
+    """vacantes = total del curso - matriculados (None si no hay total registrado). El total del curso es la
+    capacidad autorizada (cupos_ofrecidos es solo su copia, ver limite_cupos); el primer parametro recibe ese total;
     holgura_capacidad = capacidad - matriculados (None si no hay capacidad registrada)."""
     return {
         "vacantes": None if cupos_ofrecidos is None else int(cupos_ofrecidos) - int(matriculados),
@@ -58,14 +59,14 @@ def semaforo_oferta(fila: Optional[dict], matriculados: int = 0) -> str:
         return "sin_datos"
     reconocimiento = fila.get("reconocimiento_oficial")
     capacidad = fila.get("capacidad_autorizada")
-    cupos = fila.get("cupos_ofrecidos")
+    cupos = limite_cupos(capacidad, fila.get("cupos_ofrecidos"))
     if reconocimiento is None and capacidad is None and cupos is None:
         return "sin_datos"
     if reconocimiento is not True:
         return "sin_reconocimiento"  # False, o NULL con otros datos registrados
-    if capacidad is not None and matriculados > capacidad:
+    if cupos is not None and matriculados > cupos:
         return "sobre_capacidad"
-    if capacidad is not None and matriculados == capacidad:
+    if cupos is not None and matriculados == cupos:
         return "en_capacidad"
     return "ok"
 
@@ -95,6 +96,12 @@ def validar_fila_oferta(fila: dict) -> dict:
     numero = str(fila.get("rex_reconocimiento_numero") or "").strip() or None
     if reconocimiento is True and not numero:
         raise ValueError(f"{etiqueta}: el reconocimiento oficial exige el numero de la resolucion.")
+    # El Director/a indica SOLO la capacidad autorizada (maximo de estudiantes de la sala). `cupos_ofrecidos` ya no se
+    # ingresa: se escribe siempre igual a la capacidad (la columna se mantiene para consultas y reportes). Una fila
+    # legada sin capacidad pero con cupos toma esos cupos como capacidad. Los cupos que envie el cliente se ignoran.
+    capacidad = entero("capacidad_autorizada", "La capacidad autorizada")
+    if capacidad is None:
+        capacidad = entero("cupos_ofrecidos", "Los cupos ofrecidos")
     return {
         "cod_tipo_ensenanza": entero("cod_tipo_ensenanza", "El tipo de ensenanza", True),
         "cod_grado": entero("cod_grado", "El grado", True),
@@ -103,8 +110,8 @@ def validar_fila_oferta(fila: dict) -> dict:
         "reconocimiento_oficial": reconocimiento,
         "rex_reconocimiento_numero": numero,
         "rex_reconocimiento_fecha": fila.get("rex_reconocimiento_fecha") or None,
-        "capacidad_autorizada": entero("capacidad_autorizada", "La capacidad autorizada"),
-        "cupos_ofrecidos": entero("cupos_ofrecidos", "Los cupos ofrecidos"),
+        "capacidad_autorizada": capacidad,
+        "cupos_ofrecidos": capacidad,
         "observaciones": (str(fila.get("observaciones") or "").strip() or None),
     }
 
@@ -142,7 +149,8 @@ def combinar_cursos_y_oferta(cursos: list, ofertas: list) -> list:
             "cupos_ofrecidos": o.get("cupos_ofrecidos"),
             "observaciones": o.get("observaciones"),
         }
-        fila.update(calcular_vacantes(fila["cupos_ofrecidos"], fila["matriculados"], fila["capacidad_autorizada"]))
+        fila.update(calcular_vacantes(limite_cupos(fila["capacidad_autorizada"], fila["cupos_ofrecidos"]),
+                                      fila["matriculados"], fila["capacidad_autorizada"]))
         fila["por_confirmar"] = fila["en_proceso"]
         fila.update(calcular_ocupacion(limite_cupos(fila["capacidad_autorizada"], fila["cupos_ofrecidos"]),
                                        fila["matriculados"], fila["en_proceso"]))
@@ -169,6 +177,35 @@ def calcular_ocupacion(limite: Optional[int], matriculados: int, por_confirmar: 
     hoy, si = int(limite) - m, int(limite) - m - p
     return {"cupos": int(limite), "vacantes_hoy": hoy, "vacantes_si_confirman": si,
             "ocupacion": "sin_vacantes" if hoy <= 0 else ("no_alcanza" if si < 0 else "ok")}
+def anexar_vacantes(filas: list, nuevos_sae_por_grado: dict) -> list:
+    """Columnas calculadas por el sistema para cada curso (el Director/a solo ingresa la capacidad):
+    por_confirmar (continuidad aun sin confirmar), matriculados, vacantes_hoy = capacidad - matriculados y
+    vacantes_proyectadas = capacidad - matriculados - por confirmar - nuevos SAE pendientes.
+    Los nuevos SAE vienen por GRADO (el SAE no asigna letra): con un solo curso en el grado se descuentan de ese curso;
+    con varios, `vacantes_proyectadas` es la del grado completo (suma de capacidades) y se repite en cada curso
+    (`cursos_en_grado` > 1 le indica a la pantalla que es del grado). Cada fila necesita cod_tipo_ensenanza,
+    cod_grado, capacidad_autorizada (y cupos_ofrecidos opcional), matriculados y en_proceso. Muta y devuelve `filas`."""
+    por_grado = {}
+    for f in filas:
+        por_grado.setdefault((f["cod_tipo_ensenanza"], f["cod_grado"]), []).append(f)
+    for (tipo, grado), cursos in por_grado.items():
+        nuevos = int((nuevos_sae_por_grado or {}).get((tipo, grado), 0) or 0)
+        limites = [limite_cupos(c.get("capacidad_autorizada"), c.get("cupos_ofrecidos")) for c in cursos]
+        completo = all(x is not None for x in limites)
+        total_grado = None
+        if completo:
+            total_grado = sum(limites) - sum(int(c.get("matriculados") or 0) + int(c.get("en_proceso") or 0) for c in cursos) - nuevos
+        for c, lim in zip(cursos, limites):
+            m, p = int(c.get("matriculados") or 0), int(c.get("en_proceso") or 0)
+            c["por_confirmar"] = p
+            c["nuevos_sae_grado"] = nuevos
+            c["cursos_en_grado"] = len(cursos)
+            c["vacantes_hoy"] = None if lim is None else lim - m
+            if len(cursos) == 1:
+                c["vacantes_proyectadas"] = None if lim is None else lim - m - p - nuevos
+            else:
+                c["vacantes_proyectadas"] = total_grado
+    return filas
 def texto_por_confirmar(n: int) -> str:
     plural = "s" if n != 1 else ""
     return (f"Hay {n} pre-matricula{plural} por confirmar en este curso; "

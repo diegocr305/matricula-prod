@@ -58,7 +58,7 @@ Antes de abrir Admisión Escolar al equipo, el Director/a del 1520 debe completa
 4. `backend/apply_aviso_resuelto_migration.py` (avisos de campana por paso, steering 28) y `backend/apply_solicitud_acceso_migration.py` (solicitudes de acceso del Director/a, steering 20): DRY-RUN primero, luego `--apply`, **ninguna aplicada todavía** y su DRY-RUN contra la BD aún no se ejecutó. Después, `backend/produccion/23_avisos_proceso_anual.py --anio 2027` (DRY-RUN, luego `--apply`) siembra los avisos iniciales. Sin la primera migración el asistente funciona pero la campana no avisa pasos; sin la segunda, la solicitud responde 503 nombrando el script.
 Checklist del Director/a con el asistente (secciones 16 y 17 del manual de directores y sección 11 de la guía rápida):
 - [ ] Entra a Admisión Escolar y ve el recuadro «Proceso de matrícula 2027» en «En configuración». Pulsa «Continuar configuración» (abre el primer paso pendiente en `/proceso-anual?paso=...`).
-- [ ] Paso 1, Cursos y cupos: completa la capacidad y los cupos de cada curso, revisa los avisos «agregó de más / de menos» y pulsa «Confirmar estructura».
+- [ ] Paso 1, Cursos y cupos: indica solo la capacidad autorizada de cada curso (máximo de estudiantes de la sala; las vacantes las calcula el sistema), revisa los avisos «agregó de más / de menos» y pulsa «Confirmar estructura».
 - [ ] Paso 2, Lista SAE: la lista del 1520 está cargada (steering 27) o declarada «no aplica» con motivo.
 - [ ] Paso 3, Régimen del calendario 2027: registrado en Calendario y cursos; vuelve solo al asistente con «Volver al asistente».
 - [ ] Paso 4, Reconocimiento oficial (opcional).

@@ -18,7 +18,7 @@ El dueño pidió ser más rígido: el sistema debe pedir al Director/a la confir
 - `proceso_anual (id_establecimiento, anio)` PK: `estado` (`no_iniciado|en_configuracion|activo|cerrado`), `estructura_confirmada_en/por`, `sae_estado` (`pendiente|cargada|no_aplica`), `sae_motivo_no_aplica`, `activado_en/por`, `cerrado_en/por`, `actualizado_en`. Sin fila = `no_iniciado`.
 - `proceso_anual_evento`: bitácora append-only (tipo, usuario, detalle JSONB). Ambas con RLS y trigger `fn_auditoria_registro`.
 - La estructura confirmada son las filas de `oferta_educativa` del año (steering 23) más las filas `curso` con `curso_textos` canónico. No hay ALTER de tablas existentes. El borrador también vive en `oferta_educativa`; «confirmado» = `estructura_confirmada_en` no nulo.
-- Checklist calculado, no guardado: (i) estructura confirmada, (ii) SAE cargada o `no_aplica` con motivo, (iii) régimen del calendario registrado, (iv) reconocimiento oficial (opcional). Activar exige i a iii y cupos menores o iguales a la capacidad.
+- Checklist calculado, no guardado: (i) estructura confirmada, (ii) SAE cargada o `no_aplica` con motivo, (iii) régimen del calendario registrado, (iv) reconocimiento oficial (opcional). Activar exige i a iii. Desde dic 2026 solo se pide la capacidad autorizada (los cupos se escriben iguales a la capacidad, steering 23), así que ya no existe «cupos sobre la capacidad».
 - Transiciones: `no_iniciado` a `en_configuracion` (primer guardado o `POST /iniciar`), a `activo` (`POST /activar`, solo Director/a del colegio o TI; 409 con la lista de faltantes), a `cerrado` (solo TI). Un cerrado no se reabre desde la API.
 
 ## Decisiones (no re-decidir)
@@ -191,3 +191,10 @@ Caso real (RBD 1521): alumno con pre-matrícula 2027 en «4° Medio P» (tipo 61
 
 ## «No renueva» general y cupos (rama `ocupacion-curso`)
 El Director/a puede marcar «No renueva» cualquier pre-matrícula por renovar o pendiente de firma (con motivo) para liberar el cupo; el cupo cuenta solo matriculados reales para bloquear a Matriculador y Docente_Jefe. Detalle en steering 23 y 27. La proyección y los conteos de matriculados del proceso anual dejan de contar a quien está en «No renueva» (`SQL_ES_MATRICULADO`). No hay plazo automático de expiración de pre-matrículas.
+
+## Solo capacidad autorizada en «Cursos y cupos» (dic 2026, rama `solo-capacidad`)
+Los directores restaban a mano (cupos = capacidad - continuidad - nuevos) y anotaban vacantes en vez del total (un 7° básico con 24 alumnos quedó con 9 cupos). Decisión del dueño: el Director/a ingresa **solo la capacidad autorizada** de cada sala (máximo de estudiantes; es el límite de bloqueo del sobrecupo) y el sistema calcula las vacantes.
+- Paso 1 del asistente (`EstructuraAnual.tsx`) y Oferta educativa: se quitó el campo «Cupos que ofrece»; el texto sobre la tabla indica que no se reste a los alumnos. Columnas de solo lectura: «Continúan (por confirmar)», «Nuevos SAE», «Matriculados», «Vacantes» y «Vacantes hoy» (definiciones y regla del grado en steering 23).
+- `PUT /proceso-anual/estructura` y `PUT /oferta`: `cupos_ofrecidos` se acepta pero se ignora; se guarda igual a la capacidad. Confirmar solo exige capacidad (`reglas_proceso_anual.validar_estructura`). La proyección y las alertas (déficit, holgura, `cupos_sobre_capacidad`) usan `limite_cupos`; con cupos = capacidad la alerta `cupos_sobre_capacidad` ya no puede dispararse. Tras activar, la capacidad no puede quedar bajo los matriculados (409).
+- `GET /proceso-anual/propuesta` agrega por fila `matriculados`, `en_proceso`, `por_confirmar`, `nuevos_sae_grado`, `cursos_en_grado`, `vacantes_hoy` y `vacantes_proyectadas`.
+- Datos ya guardados: `produccion/34_capacidad_como_total.py` (DRY-RUN; NO aplicado). En el DRY-RUN de dic 2026: 377 filas 2027 en 24 colegios, 62 cambian (cupos distinto de la capacidad; 0 con capacidad NULL) y 2 cursos del RBD 1520 tienen capacidad menor que matriculados + por confirmar (2° Medio B y 3° Medio C).

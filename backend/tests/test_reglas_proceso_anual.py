@@ -36,9 +36,10 @@ def test_estructura_sin_confirmar_no_cuenta_aunque_haya_cursos():
     c = r.calcular_checklist({"estructura_confirmada_en": None}, [curso()], True, False, REGIMEN_OK)
     assert items(c)["estructura"]["ok"] is False
     assert "confirme" in items(c)["estructura"]["detalle"]
-def test_estructura_con_cupos_sobre_capacidad_no_esta_ok():
+def test_estructura_con_cupos_distintos_de_la_capacidad_igual_esta_ok():
+    # Los cupos ya no se ingresan: lo que mande el cliente se ignora y manda la capacidad.
     c = r.calcular_checklist(FILA_CONFIRMADA, [curso(cupos_ofrecidos=50)], True, False, REGIMEN_OK)
-    assert items(c)["estructura"]["ok"] is False
+    assert items(c)["estructura"]["ok"] is True
 def test_estructura_sin_capacidad_o_cupos_no_esta_ok():
     c = r.calcular_checklist(FILA_CONFIRMADA, [curso(capacidad_autorizada=None)], True, False, REGIMEN_OK)
     assert items(c)["estructura"]["ok"] is False
@@ -68,16 +69,16 @@ def test_tipos_fuera_del_proceso():
 def test_estructura_valida_al_confirmar():
     ok, err = r.validar_estructura([curso(), curso(letra="B", curso_etiqueta="1° Medio B")], confirmar=True)
     assert err == [] and len(ok) == 2
-def test_borrador_admite_cupos_vacios_pero_no_cupos_sobre_capacidad():
+def test_borrador_admite_capacidad_vacia_y_los_cupos_enviados_se_ignoran():
     ok, err = r.validar_estructura([curso(capacidad_autorizada=None, cupos_ofrecidos=None)], confirmar=False)
     assert err == [] and len(ok) == 1
-    ok, err = r.validar_estructura([curso(cupos_ofrecidos=41)], confirmar=False)
-    assert ok == [] and "no pueden superar la capacidad" in err[0]
-def test_confirmar_exige_capacidad_y_cupos():
-    _, err = r.validar_estructura([curso(capacidad_autorizada=None)], confirmar=True)
-    assert err and "capacidad autorizada y los cupos" in err[0]
-    _, err = r.validar_estructura([curso(cupos_ofrecidos=None)], confirmar=True)
-    assert err
+    ok, err = r.validar_estructura([curso(capacidad_autorizada=40, cupos_ofrecidos=41)], confirmar=False)
+    assert err == [] and ok[0]["capacidad_autorizada"] == 40 and ok[0]["cupos_ofrecidos"] == 40
+def test_confirmar_solo_exige_capacidad_y_escribe_cupos_igual_a_la_capacidad():
+    _, err = r.validar_estructura([curso(capacidad_autorizada=None, cupos_ofrecidos=None)], confirmar=True)
+    assert err and "capacidad autorizada" in err[0] and "cupos" not in err[0]
+    ok, err = r.validar_estructura([curso(capacidad_autorizada=35, cupos_ofrecidos=None)], confirmar=True)
+    assert err == [] and ok[0]["cupos_ofrecidos"] == 35
 def test_confirmar_sin_cursos_falla():
     _, err = r.validar_estructura([], confirmar=True)
     assert err and "al menos un curso" in err[0]
