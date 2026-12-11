@@ -12,7 +12,7 @@ import { clasificarSituacion, type ProcedenciaMatricula } from '../utils/situaci
 import { aniosPermitidos } from '../../../utils/anioMatricula';
 import { useAlcanceCursos, filtrarCursosPorAlcance } from '../../../utils/alcanceCursos';
 import { componerDomicilio, domicilioValido } from '../../../utils/domicilio';
-import { ocupacionDesdeApi, resolverOcupacion, type OcupacionOferta } from '../../../utils/ocupacionCurso';
+import { ocupacionDesdeApi, resolverOcupacion, sinVacantesHoy, type OcupacionOferta } from '../../../utils/ocupacionCurso';
 import { useEvaluacionSae, usePrecargaSae, estaBloqueadoSae } from '../../sae/hooks/useSae';
 import { puedeMatricularSobreCapacidad } from '../../../config/roles';
 import { useEstructuraCursos } from '../../proceso-anual/hooks/useEstructuraCursos';
@@ -431,12 +431,10 @@ export const useNuevaMatricula = () => {
     return () => { vigente = false; };
   }, [formulario.id_establecimiento, formulario.anio_escolar, formulario.cursoSeleccionado, formulario.cod_tipo_ensenanza, formulario.cod_grado, formulario.letra_curso]);
 
-  // Sobrecupo (steering 23): Matriculador y Docente_Jefe no matriculan en un curso sin vacantes (matriculados + en proceso + 1
-  // sobre la capacidad registrada); lo hace el Director/a. El servidor es la autoridad (409); esto solo evita el intento.
+  // Sobrecupo (steering 23): Matriculador y Docente_Jefe no matriculan cuando los MATRICULADOS reales ya llegaron a los cupos
+  // (capacidad registrada); lo hace el Director/a. Las pre-matrículas por confirmar solo avisan. El servidor es la autoridad (409).
   const sobrecupoBloqueado = Boolean(
-    formulario.cursoSeleccionado && ocupacionOferta?.capacidadRegistrada && ocupacionOferta.capacidad !== null
-    && !puedeMatricularSobreCapacidad(usuario?.rol)
-    && ocupacionOferta.matriculados + ocupacionOferta.enProceso + 1 > ocupacionOferta.capacidad);
+    formulario.cursoSeleccionado && !puedeMatricularSobreCapacidad(usuario?.rol) && sinVacantesHoy(ocupacionOferta));
   const alertasOferta = useMemo(() => (sobrecupoBloqueado
     ? [{ codigo: 'sin_vacantes_rol', nivel: 'rojo' as const,
          texto: 'El curso no tiene vacantes: la matrícula sobre la capacidad autorizada debe realizarla el Director/a del establecimiento. Su perfil no puede avanzar con esta matrícula.' },
@@ -492,10 +490,10 @@ export const useNuevaMatricula = () => {
   }, [formulario.id_establecimiento, formulario.anio_escolar, formulario.cursoSeleccionado]);
 
   // Misma fuente que el aviso y que la grilla de Admisión Escolar: capacidad autorizada de la Oferta educativa del curso
-  // (si existe) y ocupación = matriculados + en proceso (steering 23). Sin dato, el valor referencial heredado.
+  // (si existe) y ocupación = matriculados reales (steering 23); las pre-matrículas por confirmar se muestran aparte. Sin dato, el valor referencial heredado.
   const ocupacionCurso = resolverOcupacion(ocupacionOferta, limiteReferencial, cuposReferenciales);
   const limiteCupos = ocupacionCurso.capacidad;
-  const cuposOcupados = ocupacionCurso.enProceso !== null ? ocupacionCurso.matriculados + ocupacionCurso.enProceso : ocupacionCurso.matriculados;
+  const cuposOcupados = ocupacionCurso.matriculados;
   const capacidadDeOferta = ocupacionCurso.capacidadRegistrada;
   useEffect(() => {
     if (cuposOcupados >= limiteCupos) {
@@ -1500,7 +1498,7 @@ export const useNuevaMatricula = () => {
   return {
     navigate, cargando, error, rutBusqueda, setRutBusqueda, estudiante, setEstudiante,
     sugerencias, mostrarSugerencias, setMostrarSugerencias, huboPrecarga, setHuboPrecarga,
-    tipoTransicion, motivoSalto, setMotivoSalto, alertasTransicion, setAlertasTransicion, alertasOferta, sobrecupoBloqueado, cursoNoConfirmado, datosFaltantes, setDatosFaltantes,
+    tipoTransicion, motivoSalto, setMotivoSalto, alertasTransicion, setAlertasTransicion, alertasOferta, sobrecupoBloqueado, ocupacionOferta, cursoNoConfirmado, datosFaltantes, setDatosFaltantes,
     modalFaltantes, setModalFaltantes, esPerfilColegio, matriculaExitosa, setMatriculaExitosa,
     formFaltantes, setFormFaltantes, handleFaltantesChange, colegioProcedencia, esTraslado, guardandoFaltantes,
     establecimientosDb, formulario, checkCertNotas, setCheckCertNotas, checkCertRetiro, setCheckCertRetiro,

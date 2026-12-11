@@ -112,12 +112,17 @@ def test_avisos_sin_reconocimiento_es_rojo():
     assert [a["codigo"] for a in avisos] == ["sin_reconocimiento"] and avisos[0]["nivel"] == "rojo"
 
 
-def test_avisos_capacidad_suma_en_proceso():
-    assert r.avisos_wizard(oferta(cap=30), 25, 5)[0]["codigo"] == "en_capacidad"
-    assert r.avisos_wizard(oferta(cap=30), 25, 5)[0]["nivel"] == "amarillo"
-    sobre = r.avisos_wizard(oferta(cap=30), 28, 5)[0]
-    assert sobre["codigo"] == "sobre_capacidad" and "33 matriculados de 30" in sobre["texto"]
+def test_avisos_sobrecupo_se_mide_con_matriculados_y_por_confirmar_solo_avisa():
+    por = r.avisos_wizard(oferta(cap=30), 25, 5)[0]
+    assert por["codigo"] == "por_confirmar" and por["nivel"] == "amarillo"
+    assert "Hay 5 pre-matriculas por confirmar en este curso; si todas confirman, quedara en sobrecupo." == por["texto"]
+    assert r.avisos_wizard(oferta(cap=30), 28, 5)[0]["codigo"] == "por_confirmar"
+    completo = r.avisos_wizard(oferta(cap=30), 30, 5)[0]
+    assert completo["codigo"] == "en_capacidad" and completo["nivel"] == "amarillo"
+    sobre = r.avisos_wizard(oferta(cap=30), 31, 0)[0]
+    assert sobre["codigo"] == "sobre_capacidad" and "31 matriculados de 30" in sobre["texto"]
     assert r.avisos_wizard(oferta(cap=30), 10, 5) == []
+    assert r.avisos_wizard(oferta(cap=30), 29, 0) == []
 
 
 def test_resumen_por_colegio():

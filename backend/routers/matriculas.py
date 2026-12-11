@@ -130,6 +130,18 @@ class ConfirmarRenovacionRequest(BaseModel):
     cod_grado: Optional[int] = None
 
 
+class NoRenuevaRequest(BaseModel):
+    motivo: str
+
+
+@router.post("/{id_matricula}/no-renueva")
+def no_renueva_general(id_matricula: int, datos: NoRenuevaRequest, usuario_actual: dict = Depends(obtener_usuario_actual)):
+    """«No renueva» general (steering 23): pre-matricula Por renovar / Pendiente firma, con motivo de 10 a 500 caracteres.
+    Solo Director/a (su colegio), TI y Admision SLEP; Matriculador y Docente_Jefe reciben 403."""
+    from services import no_renueva_service
+    return no_renueva_service.marcar_no_renueva_general(id_matricula, usuario_actual, datos.motivo)
+
+
 @router.get("/{id_matricula}/opciones-cambio-letra")
 def opciones_cambio_letra(id_matricula: int, usuario_actual: dict = Depends(verificar_escritura)):
     """Otras letras del mismo tipo de enseñanza y grado de la pre-matrícula (para «Cambiar letra» en Confirmar renovación)."""

@@ -259,6 +259,9 @@ def contenido():
             "El <b>Matriculador</b> y el <b>Profesor jefe</b> no pueden autorizar: pulsan <b>Solicitar excepción</b> con el motivo y el Director/a "
             "recibe un aviso para aprobarla o rechazarla.",
         ]),
+        P("<b>Cupos y «por confirmar»:</b> junto al curso verá «Cupos · Matriculados · Por confirmar · Vacantes hoy». Solo los matriculados reales "
+          "llenan el curso; las pre-matrículas por confirmar avisan pero no bloquean. Si un alumno antiguo no volverá, el Director/a lo marca «No renueva» "
+          "(menú de la fila, con motivo) y el cupo se libera."),
         P("<b>No renueva (SAE):</b> en la pre-matrícula de un alumno que figura «Se va», el Director/a puede marcar «No renueva (SAE)» desde el menú de la fila. "
           "No borra nada ni cambia el estado de la matrícula."),
         nota("Si el colegio aún no cargó la lista SAE, el sistema funciona como siempre y solo muestra un aviso informativo."),

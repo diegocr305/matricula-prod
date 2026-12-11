@@ -18,6 +18,7 @@ import { MAX_FILE_SIZE_BYTES } from '../../utils/fileValidation';
 import SubirArchivo from '../../components/SubirArchivo';
 import FormEstudianteNuevo from '../estudiantes/components/FormEstudianteNuevo';
 import { etiquetaColegio } from '../../utils/colegio';
+import ContadorOcupacionCurso from '../../components/ContadorOcupacionCurso';
 import { motivoSaltoValido, MOTIVO_SALTO_MIN, MOTIVO_SALTO_MAX } from './utils/reingreso';
 
 const TIPOS_ARCHIVO = '.pdf,.png,.jpg,.jpeg';
@@ -43,7 +44,7 @@ export default function NuevaMatricula() {
     codigosDisponibles, cursosDisponibles, seleccionarCurso,
     colegioProcedencia, esTraslado, idEstablecimientoPrevio,
     alertasTransicion, tipoTransicion, motivoSalto, setMotivoSalto,
-    alertasOferta, sobrecupoBloqueado, cursoNoConfirmado,
+    alertasOferta, sobrecupoBloqueado, ocupacionOferta, cursoNoConfirmado,
     checkCertNotas, setCheckCertNotas, checkCertRetiro, setCheckCertRetiro,
     handleSubmit, generarComprobantePDF,
     cuposOcupados, limiteCupos, capacidadDeOferta,
@@ -443,6 +444,7 @@ export default function NuevaMatricula() {
                 <p>Este curso no está en la estructura de cursos confirmada por el Director/a para el año. Pida que lo confirme antes de matricular.</p>
               </div>
             )}
+            {formulario.cursoSeleccionado && <ContadorOcupacionCurso ocupacion={ocupacionOferta} curso={formulario.cursoSeleccionado} />}
             {alertasOferta.length > 0 && (
               <div className="flex flex-col gap-2" data-testid="alertas-oferta">
                 {alertasOferta.map((alerta) => (

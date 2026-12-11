@@ -100,6 +100,11 @@ def curso_destino(anio: int, curso: str = Query(min_length=1, max_length=120),
     return oferta_service.estado_curso_destino(id_est, anio, curso, codigo)
 
 
+@router.get("/ocupacion")
+def ocupacion_por_curso(anio: int, establecimiento_id: Optional[int] = None, usuario: dict = Depends(_guardia_wizard)):
+    """Tabla «Ocupacion por curso» (cupos, matriculados, por confirmar, vacantes). Solo conteos; respeta el alcance por curso."""
+    id_est = _colegio(usuario, establecimiento_id)
+    return oferta_service.ocupacion_cursos(id_est, anio, usuario)
 # ------------------------------------------------------------------ colegio
 @router.get("")
 def ver_oferta(anio: int, establecimiento_id: Optional[int] = None, usuario: dict = Depends(_guardia)):

@@ -232,6 +232,9 @@ export const puedeVerResumenSae = (rol?: string | null): boolean =>
 /** Autoriza directamente una excepcion SAE y marca No renueva: Director/a, TI y Admisión SLEP. Espejo de roles.puede_autorizar_excepcion_sae. */
 export const puedeAutorizarExcepcionSae = (rol?: string | null): boolean =>
   ['Colegio', 'admin_slep', 'Admision_SLEP'].includes(canonicoDe(rol) ?? '');
+/** Marca «No renueva» (con motivo) una pre-matrícula por renovar o pendiente de firma: Director/a, TI y Admisión SLEP. Espejo de roles.puede_marcar_no_renueva. */
+export const puedeMarcarNoRenueva = (rol?: string | null): boolean =>
+  ['Colegio', 'admin_slep', 'Admision_SLEP'].includes(canonicoDe(rol) ?? '');
 /** Solicita una excepcion SAE (el Director/a la resuelve): Matriculador y Profesor jefe. Espejo de roles.puede_solicitar_excepcion_sae. */
 /** Matricula o cambia de curso hacia un curso sin vacantes: Director/a (Colegio), TI y Admisión SLEP. Espejo de roles.puede_matricular_sobre_capacidad. */
 export const puedeMatricularSobreCapacidad = (rol?: string | null): boolean =>

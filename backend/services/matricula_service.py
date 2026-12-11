@@ -366,6 +366,10 @@ def obtener_todas_matriculas_db(
             elif est_clean in ['pendiente retiro', 'pendiente_retiro']:
                 base_where += " AND m.estado = %s"
                 parametros.append("Pendiente Retiro")
+            elif est_clean in ['por_confirmar', 'por confirmar']:
+                # Pre-matriculas por confirmar (steering 23): misma definicion que el contador de ocupacion por curso.
+                import reglas_oferta  # import diferido (evita ciclo)
+                base_where += f" AND {reglas_oferta.SQL_ES_EN_PROCESO}"
             elif est_clean in ['activa', 'activo']:
                 base_where += " AND m.estado = %s AND m.fecha_retiro IS NULL"
                 parametros.append("Activa")

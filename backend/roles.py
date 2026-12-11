@@ -313,6 +313,10 @@ def puede_autorizar_excepcion_sae(rol) -> bool:
     return canonico(rol) in (COLEGIO, ADMIN_SLEP, ADMISION_SLEP)
 
 
+def puede_marcar_no_renueva(rol) -> bool:
+    """Marca «No renueva» (con motivo) una pre-matricula por renovar o pendiente de firma: Director/a (su colegio), TI y
+    Admision SLEP. Matriculador y Docente_Jefe no. Espejo: puedeMarcarNoRenueva en roles.ts."""
+    return canonico(rol) in (COLEGIO, ADMIN_SLEP, ADMISION_SLEP)
 def puede_solicitar_excepcion_sae(rol) -> bool:
     """Solicita una excepcion SAE (la resuelve el Director/a)."""
     return canonico(rol) in (MATRICULADOR, DOCENTE_JEFE)

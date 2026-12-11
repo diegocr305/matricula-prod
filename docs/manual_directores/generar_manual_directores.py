@@ -694,6 +694,11 @@ def contenido():
             "avanzar</b>: el asistente muestra un aviso rojo («el curso no tiene vacantes: la matrícula debe realizarla el Director/a») y el servidor "
             "también la rechaza. La matrícula sobre capacidad la hace el <b>Director/a</b> (o TI y Admisión SLEP), con la resolución de sobrecupo. "
             "Si el curso no tiene capacidad registrada, no hay bloqueo."),
+          P("<b>Cupos, «por confirmar» y «No renueva».</b> El curso bloquea solo cuando los <b>matriculados reales</b> llegan a los cupos; las "
+            "pre-matrículas «Por renovar» o «Pendiente firma» se muestran como <b>por confirmar</b> y solo generan un aviso amarillo. En el asistente y en "
+            "Confirmar renovación verá «Cupos · Matriculados · Por confirmar · Vacantes hoy», y en Admisión Escolar la tabla <b>Ocupación por curso</b>. "
+            "Si un alumno no volverá, el Director/a usa «No renueva» en el menú de la fila (motivo de 10 a 500 caracteres): la pre-matrícula deja de "
+            "contar como por confirmar y libera el cupo. No hay plazo automático de expiración."),
           P("Correo automático al apoderado", "h2"),
           P("Cuando la matrícula queda <b>Firmada</b>, el sistema puede enviar al apoderado titular el certificado con su código de "
             "verificación y QR (si Soporte lo tiene activado). Los botones <b>Emitir documento</b> y reenviar a otro correo siguen "

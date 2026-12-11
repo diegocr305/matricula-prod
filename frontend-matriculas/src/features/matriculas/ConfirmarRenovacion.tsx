@@ -15,7 +15,10 @@ import { correoPersonalEsObligatorio, validarCorreoPersonal } from '../../config
 import SeccionFichaEde from '../../components/SeccionFichaEde';
 import BannerSae from '../sae/BannerSae';
 import { useEvaluacionSae, estaBloqueadoSae } from '../sae/hooks/useSae';
-import { rolActual } from '../../config/roles';
+import { rolActual, puedeMatricularSobreCapacidad } from '../../config/roles';
+import ContadorOcupacionCurso from '../../components/ContadorOcupacionCurso';
+import { useOcupacionCurso } from '../../components/hooks/useOcupacionCurso';
+import { sinVacantesHoy } from '../../utils/ocupacionCurso';
 import { type FichaEde, fichaEdeDesdeApi, fichaEdeParaEnviar, validarFichaEde } from '../../config/catalogosEde';
 import { useEstructuraCursos } from '../proceso-anual/hooks/useEstructuraCursos';
 import { useAdultosSinApoderado, TEXTO_ESTUDIANTE_ADULTO, TEXTO_FIRMA_ESTUDIANTE_ADULTO } from '../../config/adultosSinApoderado';
@@ -131,6 +134,20 @@ export default function ConfirmarRenovacion() {
   const [modalLetra, setModalLetra] = useState<{ tipo: 'cambio' | 'repitente'; letra: string; nuevo: string; asignado: string; planNuevo?: string; planActual?: string } | null>(null);
   // La opción elegida se identifica con tipo|letra (en media la misma letra puede existir en HC y en TP).
   const cursoCL = (clave: string) => opcionesCL?.cursos.find((c) => `${c.cod_tipo_ensenanza}|${c.letra}` === clave);
+  // Contador del curso en que quedará la matrícula (steering 23). Bloquea solo si el destino es OTRO curso (cambio de curso o repitente)
+  // y los matriculados reales ya llegaron a los cupos; confirmar la pre-matrícula en su mismo curso nunca se bloquea (ya está contada).
+  const selCL = cambiarLetra && letraCambio ? cursoCL(letraCambio) : undefined;
+  const selRep = repitente && letraRepite ? opcionesRep?.cursos.find((c) => c.letra === letraRepite) : undefined;
+  const cursoDestino = selRep?.curso_etiqueta || selCL?.curso_etiqueta || curso;
+  const destinoDistinto = Boolean(selRep || (selCL && (selCL.cod_tipo_ensenanza !== codigoCurso?.tipo || selCL.letra !== (codigoCurso?.letra || ''))));
+  const usaCodigos = !selRep && Boolean(codigoCurso && codigoCurso.tipo != null && codigoCurso.grado != null);
+  const { ocupacion: ocupacionDestino, avisos: avisosDestino } = useOcupacionCurso({
+    anio, idEstablecimiento: stateNav.idEstablecimiento, curso: cursoDestino,
+    tipo: usaCodigos ? (selCL ? selCL.cod_tipo_ensenanza : codigoCurso!.tipo) : null,
+    grado: usaCodigos ? codigoCurso!.grado : null,
+    letra: usaCodigos ? (selCL ? selCL.letra : codigoCurso!.letra) : null,
+  });
+  const bloqueoCupos = destinoDistinto && !puedeMatricularSobreCapacidad(rolActual()) && sinVacantesHoy(ocupacionDestino);
 
   // Evaluacion SAE al abrir: si el alumno se va o no figura, no se puede confirmar sin excepcion autorizada.
   const { evaluacion: evaluacionSae, cargando: cargandoSae, refrescar: refrescarSae } = useEvaluacionSae({
@@ -374,6 +391,10 @@ export default function ConfirmarRenovacion() {
   };
 
   const handleConfirmar = async () => {
+    if (bloqueoCupos) {
+      setError(`El curso '${cursoDestino}' no tiene vacantes (${ocupacionDestino?.matriculados} matriculados de ${ocupacionDestino?.cupos} cupos). Debe realizarlo el Director/a del establecimiento.`);
+      return;
+    }
     if (bloqueoSae) {
       setError(evaluacionSae?.mensaje || 'El SAE no permite confirmar esta renovación.');
       return;
@@ -491,6 +512,19 @@ export default function ConfirmarRenovacion() {
           {curso && <span className="px-3 py-1 bg-blue-50 text-blue-800 rounded-lg"><strong>Curso {anio}:</strong> {(repitente && letraRepite && opcionesRep?.cursos.find((c) => c.letra === letraRepite)?.curso_etiqueta) || (cambiarLetra && letraCambio && cursoCL(letraCambio)?.curso_etiqueta) || curso}</span>}
         </div>
 
+        {curso && (
+          <div className="mt-3 flex flex-col gap-2">
+            <ContadorOcupacionCurso ocupacion={ocupacionDestino} curso={cursoDestino} />
+            {bloqueoCupos && (
+              <p role="alert" className="border border-red-200 bg-red-50 p-3 text-sm font-medium text-red-800" data-testid="aviso-sin-vacantes">
+                Ese curso no tiene vacantes: el cambio o la repitencia hacia él debe realizarla el Director/a del establecimiento.
+              </p>
+            )}
+            {!bloqueoCupos && avisosDestino.filter((a) => a.codigo === 'por_confirmar').map((a) => (
+              <p key={a.codigo} className="border border-yellow-300 bg-yellow-50 p-3 text-sm font-medium text-yellow-900">{a.texto} Este aviso no impide confirmar.</p>
+            ))}
+          </div>
+        )}
         <div className="mt-3 flex flex-wrap items-center gap-3 text-sm" data-testid="bloque-repitente">
           <label className="flex items-center gap-2 cursor-pointer font-bold text-gray-700">
             <input type="checkbox" checked={repitente} data-testid="check-repitente"
@@ -883,7 +917,7 @@ export default function ConfirmarRenovacion() {
         </button>
         <button
           onClick={handleConfirmar}
-          disabled={guardando || bloqueoSae}
+          disabled={guardando || bloqueoSae || bloqueoCupos}
           className="flex items-center gap-2 px-8 py-2.5 bg-blue-700 hover:bg-blue-800 text-white rounded-lg font-black shadow-md disabled:opacity-50"
         >
           {guardando ? (<><Loader2 className="animate-spin" size={18} /> Guardando...</>) : 'Confirmar y Enviar a Firma'}

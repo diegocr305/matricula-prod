@@ -62,7 +62,7 @@ def test_permiso_matricular_sobre_capacidad(rol, esperado):
 # ------------------------------------------------------------------ exigir_vacante_curso por rol
 @pytest.mark.parametrize("rol", ["Matriculador", "Docente_Jefe", "matriculador"])
 def test_matriculador_y_docente_jefe_reciben_409_en_curso_lleno(monkeypatch, rol):
-    monkeypatch.setattr(oferta_service, "_estado_curso_destino_cur", lambda *a, **k: _estado(30, 28, 2))
+    monkeypatch.setattr(oferta_service, "_estado_curso_destino_cur", lambda *a, **k: _estado(30, 30, 2))  # matriculados reales = cupos
     with pytest.raises(HTTPException) as exc:
         oferta_service.exigir_vacante_curso(CursorFalso(), {"rol": rol}, 17, 2027, "1° Medio A")
     assert exc.value.status_code == 409

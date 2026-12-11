@@ -6,6 +6,12 @@ export interface OcupacionOferta {
   matriculados: number;
   enProceso: number;
   vacantes: number | null;
+  /** Pre-matrículas «Por renovar» / «Pendiente firma» del curso (no descuentan vacantes hasta que confirman). */
+  porConfirmar: number;
+  /** Cupos que mandan (capacidad registrada) y vacantes hoy / si todos los por confirmar confirman. */
+  cupos: number | null;
+  vacantesHoy: number | null;
+  vacantesSiConfirman: number | null;
 }
 
 export const ocupacionDesdeApi = (d: any): OcupacionOferta => ({
@@ -15,7 +21,14 @@ export const ocupacionDesdeApi = (d: any): OcupacionOferta => ({
   matriculados: Number(d?.matriculados) || 0,
   enProceso: Number(d?.en_proceso) || 0,
   vacantes: typeof d?.vacantes === 'number' ? d.vacantes : null,
+  porConfirmar: Number(d?.por_confirmar) || 0,
+  cupos: typeof d?.cupos === 'number' ? d.cupos : null,
+  vacantesHoy: typeof d?.vacantes_hoy === 'number' ? d.vacantes_hoy : null,
+  vacantesSiConfirman: typeof d?.vacantes_si_confirman === 'number' ? d.vacantes_si_confirman : null,
 });
+/** Sobrecupo (steering 23): se bloquea solo cuando los MATRICULADOS reales llegan a los cupos; las pre-matrículas por confirmar no bloquean. */
+export const sinVacantesHoy = (o: OcupacionOferta | null): boolean =>
+  Boolean(o?.cursoEncontrado && o.capacidadRegistrada && o.capacidad !== null && o.matriculados >= o.capacidad);
 
 /** Capacidad y conteos que se muestran: la registrada en Oferta educativa si existe; si no, el valor referencial heredado. */
 export const resolverOcupacion = (

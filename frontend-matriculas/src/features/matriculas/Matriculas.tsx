@@ -26,7 +26,9 @@ import AlertasOtroColegio from './components/AlertasOtroColegio';
 import ChecklistProceso from '../proceso-anual/ChecklistProceso';
 import ModalAnularMatricula from '../../components/ModalAnularMatricula';
 import ModalSolicitudesAnulacion from '../../components/ModalSolicitudesAnulacion';
-import { puedeAnularMatricula, puedeSolicitarAnulacion, puedeAutorizarExcepcionSae, puedeRegistrarFirmaManual, esSlep } from '../../config/roles';
+import { puedeAnularMatricula, puedeSolicitarAnulacion, puedeAutorizarExcepcionSae, puedeMarcarNoRenueva, puedeRegistrarFirmaManual, esSlep } from '../../config/roles';
+import OcupacionPorCurso from './OcupacionPorCurso';
+import ModalNoRenueva from './ModalNoRenueva';
 import { useSaeGrilla, claveRunSae } from '../sae/hooks/useSae';
 import ModalNoRenuevaSae from '../sae/ModalNoRenuevaSae';
 import ModalSolicitudesSae from '../sae/ModalSolicitudesSae';
@@ -74,6 +76,7 @@ export default function Matriculas() {
   const [firmaManual, setFirmaManual] = useState<{ id: number; nombre: string; paso?: 1 | 2 } | null>(null);
   // SAE: excepciones usadas (badge), alumnos que se van con pre-matricula abierta (No renueva) y solicitudes pendientes.
   const puedeAutorizarSae = puedeAutorizarExcepcionSae(rolUsuario);
+  const puedeNoRenueva = puedeMarcarNoRenueva(rolUsuario);
   const { excepciones: excepcionesSae, seVa: seVaSae, recargar: recargarSae } = useSaeGrilla(Number(filtroAnio) || anioActual, colegioSeleccionado, puedeAutorizarSae);
   // Restricciones de personas (orden judicial): ícono en la grilla y aviso en el retiro (no_retirar pide confirmación explícita).
   const { tieneRestriccion } = useMarcasRestricciones(matriculasProcesadas.map((m: any) => m.estudiante_rut));
@@ -89,6 +92,7 @@ export default function Matriculas() {
   }, [excepcionesSae]);
   const pendientesSae = excepcionesSae.filter(e => e.estado === 'solicitada').length;
   const [noRenueva, setNoRenueva] = useState<{ id: number; nombre: string } | null>(null);
+  const [noRenuevaGeneral, setNoRenuevaGeneral] = useState<{ id: number; nombre: string } | null>(null);
   const [modalSaeAbierto, setModalSaeAbierto] = useState(false);
   // Reenvío de la invitación a firmar en SIMPLE (al titular y suplente, o a otro correo).
   const reenviarInvitacion = async (id: number, otroCorreo: boolean) => {
@@ -166,6 +170,7 @@ export default function Matriculas() {
     'Pendiente Retiro': 'Pendientes de retiro',
     Pendiente_Traslado: 'Traslados pendientes',
     Anulada: 'Anuladas',
+    por_confirmar: 'Por confirmar (pre-matrículas)',
   };
 
   // Chips de filtros activos (cada uno se puede quitar)
@@ -318,6 +323,13 @@ export default function Matriculas() {
         oculto: !(puedeAutorizarSae && enRenovacion && mat.estado !== 'Anulada' && seVaSae.has(claveRunSae(mat.estudiante_rut))),
       },
       {
+        clave: 'no-renueva',
+        texto: 'No renueva',
+        onClick: () => setNoRenuevaGeneral({ id: mat.id_matricula, nombre: `${mat.estudiante_nombre} · ${mat.curso}` }),
+        peligro: true,
+        oculto: !(puedeNoRenueva && enRenovacion && mat.estado !== 'Anulada' && !(puedeAutorizarSae && seVaSae.has(claveRunSae(mat.estudiante_rut)))),
+      },
+      {
         clave: 'anular',
         texto: puedeAnular ? 'Anular matrícula' : 'Solicitar anulación',
         onClick: () => setAnulando({ id: mat.id_matricula, nombre: `${mat.estudiante_nombre} · ${mat.curso}` }),
@@ -459,6 +471,14 @@ export default function Matriculas() {
       {cargando && <p className="text-gray-500 font-medium">Cargando base de datos...</p>}
       {error && <p className="text-red-500 font-medium">Error: {error}</p>}
 
+      {!cargando && !error && colegioSeleccionado && (
+        <OcupacionPorCurso
+          anio={Number(filtroAnio) || anioActual}
+          idEstablecimiento={colegioSeleccionado}
+          rol={rolUsuario}
+          onVerPorConfirmar={(c) => { setFiltroEstado('por_confirmar'); setFiltroCurso(c); setPage(1); }}
+        />
+      )}
       {!cargando && !error && matriculasProcesadas.length >= 0 && colegioSeleccionado && (
         <div className="bg-white px-3 py-2.5 rounded-lg shadow-sm border border-gray-200 space-y-2">
           <div className="flex flex-wrap items-center gap-2" role="search">
@@ -491,6 +511,7 @@ export default function Matriculas() {
                 <option value="Pendiente Retiro">Pendientes de Retiro</option>
                 <option value="Pendiente_Traslado">Traslados Pendientes</option>
                 <option value="Anulada">Anuladas</option>
+                <option value="por_confirmar">Por confirmar (pre-matrículas)</option>
               </select>
             </div>
             <button
@@ -582,7 +603,7 @@ export default function Matriculas() {
                 </div>
                 <span className="text-[11px] font-normal text-gray-600">
                   Matriculados: {ocupacionSala.matriculados}
-                  {ocupacionSala.enProceso !== null && <> · En proceso (pre-matrículas): {ocupacionSala.enProceso} <AyudaTermino termino="en_proceso" /></>}
+                  {ocupacionSala.enProceso !== null && <> · Por confirmar (pre-matrículas): {ocupacionSala.enProceso} <AyudaTermino termino="en_proceso" /></>}
                   {' · '}
                   {ocupacionSala.capacidadRegistrada
                     ? 'Capacidad autorizada según Oferta educativa del curso.'
@@ -1066,6 +1087,14 @@ export default function Matriculas() {
         directo={puedeAnular}
         onListo={() => { cargarMatriculas(); cargarPendientesAnulacion(); }}
       />
+      {noRenuevaGeneral && (
+        <ModalNoRenueva
+          idMatricula={noRenuevaGeneral.id}
+          estudiante={noRenuevaGeneral.nombre}
+          onCerrar={() => setNoRenuevaGeneral(null)}
+          onListo={() => { cargarMatriculas(); recargarSae(); }}
+        />
+      )}
       {noRenueva && (
         <ModalNoRenuevaSae
           idMatricula={noRenueva.id}

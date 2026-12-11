@@ -25,7 +25,8 @@ SQL_ES_EN_PROCESO = (
 )
 SQL_ES_MATRICULADO = (
     "(m.fecha_retiro IS NULL AND ((m.estado IN ('Activa', 'Pendiente Retiro') "
-    f"AND lower(COALESCE(m.estado_renovacion, '')) NOT IN ({_LISTA_EN_PROCESO})) "
+    f"AND lower(COALESCE(m.estado_renovacion, '')) NOT IN ({_LISTA_EN_PROCESO}) "
+    "AND lower(COALESCE(m.estado_renovacion, '')) <> 'no renueva') "
     f"OR {_SQL_FIRMADA_PENDIENTE_ACTIVAR}))"
 )
 
@@ -141,42 +142,76 @@ def combinar_cursos_y_oferta(cursos: list, ofertas: list) -> list:
             "observaciones": o.get("observaciones"),
         }
         fila.update(calcular_vacantes(fila["cupos_ofrecidos"], fila["matriculados"], fila["capacidad_autorizada"]))
+        fila["por_confirmar"] = fila["en_proceso"]
+        fila.update(calcular_ocupacion(limite_cupos(fila["capacidad_autorizada"], fila["cupos_ofrecidos"]),
+                                       fila["matriculados"], fila["en_proceso"]))
         fila["semaforo"] = semaforo_oferta(o or None, fila["matriculados"])
         fila["color"] = COLOR_SEMAFORO[fila["semaforo"]]
         filas.append(fila)
     return sorted(filas, key=lambda f: (f["cod_tipo_ensenanza"], f["cod_grado"], f["letra"]))
 
 
+def limite_cupos(capacidad: Optional[int], cupos_ofrecidos: Optional[int] = None) -> Optional[int]:
+    """Numero que manda para el sobrecupo: la capacidad autorizada registrada (criterio vigente, steering 23);
+    si no hay capacidad, los cupos ofrecidos. None = nada registrado (no se bloquea ni se avisa)."""
+    if capacidad is not None:
+        return int(capacidad)
+    return None if cupos_ofrecidos is None else int(cupos_ofrecidos)
+def calcular_ocupacion(limite: Optional[int], matriculados: int, por_confirmar: int) -> dict:
+    """Numeros del contador por curso. vacantes_hoy = cupos - matriculados; vacantes_si_confirman = cupos - matriculados
+    - por_confirmar. ocupacion: 'sin_vacantes' (rojo: sin vacantes hoy), 'no_alcanza' (amarillo: no alcanza para los
+    por confirmar), 'ok' (verde) o 'sin_datos' (gris: sin cupos registrados). Por confirmar = pre-matriculas
+    'Por renovar' / 'Pendiente firma' (el contador de 'en proceso')."""
+    m, p = int(matriculados), int(por_confirmar)
+    if limite is None:
+        return {"cupos": None, "vacantes_hoy": None, "vacantes_si_confirman": None, "ocupacion": "sin_datos"}
+    hoy, si = int(limite) - m, int(limite) - m - p
+    return {"cupos": int(limite), "vacantes_hoy": hoy, "vacantes_si_confirman": si,
+            "ocupacion": "sin_vacantes" if hoy <= 0 else ("no_alcanza" if si < 0 else "ok")}
+def texto_por_confirmar(n: int) -> str:
+    plural = "s" if n != 1 else ""
+    return (f"Hay {n} pre-matricula{plural} por confirmar en este curso; "
+            "si todas confirman, quedara en sobrecupo.")
 def avisos_wizard(oferta: Optional[dict], matriculados: int, en_proceso: int) -> list:
     """Avisos NO bloqueantes del paso 3 del wizard. Sin datos registrados no hay aviso.
-    Cada aviso: {codigo, nivel ('amarillo'|'rojo'), texto}. La capacidad considera matriculados + en proceso."""
+    Cada aviso: {codigo, nivel ('amarillo'|'rojo'), texto}. El sobrecupo se mide con MATRICULADOS reales; las
+    pre-matriculas por confirmar (en_proceso) solo generan un aviso amarillo si, al confirmar todas, se pasaria."""
     if semaforo_oferta(oferta) == "sin_datos":
         return []
     avisos = []
     if (oferta or {}).get("reconocimiento_oficial") is not True:
         avisos.append({"codigo": "sin_reconocimiento", "nivel": "rojo",
                        "texto": "El curso no tiene reconocimiento oficial registrado."})
-    capacidad = (oferta or {}).get("capacidad_autorizada")
-    if capacidad is not None:
-        total = int(matriculados) + int(en_proceso)
-        if total > capacidad:
+    limite = limite_cupos((oferta or {}).get("capacidad_autorizada"), (oferta or {}).get("cupos_ofrecidos"))
+    if limite is not None:
+        m, p = int(matriculados), int(en_proceso)
+        if m > limite:
             avisos.append({"codigo": "sobre_capacidad", "nivel": "rojo",
-                           "texto": f"El curso supera su capacidad autorizada ({total} matriculados de {capacidad})."})
-        elif total == capacidad:
+                           "texto": f"El curso supera sus cupos ({m} matriculados de {limite})."})
+        elif m == limite:
             avisos.append({"codigo": "en_capacidad", "nivel": "amarillo",
-                           "texto": f"El curso esta en su capacidad autorizada ({total} matriculados de {capacidad})."})
+                           "texto": f"El curso esta completo ({m} matriculados de {limite} cupos)."})
+        elif p > 0 and m + p >= limite:
+            avisos.append({"codigo": "por_confirmar", "nivel": "amarillo", "texto": texto_por_confirmar(p)})
     return avisos
-
-
 def bloquea_sobrecupo(capacidad: Optional[int], matriculados: int, en_proceso: int, ya_cuenta: bool = False) -> bool:
-    """True si matricular un alumno mas dejaria el curso sobre su capacidad autorizada (matriculados + en proceso,
-    igual que avisos_wizard). Sin capacidad registrada no bloquea. ya_cuenta: el alumno ya esta contado en ese curso
-    (reasignacion dentro del mismo curso), asi que no suma."""
+    """Regla ANTERIOR (matriculados + en proceso + 1 sobre la capacidad). Ya no se usa para matricular (ver
+    bloquea_matricula_por_cupos); queda para la reasignacion masiva por letra del proceso anual."""
     if capacidad is None or ya_cuenta:
         return False
     return int(matriculados) + int(en_proceso) + 1 > int(capacidad)
+def bloquea_matricula_por_cupos(limite: Optional[int], matriculados: int, ya_cuenta: bool = False) -> bool:
+    """True si NO se puede matricular a un alumno mas (Matriculador, Docente_Jefe): los MATRICULADOS reales ya llegaron
+    al limite de cupos. Las pre-matriculas por confirmar no bloquean. Sin limite registrado no bloquea. ya_cuenta: el
+    alumno ya esta contado en ese curso (reasignacion o confirmar su propia pre-matricula): no suma."""
+    if limite is None or ya_cuenta:
+        return False
+    return int(matriculados) >= int(limite)
 def mensaje_sobrecupo(curso: str, total: int, capacidad: int) -> str:
     return (f"El curso '{curso}' no tiene vacantes ({total} de {capacidad} cupos autorizados, contando matriculas en proceso). "
+            "La matricula sobre la capacidad debe realizarla el Director/a del establecimiento.")
+def mensaje_sin_vacantes(curso: str, matriculados: int, limite: int) -> str:
+    return (f"El curso '{curso}' no tiene vacantes ({matriculados} matriculados de {limite} cupos). "
             "La matricula sobre la capacidad debe realizarla el Director/a del establecimiento.")
 def resumen_por_colegio(filas: list) -> list:
     """Agrupa filas de monitoreo (con id_establecimiento, rbd, nombre) por colegio y cuenta cada semaforo."""

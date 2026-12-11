@@ -7,7 +7,7 @@ from typing import Optional
 from fastapi import HTTPException
 import reglas_oferta as reglas
 import roles
-from alcance_cursos import clave_curso
+from alcance_cursos import clave_curso, curso_en_alcance
 from filtros_curso import sql_clave
 from database import get_db_connection
 from services.modulo_academico import exigir_tablas, existe_tabla
@@ -76,6 +76,28 @@ def listar_oferta(id_establecimiento: int, anio: int) -> list:
     finally:
         cur.close()
         conn.close()
+
+
+def ocupacion_cursos(id_establecimiento: int, anio: int, usuario: Optional[dict] = None) -> dict:
+    """Tabla «Ocupacion por curso»: una fila por curso del colegio y ano con cupos, matriculados, por confirmar y
+    vacantes (steering 23). Solo conteos, sin datos personales. Un perfil acotado por curso ve solo sus cursos.
+    Sin migracion responde no_disponible (no 503: es una vista informativa)."""
+    conn = get_db_connection()
+    cur = conn.cursor()
+    try:
+        if not (existe_tabla(cur, T_OFERTA) and existe_tabla(cur, T_CURSO)):
+            return {"anio": anio, "id_establecimiento": id_establecimiento, "no_disponible": True, "cursos": []}
+        cursos, ofertas = _leer(cur, anio, id_establecimiento)
+        filas = reglas.combinar_cursos_y_oferta(cursos, ofertas)
+    finally:
+        cur.close()
+        conn.close()
+    alcance = (usuario or {}).get("alcance_cursos")
+    if alcance is not None:
+        filas = [f for f in filas if curso_en_alcance(alcance, anio, f["curso_etiqueta"])]
+    salida = [{k: f[k] for k in ("cod_tipo_ensenanza", "cod_grado", "letra", "curso_etiqueta", "cupos", "matriculados",
+                                  "por_confirmar", "vacantes_hoy", "vacantes_si_confirman", "ocupacion")} for f in filas]
+    return {"anio": anio, "id_establecimiento": id_establecimiento, "no_disponible": False, "cursos": salida}
 
 
 def guardar_oferta(id_establecimiento: int, anio: int, filas: list, id_usuario) -> dict:
@@ -233,7 +255,8 @@ def generar_excel_monitoreo(datos: dict, meta: dict):
 def _sin_datos(no_disponible: bool) -> dict:
     return {"estado": "sin_datos", "no_disponible": no_disponible, "matriculados": 0, "en_proceso": 0,
             "capacidad": None, "vacantes": None, "reconocimiento_oficial": None, "avisos": [],
-            "capacidad_registrada": False, "curso_encontrado": False}
+            "capacidad_registrada": False, "curso_encontrado": False,
+            "por_confirmar": 0, "cupos": None, "vacantes_hoy": None, "vacantes_si_confirman": None, "ocupacion": "sin_datos"}
 
 
 def estado_curso_destino(id_establecimiento: int, anio: int, curso_texto: str, codigo: Optional[tuple] = None) -> dict:
@@ -291,13 +314,16 @@ def _estado_curso_destino_cur(cur, id_establecimiento: int, anio: int, curso_tex
         "en_proceso": fila["en_proceso"], "capacidad": fila["capacidad_autorizada"], "vacantes": fila["vacantes"],
         "reconocimiento_oficial": fila["reconocimiento_oficial"],
         "capacidad_registrada": fila["capacidad_autorizada"] is not None, "curso_encontrado": True,
+        "por_confirmar": fila["por_confirmar"], "cupos": fila["cupos"], "vacantes_hoy": fila["vacantes_hoy"],
+        "vacantes_si_confirman": fila["vacantes_si_confirman"], "ocupacion": fila["ocupacion"],
         "avisos": reglas.avisos_wizard(oferta, fila["matriculados"], fila["en_proceso"]),
     }
 def exigir_vacante_curso(cur, usuario, id_establecimiento: int, anio: int, curso_texto: str,
                          ya_cuenta: bool = False, codigo: Optional[tuple] = None) -> None:
-    """Bloqueo de sobrecupo en el servidor (steering 23, decision 1 modificada). Llamar dentro de la transaccion de
-    matricular o cambiar de curso. 409 si el rol no puede matricular sobre capacidad y el curso destino tiene capacidad
-    registrada y quedaria sobre ella. Sin capacidad registrada, sin tablas o ante cualquier fallo de lectura: no bloquea."""
+    """Bloqueo de sobrecupo en el servidor (steering 23). Llamar dentro de la transaccion de matricular o cambiar de
+    curso. 409 si el rol no puede matricular sobre capacidad y los MATRICULADOS reales del curso destino ya llegaron a
+    sus cupos (capacidad registrada). Las pre-matriculas por confirmar NO bloquean (solo avisan en pantalla).
+    Sin cupos registrados, sin tablas o ante cualquier fallo de lectura: no bloquea."""
     if usuario is None or roles.puede_matricular_sobre_capacidad(usuario.get("rol")):
         return
     cur.execute("SAVEPOINT oferta_vacante")
@@ -308,6 +334,7 @@ def exigir_vacante_curso(cur, usuario, id_establecimiento: int, anio: int, curso
         print(f"[OFERTA] No se pudo evaluar la vacante del curso destino: {e}")
         cur.execute("ROLLBACK TO SAVEPOINT oferta_vacante")
         return
-    if reglas.bloquea_sobrecupo(estado.get("capacidad"), estado.get("matriculados", 0), estado.get("en_proceso", 0), ya_cuenta):
-        raise HTTPException(status_code=409, detail=reglas.mensaje_sobrecupo(
-            curso_texto, estado["matriculados"] + estado["en_proceso"], estado["capacidad"]))
+    limite = estado.get("cupos", estado.get("capacidad"))
+    if reglas.bloquea_matricula_por_cupos(limite, estado.get("matriculados", 0), ya_cuenta):
+        raise HTTPException(status_code=409, detail=reglas.mensaje_sin_vacantes(
+            curso_texto, estado["matriculados"], limite))
