@@ -24,6 +24,10 @@ const COLUMNAS: { clave: ClaveOrden; titulo: string; ayuda?: string }[] = [
   { clave: 'sae', titulo: 'Lista SAE' },
   { clave: 'cursos', titulo: 'Cursos' },
   { clave: 'sin_capacidad', titulo: 'Sin capacidad', ayuda: 'Cursos de la estructura sin capacidad autorizada registrada.' },
+  { clave: 'proyectados', titulo: 'Proyectados', ayuda: 'Alumnos esperados: continuidad + nuevos del SAE que aún no se matriculan (sin «se va»).' },
+  { clave: 'nuevos_sae', titulo: 'Nuevos SAE sin matricular', ayuda: 'Nuevos asignados por el SAE que aún no tienen matrícula. «Sin datos» si el colegio no tiene lista SAE.' },
+  { clave: 'avance_proyectado', titulo: '% avance', ayuda: 'Avance del proceso: matriculados / proyectados.' },
+  { clave: 'ocupacion', titulo: '% ocupación', ayuda: 'Ocupación de las salas: matriculados / capacidad autorizada de la estructura.' },
   { clave: 'matriculados', titulo: 'Matriculados', ayuda: 'Matrícula vigente: firmadas y matrículas nuevas confirmadas. No incluye pre-matrículas por confirmar.' },
   { clave: 'por_confirmar', titulo: 'Por confirmar', ayuda: 'Pre-matrículas que el apoderado aún no confirma.' },
   { clave: 'pendientes', titulo: 'Pendientes firma', ayuda: 'Renovaciones y matrículas nuevas que esperan la firma del apoderado.' },
@@ -174,6 +178,10 @@ export default function MonitoreoProcesoAnual() {
                         <td className={`py-1 pr-3 ${c.sae === 'pendiente' && c.requiere_proceso ? 'text-red-700 font-semibold' : ''}`}>{ETIQUETA_SAE[c.sae]}</td>
                         <td className="py-1 pr-3 tabular-nums">{c.cursos_estructura}</td>
                         <td className={`py-1 pr-3 tabular-nums ${c.cursos_sin_capacidad > 0 ? 'text-red-700 font-semibold' : ''}`}>{c.cursos_sin_capacidad}</td>
+                        <td className="py-1 pr-3 tabular-nums">{c.proyectados}</td>
+                        <td className="py-1 pr-3 tabular-nums">{c.nuevos_sae_pendientes ?? <span className="text-gray-400" title="Sin lista SAE cargada">Sin datos</span>}</td>
+                        <td className="py-1 pr-3 tabular-nums">{c.pct_avance_proyectado === null ? <span className="text-gray-400" title="Sin proyectados">Sin datos</span> : `${c.pct_avance_proyectado}%`}</td>
+                        <td className="py-1 pr-3 tabular-nums">{c.pct_ocupacion === null ? <span className="text-gray-400" title="Sin capacidad registrada">Sin datos</span> : `${c.pct_ocupacion}%`}</td>
                         <td className="py-1 pr-3 tabular-nums">{c.matriculados}</td>
                         <td className="py-1 pr-3 tabular-nums">{c.por_confirmar}</td>
                         <td className="py-1 pr-3 tabular-nums">{c.pendientes_firma}</td>

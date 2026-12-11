@@ -154,6 +154,7 @@ def simulado(monkeypatch):
     monkeypatch.setattr(ps.pas, "calcular_estado", lambda cur, i, a: _calc_sin_proceso())
     monkeypatch.setattr(ps, "proyeccion_cur", lambda cur, i, a, calc=None: _proyeccion_vacia())
     monkeypatch.setattr(ps.pas, "_tipos_impartidos", lambda cur, i, a: {110})
+    monkeypatch.setattr(ps, "_conteos_panel_por_grado", lambda cur, i, a: {})
 
 
 def test_fila_de_colegio_sin_proceso_anual_con_alumnos_es_no_iniciado_y_rojo(simulado):
@@ -171,7 +172,7 @@ def test_fila_de_colegio_sin_resumen_ni_alumnos_no_requiere_accion(simulado):
 def test_fila_activa_sin_firmas(simulado, monkeypatch):
     calc = _calc_sin_proceso()
     calc["fila"] = {"estado": "activo", "estructura_confirmada_en": "2026-12-09", "activado_en": None}
-    calc["estructura"] = [{"capacidad_autorizada": 30}, {"capacidad_autorizada": None}]
+    calc["estructura"] = [{"cod_tipo_ensenanza": 110, "cod_grado": 1, "capacidad_autorizada": 30}, {"cod_tipo_ensenanza": 110, "cod_grado": 2, "capacidad_autorizada": None}]
     monkeypatch.setattr(ps.pas, "calcular_estado", lambda cur, i, a: calc)
     monkeypatch.setattr(ps, "proyeccion_cur", lambda cur, i, a, calc=None: {**_proyeccion_vacia(), "estado": "activo"})
     f = ps.fila_monitoreo(None, 7, "1", "Colegio", 2027, {"alumnos": 100, "por_confirmar": 90}, hoy=date(2027, 3, 10))

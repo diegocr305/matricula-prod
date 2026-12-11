@@ -308,6 +308,13 @@ def puede_ver_resumen_sae(rol) -> bool:
                              VISUALIZADOR_SLEP, ADMIN_SLEP, ADMISION_SLEP)
 
 
+def puede_ver_nuevos_sae_pendientes(rol) -> bool:
+    """Botón «Ver nuevos SAE pendientes» del cuadro de proyección: Director/a, Matriculador (sin alcance por curso, lo
+    comprueba el servidor), TI y Admisión SLEP. Es un subconjunto de puede_ver_resumen_sae: el endpoint del resumen
+    (sin contactos) queda como estaba; esto solo decide a quién se le ofrece el atajo."""
+    return canonico(rol) in (COLEGIO, MATRICULADOR, ADMIN_SLEP, ADMISION_SLEP)
+
+
 def puede_autorizar_excepcion_sae(rol) -> bool:
     """Autoriza directamente una excepcion SAE y resuelve solicitudes: Director/a (su colegio), TI y Admision SLEP."""
     return canonico(rol) in (COLEGIO, ADMIN_SLEP, ADMISION_SLEP)

@@ -12,6 +12,7 @@ import reglas_promocion as rp
 import reglas_proceso_anual as rpa
 import reglas_proyeccion as rpy
 import reglas_panel_proceso as rpp
+import reglas_cuadro_proyeccion as rcp
 import roles
 from database import get_db_connection
 from filtros_curso import sql_clave
@@ -159,6 +160,87 @@ def proyeccion_colegio(usuario: dict, anio: int, id_est: int) -> dict:
 def alertas_colegio(usuario: dict, anio: int, id_est: int) -> dict:
     p = proyeccion_colegio(usuario, anio, id_est)
     return {"anio": anio, "id_establecimiento": id_est, "alertas": p["alertas"], "por_nivel": p["alertas_por_nivel"]}
+# ------------------------------------------------------------------ cuadro «Proyeccion» del Panel de Control
+def _conteos_panel_por_grado(cur, id_est: int, anio: int) -> dict:
+    """Matriculados, por confirmar y pendientes de firma por (tipo, grado), con las mismas definiciones del Panel de Control
+    (reglas_panel_proceso) y sin adultos ni especial (igual que la proyeccion). Alumnos distintos."""
+    cur.execute(
+        f"SELECT m.cod_tipo_ensenanza, m.cod_grado, COUNT(DISTINCT m.id_estudiante) FILTER (WHERE {rpp.SQL_MATRICULADO}), "
+        f"COUNT(DISTINCT m.id_estudiante) FILTER (WHERE {rpp.SQL_POR_CONFIRMAR}), "
+        f"COUNT(DISTINCT m.id_estudiante) FILTER (WHERE {rpp.SQL_PENDIENTE}) FROM matriculas.matricula m "
+        "WHERE m.id_establecimiento = %s AND m.anio_escolar = %s AND m.estado <> 'Anulada' "
+        f"AND m.cod_tipo_ensenanza IS NOT NULL AND m.cod_tipo_ensenanza NOT IN ({_EXCLUIDOS}) "
+        "GROUP BY m.cod_tipo_ensenanza, m.cod_grado", (id_est, anio))
+    return {(f[0], f[1]): {"matriculados": f[2], "por_confirmar": f[3], "pendientes_firma": f[4]} for f in cur.fetchall()}
+def cuadro_cur(cur, id_est: int, anio: int, calc=None, p=None, codigos=None) -> dict:
+    """Cuadro de un colegio: proyectados (la misma demanda de proyeccion_cur, con la equivalencia 310/TP), matriculados, por
+    confirmar, nuevos SAE sin matricular, pendientes de firma, capacidad, vacantes y los dos porcentajes, mas el desglose por nivel.
+    codigos: tipos de ensenanza del filtro de nivel del Panel (None = todos). Trae `_filas` para la vista SLEP."""
+    calc = calc or pas.calcular_estado(cur, id_est, anio)
+    p = p or proyeccion_cur(cur, id_est, anio, calc)
+    estructura = calc["estructura"]
+    grupos = rpy.construir_grupos_media(_pares_estructura(cur, id_est, anio, estructura))
+    panel = rpy.agrupar_conteos(_conteos_panel_por_grado(cur, id_est, anio), grupos)
+    filas = []
+    for g in p["grados"]:
+        tipo = g["cod_tipo_ensenanza"]
+        if tipo in rp.TIPOS_EXCLUIDOS or (codigos and tipo not in codigos):
+            continue
+        c = panel.get((tipo, g["cod_grado"]), {})
+        filas.append(rcp.fila_nivel(
+            rp.nivel_de_tipo(tipo) or f"Tipo {tipo}", capacidad=sum((cu.get("capacidad") or 0) for cu in g["cursos"]),
+            proyectados=g["demanda"], matriculados=c.get("matriculados", 0), por_confirmar=c.get("por_confirmar", 0),
+            pendientes_firma=c.get("pendientes_firma", 0), nuevos_pendientes=g["nuevos_sae"]))
+    sae = rcp.SAE_CARGADA if calc["lista_sae"] else (rcp.SAE_NO_APLICA if (calc["no_aplica"] or not calc["sae_aplicable"]) else rcp.SAE_PENDIENTE)
+    cuadro = rcp.armar_cuadro(filas, sae_estado=sae, sae_aplicable=calc["sae_aplicable"], tiene_estructura=bool(estructura))
+    cuadro.update({"anio": anio, "id_establecimiento": id_est, "estado": p["estado"], "_filas": filas})
+    return cuadro
+def cuadro_colegio(usuario: dict, anio: int, id_est: int, codigos=None) -> dict:
+    _exigir_colegio_sin_alcance(usuario)
+    conn = get_db_connection()
+    cur = conn.cursor()
+    try:
+        if not existe_tabla(cur, "oferta_educativa"):
+            raise HTTPException(status_code=503, detail="Proyeccion no disponible: falta aplicar la migracion apply_oferta_educativa_migration.py.")
+        c = cuadro_cur(cur, id_est, anio, codigos=codigos)
+        c.pop("_filas")
+        return c
+    finally:
+        cur.close()
+        conn.close()
+_CACHE_CUADRO: dict = {}
+def _cuadros_de_colegios(ids: list, anio: int, codigos) -> list:
+    conn = get_db_connection()
+    cur = conn.cursor()
+    try:
+        return [cuadro_cur(cur, i, anio, codigos=codigos) for i in ids]
+    finally:
+        cur.close()
+        conn.close()
+def cuadro_slep(usuario: dict, anio: int, codigos=None, usar_cache: bool = True) -> dict:
+    """Vista agregada de todos los establecimientos (solo nivel central y TI). Mismo calculo por hilos y cache de 90 s del monitoreo."""
+    _exigir_colegio_sin_alcance(usuario)
+    clave = (int(anio), tuple(sorted(codigos or ())))
+    guardado = _CACHE_CUADRO.get(clave)
+    if usar_cache and guardado and (time.monotonic() - guardado[0]) < _TTL_MONITOREO_S:
+        return guardado[1]
+    conn = get_db_connection()
+    cur = conn.cursor()
+    try:
+        if not existe_tabla(cur, "oferta_educativa"):
+            raise HTTPException(status_code=503, detail="Proyeccion no disponible: falta aplicar la migracion apply_oferta_educativa_migration.py.")
+        cur.execute("SELECT e.id_establecimiento FROM matriculas.establecimiento e ORDER BY e.id_establecimiento")
+        ids = [f[0] for f in cur.fetchall()]
+    finally:
+        cur.close()
+        conn.close()
+    n = max(1, min(_HILOS_MONITOREO, len(ids)))
+    with ThreadPoolExecutor(max_workers=n) as pool:
+        partes = list(pool.map(lambda g: _cuadros_de_colegios(g, anio, codigos), [ids[i::n] for i in range(n)]))
+    cuadro = rcp.combinar_cuadros([c for parte in partes for c in parte])
+    cuadro.update({"anio": anio, "id_establecimiento": None})
+    _CACHE_CUADRO[clave] = (time.monotonic(), cuadro)
+    return cuadro
 # ------------------------------------------------------------------ monitoreo SLEP
 def _peor_estado(grados: list):
     estados = [g["estado"] for g in grados]
@@ -235,6 +317,8 @@ def fila_monitoreo(cur, id_est: int, rbd, nombre, anio: int, resumen: dict = Non
     p = proyeccion_cur(cur, id_est, anio, calc)
     sae = "cargada" if calc["lista_sae"] else ("no_aplica" if (calc["no_aplica"] or not calc["sae_aplicable"]) else "pendiente")
     av = p["totales"]["avance"]
+    cuadro = cuadro_cur(cur, id_est, anio, calc, p)
+    ct = cuadro["totales"]
     r = {**_VACIO, **(resumen or {})}
     fila_proceso = calc["fila"] or {}
     estructura = calc["estructura"]
@@ -257,6 +341,9 @@ def fila_monitoreo(cur, id_est: int, rbd, nombre, anio: int, resumen: dict = Non
             "matriculados": r["matriculados"], "por_confirmar": r["por_confirmar"], "pendientes_firma": pendientes,
             "firmadas_clave_unica": r["firmada_clave_unica"], "firmadas_papel": r["firmada_papel"], "firmadas": firmadas,
             "matriculas_nuevas": r["matriculas_nuevas"], "no_renueva": r["no_renueva"], "egresados": r["egresados"],
+            "proyectados": ct["proyectados"], "nuevos_sae_pendientes": ct["nuevos_pendientes"], "capacidad_total": ct["capacidad"],
+            "matriculados_proyeccion": ct["matriculados"], "matriculados_con_capacidad": sum(f["mat_en_capacidad"] for f in cuadro["_filas"]),
+            "pct_avance_proyectado": ct["pct_avance"], "pct_ocupacion": ct["pct_ocupacion"],
             "pct_avance_firmas": avance, "ultimo_movimiento": pas._iso(r["ultimo_movimiento"]),
             "requiere_proceso": requiere, "alumnos": r["alumnos"],
             "accion_sugerida": rpp.accion_sugerida(anio, estado, requiere, confirmada, sin_capacidad, r["alumnos"], firmadas, pendientes, r["por_confirmar"]),
@@ -269,6 +356,12 @@ def totales_monitoreo(filas: list) -> dict:
     total = t["por_confirmar"] + t["pendientes_firma"] + t["firmadas"]
     t["pct_avance_firmas"] = rpp.avance_pct(t["firmadas"], total)
     t["colegios"] = len(filas)
+    t["proyectados"] = sum(f.get("proyectados") or 0 for f in filas)
+    t["nuevos_sae_pendientes"] = sum(f.get("nuevos_sae_pendientes") or 0 for f in filas)
+    t["capacidad_total"] = sum(f.get("capacidad_total") or 0 for f in filas)
+    t["pct_avance_proyectado"] = rcp.pct(sum(f.get("matriculados_proyeccion") or 0 for f in filas), t["proyectados"])
+    # Ocupacion solo con los colegios que tienen capacidad registrada (si no, un colegio sin estructura inflaria el porcentaje).
+    t["pct_ocupacion"] = rcp.pct(sum(f.get("matriculados_con_capacidad") or 0 for f in filas), t["capacidad_total"])
     t["por_semaforo"] = {k: sum(1 for f in filas if f["semaforo"] == k) for k in (rpp.SEM_ROJO, rpp.SEM_AMARILLO, rpp.SEM_VERDE)}
     return t
 _CACHE_MONITOREO: dict = {}
@@ -321,12 +414,17 @@ _ETIQUETA_SAE = {"cargada": "Lista cargada", "no_aplica": "No aplica", "pendient
 _ETIQUETA_SEM = {rpp.SEM_ROJO: "Rojo", rpp.SEM_AMARILLO: "Amarillo", rpp.SEM_VERDE: "Verde"}
 _COLOR_SEM = {rpp.SEM_ROJO: "F8D7DA", rpp.SEM_AMARILLO: "FFF3CD", rpp.SEM_VERDE: "D1E7DD"}
 COLUMNAS_EXCEL = ["RBD", "Colegio", "Semáforo", "Proceso", "Estructura confirmada", "Fecha de activación", "Lista SAE",
-                  "Cursos en estructura", "Cursos sin capacidad", "Matriculados", "Por confirmar", "Pendientes de firma",
+                  "Cursos en estructura", "Cursos sin capacidad", "Proyectados", "Nuevos SAE sin matricular",
+                  "% avance sobre proyectados", "% ocupación sobre capacidad", "Matriculados", "Por confirmar", "Pendientes de firma",
                   "Firmadas Clave Única", "Firmadas papel", "Matrículas nuevas", "No renueva", "Egresados (año anterior)",
                   "% avance de firmas", "Último movimiento", "Acción sugerida"]
+def _o(v):
+    """Un dato que no se pudo calcular se escribe «Sin datos» (nunca 0)."""
+    return "Sin datos" if v is None else v
 def _valores_fila(f: dict) -> list:
     return [f["rbd"], f["nombre"], _ETIQUETA_SEM[f["semaforo"]], _ETIQUETA_ESTADO[f["estado"]], "Sí" if f["estructura_confirmada"] else "No",
             (f["fecha_activacion"] or "")[:10], _ETIQUETA_SAE[f["sae"]], f["cursos_estructura"], f["cursos_sin_capacidad"],
+            f["proyectados"], _o(f["nuevos_sae_pendientes"]), _o(f["pct_avance_proyectado"]), _o(f["pct_ocupacion"]),
             f["matriculados"], f["por_confirmar"], f["pendientes_firma"], f["firmadas_clave_unica"], f["firmadas_papel"],
             f["matriculas_nuevas"], f["no_renueva"], f["egresados"], f["pct_avance_firmas"], f["ultimo_movimiento"] or "", f["accion_sugerida"]]
 def generar_excel_monitoreo(datos: dict, meta: dict):
@@ -350,10 +448,11 @@ def generar_excel_monitoreo(datos: dict, meta: dict):
         celda.font = Font(bold=True, color="FFFFFF", size=10)
         celda.fill = relleno
         celda.alignment = Alignment(horizontal="center", vertical="center", wrap_text=True)
-        ws.column_dimensions[get_column_letter(col)].width = 20 if col not in (2, 20) else 38
+        ws.column_dimensions[get_column_letter(col)].width = 20 if col not in (2, len(columnas)) else 38
     ws.freeze_panes = ws.cell(row=fila_enc + 1, column=1)
     t = datos.get("totales") or totales_monitoreo(datos["colegios"])
     ws.append(["", f"TOTAL ({t['colegios']} establecimientos)", "", "", "", "", "", t["cursos_estructura"], t["cursos_sin_capacidad"],
+               t["proyectados"], t["nuevos_sae_pendientes"], _o(t["pct_avance_proyectado"]), _o(t["pct_ocupacion"]),
                t["matriculados"], t["por_confirmar"], t["pendientes_firma"], t["firmadas_clave_unica"], t["firmadas_papel"],
                t["matriculas_nuevas"], t["no_renueva"], t["egresados"], t["pct_avance_firmas"], "", ""])
     for c in ws[ws.max_row]:

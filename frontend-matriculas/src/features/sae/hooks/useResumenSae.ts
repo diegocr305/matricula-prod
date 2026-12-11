@@ -6,10 +6,10 @@ import { consulta, type ResumenCentralSae, type ResumenColegioSae } from './useS
 type Respuesta = ResumenCentralSae & ResumenColegioSae;
 
 /** Resumen SAE del año: por colegio (perfiles de colegio) o central (con selector de colegio). */
-export const useResumenSae = (esCentral: boolean) => {
+export const useResumenSae = (esCentral: boolean, inicial: { anio?: number; colegio?: string } = {}) => {
   const hoy = new Date();
-  const [anio, setAnio] = useState(hoy.getMonth() >= 8 ? hoy.getFullYear() + 1 : hoy.getFullYear());
-  const [colegio, setColegio] = useState('');
+  const [anio, setAnio] = useState(inicial.anio || (hoy.getMonth() >= 8 ? hoy.getFullYear() + 1 : hoy.getFullYear()));
+  const [colegio, setColegio] = useState(inicial.colegio || '');
   const [datos, setDatos] = useState<Respuesta | null>(null);
   const [cargando, setCargando] = useState(true);
   const [error, setError] = useState('');

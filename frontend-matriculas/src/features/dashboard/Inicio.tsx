@@ -7,6 +7,8 @@ import SemaforoCalidad from './components/SemaforoCalidad';
 import MapaEjemplo from './components/MapaEjemplo';
 import NivelFiltro from './components/NivelFiltro';
 import BloqueFirmas from './components/BloqueFirmas';
+import CuadroProyeccion from './components/CuadroProyeccion';
+import { ANIO_PROCESO } from '../proceso-anual/hooks/useProcesoAnual';
 
 export default function Inicio() {
   const { colegioSeleccionado } = useOutletContext<{ colegioSeleccionado: string }>();
@@ -257,6 +259,9 @@ export default function Inicio() {
         </div>
       ) : (
         <>
+          {(Number(anioSeleccionado) || ANIO_PROCESO) >= ANIO_PROCESO && (
+            <CuadroProyeccion colegio={colegioSeleccionado} anio={Number(anioSeleccionado) || ANIO_PROCESO} niveles={nivelesSeleccionados} />
+          )}
           <div className={`grid grid-cols-1 gap-6 ${estadisticas?.renovacion?.activa ? 'md:grid-cols-3' : 'md:grid-cols-2'}`}>
             <div 
               onClick={(e) => { 

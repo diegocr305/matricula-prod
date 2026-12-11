@@ -1,5 +1,6 @@
 import AyudaTermino from '../../components/AyudaTermino';
 import { useMemo, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { Download, ListChecks, Upload } from 'lucide-react';
 import { useResumenSae } from './hooks/useResumenSae';
 import ModalCargaSae from './ModalCargaSae';
@@ -32,8 +33,15 @@ export default function ResumenSae() {
   const rol = rolActual();
   const central = esSlep(rol);
   const puedeCargar = puedeCargarListaSae(rol);
-  const h = useResumenSae(central);
-  const [filtroLista, setFiltroLista] = useState('');
+  // Enlaces desde el cuadro de proyeccion del Panel: /sae?anio=2027&colegio=17&lista=nuevos_pendientes (solo valores conocidos).
+  const [params] = useSearchParams();
+  const anioUrl = Number(params.get('anio'));
+  const listaUrl = params.get('lista') ?? '';
+  const h = useResumenSae(central, {
+    anio: Number.isInteger(anioUrl) && anioUrl >= 2000 && anioUrl <= 2100 ? anioUrl : undefined,
+    colegio: (params.get('colegio') ?? '').replace(/\D/g, ''),
+  });
+  const [filtroLista, setFiltroLista] = useState(LISTAS.some(l => l.clave === listaUrl) ? listaUrl : '');
   const [filtroCurso, setFiltroCurso] = useState('');
   const [cargaAbierta, setCargaAbierta] = useState(false);
 

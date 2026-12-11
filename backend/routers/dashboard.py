@@ -5,7 +5,8 @@ from security import obtener_usuario_actual, validar_acceso_colegio, requiere_pe
 import roles
 
 # Importamos la capa de servicio
-from services import dashboard_service
+from services import dashboard_service, proyeccion_service
+from catalogo_ensenanza import codigos_grupo_nivel
 
 router = APIRouter(prefix="/dashboard", tags=["Dashboard y Reportes"])
 
@@ -19,6 +20,23 @@ def obtener_estadisticas_dashboard(
     establecimiento_id = validar_acceso_colegio(establecimiento_id, usuario_actual)
 
     return dashboard_service.obtener_estadisticas_dashboard_db(establecimiento_id, anio, nivel)
+
+
+@router.get("/proyeccion")
+def obtener_proyeccion(
+    anio: int,
+    establecimiento_id: Optional[int] = None,
+    nivel: Optional[str] = None,
+    usuario_actual: dict = Depends(requiere_pestana(roles.TAB_PANEL))
+):
+    """Cuadro «Proyeccion {anio}» del Panel de Control: proyectados, matriculados, por confirmar, nuevos SAE sin matricular,
+    capacidad, vacantes y los porcentajes de avance y ocupacion, con desglose por nivel. Solo conteos (sin datos personales).
+    Un colegio ve el suyo; el nivel central, sin colegio, ve la suma de todos. Un perfil acotado por curso recibe 403."""
+    establecimiento_id = validar_acceso_colegio(establecimiento_id, usuario_actual)
+    codigos = codigos_grupo_nivel(nivel)
+    if establecimiento_id is None:
+        return proyeccion_service.cuadro_slep(usuario_actual, anio, codigos)
+    return proyeccion_service.cuadro_colegio(usuario_actual, anio, establecimiento_id, codigos)
 
 
 @router.get("/calidad-dato")

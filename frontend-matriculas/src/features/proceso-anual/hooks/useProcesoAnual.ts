@@ -114,6 +114,9 @@ export interface ColegioMonitoreo {
   alertas: Record<NivelAlerta, number>; pasos_pendientes: number;
   estructura_confirmada: boolean; fecha_activacion: string | null;
   cursos_estructura: number; cursos_sin_capacidad: number;
+  /** Proyectados = continuidad + nuevos SAE sin matricula. null = sin datos (sin lista SAE o sin capacidad). */
+  proyectados: number; nuevos_sae_pendientes: number | null; capacidad_total: number;
+  pct_avance_proyectado: number | null; pct_ocupacion: number | null;
   matriculados: number; por_confirmar: number; pendientes_firma: number;
   firmadas_clave_unica: number; firmadas_papel: number; firmadas: number;
   matriculas_nuevas: number; no_renueva: number; egresados: number;
@@ -257,7 +260,7 @@ export const useProyeccionColegio = (colegio: string | number | undefined | null
   return { propuesta, proyeccion, cargando, error, errorProyeccion, recargar };
 };
 
-export type ClaveOrden = 'semaforo' | 'nombre' | 'estado' | 'estructura' | 'activacion' | 'sae' | 'cursos' | 'sin_capacidad' | 'matriculados'
+export type ClaveOrden = 'semaforo' | 'nombre' | 'estado' | 'estructura' | 'activacion' | 'sae' | 'cursos' | 'sin_capacidad' | 'proyectados' | 'nuevos_sae' | 'avance_proyectado' | 'ocupacion' | 'matriculados'
   | 'por_confirmar' | 'pendientes' | 'firmadas_cu' | 'firmadas_papel' | 'nuevas' | 'no_renueva' | 'egresados' | 'avance' | 'movimiento' | 'accion';
 const ORDEN_SEMAFORO: Record<Semaforo, number> = { rojo: 0, amarillo: 1, verde: 2 };
 const ORDEN_ESTADO: Record<EstadoProceso, number> = { no_iniciado: 0, en_configuracion: 1, activo: 2, cerrado: 3 };
@@ -265,7 +268,8 @@ const ORDEN_SAE = { pendiente: 0, cargada: 1, no_aplica: 2 } as const;
 const VALOR_ORDEN: Record<ClaveOrden, (c: ColegioMonitoreo) => number | string> = {
   semaforo: (c) => ORDEN_SEMAFORO[c.semaforo], nombre: (c) => (c.nombre ?? '').toLowerCase(), estado: (c) => ORDEN_ESTADO[c.estado],
   estructura: (c) => (c.estructura_confirmada ? 1 : 0), activacion: (c) => c.fecha_activacion ?? '', sae: (c) => ORDEN_SAE[c.sae],
-  cursos: (c) => c.cursos_estructura, sin_capacidad: (c) => c.cursos_sin_capacidad, matriculados: (c) => c.matriculados,
+  cursos: (c) => c.cursos_estructura, sin_capacidad: (c) => c.cursos_sin_capacidad, proyectados: (c) => c.proyectados,
+  nuevos_sae: (c) => c.nuevos_sae_pendientes ?? -1, avance_proyectado: (c) => c.pct_avance_proyectado ?? -1, ocupacion: (c) => c.pct_ocupacion ?? -1, matriculados: (c) => c.matriculados,
   por_confirmar: (c) => c.por_confirmar, pendientes: (c) => c.pendientes_firma, firmadas_cu: (c) => c.firmadas_clave_unica,
   firmadas_papel: (c) => c.firmadas_papel, nuevas: (c) => c.matriculas_nuevas, no_renueva: (c) => c.no_renueva, egresados: (c) => c.egresados,
   avance: (c) => c.pct_avance_firmas, movimiento: (c) => c.ultimo_movimiento ?? '', accion: (c) => c.accion_sugerida.toLowerCase(),

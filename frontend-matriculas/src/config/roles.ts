@@ -229,6 +229,9 @@ export const puedeCargarListaSae = (rol?: string | null): boolean =>
 /** Ve el resumen SAE (el servidor niega a quien esta acotado por curso). Espejo de roles.puede_ver_resumen_sae. */
 export const puedeVerResumenSae = (rol?: string | null): boolean =>
   ['Colegio', 'Visualizador_Colegio', 'Matriculador', 'UATP', 'Planificacion_SLEP', 'Visualizador_SLEP', 'admin_slep', 'Admision_SLEP'].includes(canonicoDe(rol) ?? '');
+/** Atajo «Ver nuevos SAE pendientes» del cuadro de proyección: Director/a, Matriculador, TI y Admisión SLEP. Espejo de roles.puede_ver_nuevos_sae_pendientes. */
+export const puedeVerNuevosSaePendientes = (rol?: string | null): boolean =>
+  ['Colegio', 'Matriculador', 'admin_slep', 'Admision_SLEP'].includes(canonicoDe(rol) ?? '');
 /** Autoriza directamente una excepcion SAE y marca No renueva: Director/a, TI y Admisión SLEP. Espejo de roles.puede_autorizar_excepcion_sae. */
 export const puedeAutorizarExcepcionSae = (rol?: string | null): boolean =>
   ['Colegio', 'admin_slep', 'Admision_SLEP'].includes(canonicoDe(rol) ?? '');
