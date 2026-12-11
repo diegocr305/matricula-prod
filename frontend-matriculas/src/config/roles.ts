@@ -140,6 +140,9 @@ export const puedeGestionarAccesosColegio = (rol?: string | null): boolean =>
 export const puedeGestionarUsuariosSlep = (rol?: string | null): boolean =>
   canonicoDe(rol) === 'admin_slep';
 
+/** Solo TI (admin_slep): acciones exclusivas de Informática (espejo de roles.es_ti). */
+export const esTi = (rol?: string | null): boolean => canonicoDe(rol) === 'admin_slep';
+
 /** Roles de colegio asignables desde el módulo de usuarios (espejo de ROLES_COLEGIO_ASIGNABLES). */
 /** Nombre visible de cada perfil. El valor guardado no cambia (ej. 'Colegio' se muestra como 'Director/a'). */
 const ETIQUETAS_ROL: Record<string, string> = {

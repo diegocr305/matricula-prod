@@ -5,7 +5,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from contextlib import asynccontextmanager
-from config import CORS_ORIGINS, CORREO_ESTADO_AUTOMATICO, CORREO_ESTADO_BARRIDO_SEGUNDOS, ACTIVAR_FIRMADAS_BARRIDO_SEGUNDOS, FOTO_DIARIA_BARRIDO_SEGUNDOS
+from config import CORS_ORIGINS, CORREO_ESTADO_AUTOMATICO, CORREO_ESTADO_BARRIDO_SEGUNDOS, ACTIVAR_FIRMADAS_BARRIDO_SEGUNDOS, FOTO_DIARIA_BARRIDO_SEGUNDOS, INFORME_UATP_ACTIVO, INFORME_DIRECTOR_ACTIVO
 from database import get_db_pool, close_db_pool
 from contexto_auditoria import MiddlewareContextoAuditoria
 
@@ -55,6 +55,18 @@ async def _bucle_foto_diaria():
         except Exception as e:
             logging.getLogger("uvicorn.error").warning("[FOTO_DIARIA] %s", e)
         await asyncio.sleep(FOTO_DIARIA_BARRIDO_SEGUNDOS)
+async def _bucle_informes():
+    """Informes semanales por correo (UATP y Directores). Revisa cada hora; el registro semanal evita repetir. Nunca termina por un error."""
+    from services import informe_service
+    await asyncio.sleep(120)
+    while True:
+        try:
+            r = await asyncio.to_thread(informe_service.enviar_semanal)
+            if r.get("uatp") or r.get("directores"):
+                logging.getLogger("uvicorn.error").info("[INFORMES] %s", r)
+        except Exception as e:
+            logging.getLogger("uvicorn.error").warning("[INFORMES] %s", e)
+        await asyncio.sleep(3600)
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     # Startup: Inicializar pool de conexiones
@@ -64,7 +76,10 @@ async def lifespan(app: FastAPI):
     tarea_correo = asyncio.create_task(_bucle_correo_estado()) if CORREO_ESTADO_AUTOMATICO else None
     tarea_activar = asyncio.create_task(_bucle_activar_firmadas())
     tarea_foto = asyncio.create_task(_bucle_foto_diaria())
+    tarea_informes = asyncio.create_task(_bucle_informes()) if (INFORME_UATP_ACTIVO or INFORME_DIRECTOR_ACTIVO) else None
     yield
+    if tarea_informes:
+        tarea_informes.cancel()
     tarea_foto.cancel()
     tarea_activar.cancel()
     if tarea_correo:

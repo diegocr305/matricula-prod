@@ -27,6 +27,8 @@ export interface VistaEjecutivaDatos {
   colegios: ColegioAvance[];
   curva: PuntoCurva[];
   curva_disponible: boolean;
+  /** Solo para TI: estado del envio semanal automatico. */
+  informes?: { uatp_activo: boolean; director_activo: boolean; dia: number; hora: number };
 }
 
 /** Vista ejecutiva del proceso (GET /vista-ejecutiva). Solo conteos y nombres de colegios. */

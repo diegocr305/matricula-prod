@@ -6,6 +6,8 @@ import EstadoConfiguracion from './components/EstadoConfiguracion';
 import CurvaAvance from './components/CurvaAvance';
 import RankingAvance from './components/RankingAvance';
 import TablaEstablecimientos from './components/TablaEstablecimientos';
+import InformesCorreo from './components/InformesCorreo';
+import { esTi, rolActual } from '../../config/roles';
 
 const entrada = 'border border-gray-300 rounded-lg px-3 py-2 text-sm bg-white';
 
@@ -61,6 +63,7 @@ export default function VistaEjecutiva() {
         <p className="text-sm text-gray-500">Cargando… el cálculo de los establecimientos puede tardar unos segundos.</p>
       ) : h.datos && (
         <>
+          {esTi(rolActual()) && <InformesCorreo anio={h.datos.anio} informes={h.datos.informes} colegios={h.datos.colegios} />}
           <Indicadores i={h.datos.indicadores} />
           <EstadoConfiguracion c={h.datos.configuracion} />
           <CurvaAvance curva={h.datos.curva} disponible={h.datos.curva_disponible} />

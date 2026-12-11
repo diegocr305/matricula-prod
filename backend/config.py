@@ -155,3 +155,10 @@ SIGE_WS_NS_FS = os.getenv("SIGE_WS_NS_FS", "").strip()      # semilla y valida a
 SIGE_WS_NS_DIDO = os.getenv("SIGE_WS_NS_DIDO", "").strip()  # tipo de enseñanza, curso, asistencia, reporte
 SIGE_WS_TIMEOUT_S = float(os.getenv("SIGE_WS_TIMEOUT_S", "20"))
 SIGE_WS_PAUSA_S = float(os.getenv("SIGE_WS_PAUSA_S", "0.5"))  # pausa entre llamadas en lote
+def _bool_env(nombre):
+    return os.getenv(nombre, "false").strip().lower() in ("1", "true", "si", "yes")
+# Informes semanales por correo (apagados por defecto). Hora local America/Santiago; requieren apply_foto_diaria_migration.py aplicada.
+INFORME_UATP_ACTIVO = _bool_env("INFORME_UATP_ACTIVO")
+INFORME_DIRECTOR_ACTIVO = _bool_env("INFORME_DIRECTOR_ACTIVO")
+INFORME_DIA_SEMANA = _entero_env("INFORME_DIA_SEMANA", 0, 0, 6)
+INFORME_HORA = _entero_env("INFORME_HORA", 8, 0, 23)

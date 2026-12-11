@@ -3,6 +3,7 @@ import io
 from typing import Union
 from services import correo_limitador
 from services.email_html import construir_correo
+import reglas_informe as ri
 from config import EMAIL_REMITENTE, PASSWORD_APP, SMTP_SERVER, SMTP_PORT, FRONTEND_URL
 
 # Todos los correos usan la plantilla institucional (texto plano + HTML con logo incrustado)
@@ -534,3 +535,95 @@ def enviar_invitacion_firma(destinos, nombre_alumno: str, rut_alumno: str, coleg
     except Exception as e:
         print(f"Error al enviar la invitación a firmar: {e}")
         return False, str(e)
+
+# --- Informes semanales (vista ejecutiva): solo conteos y nombres de colegio, sin RUN ni nombres de personas ---
+_XLSX = "vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+
+
+def _pct(v) -> str:
+    return "sin dato" if v is None else f"{v:g} %"
+
+
+def armar_informe_uatp(destinatario, resumen: dict, excel_bytes: bytes, anio, enlace: str):
+    """Mensaje del informe semanal a UATP/TI (con el Excel del monitoreo adjunto)."""
+    rojo = resumen.get("colegios_rojo") or []
+    sin_est = resumen.get("sin_estructura_confirmada") or []
+    sin_ini = resumen.get("sin_iniciar") or []
+
+    def nombres(lista, tope=15):
+        corto = [str(c.get("nombre") or c.get("rbd")) for c in lista[:tope]]
+        return ", ".join(corto) + (f" y {len(lista) - tope} más" if len(lista) > tope else "") if corto else "ninguno"
+
+    parrafos = [
+        f"Avance del proceso de matrícula {anio}: {resumen.get('matriculados', 0)} matriculados de "
+        f"{resumen.get('proyectados', 0)} proyectados ({_pct(resumen.get('pct_avance'))}).",
+        f"Establecimientos con proceso activo: {resumen.get('colegios_activos', 0)} de {resumen.get('colegios_total', 0)}.",
+        f"Pendientes de firma: {resumen.get('pendientes_firma', 0)}. Nuevos SAE sin matricular: {resumen.get('nuevos_sae_sin_matricular', 0)}.",
+        f"Establecimientos en rojo ({len(rojo)}): {nombres(rojo)}.",
+        f"Sin estructura de cursos confirmada ({len(sin_est)}): {nombres(sin_est)}.",
+        f"Sin iniciar el proceso ({len(sin_ini)}): {nombres(sin_ini)}.",
+        "Se adjunta el detalle por establecimiento en Excel.",
+    ]
+    return construir_correo(
+        asunto=f"Informe semanal del proceso de matrícula {anio}",
+        destinatarios=destinatario,
+        titulo=f"Informe semanal del proceso de matrícula {anio}",
+        parrafos=parrafos,
+        boton=("Abrir la vista ejecutiva", enlace),
+        adjuntos=[(excel_bytes, f"Proceso_anual_{anio}.xlsx", _XLSX)] if excel_bytes else None,
+    )
+
+
+def armar_informe_director(destinatario, datos: dict, anio, enlace: str):
+    """Mensaje del informe semanal al Director/a de un colegio (solo conteos del propio colegio)."""
+    parrafos = [
+        f"{datos.get('nombre')}: avance del proceso de matrícula {anio}.",
+        f"Avance: {datos.get('matriculados', 0)} matriculados de {datos.get('proyectados', 0)} proyectados ({_pct(datos.get('pct_avance'))}).",
+        f"Pendientes de firma: {datos.get('pendientes_firma', 0)}, de ellos con más de {ri.DIAS_PENDIENTE_FIRMA} días: "
+        f"{datos.get('pendientes_firma_antiguos', 0)}.",
+        f"Nuevos del SAE sin matricular: {datos.get('nuevos_sae_sin_matricular', 0)}.",
+    ]
+    if not datos.get("estructura_confirmada"):
+        parrafos.append("La estructura de cursos y cupos del año aún no está confirmada.")
+    elif datos.get("estado") != "activo":
+        parrafos.append("El proceso de matrícula aún no está activado en su establecimiento.")
+    if datos.get("cursos_sin_capacidad"):
+        parrafos.append(f"Cursos sin capacidad registrada: {datos['cursos_sin_capacidad']}.")
+    pocas = datos.get("cursos_pocas_vacantes") or []
+    if pocas:
+        parrafos.append("Cursos con pocas vacantes: " + ", ".join(f"{c['curso']} ({c['vacantes']})" for c in pocas) + ".")
+    if datos.get("accion_sugerida"):
+        parrafos.append(f"Siguiente paso sugerido: {datos['accion_sugerida']}")
+    return construir_correo(
+        asunto=f"Avance semanal de matrícula {anio} - {datos.get('nombre')}",
+        destinatarios=destinatario,
+        titulo=f"Avance semanal de matrícula {anio}",
+        parrafos=parrafos,
+        boton=("Ver el proceso de matrícula", enlace),
+    )
+
+
+def _enviar_uno_a_uno(destinatarios, armar) -> int:
+    """Un correo por destinatario, siempre por correo_limitador. Devuelve cuantos salieron."""
+    enviados = 0
+    for d in destinatarios:
+        try:
+            correo_limitador.enviar(armar(d), urgente=False)
+            enviados += 1
+        except Exception as e:
+            print(f"Error al enviar informe semanal: {e}")
+    return enviados
+
+
+def enviar_informe_uatp(destinatarios: list, resumen: dict, excel_bytes: bytes, anio, enlace: str) -> int:
+    if not EMAIL_REMITENTE or not PASSWORD_APP:
+        print("[EMAIL] Credenciales de correo no configuradas. Informe UATP omitido.")
+        return 0
+    return _enviar_uno_a_uno(destinatarios, lambda d: armar_informe_uatp(d, resumen, excel_bytes, anio, enlace))
+
+
+def enviar_informe_director(destinatarios: list, datos: dict, anio, enlace: str) -> int:
+    if not EMAIL_REMITENTE or not PASSWORD_APP:
+        print("[EMAIL] Credenciales de correo no configuradas. Informe al Director/a omitido.")
+        return 0
+    return _enviar_uno_a_uno(destinatarios, lambda d: armar_informe_director(d, datos, anio, enlace))

@@ -72,6 +72,8 @@ def construir_correo(asunto, destinatarios, titulo, parrafos, texto_plano=None, 
     msg.add_alternative(_html(titulo, parrafos, boton, cid), subtype="html")
     if cid and logo_bytes:
         msg.get_payload()[1].add_related(logo_bytes, "image", "png", cid=cid, filename="logo_slep.png")
-    for contenido, nombre in (adjuntos or []):
-        msg.add_attachment(contenido, maintype="application", subtype="pdf", filename=nombre)
+    for adjunto in (adjuntos or []):
+        contenido, nombre = adjunto[0], adjunto[1]
+        subtipo = adjunto[2] if len(adjunto) > 2 else "pdf"  # tercer elemento opcional (p. ej. el subtipo de un Excel)
+        msg.add_attachment(contenido, maintype="application", subtype=subtipo, filename=nombre)
     return msg
