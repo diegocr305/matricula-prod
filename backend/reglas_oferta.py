@@ -21,7 +21,8 @@ _SQL_FIRMADA_PENDIENTE_ACTIVAR = "(m.estado = 'Pendiente Firma' AND lower(COALES
 SQL_ES_EN_PROCESO = (
     "(m.fecha_retiro IS NULL AND m.estado IN ('Activa', 'Pendiente Retiro', 'Pendiente Firma') "
     f"AND (m.estado = 'Pendiente Firma' OR lower(COALESCE(m.estado_renovacion, '')) IN ({_LISTA_EN_PROCESO})) "
-    f"AND NOT {_SQL_FIRMADA_PENDIENTE_ACTIVAR})"
+    f"AND NOT {_SQL_FIRMADA_PENDIENTE_ACTIVAR} "
+    "AND lower(COALESCE(m.estado_renovacion, '')) <> 'no renueva')"
 )
 SQL_ES_MATRICULADO = (
     "(m.fecha_retiro IS NULL AND ((m.estado IN ('Activa', 'Pendiente Retiro') "

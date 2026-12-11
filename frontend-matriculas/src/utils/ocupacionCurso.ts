@@ -28,7 +28,7 @@ export const ocupacionDesdeApi = (d: any): OcupacionOferta => ({
 });
 /** Sobrecupo (steering 23): se bloquea solo cuando los MATRICULADOS reales llegan a los cupos; las pre-matrículas por confirmar no bloquean. */
 export const sinVacantesHoy = (o: OcupacionOferta | null): boolean =>
-  Boolean(o?.cursoEncontrado && o.capacidadRegistrada && o.capacidad !== null && o.matriculados >= o.capacidad);
+  Boolean(o?.cursoEncontrado && o.cupos !== null && o.matriculados >= o.cupos);
 
 /** Capacidad y conteos que se muestran: la registrada en Oferta educativa si existe; si no, el valor referencial heredado. */
 export const resolverOcupacion = (

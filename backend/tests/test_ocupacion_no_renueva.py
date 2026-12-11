@@ -99,7 +99,7 @@ def test_limite_prefiere_capacidad_y_cae_a_cupos():
 
 def test_no_renueva_no_cuenta_como_matriculado_ni_por_confirmar():
     assert "<> 'no renueva'" in r.SQL_ES_MATRICULADO
-    assert "'no renueva'" not in r.SQL_ES_EN_PROCESO
+    assert "<> 'no renueva'" in r.SQL_ES_EN_PROCESO
 
 
 def test_combinar_expone_por_confirmar_y_vacantes():
