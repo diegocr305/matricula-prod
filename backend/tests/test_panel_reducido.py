@@ -144,7 +144,7 @@ class _Cur:
             self._ultima = self.respuestas["existentes"]
         elif "BOOL_OR" in s:
             self._ultima = self.respuestas["anios"]
-        elif "FILTER (WHERE" in s and "COUNT(DISTINCT m.id_estudiante)" in s and "con_apoderado" not in s:
+        elif "FILTER (WHERE" in s and "COUNT(DISTINCT (m.id_estudiante, m.id_establecimiento))" in s and "con_apoderado" not in s:
             self._ultima = [self.respuestas["renov"]]
         elif "UNION ALL" in s:
             self._ultima = self.respuestas["marcas"]

@@ -94,8 +94,8 @@ _CATEGORIAS_PROCESO = (
 
 def _conteos_proceso(cur, base_m: str, p_base: list, anio, extra: str = "", p_extra=None) -> dict:
     """Matriculados y categorias del proceso del año (o de todos los años si anio es None) con el filtro `base_m`
-    (condiciones ' AND m....' ya calificadas). Un alumno cuenta una vez por año seleccionado."""
-    conteo = "COUNT(DISTINCT m.id_estudiante)" if anio is not None else "COUNT(*)"
+    (condiciones ' AND m....' ya calificadas). Un alumno cuenta una vez por colegio y por año seleccionado."""
+    conteo = "COUNT(DISTINCT (m.id_estudiante, m.id_establecimiento))" if anio is not None else "COUNT(*)"
     cols = ", ".join(f"{conteo} FILTER (WHERE {cond})" for _, cond in _CATEGORIAS_PROCESO)
     donde = "1 = 1" + base_m + (" AND m.anio_escolar = %s" if anio is not None else "") + extra
     params = list(p_base) + ([anio] if anio is not None else []) + list(p_extra or [])

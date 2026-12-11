@@ -8,6 +8,7 @@ import MapaEjemplo from './components/MapaEjemplo';
 import NivelFiltro from './components/NivelFiltro';
 import BloqueFirmas from './components/BloqueFirmas';
 import CuadroProyeccion from './components/CuadroProyeccion';
+import InfoTip from '../../components/InfoTip';
 import { ANIO_PROCESO } from '../proceso-anual/hooks/useProcesoAnual';
 import SemaforoAvanceProceso from './components/SemaforoAvanceProceso';
 import { puedeVerVistaEjecutiva, rolActual } from '../../config/roles';
@@ -285,11 +286,12 @@ export default function Inicio() {
                 <Users size={24} />
               </div>
               <div>
-                <p className={`text-[11px] font-bold uppercase tracking-wider ${vistaPrincipal === 'activos' ? 'text-blue-900' : 'text-gray-500'}`} title="Alumnos con matrícula vigente: incluye firmadas y matrículas nuevas confirmadas. No incluye pre-matrículas por confirmar, pendientes de firma ni anuladas.">
+                <p className={`text-[11px] font-bold uppercase tracking-wider flex items-center gap-1 ${vistaPrincipal === 'activos' ? 'text-blue-900' : 'text-gray-500'}`}>
                   Matriculados {anioSeleccionado || ''}
+                  <InfoTip titulo="Matriculados" texto="Alumnos con matrícula vigente (activa o pendiente de retiro, sin fecha de retiro) más la firmada que espera pasar a activa. No incluye pre-matrículas por confirmar, pendientes de firma, «No renueva» ni anuladas. Incluye todos los niveles, también educación especial y adultos." />
                 </p>
                 <p className="text-3xl font-black text-blue-950">{estadisticas?.matriculados ?? estadisticas?.total_activos ?? 0}</p>
-                <p className="text-[10px] text-gray-400 mt-0.5">Matrícula vigente. No incluye pre-matrículas por confirmar</p>
+                <p className="text-[10px] text-gray-400 mt-0.5">Todos los niveles, incluye educación especial y adultos</p>
               </div>
               <div className="ml-auto text-blue-300">
                  <BarChart3 size={24} className={vistaPrincipal === 'activos' ? 'text-blue-900' : 'opacity-50'} />
@@ -299,15 +301,17 @@ export default function Inicio() {
             {estadisticas?.renovacion?.activa && (
               <div
                 className="bg-white p-6 rounded-r-lg shadow-sm border border-gray-200 border-l-4 border-l-amber-500 flex items-center gap-5"
-                title="Pre-matrículas generadas desde la matrícula del año anterior que el apoderado aún no confirma. Pueden no concretarse: no son matriculados."
               >
                 <div className="p-3 rounded-md bg-amber-100 text-amber-700">
                   <RefreshCw size={24} />
                 </div>
                 <div>
-                  <p className="text-[11px] font-bold uppercase tracking-wider text-gray-500">Pre-matrículas por confirmar</p>
+                  <p className="text-[11px] font-bold uppercase tracking-wider text-gray-500 flex items-center gap-1">
+                    Pre-matrículas por confirmar
+                    <InfoTip titulo="Pre-matrículas por confirmar" texto="Pre-matrículas generadas desde el año anterior en estado «Por renovar» que el apoderado aún no confirma. Pueden no concretarse. No cuenta retiradas ni anuladas. Incluye todos los niveles, también educación especial y adultos." />
+                  </p>
                   <p className="text-3xl font-black text-amber-700">{estadisticas?.prematriculas_por_confirmar ?? 0}</p>
-                  <p className="text-[10px] text-gray-400 mt-0.5">Aún no confirmadas por el apoderado; pueden no concretarse</p>
+                  <p className="text-[10px] text-gray-400 mt-0.5">Todos los niveles, incluye educación especial y adultos</p>
                 </div>
               </div>
             )}
@@ -326,7 +330,12 @@ export default function Inicio() {
                 <UserMinus size={24} />
               </div>
               <div>
-                <p className={`text-[11px] font-bold uppercase tracking-wider ${vistaPrincipal === 'retiros' ? 'text-red-700' : 'text-gray-500'}`}>Retiros Netos</p>
+                <p className={`text-[11px] font-bold uppercase tracking-wider ${vistaPrincipal === 'retiros' ? 'text-red-700' : 'text-gray-500'}`}>
+                  <span className="inline-flex items-center gap-1">
+                    Retiros Netos
+                    <InfoTip titulo="Retiros netos" texto="Alumnos con estado retirado o inactivo que no tienen otra matrícula activa, promovida o repitente en el mismo colegio y año. Un alumno cuenta una vez; las anuladas no se cuentan. Incluye todos los niveles." />
+                  </span>
+                </p>
                 <p className="text-3xl font-black text-gray-800">{estadisticas?.total_inactivos || 0}</p>
                 <p className="text-[10px] text-gray-400 mt-0.5">Excluye cambios de curso y anulaciones</p>
               </div>

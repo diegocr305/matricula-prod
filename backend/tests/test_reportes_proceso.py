@@ -88,7 +88,7 @@ def test_conteos_proceso_cuentan_alumnos_distintos_y_filtran_el_año():
     r = ds._conteos_proceso(cur, " AND m.id_establecimiento = %s", [9], 2027)
     sql, params = cur.consultas[0]
     assert r["matriculados"] == 379 and r["pendiente_nuevas"] == 43 and r["firmada_papel"] == 127
-    assert "COUNT(DISTINCT m.id_estudiante)" in sql and "m.anio_escolar = %s" in sql and params == (9, 2027)
+    assert "COUNT(DISTINCT (m.id_estudiante, m.id_establecimiento))" in sql and "m.anio_escolar = %s" in sql and params == (9, 2027)
 
 
 def test_marcas_salida_incluyen_los_egresados_del_año_anterior():
@@ -210,3 +210,19 @@ def test_excel_tiene_las_columnas_de_la_tabla_y_no_lleva_datos_personales(simula
     texto = " ".join(str(c) for r in filas for c in r if c is not None).lower()
     assert "run" not in enc[0].lower() and "apoderado" not in texto
     assert len(ps._valores_fila(f)) == len(ps.COLUMNAS_EXCEL)
+
+
+def test_por_confirmar_misma_regla_en_cuadro_y_tarjeta():
+    """Cuadro Proyeccion y tarjeta del Panel usan SQL_POR_CONFIRMAR y cuentan alumnos distintos por colegio (steering 30)."""
+    import inspect
+    import reglas_panel_proceso as rpp
+    from services import proyeccion_service as ps
+    sql = rpp.SQL_POR_CONFIRMAR
+    assert "m.fecha_retiro IS NULL" in sql and "'Retirado'" not in sql  # retirados nunca son pre-matricula
+    assert "'Pendiente Retiro'" in sql  # sigue vigente: cuenta igual en ambos lugares
+    assert "SQL_POR_CONFIRMAR" in inspect.getsource(ps._conteos_panel_por_grado)
+    assert "COUNT(DISTINCT m.id_estudiante)" in inspect.getsource(ps._conteos_panel_por_grado)
+    assert rpp.clasificar("Retirado", "Por renovar", None, None, None) is None
+    assert rpp.clasificar("Activa", "Por renovar", None, None, "2027-03-01") is None
+    assert rpp.clasificar("Pendiente Retiro", "Por renovar", None, None, None) == "por_confirmar"
+    assert rpp.clasificar("Anulada", "Por renovar", None, None, None) is None

@@ -1,3 +1,4 @@
+import InfoTip from '../../../components/InfoTip';
 /** Bloque «Proceso de matrícula»: renovaciones y matrículas nuevas, avance de firmas y egresos del año anterior. */
 export interface ProcesoMatricula {
   activa: boolean;
@@ -20,9 +21,9 @@ function Tarjeta({ valor, titulo, ayuda, clase, valorClase, tituloClase }: {
   valor: number; titulo: string; ayuda: string; clase: string; valorClase: string; tituloClase: string;
 }) {
   return (
-    <div className={`p-4 rounded-lg border ${clase}`} title={ayuda}>
+    <div className={`p-4 rounded-lg border ${clase}`}>
       <p className={`text-2xl font-black ${valorClase}`}>{valor}</p>
-      <p className={`text-[11px] font-bold uppercase tracking-wide ${tituloClase}`}>{titulo}</p>
+      <p className={`text-[11px] font-bold uppercase tracking-wide ${tituloClase} flex items-center gap-1`}>{titulo}<InfoTip titulo={titulo} texto={ayuda} /></p>
       <p className="text-[10px] text-gray-500 mt-1 leading-snug">{ayuda}</p>
     </div>
   );
