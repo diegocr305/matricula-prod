@@ -4,11 +4,14 @@ demanda = continuidad (matriculas vigentes del anio destino por grado, sin 'No r
         + nuevos SAE del grado que aun no tienen matricula del anio (sin doble conteo).
 oferta  = suma de cupos ofrecidos de la estructura del anio. Solo conteos: nada de RUN ni nombres."""
 import io
+import time
+from concurrent.futures import ThreadPoolExecutor
 from fastapi import HTTPException
 import reglas_oferta
 import reglas_promocion as rp
 import reglas_proceso_anual as rpa
 import reglas_proyeccion as rpy
+import reglas_panel_proceso as rpp
 import roles
 from database import get_db_connection
 from filtros_curso import sql_clave
@@ -134,51 +137,182 @@ def alertas_colegio(usuario: dict, anio: int, id_est: int) -> dict:
 def _peor_estado(grados: list):
     estados = [g["estado"] for g in grados]
     return min(estados, key=lambda e: _ORDEN_ESTADO[e]) if estados else None
-def fila_monitoreo(cur, id_est: int, rbd, nombre, anio: int) -> dict:
+def _resumen_proceso_por_colegio(cur, anio: int, id_establecimiento=None) -> dict:
+    """Conteos del proceso de matricula por colegio, en dos consultas agregadas (sin datos personales).
+    Mismas definiciones que el Panel de Control (reglas_panel_proceso)."""
+    a, ant = int(anio), int(anio) - 1
+    en_a = f"m.anio_escolar = {a}"
+    cols = [
+        ("matriculados", rpp.SQL_MATRICULADO), ("por_confirmar", rpp.SQL_POR_CONFIRMAR),
+        ("pendiente_renovacion", rpp.SQL_PENDIENTE_RENOVACION), ("pendiente_nuevas", rpp.SQL_PENDIENTE_NUEVA),
+        ("firmada_clave_unica", rpp.SQL_FIRMADA_CU), ("firmada_papel", rpp.SQL_FIRMADA_PAPEL), ("no_renueva", rpp.SQL_NO_RENUEVA),
+        ("matriculas_nuevas",
+         f"({rpp._BASE_VIGENTE} AND {rpp._REN} <> 'no renueva' AND NOT EXISTS (SELECT 1 FROM matriculas.matricula p "
+         f"WHERE p.id_estudiante = m.id_estudiante AND p.id_establecimiento = m.id_establecimiento "
+         f"AND p.anio_escolar = {ant} AND p.estado <> 'Anulada'))"),
+    ]
+    sel = ", ".join(f"COUNT(DISTINCT m.id_estudiante) FILTER (WHERE {en_a} AND {c})" for _, c in cols)
+    alumnos = (f"COUNT(DISTINCT m.id_estudiante) FILTER (WHERE m.fecha_retiro IS NULL AND m.estado IN ('Activa', 'Pendiente Retiro', 'Pendiente Firma') "
+               f"AND {rpp._REN} NOT IN ('egresado', 'no renueva'))")
+    mov = (f"MAX(m.fecha_matricula) FILTER (WHERE {en_a} AND m.estado <> 'Anulada' AND {rpp._REN} <> 'por renovar' "
+           "AND m.fecha_matricula <= CURRENT_DATE), "
+           f"MAX(m.firma_manual_en) FILTER (WHERE {en_a})")
+    cur.execute(
+        f"SELECT m.id_establecimiento, {sel}, {alumnos}, {mov} FROM matriculas.matricula m "
+        f"WHERE m.anio_escolar IN ({ant}, {a}) AND (%s::int IS NULL OR m.id_establecimiento = %s) GROUP BY m.id_establecimiento",
+        (id_establecimiento, id_establecimiento))
+    res = {}
+    for f in cur.fetchall():
+        d = {nombre: int(f[1 + i] or 0) for i, (nombre, _) in enumerate(cols)}
+        n = 1 + len(cols)
+        d["alumnos"] = int(f[n] or 0)
+        d["ultimo_movimiento"] = f[n + 1]
+        d["_firma_manual_en"] = f[n + 2]
+        d["egresados"] = 0
+        res[f[0]] = d
+    # Ultima firma digital (SIMPLE) del año.
+    if existe_tabla(cur, "firma_matricula"):
+        cur.execute(
+            "SELECT m.id_establecimiento, MAX(fm.fecha_firma) FROM matriculas.firma_matricula fm "
+            "JOIN matriculas.matricula m ON m.id_matricula = fm.id_matricula WHERE m.anio_escolar = %s "
+            "AND (%s::int IS NULL OR m.id_establecimiento = %s) GROUP BY m.id_establecimiento", (a, id_establecimiento, id_establecimiento))
+        for id_est, fecha in cur.fetchall():
+            if id_est in res and fecha is not None:
+                res[id_est]["_firma_digital_en"] = fecha
+    # Egresados y 'No renueva' marcados en la matricula del año anterior (mismo criterio que el Panel de Control).
+    cur.execute(
+        "SELECT m.id_establecimiento, m.id_estudiante, " + rpp._REN + " FROM matriculas.matricula m "
+        f"WHERE m.anio_escolar = {ant} AND m.estado <> 'Anulada' AND {rpp._REN} IN ('egresado', 'no renueva') "
+        "AND (%s::int IS NULL OR m.id_establecimiento = %s) AND NOT EXISTS (SELECT 1 FROM matriculas.matricula m2 "
+        "WHERE m2.id_estudiante = m.id_estudiante AND m2.id_establecimiento = m.id_establecimiento "
+        f"AND m2.anio_escolar = {a} AND m2.estado IN ('Activa', 'Pendiente Retiro', 'Pendiente Firma') AND m2.fecha_retiro IS NULL "
+        "AND lower(COALESCE(m2.estado_renovacion, '')) NOT IN ('no renueva', 'egresado'))", (id_establecimiento, id_establecimiento))
+    previos = {}
+    for id_est, id_alumno, marca in cur.fetchall():
+        previos.setdefault(id_est, {}).setdefault(marca, set()).add(id_alumno)
+    for id_est, marcas in previos.items():
+        d = res.setdefault(id_est, {k: 0 for k in ("matriculados", "por_confirmar", "pendiente_renovacion", "pendiente_nuevas",
+                                                    "firmada_clave_unica", "firmada_papel", "no_renueva", "matriculas_nuevas", "alumnos", "egresados")})
+        d["egresados"] = len(marcas.get("egresado", ()))
+        d["no_renueva"] += len(marcas.get("no renueva", ()))
+    for d in res.values():
+        fechas = [_fecha(d.get("ultimo_movimiento")), _fecha(d.pop("_firma_manual_en", None)), _fecha(d.pop("_firma_digital_en", None))]
+        fechas = [f for f in fechas if f is not None]
+        d["ultimo_movimiento"] = max(fechas) if fechas else None
+    return res
+def _fecha(v):
+    return v.date() if hasattr(v, "date") and callable(v.date) else v
+_VACIO = {"matriculados": 0, "por_confirmar": 0, "pendiente_renovacion": 0, "pendiente_nuevas": 0, "firmada_clave_unica": 0,
+          "firmada_papel": 0, "no_renueva": 0, "matriculas_nuevas": 0, "alumnos": 0, "egresados": 0, "ultimo_movimiento": None}
+def fila_monitoreo(cur, id_est: int, rbd, nombre, anio: int, resumen: dict = None, hoy=None) -> dict:
     calc = pas.calcular_estado(cur, id_est, anio)
     p = proyeccion_cur(cur, id_est, anio, calc)
     sae = "cargada" if calc["lista_sae"] else ("no_aplica" if (calc["no_aplica"] or not calc["sae_aplicable"]) else "pendiente")
     av = p["totales"]["avance"]
-    return {"id_establecimiento": id_est, "rbd": rbd, "nombre": nombre, "estado": p["estado"], "sae": sae,
+    r = {**_VACIO, **(resumen or {})}
+    fila_proceso = calc["fila"] or {}
+    estructura = calc["estructura"]
+    sin_capacidad = sum(1 for o in estructura if not ((o.get("capacidad_autorizada") or 0) > 0))
+    pendientes = r["pendiente_renovacion"] + r["pendiente_nuevas"]
+    firmadas = r["firmada_clave_unica"] + r["firmada_papel"]
+    total_proceso = r["por_confirmar"] + pendientes + firmadas
+    avance = rpp.avance_pct(firmadas, total_proceso)
+    tipos = pas._tipos_impartidos(cur, id_est, anio)
+    requiere = any(rpa.tipo_en_proceso(t) for t in tipos)
+    estado = p["estado"]
+    confirmada = bool(fila_proceso.get("estructura_confirmada_en"))
+    return {"id_establecimiento": id_est, "rbd": rbd, "nombre": nombre, "estado": estado, "sae": sae,
             "sae_aplicable": calc["sae_aplicable"], "demanda": p["totales"]["demanda"], "oferta": p["totales"]["oferta"],
             "diferencia": p["totales"]["diferencia"], "estado_proyeccion": _peor_estado(p["grados"]),
             "pct_matriculados": av["pct_matriculados"], "pct_confirmados": av["pct_confirmados"], "pct_firmados": av["pct_firmados"],
-            "alertas": p["alertas_por_nivel"], "pasos_pendientes": len(rpa.faltantes(calc["checklist"]))}
-def monitoreo_slep(anio: int, id_establecimiento=None) -> dict:
-    """Una fila por colegio con matriculas del anio o del anterior. Solo conteos, sin datos personales."""
+            "alertas": p["alertas_por_nivel"], "pasos_pendientes": len(rpa.faltantes(calc["checklist"])),
+            "estructura_confirmada": confirmada, "fecha_activacion": pas._iso(fila_proceso.get("activado_en")),
+            "cursos_estructura": len(estructura), "cursos_sin_capacidad": sin_capacidad,
+            "matriculados": r["matriculados"], "por_confirmar": r["por_confirmar"], "pendientes_firma": pendientes,
+            "firmadas_clave_unica": r["firmada_clave_unica"], "firmadas_papel": r["firmada_papel"], "firmadas": firmadas,
+            "matriculas_nuevas": r["matriculas_nuevas"], "no_renueva": r["no_renueva"], "egresados": r["egresados"],
+            "pct_avance_firmas": avance, "ultimo_movimiento": pas._iso(r["ultimo_movimiento"]),
+            "requiere_proceso": requiere, "alumnos": r["alumnos"],
+            "accion_sugerida": rpp.accion_sugerida(anio, estado, requiere, confirmada, sin_capacidad, r["alumnos"], firmadas, pendientes, r["por_confirmar"]),
+            "semaforo": rpp.semaforo(estado, requiere, r["alumnos"], avance, r["ultimo_movimiento"], hoy, total_proceso)}
+def totales_monitoreo(filas: list) -> dict:
+    """Totales de las filas (para la cabecera y el Excel)."""
+    claves = ("matriculados", "por_confirmar", "pendientes_firma", "firmadas_clave_unica", "firmadas_papel", "firmadas",
+              "matriculas_nuevas", "no_renueva", "egresados", "cursos_estructura", "cursos_sin_capacidad")
+    t = {k: sum(f[k] for f in filas) for k in claves}
+    total = t["por_confirmar"] + t["pendientes_firma"] + t["firmadas"]
+    t["pct_avance_firmas"] = rpp.avance_pct(t["firmadas"], total)
+    t["colegios"] = len(filas)
+    t["por_semaforo"] = {k: sum(1 for f in filas if f["semaforo"] == k) for k in (rpp.SEM_ROJO, rpp.SEM_AMARILLO, rpp.SEM_VERDE)}
+    return t
+_CACHE_MONITOREO: dict = {}
+_TTL_MONITOREO_S = 90
+_HILOS_MONITOREO = 6
+def _filas_de_colegios(colegios: list, anio: int, resumen: dict) -> list:
+    """Calcula las filas de un grupo de colegios con una conexion propia (cada hilo abre la suya)."""
+    conn = get_db_connection()
+    cur = conn.cursor()
+    try:
+        return [fila_monitoreo(cur, c[0], c[1], c[2], anio, resumen.get(c[0])) for c in colegios]
+    finally:
+        cur.close()
+        conn.close()
+def monitoreo_slep(anio: int, id_establecimiento=None, usar_cache: bool = True) -> dict:
+    """Una fila por establecimiento (los 66, tengan o no fila en proceso_anual). Solo conteos, sin datos personales.
+    Cada colegio exige varias consultas: se reparten en hilos con conexion propia y el resultado se guarda 90 s
+    (ver la tabla y exportarla enseguida no repite el calculo)."""
+    clave = (int(anio), id_establecimiento)
+    guardado = _CACHE_MONITOREO.get(clave)
+    if usar_cache and guardado and (time.monotonic() - guardado[0]) < _TTL_MONITOREO_S:
+        return guardado[1]
     conn = get_db_connection()
     cur = conn.cursor()
     try:
         cur.execute(
-            "SELECT e.id_establecimiento, e.rbd, e.nombre FROM matriculas.establecimiento e WHERE e.id_establecimiento IN "
-            "(SELECT m.id_establecimiento FROM matriculas.matricula m WHERE m.anio_escolar IN (%s, %s)) "
-            "AND (%s::int IS NULL OR e.id_establecimiento = %s) ORDER BY e.nombre", (anio - 1, anio, id_establecimiento, id_establecimiento))
+            "SELECT e.id_establecimiento, e.rbd, e.nombre FROM matriculas.establecimiento e "
+            "WHERE (%s::int IS NULL OR e.id_establecimiento = %s) ORDER BY e.nombre", (id_establecimiento, id_establecimiento))
         colegios = cur.fetchall()
-        filas = [fila_monitoreo(cur, c[0], c[1], c[2], anio) for c in colegios]
+        resumen = _resumen_proceso_por_colegio(cur, anio, id_establecimiento)
     finally:
         cur.close()
         conn.close()
+    n = max(1, min(_HILOS_MONITOREO, len(colegios)))
+    grupos = [colegios[i::n] for i in range(n)]
+    with ThreadPoolExecutor(max_workers=n) as pool:
+        partes = list(pool.map(lambda g: _filas_de_colegios(g, anio, resumen), grupos))
+    por_id = {f["id_establecimiento"]: f for parte in partes for f in parte}
+    filas = [por_id[c[0]] for c in colegios]
     por_estado = {e: 0 for e in rpa.ESTADOS}
     for f in filas:
         por_estado[f["estado"]] += 1
-    return {"anio": anio, "colegios": filas, "por_estado": por_estado,
-            "sin_lista_sae": sum(1 for f in filas if f["sae"] == "pendiente"),
-            "con_deficit": sum(1 for f in filas if f["estado_proyeccion"] in (rpy.DEFICIT, rpy.SIN_OFERTA))}
+    datos = {"anio": anio, "colegios": filas, "por_estado": por_estado, "totales": totales_monitoreo(filas),
+             "sin_lista_sae": sum(1 for f in filas if f["sae"] == "pendiente"),
+             "con_deficit": sum(1 for f in filas if f["estado_proyeccion"] in (rpy.DEFICIT, rpy.SIN_OFERTA))}
+    _CACHE_MONITOREO[clave] = (time.monotonic(), datos)
+    return datos
 _ETIQUETA_ESTADO = {rpa.NO_INICIADO: "No iniciado", rpa.EN_CONFIGURACION: "En configuración", rpa.ACTIVO: "Activo", rpa.CERRADO: "Cerrado"}
 _ETIQUETA_SAE = {"cargada": "Lista cargada", "no_aplica": "No aplica", "pendiente": "Pendiente"}
-_ETIQUETA_PROY = {rpy.DEFICIT: "Déficit de cupos", rpy.HOLGURA_EXCESIVA: "Holgura excesiva", rpy.EQUILIBRADO: "Equilibrado",
-                  rpy.SIN_OFERTA: "Demanda sin cursos", rpy.SIN_DEMANDA: "Cupos sin demanda", None: "Sin datos"}
+_ETIQUETA_SEM = {rpp.SEM_ROJO: "Rojo", rpp.SEM_AMARILLO: "Amarillo", rpp.SEM_VERDE: "Verde"}
+_COLOR_SEM = {rpp.SEM_ROJO: "F8D7DA", rpp.SEM_AMARILLO: "FFF3CD", rpp.SEM_VERDE: "D1E7DD"}
+COLUMNAS_EXCEL = ["RBD", "Colegio", "Semáforo", "Proceso", "Estructura confirmada", "Fecha de activación", "Lista SAE",
+                  "Cursos en estructura", "Cursos sin capacidad", "Matriculados", "Por confirmar", "Pendientes de firma",
+                  "Firmadas Clave Única", "Firmadas papel", "Matrículas nuevas", "No renueva", "Egresados (año anterior)",
+                  "% avance de firmas", "Último movimiento", "Acción sugerida"]
+def _valores_fila(f: dict) -> list:
+    return [f["rbd"], f["nombre"], _ETIQUETA_SEM[f["semaforo"]], _ETIQUETA_ESTADO[f["estado"]], "Sí" if f["estructura_confirmada"] else "No",
+            (f["fecha_activacion"] or "")[:10], _ETIQUETA_SAE[f["sae"]], f["cursos_estructura"], f["cursos_sin_capacidad"],
+            f["matriculados"], f["por_confirmar"], f["pendientes_firma"], f["firmadas_clave_unica"], f["firmadas_papel"],
+            f["matriculas_nuevas"], f["no_renueva"], f["egresados"], f["pct_avance_firmas"], f["ultimo_movimiento"] or "", f["accion_sugerida"]]
 def generar_excel_monitoreo(datos: dict, meta: dict):
-    """Excel sin datos personales. Devuelve (buffer, cantidad de filas)."""
+    """Excel sin datos personales con las mismas columnas de la tabla. Devuelve (buffer, cantidad de filas)."""
     import openpyxl
     from openpyxl.styles import Alignment, Font, PatternFill
     from openpyxl.utils import get_column_letter
-    columnas = ["RBD", "Colegio", "Proceso", "SAE", "Demanda proyectada", "Cupos ofrecidos", "Diferencia", "Proyección",
-                "% matriculado", "% confirmado", "% firmado", "Alertas críticas", "Advertencias", "Pasos pendientes"]
+    columnas = COLUMNAS_EXCEL
     wb = openpyxl.Workbook()
     ws = wb.active
     ws.title = "Proceso anual"
-    ws.append([f"Monitoreo del proceso anual {datos['anio']}"])
+    ws.append([f"Monitoreo del proceso de matrícula {datos['anio']}"])
     ws["A1"].font = Font(bold=True, size=13)
     ws.append([f"Emitido: {meta.get('emitido', '')} por {meta.get('usuario', '')}"])
     ws.append([])
@@ -190,12 +324,17 @@ def generar_excel_monitoreo(datos: dict, meta: dict):
         celda.font = Font(bold=True, color="FFFFFF", size=10)
         celda.fill = relleno
         celda.alignment = Alignment(horizontal="center", vertical="center", wrap_text=True)
-        ws.column_dimensions[get_column_letter(col)].width = 18
+        ws.column_dimensions[get_column_letter(col)].width = 20 if col not in (2, 20) else 38
     ws.freeze_panes = ws.cell(row=fila_enc + 1, column=1)
+    t = datos.get("totales") or totales_monitoreo(datos["colegios"])
+    ws.append(["", f"TOTAL ({t['colegios']} establecimientos)", "", "", "", "", "", t["cursos_estructura"], t["cursos_sin_capacidad"],
+               t["matriculados"], t["por_confirmar"], t["pendientes_firma"], t["firmadas_clave_unica"], t["firmadas_papel"],
+               t["matriculas_nuevas"], t["no_renueva"], t["egresados"], t["pct_avance_firmas"], "", ""])
+    for c in ws[ws.max_row]:
+        c.font = Font(bold=True)
     for f in datos["colegios"]:
-        ws.append([f["rbd"], f["nombre"], _ETIQUETA_ESTADO[f["estado"]], _ETIQUETA_SAE[f["sae"]], f["demanda"], f["oferta"],
-                   f["diferencia"], _ETIQUETA_PROY.get(f["estado_proyeccion"], ""), f["pct_matriculados"], f["pct_confirmados"],
-                   f["pct_firmados"], f["alertas"]["critica"], f["alertas"]["advertencia"], f["pasos_pendientes"]])
+        ws.append(_valores_fila(f))
+        ws.cell(row=ws.max_row, column=3).fill = PatternFill("solid", fgColor=_COLOR_SEM[f["semaforo"]])
     buffer = io.BytesIO()
     wb.save(buffer)
     buffer.seek(0)

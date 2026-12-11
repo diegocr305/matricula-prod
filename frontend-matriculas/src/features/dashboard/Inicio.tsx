@@ -6,6 +6,7 @@ import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContaine
 import SemaforoCalidad from './components/SemaforoCalidad';
 import MapaEjemplo from './components/MapaEjemplo';
 import NivelFiltro from './components/NivelFiltro';
+import BloqueFirmas from './components/BloqueFirmas';
 
 export default function Inicio() {
   const { colegioSeleccionado } = useOutletContext<{ colegioSeleccionado: string }>();
@@ -256,7 +257,7 @@ export default function Inicio() {
         </div>
       ) : (
         <>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+          <div className={`grid grid-cols-1 gap-6 ${estadisticas?.renovacion?.activa ? 'md:grid-cols-3' : 'md:grid-cols-2'}`}>
             <div 
               onClick={(e) => { 
                 e.preventDefault(); 
@@ -271,13 +272,32 @@ export default function Inicio() {
                 <Users size={24} />
               </div>
               <div>
-                <p className={`text-[11px] font-bold uppercase tracking-wider ${vistaPrincipal === 'activos' ? 'text-blue-900' : 'text-gray-500'}`}>Total Activos</p>
-                <p className="text-3xl font-black text-blue-950">{estadisticas?.total_activos || 0}</p>
+                <p className={`text-[11px] font-bold uppercase tracking-wider ${vistaPrincipal === 'activos' ? 'text-blue-900' : 'text-gray-500'}`} title="Alumnos con matrícula vigente: incluye firmadas y matrículas nuevas confirmadas. No incluye pre-matrículas por confirmar, pendientes de firma ni anuladas.">
+                  Matriculados {anioSeleccionado || ''}
+                </p>
+                <p className="text-3xl font-black text-blue-950">{estadisticas?.matriculados ?? estadisticas?.total_activos ?? 0}</p>
+                <p className="text-[10px] text-gray-400 mt-0.5">Matrícula vigente. No incluye pre-matrículas por confirmar</p>
               </div>
               <div className="ml-auto text-blue-300">
                  <BarChart3 size={24} className={vistaPrincipal === 'activos' ? 'text-blue-900' : 'opacity-50'} />
               </div>
             </div>
+
+            {estadisticas?.renovacion?.activa && (
+              <div
+                className="bg-white p-6 rounded-r-lg shadow-sm border border-gray-200 border-l-4 border-l-amber-500 flex items-center gap-5"
+                title="Pre-matrículas generadas desde la matrícula del año anterior que el apoderado aún no confirma. Pueden no concretarse: no son matriculados."
+              >
+                <div className="p-3 rounded-md bg-amber-100 text-amber-700">
+                  <RefreshCw size={24} />
+                </div>
+                <div>
+                  <p className="text-[11px] font-bold uppercase tracking-wider text-gray-500">Pre-matrículas por confirmar</p>
+                  <p className="text-3xl font-black text-amber-700">{estadisticas?.prematriculas_por_confirmar ?? 0}</p>
+                  <p className="text-[10px] text-gray-400 mt-0.5">Aún no confirmadas por el apoderado; pueden no concretarse</p>
+                </div>
+              </div>
+            )}
 
             <div 
               onClick={(e) => { 
@@ -312,47 +332,12 @@ export default function Inicio() {
                   <FileSignature size={20} /> Proceso de Renovación de Matrícula
                 </h3>
                 <p className="text-blue-200 text-xs mt-0.5">
-                  Avance de la renovación y firma de apoderados {anioSeleccionado ? `· Año ${anioSeleccionado}` : ''}
+                  Renovaciones y matrículas nuevas: confirmación y firma del apoderado {anioSeleccionado ? `· Año ${anioSeleccionado}` : ''}
                 </p>
               </div>
 
               <div className="p-6 space-y-6">
-                {/* Barra de avance de firmas */}
-                <div>
-                  <div className="flex justify-between items-end mb-2">
-                    <span className="text-sm font-bold text-gray-700">Avance de firmas</span>
-                    <span className="text-2xl font-black text-emerald-600">{estadisticas.renovacion.avance_pct}%</span>
-                  </div>
-                  <div className="w-full h-4 bg-gray-100 rounded-full overflow-hidden">
-                    <div
-                      className="h-full bg-emerald-500 rounded-full transition-all duration-500"
-                      style={{ width: `${estadisticas.renovacion.avance_pct}%` }}
-                    />
-                  </div>
-                  <p className="text-xs text-gray-500 mt-1.5">
-                    {estadisticas.renovacion.firmada} de {estadisticas.renovacion.total_a_renovar} matrículas firmadas por el apoderado.
-                  </p>
-                </div>
-
-                {/* Tarjetas por estado */}
-                <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-                  <div className="p-4 rounded-lg bg-blue-50 border border-blue-100">
-                    <p className="text-2xl font-black text-blue-700">{estadisticas.renovacion.por_renovar}</p>
-                    <p className="text-[11px] font-bold text-blue-900 uppercase tracking-wide">🔄 Por renovar</p>
-                  </div>
-                  <div className="p-4 rounded-lg bg-amber-50 border border-amber-100">
-                    <p className="text-2xl font-black text-amber-700">{estadisticas.renovacion.pendiente_firma}</p>
-                    <p className="text-[11px] font-bold text-amber-900 uppercase tracking-wide">✍️ Pendiente firma</p>
-                  </div>
-                  <div className="p-4 rounded-lg bg-emerald-50 border border-emerald-100">
-                    <p className="text-2xl font-black text-emerald-700">{estadisticas.renovacion.firmada}</p>
-                    <p className="text-[11px] font-bold text-emerald-900 uppercase tracking-wide">✅ Firmada</p>
-                  </div>
-                  <div className="p-4 rounded-lg bg-gray-50 border border-gray-200">
-                    <p className="text-2xl font-black text-gray-600">{estadisticas.renovacion.egresado + estadisticas.renovacion.no_renueva}</p>
-                    <p className="text-[11px] font-bold text-gray-500 uppercase tracking-wide">🎓 Egresa / No renueva</p>
-                  </div>
-                </div>
+                <BloqueFirmas ren={estadisticas.renovacion} />
 
                 {/* Calidad del dato */}
                 {estadisticas?.calidad_dato?.total > 0 && (

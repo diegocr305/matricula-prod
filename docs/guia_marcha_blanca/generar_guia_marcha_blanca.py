@@ -282,6 +282,7 @@ def contenido():
             "egresa o no renueva) y el semáforo de calidad del dato.",
             "<b>Matriculador y Profesor jefe:</b> Panel reducido, con el proceso de renovación y el semáforo de calidad solo de sus cursos.",
             "<b>Visualizador colegio:</b> consulta el Panel de su colegio.",
+            "<b>Matriculados</b> son los alumnos con matrícula vigente; las pre-matrículas que el apoderado aún no confirma se muestran aparte como <b>por confirmar</b>. El avance de firmas incluye renovaciones y matrículas nuevas.",
         ]),
         P("Úselo cada día durante la marcha blanca para ver cuántas renovaciones faltan por confirmar y cuántas esperan firma."),
         P("11. Asistente de configuración del proceso 2027 (Director/a)", "h1"),

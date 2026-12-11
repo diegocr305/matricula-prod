@@ -1,30 +1,20 @@
-import { useCallback, useEffect, useState } from 'react';
 import { ChevronDown, ChevronUp, Loader2 } from 'lucide-react';
-import { llamarApi } from '../usuarios/api';
 import { puedeMarcarNoRenueva } from '../../config/roles';
-
-interface FilaOcupacion {
-  cod_tipo_ensenanza: number;
-  cod_grado: number;
-  letra: string;
-  curso_etiqueta: string;
-  cupos: number | null;
-  matriculados: number;
-  por_confirmar: number;
-  vacantes_hoy: number | null;
-  vacantes_si_confirman: number | null;
-  ocupacion: 'sin_vacantes' | 'no_alcanza' | 'ok' | 'sin_datos';
-}
+import type { FilaOcupacion, OcupacionPorCursoDatos } from './hooks/useOcupacionPorCurso';
 
 interface Props {
   anio: number;
   idEstablecimiento: number | string | null;
   rol?: string | null;
+  /** Datos compartidos con la barra del curso filtrado (una sola consulta, ver useOcupacionPorCurso). */
+  ocupacion: OcupacionPorCursoDatos;
+  abierta: boolean;
+  onAlternar: (abierta: boolean) => void;
   /** Filtra la grilla por el curso y deja ver sus pre-matrículas por confirmar (donde se marca «No renueva»). */
   onVerPorConfirmar: (curso: string) => void;
 }
 
-const COLOR: Record<FilaOcupacion['ocupacion'], string> = {
+export const COLOR_OCUPACION: Record<FilaOcupacion['ocupacion'], string> = {
   sin_vacantes: 'bg-red-50 text-red-800',
   no_alcanza: 'bg-yellow-50 text-yellow-900',
   ok: '',
@@ -32,34 +22,13 @@ const COLOR: Record<FilaOcupacion['ocupacion'], string> = {
 };
 
 /** Tabla «Ocupación por curso» (steering 23): cupos, matriculados, por confirmar y vacantes de todos los cursos del colegio y año. Solo conteos. */
-export default function OcupacionPorCurso({ anio, idEstablecimiento, rol, onVerPorConfirmar }: Props) {
-  const [abierta, setAbierta] = useState(false);
-  const [cargando, setCargando] = useState(false);
-  const [error, setError] = useState('');
-  const [filas, setFilas] = useState<FilaOcupacion[]>([]);
-  const [noDisponible, setNoDisponible] = useState(false);
-
-  const cargar = useCallback(async () => {
-    if (!idEstablecimiento) return;
-    setCargando(true);
-    setError('');
-    try {
-      const d = await llamarApi<{ cursos: FilaOcupacion[]; no_disponible: boolean }>(`/oferta/ocupacion?anio=${anio}&establecimiento_id=${idEstablecimiento}`);
-      setFilas(d.cursos || []);
-      setNoDisponible(Boolean(d.no_disponible));
-    } catch (e: any) {
-      setError(e.message || 'No se pudo cargar la ocupación por curso.');
-    } finally {
-      setCargando(false);
-    }
-  }, [anio, idEstablecimiento]);
-
-  useEffect(() => { if (abierta) cargar(); }, [abierta, cargar]);
+export default function OcupacionPorCurso({ anio, idEstablecimiento, rol, ocupacion, abierta, onAlternar, onVerPorConfirmar }: Props) {
+  const { filas, cargando, error, noDisponible } = ocupacion;
 
   if (!idEstablecimiento) return null;
   return (
     <section className="mb-4 border border-gray-200 bg-white" data-testid="ocupacion-por-curso">
-      <button type="button" onClick={() => setAbierta((v) => !v)} aria-expanded={abierta}
+      <button type="button" onClick={() => onAlternar(!abierta)} aria-expanded={abierta}
         className="flex w-full items-center justify-between px-4 py-2 text-left text-sm font-bold text-[#25306B] hover:bg-[#EDF0F5] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#006BB9]">
         <span>Ocupación por curso {anio}</span>
         {abierta ? <ChevronUp size={16} aria-hidden="true" /> : <ChevronDown size={16} aria-hidden="true" />}
@@ -89,8 +58,8 @@ export default function OcupacionPorCurso({ anio, idEstablecimiento, rol, onVerP
                   </tr>
                 </thead>
                 <tbody>
-                  {filas.map((f) => (
-                    <tr key={`${f.cod_tipo_ensenanza}-${f.cod_grado}-${f.letra}`} className={`border-b border-gray-100 ${COLOR[f.ocupacion]}`}>
+                  {filas.map((f: FilaOcupacion) => (
+                    <tr key={`${f.cod_tipo_ensenanza}-${f.cod_grado}-${f.letra}`} className={`border-b border-gray-100 ${COLOR_OCUPACION[f.ocupacion]}`}>
                       <th scope="row" className="px-3 py-2 font-semibold">{f.curso_etiqueta}</th>
                       <td className="px-3 py-2 text-right">{f.cupos ?? '—'}</td>
                       <td className="px-3 py-2 text-right">{f.matriculados}</td>

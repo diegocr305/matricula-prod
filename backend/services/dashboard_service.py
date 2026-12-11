@@ -4,6 +4,7 @@ from fastapi import HTTPException
 from database import get_db_connection
 from alcance_cursos import condicion_alcance_matriculas
 import adultos_sin_apoderado as adultos
+import reglas_panel_proceso as rpp
 
 
 def _cond_sin_apoderado_m() -> str:
@@ -77,25 +78,57 @@ def limpiar_direccion_geo(calle, numero, sector, comuna) -> str:
 
 
 def _armar_renovacion(renov_raw: dict) -> dict:
-    """KPIs del proceso de renovación a partir del conteo por estado_renovacion."""
-    # Universo "a renovar" = las que siguen en el flujo (excluye Egresado y No renueva).
-    por_renovar = renov_raw.get("Por renovar", 0)
-    pendiente_firma = renov_raw.get("Pendiente firma", 0)
-    firmada = renov_raw.get("Firmada", 0)
-    no_renueva = renov_raw.get("No renueva", 0)
-    egresado = renov_raw.get("Egresado", 0)
-    total_a_renovar = por_renovar + pendiente_firma + firmada
-    avance_pct = round((firmada / total_a_renovar) * 100, 1) if total_a_renovar > 0 else 0.0
-    return {
-        "activa": total_a_renovar > 0 or egresado > 0 or no_renueva > 0,
-        "por_renovar": por_renovar,
-        "pendiente_firma": pendiente_firma,
-        "firmada": firmada,
-        "no_renueva": no_renueva,
-        "egresado": egresado,
-        "total_a_renovar": total_a_renovar,
-        "avance_pct": avance_pct,
-    }
+    """KPIs del proceso de matricula (renovaciones y matriculas nuevas); ver reglas_panel_proceso."""
+    return rpp.armar_renovacion(renov_raw)
+
+
+_CATEGORIAS_PROCESO = (
+    ("matriculados", rpp.SQL_MATRICULADO),
+    ("por_confirmar", rpp.SQL_POR_CONFIRMAR),
+    ("pendiente_renovacion", rpp.SQL_PENDIENTE_RENOVACION),
+    ("pendiente_nuevas", rpp.SQL_PENDIENTE_NUEVA),
+    ("firmada_clave_unica", rpp.SQL_FIRMADA_CU),
+    ("firmada_papel", rpp.SQL_FIRMADA_PAPEL),
+)
+
+
+def _conteos_proceso(cur, base_m: str, p_base: list, anio, extra: str = "", p_extra=None) -> dict:
+    """Matriculados y categorias del proceso del año (o de todos los años si anio es None) con el filtro `base_m`
+    (condiciones ' AND m....' ya calificadas). Un alumno cuenta una vez por año seleccionado."""
+    conteo = "COUNT(DISTINCT m.id_estudiante)" if anio is not None else "COUNT(*)"
+    cols = ", ".join(f"{conteo} FILTER (WHERE {cond})" for _, cond in _CATEGORIAS_PROCESO)
+    donde = "1 = 1" + base_m + (" AND m.anio_escolar = %s" if anio is not None else "") + extra
+    params = list(p_base) + ([anio] if anio is not None else []) + list(p_extra or [])
+    cur.execute(f"SELECT {cols} FROM matricula m WHERE {donde}", tuple(params))
+    fila = cur.fetchone() or ()
+    return {nombre: int(fila[i] or 0) if i < len(fila) else 0 for i, (nombre, _) in enumerate(_CATEGORIAS_PROCESO)}
+
+
+def _marcas_salida(cur, anio, base_m: str, p_base: list, extra_act: str = "", p_act=None, extra_prev: str = "", p_prev=None) -> dict:
+    """Egresa / No renueva del año: marcas 'No renueva' de las matriculas del año y marcas 'Egresado' o 'No renueva' de las
+    matriculas del año anterior (el alumno no tiene matricula vigente del año en ese colegio). Sin año: todas las marcas.
+    Devuelve alumnos distintos: egresado, no_renueva y egresa_no_renueva (union)."""
+    ren = "lower(COALESCE(m.estado_renovacion, ''))"
+    if anio is None:
+        sql = (f"SELECT m.id_estudiante, {ren} FROM matricula m WHERE m.estado <> 'Anulada' AND {ren} IN ('egresado', 'no renueva')"
+               f"{base_m}")
+        params = list(p_base)
+    else:
+        sql = (f"SELECT m.id_estudiante, {ren} FROM matricula m WHERE 1 = 1{base_m} AND m.anio_escolar = %s "
+               f"AND m.estado IN ('Activa', 'Pendiente Retiro', 'Pendiente Firma') AND {ren} = 'no renueva'{extra_act} "
+               f"UNION ALL SELECT m.id_estudiante, {ren} FROM matricula m WHERE 1 = 1{base_m} AND m.anio_escolar = %s "
+               f"AND m.estado <> 'Anulada' AND {ren} IN ('egresado', 'no renueva'){extra_prev} AND NOT EXISTS ("
+               "SELECT 1 FROM matricula m2 WHERE m2.id_estudiante = m.id_estudiante AND m2.id_establecimiento = m.id_establecimiento "
+               "AND m2.anio_escolar = %s AND m2.estado IN ('Activa', 'Pendiente Retiro', 'Pendiente Firma') AND m2.fecha_retiro IS NULL "
+               "AND lower(COALESCE(m2.estado_renovacion, '')) NOT IN ('no renueva', 'egresado'))")
+        params = list(p_base) + [anio] + list(p_act or []) + list(p_base) + [anio - 1] + list(p_prev or []) + [anio]
+    cur.execute(sql, tuple(params))
+    egresados, no_renueva = set(), set()
+    for id_est, marca in cur.fetchall():
+        (egresados if marca == "egresado" else no_renueva).add(id_est)
+    return {"egresado": len(egresados), "no_renueva": len(no_renueva - egresados),
+            "egresa_no_renueva": len(egresados | no_renueva)}
+
 
 def obtener_estadisticas_dashboard_db(establecimiento_id: int = None, anio: int = None, nivel: str = None):
     conn = get_db_connection()
@@ -139,8 +172,17 @@ def obtener_estadisticas_dashboard_db(establecimiento_id: int = None, anio: int 
         # - Histórico (sin año): COUNT(*) de filas → suma las matrículas de todos
         #   los años, para que la tarjeta cuadre con las barras del gráfico anual.
         conteo_activos = "COUNT(DISTINCT id_estudiante)" if anio is not None else "COUNT(*)"
-        cur.execute(f"SELECT {conteo_activos} FROM matricula WHERE estado IN ('Activa', 'Pendiente Retiro', 'Promovido', 'Repitente') {filtros_sql}", tuple(parametros))
-        total_activos = cur.fetchone()[0]
+        # Filtros calificados (alias m) para las consultas del proceso de matricula.
+        base_m = ""
+        p_base: list = []
+        if establecimiento_id is not None:
+            base_m += " AND m.id_establecimiento = %s"
+            p_base.append(establecimiento_id)
+        if codigos_nivel:
+            base_m += f" AND m.cod_tipo_ensenanza IN ({lista})"
+        # MATRICULADOS (steering 23): excluye pre-matriculas por confirmar, pendientes de firma, 'No renueva' y anuladas.
+        proceso = _conteos_proceso(cur, base_m, p_base, anio)
+        total_activos = proceso["matriculados"]
 
         # RETIROS NETOS: Alumnos con estado Retirado/Inactiva que NO tienen
         # ninguna matrícula Activa/Promovido/Repitente en el mismo establecimiento y año.
@@ -211,11 +253,11 @@ def obtener_estadisticas_dashboard_db(establecimiento_id: int = None, anio: int 
         # Desglose por nivel y curso: usa el MISMO criterio de conteo que la tarjeta
         # de activos (COUNT(*) en histórico, DISTINCT con año) para que los desgloses
         # sumen el mismo total.
-        cur.execute(f"SELECT nivel_ensenanza, {conteo_activos} FROM matricula WHERE estado IN ('Activa', 'Pendiente Retiro', 'Promovido', 'Repitente') {filtros_sql} GROUP BY nivel_ensenanza ORDER BY nivel_ensenanza", tuple(parametros))
+        cur.execute(f"SELECT nivel_ensenanza, {conteo_activos} FROM matricula m WHERE {rpp.SQL_MATRICULADO} {filtros_sql} GROUP BY nivel_ensenanza ORDER BY nivel_ensenanza", tuple(parametros))
         por_nivel = [{"nombre": row[0] or "Sin Nivel", "cantidad": row[1]} for row in cur.fetchall()]
 
         # Desglose de cursos para ACTIVOS
-        cur.execute(f"SELECT curso, {conteo_activos} FROM matricula WHERE estado IN ('Activa', 'Pendiente Retiro', 'Promovido', 'Repitente') {filtros_sql} GROUP BY curso ORDER BY curso", tuple(parametros))
+        cur.execute(f"SELECT curso, {conteo_activos} FROM matricula m WHERE {rpp.SQL_MATRICULADO} {filtros_sql} GROUP BY curso ORDER BY curso", tuple(parametros))
         por_curso = [{"nombre": row[0] or "Sin Curso", "cantidad": row[1]} for row in cur.fetchall()]
 
         # Desglose de cursos para RETIROS NETOS
@@ -240,7 +282,7 @@ def obtener_estadisticas_dashboard_db(establecimiento_id: int = None, anio: int 
         # --- CONSTRUCCION DEL HISTORICO REAL DESDE 2022 ---
         # Traemos id_estudiante para poder calcular retiros netos en Python
         cur.execute(f"""
-            SELECT anio_escolar, id_estudiante, estado, curso, id_establecimiento
+            SELECT anio_escolar, id_estudiante, estado, curso, id_establecimiento, lower(COALESCE(estado_renovacion, ''))
             FROM matricula
             WHERE anio_escolar >= 2022 {filtro_global}
         """, tuple(param_global))
@@ -250,7 +292,7 @@ def obtener_estadisticas_dashboard_db(establecimiento_id: int = None, anio: int 
         # Construimos un indice auxiliar: alumnos activos por (establecimiento, anio)
         # para descartar falsos positivos en el loop del historico
         activos_por_colegio_anio: dict = {}
-        for anio_h, id_est_h, estado_h, curso_h, id_est_2 in filas_historial:
+        for anio_h, id_est_h, estado_h, curso_h, id_est_2, _ren_h in filas_historial:
             if estado_h in ('Activa', 'Promovido', 'Repitente'):
                 key = (id_est_2, anio_h)
                 activos_por_colegio_anio.setdefault(key, set()).add(id_est_h)
@@ -259,7 +301,7 @@ def obtener_estadisticas_dashboard_db(establecimiento_id: int = None, anio: int 
         # Conjuntos para evitar doble conteo de retiros unicos por anio
         retiros_contados: dict = {}  # anio -> set(id_estudiante)
 
-        for anio_h, id_est_h, estado_h, curso_h, id_est_2 in filas_historial:
+        for anio_h, id_est_h, estado_h, curso_h, id_est_2, ren_h in filas_historial:
             if anio_h not in historico_dict:
                 historico_dict[anio_h] = {"anio": anio_h, "activos": 0, "retiros": 0, "cursos": {}, "cursos_retiros": {}}
             if anio_h not in retiros_contados:
@@ -273,7 +315,7 @@ def obtener_estadisticas_dashboard_db(establecimiento_id: int = None, anio: int 
             else:
                 nombre_base = "Sin Curso"
 
-            if estado_h in ('Activa', 'Promovido', 'Repitente'):
+            if estado_h in ('Activa', 'Promovido', 'Repitente') and ren_h not in ('por renovar', 'pendiente firma', 'no renueva'):
                 historico_dict[anio_h]["activos"] += 1
                 if curso_str:
                     historico_dict[anio_h]["cursos"][nombre_base] = historico_dict[anio_h]["cursos"].get(nombre_base, 0) + 1
@@ -291,18 +333,10 @@ def obtener_estadisticas_dashboard_db(establecimiento_id: int = None, anio: int 
         # Ordenar el historial de menor a mayor anio para el grafico
         historico_real = sorted(list(historico_dict.values()), key=lambda x: x["anio"])
 
-        # --- KPIs DEL PROCESO DE RENOVACION (piloto) ---
-        # Desglose por estado_renovacion para el anio/colegio seleccionado. Solo
-        # considera matriculas que participan del flujo (estado_renovacion NO NULL).
-        cur.execute(f"""
-            SELECT estado_renovacion, COUNT(*)
-            FROM matricula
-            WHERE estado_renovacion IS NOT NULL {filtros_sql}
-            GROUP BY estado_renovacion
-        """, tuple(parametros))
-        renov_raw = {row[0]: row[1] for row in cur.fetchall()}
-
-        renovacion = _armar_renovacion(renov_raw)
+        # --- KPIs DEL PROCESO DE MATRICULA (renovaciones y matriculas nuevas) ---
+        # Cubre renovaciones (Por confirmar, Pendiente firma, Firmada) Y matriculas nuevas en 'Pendiente Firma'; el egreso y
+        # 'No renueva' incluye las marcas de la matricula del año anterior. En años sin proceso el bloque queda inactivo.
+        renovacion = _armar_renovacion({**proceso, **_marcas_salida(cur, anio, base_m, p_base)})
         # --- CALIDAD DEL DATO ---
         # % de estudiantes (de los activos del filtro) con apoderado principal cargado.
         cur.execute(f"""
@@ -335,6 +369,8 @@ def obtener_estadisticas_dashboard_db(establecimiento_id: int = None, anio: int 
             "ultima_actualizacion": ultima_actualizacion,
             "anios_disponibles": anios_disponibles,
             "total_activos": total_activos,
+            "matriculados": proceso["matriculados"],
+            "prematriculas_por_confirmar": proceso["por_confirmar"],
             "total_inactivos": total_inactivos,
             "por_nivel": por_nivel,
             "por_curso": por_curso,
@@ -444,13 +480,12 @@ def obtener_panel_reducido_db(establecimiento_id: int, alcance, anio: int = None
         where = "m.id_establecimiento = %s AND m.anio_escolar = %s" + (f" AND {cond}" if cond else "")
         params = [establecimiento_id, anio] + p_cond
 
-        cur.execute(
-            f"SELECT m.estado_renovacion, COUNT(*) FROM matricula m "
-            f"WHERE m.estado_renovacion IS NOT NULL AND {where} GROUP BY m.estado_renovacion",
-            tuple(params),
-        )
-        renovacion = _armar_renovacion({r[0]: r[1] for r in cur.fetchall()})
-
+        conteos = _conteos_proceso(cur, " AND m.id_establecimiento = %s", [establecimiento_id], anio,
+                                   f" AND {cond}" if cond else "", p_cond)
+        cond_prev, p_prev = condicion_alcance_matriculas(cur, alcance, establecimiento_id, anio - 1)
+        marcas = _marcas_salida(cur, anio, " AND m.id_establecimiento = %s", [establecimiento_id],
+                                f" AND {cond}" if cond else "", p_cond, f" AND {cond_prev}" if cond_prev else "", p_prev)
+        renovacion = _armar_renovacion({**conteos, **marcas})
         cur.execute(f"""
             SELECT m.curso,
                    COUNT(*) AS total,
@@ -476,7 +511,8 @@ def obtener_panel_reducido_db(establecimiento_id: int, alcance, anio: int = None
                 "pct_direccion": round(con_dir / total * 100, 1) if total else 0.0,
                 "pct_apoderado": round(con_apod / total * 100, 1) if total else 0.0,
             })
-        return {"anio": anio, "anios_disponibles": anios, "renovacion": renovacion, "calidad_por_curso": cursos}
+        return {"anio": anio, "anios_disponibles": anios, "renovacion": renovacion, "calidad_por_curso": cursos,
+                "matriculados": conteos["matriculados"], "prematriculas_por_confirmar": conteos["por_confirmar"]}
     except HTTPException:
         raise
     except Exception as e:

@@ -1,17 +1,9 @@
 import { useEffect, useState } from 'react';
 import { FileSignature, Loader2, ShieldCheck } from 'lucide-react';
 import { API_BASE_URL } from '../../config/api';
+import BloqueFirmas, { type ProcesoMatricula } from './components/BloqueFirmas';
 
-interface Renovacion {
-  activa: boolean;
-  por_renovar: number;
-  pendiente_firma: number;
-  firmada: number;
-  no_renueva: number;
-  egresado: number;
-  total_a_renovar: number;
-  avance_pct: number;
-}
+type Renovacion = ProcesoMatricula;
 
 interface CursoCalidad {
   curso: string;
@@ -112,41 +104,12 @@ export default function PanelReducido() {
                 <FileSignature size={20} /> Proceso de Renovación de Matrícula
               </h3>
               <p className="text-blue-200 text-xs mt-0.5">
-                Avance de la renovación y firma de apoderados {datos?.anio ? `· Año ${datos.anio}` : ''}
+                Renovaciones y matrículas nuevas: confirmación y firma del apoderado {datos?.anio ? `· Año ${datos.anio}` : ''}
               </p>
             </div>
             {ren && ren.activa ? (
-              <div className="p-6 space-y-6">
-                <div>
-                  <div className="flex justify-between items-end mb-2">
-                    <span className="text-sm font-bold text-gray-700">Avance de firmas</span>
-                    <span className="text-2xl font-black text-emerald-600">{ren.avance_pct}%</span>
-                  </div>
-                  <div className="w-full h-4 bg-gray-100 rounded-full overflow-hidden">
-                    <div className="h-full bg-emerald-500 rounded-full transition-all duration-500" style={{ width: `${ren.avance_pct}%` }} />
-                  </div>
-                  <p className="text-xs text-gray-500 mt-1.5">
-                    {ren.firmada} de {ren.total_a_renovar} matrículas firmadas por el apoderado.
-                  </p>
-                </div>
-                <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-                  <div className="p-4 rounded-lg bg-blue-50 border border-blue-100">
-                    <p className="text-2xl font-black text-blue-700">{ren.por_renovar}</p>
-                    <p className="text-[11px] font-bold text-blue-900 uppercase tracking-wide">Por renovar</p>
-                  </div>
-                  <div className="p-4 rounded-lg bg-amber-50 border border-amber-100">
-                    <p className="text-2xl font-black text-amber-700">{ren.pendiente_firma}</p>
-                    <p className="text-[11px] font-bold text-amber-900 uppercase tracking-wide">Pendiente firma</p>
-                  </div>
-                  <div className="p-4 rounded-lg bg-emerald-50 border border-emerald-100">
-                    <p className="text-2xl font-black text-emerald-700">{ren.firmada}</p>
-                    <p className="text-[11px] font-bold text-emerald-900 uppercase tracking-wide">Firmada</p>
-                  </div>
-                  <div className="p-4 rounded-lg bg-gray-50 border border-gray-200">
-                    <p className="text-2xl font-black text-gray-600">{ren.egresado + ren.no_renueva}</p>
-                    <p className="text-[11px] font-bold text-gray-500 uppercase tracking-wide">Egresa / No renueva</p>
-                  </div>
-                </div>
+              <div className="p-6">
+                <BloqueFirmas ren={ren} />
               </div>
             ) : (
               <div className="p-6 text-sm text-gray-500">Sin proceso de renovación para este año en sus cursos.</div>

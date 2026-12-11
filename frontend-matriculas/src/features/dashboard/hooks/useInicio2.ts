@@ -7,6 +7,8 @@ export const useInicio2 = () => {
     ultima_actualizacion: null as string | null,
     anios_disponibles: [] as number[],
     total_activos: 0,
+    matriculados: 0,                  // matriculados reales (sin pre-matrículas por confirmar)
+    prematriculas_por_confirmar: 0,   // pre-matrículas que el apoderado aún no confirma
     total_inactivos: 0,    // 🌟 El total general de retiros
     por_nivel: [],
     por_curso: [],         // 🌟 Desglose de alumnos activos
@@ -16,10 +18,16 @@ export const useInicio2 = () => {
     renovacion: {
       activa: false,
       por_renovar: 0,
+      por_confirmar: 0,
+      pendiente_renovacion: 0,
+      pendiente_nuevas: 0,
       pendiente_firma: 0,
       firmada: 0,
+      firmada_clave_unica: 0,
+      firmada_papel: 0,
       no_renueva: 0,
       egresado: 0,
+      egresa_no_renueva: 0,
       total_a_renovar: 0,
       avance_pct: 0,
     },

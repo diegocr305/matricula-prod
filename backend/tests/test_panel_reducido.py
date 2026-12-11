@@ -144,13 +144,17 @@ class _Cur:
             self._ultima = self.respuestas["existentes"]
         elif "BOOL_OR" in s:
             self._ultima = self.respuestas["anios"]
-        elif "GROUP BY m.estado_renovacion" in s:
-            self._ultima = self.respuestas["renov"]
+        elif "FILTER (WHERE" in s and "COUNT(DISTINCT m.id_estudiante)" in s and "con_apoderado" not in s:
+            self._ultima = [self.respuestas["renov"]]
+        elif "UNION ALL" in s:
+            self._ultima = self.respuestas["marcas"]
         elif "GROUP BY m.curso" in s:
             self._ultima = self.respuestas["calidad"]
         else:
             self._ultima = []
 
+    def fetchone(self):
+        return self._ultima[0] if self._ultima else None
     def fetchall(self):
         return self._ultima
 
@@ -173,7 +177,9 @@ def _servicio(monkeypatch, alcance, anio=None):
     cur = _Cur({
         "existentes": [(2027, "1° Medio A"), (2027, "1° Medio B"), (2027, "2° Medio B")],
         "anios": [(2026, False), (2027, True)],
-        "renov": [("Firmada", 3), ("Pendiente firma", 1)],
+        # matriculados, por confirmar, pendientes de renovacion, pendientes nuevas, firmadas Clave Unica, firmadas papel
+        "renov": (10, 0, 1, 0, 3, 0),
+        "marcas": [],
         "calidad": [("1° Medio A", 30, 24, 27)],
     })
     monkeypatch.setattr(dashboard_service, "get_db_connection", lambda: _Conn(cur))
@@ -182,7 +188,7 @@ def _servicio(monkeypatch, alcance, anio=None):
 
 def test_servicio_filtra_por_los_cursos_del_alcance(monkeypatch):
     res, cur = _servicio(monkeypatch, ALCANCE)
-    consultas = [c for c in cur.consultas if "GROUP BY" in c[0] and "BOOL_OR" not in c[0]]
+    consultas = [c for c in cur.consultas if "GROUP BY m.curso" in c[0] or ("FILTER (WHERE" in c[0] and "con_apoderado" not in c[0])]
     assert len(consultas) == 2  # renovación y semáforo, ambos con el filtro de curso
     for sql, params in consultas:
         assert "m.curso = ANY(%s)" in sql and "m.id_establecimiento = %s" in sql

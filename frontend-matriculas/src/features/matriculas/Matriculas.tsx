@@ -28,6 +28,8 @@ import ModalAnularMatricula from '../../components/ModalAnularMatricula';
 import ModalSolicitudesAnulacion from '../../components/ModalSolicitudesAnulacion';
 import { puedeAnularMatricula, puedeSolicitarAnulacion, puedeAutorizarExcepcionSae, puedeMarcarNoRenueva, puedeRegistrarFirmaManual, esSlep } from '../../config/roles';
 import OcupacionPorCurso from './OcupacionPorCurso';
+import BarraCursoFiltrado from './BarraCursoFiltrado';
+import { useOcupacionPorCurso } from './hooks/useOcupacionPorCurso';
 import ModalNoRenueva from './ModalNoRenueva';
 import { useSaeGrilla, claveRunSae } from '../sae/hooks/useSae';
 import ModalNoRenuevaSae from '../sae/ModalNoRenuevaSae';
@@ -93,6 +95,10 @@ export default function Matriculas() {
   const pendientesSae = excepcionesSae.filter(e => e.estado === 'solicitada').length;
   const [noRenueva, setNoRenueva] = useState<{ id: number; nombre: string } | null>(null);
   const [noRenuevaGeneral, setNoRenuevaGeneral] = useState<{ id: number; nombre: string } | null>(null);
+  // Ocupación por curso: una sola consulta para la tabla plegable y la barra del curso filtrado.
+  const [tablaOcupacionAbierta, setTablaOcupacionAbierta] = useState(false);
+  const anioOcupacion = Number(filtroAnio) || anioActual;
+  const ocupacionCursos = useOcupacionPorCurso(anioOcupacion, colegioSeleccionado, Boolean(colegioSeleccionado) && (tablaOcupacionAbierta || (filtroCurso !== '' && filtroAnio !== '')));
   const [modalSaeAbierto, setModalSaeAbierto] = useState(false);
   // Reenvío de la invitación a firmar en SIMPLE (al titular y suplente, o a otro correo).
   const reenviarInvitacion = async (id: number, otroCorreo: boolean) => {
@@ -473,9 +479,12 @@ export default function Matriculas() {
 
       {!cargando && !error && colegioSeleccionado && (
         <OcupacionPorCurso
-          anio={Number(filtroAnio) || anioActual}
+          anio={anioOcupacion}
           idEstablecimiento={colegioSeleccionado}
           rol={rolUsuario}
+          ocupacion={ocupacionCursos}
+          abierta={tablaOcupacionAbierta}
+          onAlternar={setTablaOcupacionAbierta}
           onVerPorConfirmar={(c) => { setFiltroEstado('por_confirmar'); setFiltroCurso(c); setPage(1); }}
         />
       )}
@@ -573,6 +582,10 @@ export default function Matriculas() {
       {/* =======================================================================
           TABLA PRINCIPAL DE REGISTROS DE MATRÍCULA
           ======================================================================= */}
+      {!cargando && !error && colegioSeleccionado && filtroCurso !== '' && filtroAnio !== '' && (
+        <BarraCursoFiltrado curso={filtroCurso} anio={anioOcupacion} ocupacion={ocupacionCursos} />
+      )}
+
       {!cargando && !error && colegioSeleccionado && (
         <div className="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
           

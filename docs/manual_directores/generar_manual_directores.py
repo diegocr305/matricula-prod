@@ -699,7 +699,7 @@ def contenido():
             "Si el curso no tiene capacidad registrada, no hay bloqueo."),
           P("<b>Cupos, «por confirmar» y «No renueva».</b> El curso bloquea solo cuando los <b>matriculados reales</b> llegan a los cupos; las "
             "pre-matrículas «Por renovar» o «Pendiente firma» se muestran como <b>por confirmar</b> y solo generan un aviso amarillo. En el asistente y en "
-            "Confirmar renovación verá «Cupos · Matriculados · Por confirmar · Vacantes hoy», y en Admisión Escolar la tabla <b>Ocupación por curso</b>. "
+            "Confirmar renovación verá «Cupos · Matriculados · Por confirmar · Vacantes hoy», y en Admisión Escolar la tabla <b>Ocupación por curso</b>; al elegir un curso en el filtro aparece sobre la lista una barra solo con ese curso (capacidad, matriculados, por confirmar y vacantes). "
             "Si un alumno no volverá, el Director/a usa «No renueva» en el menú de la fila (motivo de 10 a 500 caracteres): la pre-matrícula deja de "
             "contar como por confirmar y libera el cupo. No hay plazo automático de expiración."),
           P("Correo automático al apoderado", "h2"),

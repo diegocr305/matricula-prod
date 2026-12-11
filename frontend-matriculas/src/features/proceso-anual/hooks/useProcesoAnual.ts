@@ -110,8 +110,24 @@ export interface ColegioMonitoreo {
   demanda: number; oferta: number; diferencia: number; estado_proyeccion: EstadoGrado | null;
   pct_matriculados: number; pct_confirmados: number; pct_firmados: number;
   alertas: Record<NivelAlerta, number>; pasos_pendientes: number;
+  estructura_confirmada: boolean; fecha_activacion: string | null;
+  cursos_estructura: number; cursos_sin_capacidad: number;
+  matriculados: number; por_confirmar: number; pendientes_firma: number;
+  firmadas_clave_unica: number; firmadas_papel: number; firmadas: number;
+  matriculas_nuevas: number; no_renueva: number; egresados: number;
+  pct_avance_firmas: number; ultimo_movimiento: string | null;
+  requiere_proceso: boolean; alumnos: number;
+  accion_sugerida: string; semaforo: Semaforo;
+}
+export type Semaforo = 'rojo' | 'amarillo' | 'verde';
+export interface TotalesMonitoreo {
+  colegios: number; matriculados: number; por_confirmar: number; pendientes_firma: number;
+  firmadas_clave_unica: number; firmadas_papel: number; firmadas: number; matriculas_nuevas: number;
+  no_renueva: number; egresados: number; cursos_estructura: number; cursos_sin_capacidad: number;
+  pct_avance_firmas: number; por_semaforo: Record<Semaforo, number>;
 }
 export interface Monitoreo {
+  totales: TotalesMonitoreo;
   colegios: ColegioMonitoreo[];
   por_estado: Record<string, number>;
   sin_lista_sae: number;
@@ -239,21 +255,61 @@ export const useProyeccionColegio = (colegio: string | number | undefined | null
   return { propuesta, proyeccion, cargando, error, errorProyeccion, recargar };
 };
 
-/** Monitoreo del proceso anual para el nivel central (solo lectura) con filtros y exportación. */
+export type ClaveOrden = 'semaforo' | 'nombre' | 'estado' | 'estructura' | 'activacion' | 'sae' | 'cursos' | 'sin_capacidad' | 'matriculados'
+  | 'por_confirmar' | 'pendientes' | 'firmadas_cu' | 'firmadas_papel' | 'nuevas' | 'no_renueva' | 'egresados' | 'avance' | 'movimiento' | 'accion';
+const ORDEN_SEMAFORO: Record<Semaforo, number> = { rojo: 0, amarillo: 1, verde: 2 };
+const ORDEN_ESTADO: Record<EstadoProceso, number> = { no_iniciado: 0, en_configuracion: 1, activo: 2, cerrado: 3 };
+const ORDEN_SAE = { pendiente: 0, cargada: 1, no_aplica: 2 } as const;
+const VALOR_ORDEN: Record<ClaveOrden, (c: ColegioMonitoreo) => number | string> = {
+  semaforo: (c) => ORDEN_SEMAFORO[c.semaforo], nombre: (c) => (c.nombre ?? '').toLowerCase(), estado: (c) => ORDEN_ESTADO[c.estado],
+  estructura: (c) => (c.estructura_confirmada ? 1 : 0), activacion: (c) => c.fecha_activacion ?? '', sae: (c) => ORDEN_SAE[c.sae],
+  cursos: (c) => c.cursos_estructura, sin_capacidad: (c) => c.cursos_sin_capacidad, matriculados: (c) => c.matriculados,
+  por_confirmar: (c) => c.por_confirmar, pendientes: (c) => c.pendientes_firma, firmadas_cu: (c) => c.firmadas_clave_unica,
+  firmadas_papel: (c) => c.firmadas_papel, nuevas: (c) => c.matriculas_nuevas, no_renueva: (c) => c.no_renueva, egresados: (c) => c.egresados,
+  avance: (c) => c.pct_avance_firmas, movimiento: (c) => c.ultimo_movimiento ?? '', accion: (c) => c.accion_sugerida.toLowerCase(),
+};
+/** Ordena una copia de la lista; a igual valor, por nombre. */
+export const ordenarColegios = (lista: ColegioMonitoreo[], clave: ClaveOrden, asc: boolean): ColegioMonitoreo[] => {
+  const valor = VALOR_ORDEN[clave];
+  const signo = asc ? 1 : -1;
+  return [...lista].sort((a, b) => {
+    const va = valor(a), vb = valor(b);
+    if (va < vb) return -signo;
+    if (va > vb) return signo;
+    return (a.nombre ?? '').localeCompare(b.nombre ?? '');
+  });
+};
+/** Totales de la lista mostrada (misma regla del servidor: avance = firmadas / (por confirmar + pendientes + firmadas)). */
+export const totalizarColegios = (lista: ColegioMonitoreo[]) => {
+  const suma = (f: (c: ColegioMonitoreo) => number) => lista.reduce((t, c) => t + f(c), 0);
+  const firmadas = suma((c) => c.firmadas);
+  const total = suma((c) => c.por_confirmar) + suma((c) => c.pendientes_firma) + firmadas;
+  return {
+    colegios: lista.length, matriculados: suma((c) => c.matriculados), por_confirmar: suma((c) => c.por_confirmar),
+    pendientes_firma: suma((c) => c.pendientes_firma), firmadas_clave_unica: suma((c) => c.firmadas_clave_unica),
+    firmadas_papel: suma((c) => c.firmadas_papel), firmadas, matriculas_nuevas: suma((c) => c.matriculas_nuevas),
+    no_renueva: suma((c) => c.no_renueva), egresados: suma((c) => c.egresados), cursos_sin_capacidad: suma((c) => c.cursos_sin_capacidad),
+    pct_avance_firmas: total > 0 ? Math.round((firmadas / total) * 1000) / 10 : 0,
+    por_semaforo: {
+      rojo: lista.filter((c) => c.semaforo === 'rojo').length, amarillo: lista.filter((c) => c.semaforo === 'amarillo').length,
+      verde: lista.filter((c) => c.semaforo === 'verde').length,
+    },
+  };
+};
+
+/** Monitoreo del proceso anual para el nivel central (solo lectura): una fila por establecimiento, con filtros, orden y exportacion. */
 export const useMonitoreoProcesoAnual = () => {
   const [anio, setAnio] = useState(ANIO_PROCESO);
-  const [colegio, setColegio] = useState('');
+  const [texto, setTexto] = useState('');
   const [estado, setEstado] = useState<EstadoProceso | ''>('');
+  const [semaforo, setSemaforo] = useState<Semaforo | ''>('');
   const [soloAlertas, setSoloAlertas] = useState(false);
+  const [orden, setOrden] = useState<{ clave: ClaveOrden; asc: boolean }>({ clave: 'semaforo', asc: true });
   const [datos, setDatos] = useState<Monitoreo | null>(null);
   const [cargando, setCargando] = useState(true);
   const [error, setError] = useState('');
   const { descargar, error: errorDescarga } = useDescarga();
-  const qs = useCallback(() => {
-    const p = new URLSearchParams({ anio: String(anio) });
-    if (colegio) p.append('establecimiento_id', colegio);
-    return p.toString();
-  }, [anio, colegio]);
+  const qs = useCallback(() => new URLSearchParams({ anio: String(anio) }).toString(), [anio]);
   useEffect(() => {
     let vigente = true;
     setCargando(true);
@@ -264,11 +320,16 @@ export const useMonitoreoProcesoAnual = () => {
       .finally(() => { if (vigente) setCargando(false); });
     return () => { vigente = false; };
   }, [qs]);
-  const colegios = (datos?.colegios ?? []).filter((c) =>
-    (!estado || c.estado === estado) && (!soloAlertas || c.alertas.critica > 0));
+  const buscado = texto.trim().toLowerCase();
+  const filtrados = (datos?.colegios ?? []).filter((c) =>
+    (!estado || c.estado === estado) && (!semaforo || c.semaforo === semaforo) && (!soloAlertas || c.alertas.critica > 0) &&
+    (!buscado || `${c.rbd ?? ''} ${c.nombre ?? ''}`.toLowerCase().includes(buscado)));
+  const colegios = ordenarColegios(filtrados, orden.clave, orden.asc);
+  const totales = totalizarColegios(filtrados);
+  const ordenarPor = (clave: ClaveOrden) => setOrden((o) => (o.clave === clave ? { clave, asc: !o.asc } : { clave, asc: true }));
   const exportar = () => descargar(`/proceso-anual/monitoreo/exportar?${qs()}`, `Proceso_anual_${anio}.xlsx`);
   return {
-    anio, setAnio, colegio, setColegio, estado, setEstado, soloAlertas, setSoloAlertas,
-    datos, colegios, cargando, error, errorDescarga, exportar,
+    anio, setAnio, texto, setTexto, estado, setEstado, semaforo, setSemaforo, soloAlertas, setSoloAlertas, orden, ordenarPor,
+    datos, colegios, totales, cargando, error, errorDescarga, exportar,
   };
 };
