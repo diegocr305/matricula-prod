@@ -425,7 +425,7 @@ def _valores_fila(f: dict) -> list:
     return [f["rbd"], f["nombre"], _ETIQUETA_SEM[f["semaforo"]], _ETIQUETA_ESTADO[f["estado"]], "Sí" if f["estructura_confirmada"] else "No",
             (f["fecha_activacion"] or "")[:10], _ETIQUETA_SAE[f["sae"]], f["cursos_estructura"], f["cursos_sin_capacidad"],
             f["proyectados"], _o(f["nuevos_sae_pendientes"]), _o(f["pct_avance_proyectado"]), _o(f["pct_ocupacion"]),
-            f["matriculados"], f["por_confirmar"], f["pendientes_firma"], f["firmadas_clave_unica"], f["firmadas_papel"],
+            f.get("matriculados_proyeccion", f["matriculados"]), f["por_confirmar"], f["pendientes_firma"], f["firmadas_clave_unica"], f["firmadas_papel"],
             f["matriculas_nuevas"], f["no_renueva"], f["egresados"], f["pct_avance_firmas"], f["ultimo_movimiento"] or "", f["accion_sugerida"]]
 def generar_excel_monitoreo(datos: dict, meta: dict):
     """Excel sin datos personales con las mismas columnas de la tabla. Devuelve (buffer, cantidad de filas)."""
@@ -451,15 +451,16 @@ def generar_excel_monitoreo(datos: dict, meta: dict):
         ws.column_dimensions[get_column_letter(col)].width = 20 if col not in (2, len(columnas)) else 38
     ws.freeze_panes = ws.cell(row=fila_enc + 1, column=1)
     t = datos.get("totales") or totales_monitoreo(datos["colegios"])
-    ws.append(["", f"TOTAL ({t['colegios']} establecimientos)", "", "", "", "", "", t["cursos_estructura"], t["cursos_sin_capacidad"],
-               t["proyectados"], t["nuevos_sae_pendientes"], _o(t["pct_avance_proyectado"]), _o(t["pct_ocupacion"]),
-               t["matriculados"], t["por_confirmar"], t["pendientes_firma"], t["firmadas_clave_unica"], t["firmadas_papel"],
+    # Tres niveles con la misma definicion del Panel (matriculados = matriculados_proyeccion): Total SLEP = SAE + No requiere.
+    import reglas_vista_ejecutiva as _rve
+    grupos = _rve.totales_por_grupo(datos["colegios"])
+    gt = grupos["total_slep"]
+    ws.append(["", f"Total SLEP ({gt['colegios_total']} establecimientos)", "", "", "", "", "", t["cursos_estructura"], t["cursos_sin_capacidad"],
+               gt["proyectados"], gt["nuevos_sae_sin_matricular"], _o(gt["pct_avance"]), _o(t["pct_ocupacion"]),
+               gt["matriculados"], gt["por_confirmar"], gt["pendientes_firma"], gt["firmadas_cu"], gt["firmadas_papel"],
                t["matriculas_nuevas"], t["no_renueva"], t["egresados"], t["pct_avance_firmas"], "", ""])
     for c in ws[ws.max_row]:
         c.font = Font(bold=True)
-    # Mismo total en tres niveles que la Vista ejecutiva: colegios con proceso SAE, jardines VTF y escuela especial, y total SLEP.
-    import reglas_vista_ejecutiva as _rve
-    grupos = _rve.totales_por_grupo(datos["colegios"])
     for rotulo, clave in (("Colegios con proceso SAE", "sae"), ("Jardines VTF y escuela especial (no requieren proceso)", "no_requiere")):
         g = grupos[clave]
         ws.append(["", f"{rotulo} ({g['colegios_total']})", "", "", "", "", "", "", "", g["proyectados"], g["nuevos_sae_sin_matricular"],
