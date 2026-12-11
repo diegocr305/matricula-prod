@@ -281,6 +281,10 @@ def puede_confirmar_proceso_anual(rol) -> bool:
 def puede_ver_oferta_global(rol) -> bool:
     """Ve la oferta de todos los colegios: nivel central con la pestaña oferta."""
     return es_slep(rol) and puede_ver_pestana(rol, TAB_OFERTA)
+def puede_ver_vista_ejecutiva(rol) -> bool:
+    """Vista ejecutiva del proceso de matricula (solo conteos): nivel central (TI, UATP, Visualizador_SLEP,
+    Planificacion_SLEP, Admision_SLEP). Perfiles de colegio: no. Espejo: puedeVerVistaEjecutiva en roles.ts."""
+    return es_slep(rol) and puede_ver_oferta_global(rol)
 
 
 # ---------------------------------------------------------------------------

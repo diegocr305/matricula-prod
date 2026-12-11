@@ -95,6 +95,8 @@ CORREO_ESTADO_BARRIDO_SEGUNDOS = _entero_env("CORREO_ESTADO_BARRIDO_SEGUNDOS", 3
 CORREO_ESTADO_LOTE = _entero_env("CORREO_ESTADO_LOTE", 20, 1, 200)
 # Barrido que pasa 'Pendiente Firma' + estado_firma 'Firmada' a 'Activa' (independiente del correo). Segundos entre barridos.
 ACTIVAR_FIRMADAS_BARRIDO_SEGUNDOS = _entero_env("ACTIVAR_FIRMADAS_BARRIDO_SEGUNDOS", 120, 30)
+# Foto diaria del proceso de matricula (vista ejecutiva). Segundos entre barridos (minimo 600).
+FOTO_DIARIA_BARRIDO_SEGUNDOS = _entero_env("FOTO_DIARIA_BARRIDO_SEGUNDOS", 3600, 600)
 # Invitacion a firmar en SIMPLE al pasar a 'Pendiente firma'. Apagada por defecto; el reenvio manual siempre funciona.
 # Envio automatico del certificado de matricula al titular al emitirlo (por colegio y ano se puede
 # sobrescribir en la configuracion; apagado por defecto)

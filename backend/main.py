@@ -5,13 +5,13 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from contextlib import asynccontextmanager
-from config import CORS_ORIGINS, CORREO_ESTADO_AUTOMATICO, CORREO_ESTADO_BARRIDO_SEGUNDOS, ACTIVAR_FIRMADAS_BARRIDO_SEGUNDOS
+from config import CORS_ORIGINS, CORREO_ESTADO_AUTOMATICO, CORREO_ESTADO_BARRIDO_SEGUNDOS, ACTIVAR_FIRMADAS_BARRIDO_SEGUNDOS, FOTO_DIARIA_BARRIDO_SEGUNDOS
 from database import get_db_pool, close_db_pool
 from contexto_auditoria import MiddlewareContextoAuditoria
 
 # Importamos los enrutadores que acabamos de crear
 from routers import auth, dashboard, estudiantes, matriculas, reportes, documentos
-from routers import establecimientos, asistencia, carga_sige, seguridad, respaldos, admin_usuarios, academico, sige_ws, suspensiones, oferta, firma, gestion_documental, publico, avisos, anulacion_matricula, alertas_matricula, sae, proceso_anual, certificado_regular, solicitudes_acceso, restricciones, config_adultos
+from routers import establecimientos, asistencia, carga_sige, seguridad, respaldos, admin_usuarios, academico, sige_ws, suspensiones, oferta, firma, gestion_documental, publico, avisos, anulacion_matricula, alertas_matricula, sae, proceso_anual, certificado_regular, solicitudes_acceso, restricciones, config_adultos, vista_ejecutiva
 
 def _advertir_configuracion_correo():
     """Deja en el log (journalctl) los problemas de configuración de correo; nunca impide arrancar."""
@@ -45,6 +45,16 @@ async def _bucle_activar_firmadas():
         await asyncio.sleep(ACTIVAR_FIRMADAS_BARRIDO_SEGUNDOS)
 
 
+async def _bucle_foto_diaria():
+    """Foto diaria del proceso (vista ejecutiva). Espera inicial para no cargar el arranque. Nunca termina por un error."""
+    from services import foto_diaria_service
+    await asyncio.sleep(60)
+    while True:
+        try:
+            await asyncio.to_thread(foto_diaria_service.barrer)
+        except Exception as e:
+            logging.getLogger("uvicorn.error").warning("[FOTO_DIARIA] %s", e)
+        await asyncio.sleep(FOTO_DIARIA_BARRIDO_SEGUNDOS)
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     # Startup: Inicializar pool de conexiones
@@ -53,7 +63,9 @@ async def lifespan(app: FastAPI):
     _advertir_configuracion_correo()
     tarea_correo = asyncio.create_task(_bucle_correo_estado()) if CORREO_ESTADO_AUTOMATICO else None
     tarea_activar = asyncio.create_task(_bucle_activar_firmadas())
+    tarea_foto = asyncio.create_task(_bucle_foto_diaria())
     yield
+    tarea_foto.cancel()
     tarea_activar.cancel()
     if tarea_correo:
         tarea_correo.cancel()
@@ -92,6 +104,7 @@ app.include_router(suspensiones.router)
 app.include_router(oferta.router)
 app.include_router(certificado_regular.router)
 app.include_router(proceso_anual.router)
+app.include_router(vista_ejecutiva.router)
 app.include_router(firma.router)
 app.include_router(gestion_documental.router)
 app.include_router(publico.router)
