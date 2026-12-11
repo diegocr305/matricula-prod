@@ -8,6 +8,11 @@ export interface ColegioRef { id_establecimiento: number; rbd: string | null; no
 export interface ColegioRanking extends ColegioRef { pct_avance: number | null; proyectados: number; matriculados: number }
 export interface PuntoCurva { fecha: string; matriculados: number; firmadas: number; firmadas_cu: number; firmadas_papel: number }
 
+export interface GrupoTotales {
+  proyectados: number; matriculados: number; pct_avance: number | null; por_confirmar: number; pendientes_firma: number;
+  firmadas_cu: number; firmadas_papel: number; nuevos_sae_sin_matricular: number; colegios_activos: number; colegios_total: number;
+}
+export interface TotalesPorGrupo { sae: GrupoTotales; no_requiere: GrupoTotales; total_slep: GrupoTotales }
 export interface VistaEjecutivaDatos {
   anio: number;
   indicadores: {
@@ -15,6 +20,7 @@ export interface VistaEjecutivaDatos {
     firmadas_cu: number; firmadas_papel: number; nuevos_sae_sin_matricular: number;
     colegios_activos: number; colegios_total: number;
   };
+  totales: TotalesPorGrupo;
   configuracion: {
     no_iniciado: ColegioRef[];
     en_configuracion: ColegioRef[];

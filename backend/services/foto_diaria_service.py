@@ -69,9 +69,17 @@ def fila_desde_monitoreo(fila: dict, fecha, anio: int) -> dict:
             "firmadas_papel": int(fila.get("firmadas_papel") or 0),
             "nuevos_sae_sin_matricular": int(fila.get("nuevos_sae_pendientes") or 0),
             "capacidad": fila.get("capacidad_total"),
-            "estado_proceso": fila.get("estado")}
+            "estado_proceso": fila.get("estado"),
+            # No se guarda (SQL_UPSERT no lo usa): solo permite totalizar por grupo sin cambiar el esquema de la tabla.
+            "requiere_proceso": bool(fila.get("requiere_proceso"))}
 
 
+def totales_fotos_por_grupo(filas: list) -> dict:
+    """Totales de la foto en tres niveles (`sae`, `no_requiere`, `total_slep`), con la misma regla que la Vista ejecutiva.
+    Las filas guardadas son de todos los colegios, asi que la curva diaria (`serie`) ya es el total SLEP."""
+    return {"sae": totales_fotos([f for f in filas if f.get("requiere_proceso")]),
+            "no_requiere": totales_fotos([f for f in filas if not f.get("requiere_proceso")]),
+            "total_slep": totales_fotos(filas)}
 def totales_fotos(filas: list) -> dict:
     claves = ("proyectados", "matriculados", "por_confirmar", "pendientes_firma", "firmadas_cu", "firmadas_papel",
               "nuevos_sae_sin_matricular")

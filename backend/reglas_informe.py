@@ -3,6 +3,7 @@ Solo conteos, nombres de colegio, etiquetas de curso y enlaces: nunca RUN ni nom
 from datetime import date, datetime
 
 import reglas_panel_proceso as rpp
+import reglas_vista_ejecutiva as rve
 
 DIAS_PENDIENTE_FIRMA = 2   # una matricula 'Pendiente Firma' con mas de estos dias se informa al Director/a
 POCAS_VACANTES = 5         # un curso con esta cantidad de vacantes o menos se informa como "con pocas vacantes"
@@ -63,6 +64,8 @@ def construir_resumen_uatp(resumen: dict) -> dict:
         "pct_avance": round(matriculados * 100.0 / proyectados, 1) if proyectados else None,
         "pendientes_firma": sum(int(f.get("pendientes_firma") or 0) for f in requieren),
         "nuevos_sae_sin_matricular": sum(int(f.get("nuevos_sae_pendientes") or 0) for f in requieren),
+        "por_confirmar": sum(int(f.get("por_confirmar") or 0) for f in requieren),
+        "totales": rve.totales_por_grupo(filas),
         "colegios_total": len(requieren),
         "colegios_activos": sum(1 for f in requieren if f.get("estado") == "activo"),
         "colegios_rojo": colegios_en_rojo(filas),

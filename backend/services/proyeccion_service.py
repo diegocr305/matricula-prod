@@ -457,6 +457,16 @@ def generar_excel_monitoreo(datos: dict, meta: dict):
                t["matriculas_nuevas"], t["no_renueva"], t["egresados"], t["pct_avance_firmas"], "", ""])
     for c in ws[ws.max_row]:
         c.font = Font(bold=True)
+    # Mismo total en tres niveles que la Vista ejecutiva: colegios con proceso SAE, jardines VTF y escuela especial, y total SLEP.
+    import reglas_vista_ejecutiva as _rve
+    grupos = _rve.totales_por_grupo(datos["colegios"])
+    for rotulo, clave in (("Colegios con proceso SAE", "sae"), ("Jardines VTF y escuela especial (no requieren proceso)", "no_requiere")):
+        g = grupos[clave]
+        ws.append(["", f"{rotulo} ({g['colegios_total']})", "", "", "", "", "", "", "", g["proyectados"], g["nuevos_sae_sin_matricular"],
+                   _o(g["pct_avance"]), "", g["matriculados"], g["por_confirmar"], g["pendientes_firma"], g["firmadas_cu"],
+                   g["firmadas_papel"], "", "", "", "", "", ""])
+        for c in ws[ws.max_row]:
+            c.font = Font(italic=True)
     for f in datos["colegios"]:
         ws.append(_valores_fila(f))
         ws.cell(row=ws.max_row, column=3).fill = PatternFill("solid", fgColor=_COLOR_SEM[f["semaforo"]])

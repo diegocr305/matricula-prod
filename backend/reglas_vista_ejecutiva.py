@@ -94,18 +94,30 @@ def ranking(filas: list, n: int = 5) -> dict:
     return {"mas_avance": [item(f) for f in mejores], "mas_atrasados": [item(f) for f in peores]}
 
 
-def indicadores(filas: list) -> dict:
-    """Los seis indicadores ejecutivos (ver REGLA UNICA en el docstring del modulo)."""
-    req = [f for f in filas if f.get("requiere_proceso")]
-    proyectados = sum(f.get("proyectados") or 0 for f in req)
-    matriculados = sum(f.get("matriculados_proyeccion") or 0 for f in req)
+def sumar_grupo(filas: list) -> dict:
+    """Cifras de un grupo de colegios. Misma definicion en todos los grupos: matriculados = matriculados_proyeccion y
+    por confirmar = por_confirmar del monitoreo (SQL_POR_CONFIRMAR, la regla del Panel de Control)."""
+    proyectados = sum(f.get("proyectados") or 0 for f in filas)
+    matriculados = sum(f.get("matriculados_proyeccion") or 0 for f in filas)
     return {
         "proyectados": proyectados,
         "matriculados": matriculados,
         "pct_avance": rcp.pct(matriculados, proyectados),
-        "firmadas_cu": sum(f.get("firmadas_clave_unica") or 0 for f in req),
-        "firmadas_papel": sum(f.get("firmadas_papel") or 0 for f in req),
-        "nuevos_sae_sin_matricular": sum(f.get("nuevos_sae_pendientes") or 0 for f in req),
-        "colegios_activos": sum(1 for f in req if f.get("estado") == "activo"),
-        "colegios_total": len(req),
+        "por_confirmar": sum(f.get("por_confirmar") or 0 for f in filas),
+        "pendientes_firma": sum(f.get("pendientes_firma") or 0 for f in filas),
+        "firmadas_cu": sum(f.get("firmadas_clave_unica") or 0 for f in filas),
+        "firmadas_papel": sum(f.get("firmadas_papel") or 0 for f in filas),
+        "nuevos_sae_sin_matricular": sum(f.get("nuevos_sae_pendientes") or 0 for f in filas),
+        "colegios_activos": sum(1 for f in filas if f.get("estado") == "activo"),
+        "colegios_total": len(filas),
     }
+def totales_por_grupo(filas: list) -> dict:
+    """Tres niveles de totales: `sae` (colegios con proceso, requiere_proceso=True), `no_requiere` (jardines VTF y escuela
+    especial: requiere_proceso=False; el grupo sale del dato, no de una lista de RBD) y `total_slep` (todos; coincide con
+    el bloque Proyeccion del Panel de Control para el mismo ano). Siempre total_slep = sae + no_requiere."""
+    sae = [f for f in filas if f.get("requiere_proceso")]
+    no = [f for f in filas if not f.get("requiere_proceso")]
+    return {"sae": sumar_grupo(sae), "no_requiere": sumar_grupo(no), "total_slep": sumar_grupo(filas)}
+def indicadores(filas: list) -> dict:
+    """Los indicadores ejecutivos del grupo con proceso SAE (ver REGLA UNICA en el docstring del modulo)."""
+    return sumar_grupo([f for f in filas if f.get("requiere_proceso")])

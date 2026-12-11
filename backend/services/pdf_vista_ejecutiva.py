@@ -67,6 +67,15 @@ def generar(datos: dict, emitido: datetime = None) -> BytesIO:
     linea(f"Nuevos SAE sin matricular: {i['nuevos_sae_sin_matricular']}", sangria=8)
     linea(f"Colegios con el proceso activo: {i['colegios_activos']} de {i['colegios_total']}", sangria=8)
 
+    tot = datos.get("totales")
+    if tot:
+        titulo("Totales del SLEP")
+        for clave, rotulo in (("sae", "Colegios con proceso de matrícula (SAE)"), ("no_requiere", "Jardines VTF y escuela especial"),
+                              ("total_slep", "Total SLEP (igual al Panel de Control)")):
+            g = tot[clave]
+            linea(rotulo, "Helvetica-Bold", 9, sangria=8, espacio=12)
+            linea(f"{g['colegios_total']} establecimientos | Proyectados {g['proyectados']} | Matriculados {g['matriculados']} "
+                  f"({_pct(g['pct_avance'])}) | Por confirmar {g['por_confirmar']}", sangria=16, espacio=12)
     cfg = datos["configuracion"]
     titulo("Estado de la configuración")
     for clave, rotulo in (("no_iniciado", "No han iniciado"), ("en_configuracion", "En configuración"),

@@ -2,6 +2,7 @@ import { Download, FileText, LayoutDashboard } from 'lucide-react';
 import { useNavigate, useOutletContext } from 'react-router-dom';
 import { useVistaEjecutiva } from './hooks/useVistaEjecutiva';
 import Indicadores from './components/Indicadores';
+import TotalesSlep from './components/TotalesSlep';
 import EstadoConfiguracion from './components/EstadoConfiguracion';
 import CurvaAvance from './components/CurvaAvance';
 import RankingAvance from './components/RankingAvance';
@@ -64,6 +65,7 @@ export default function VistaEjecutiva() {
       ) : h.datos && (
         <>
           {esTi(rolActual()) && <InformesCorreo anio={h.datos.anio} informes={h.datos.informes} colegios={h.datos.colegios} />}
+          <TotalesSlep t={h.datos.totales} />
           <Indicadores i={h.datos.indicadores} />
           <EstadoConfiguracion c={h.datos.configuracion} />
           <CurvaAvance curva={h.datos.curva} disponible={h.datos.curva_disponible} />

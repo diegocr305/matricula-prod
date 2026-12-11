@@ -544,6 +544,17 @@ def _pct(v) -> str:
     return "sin dato" if v is None else f"{v:g} %"
 
 
+def _parrafos_totales(tot) -> list:
+    """Tres lineas de totales (colegios con proceso SAE, jardines VTF y escuela especial, total SLEP) del informe UATP."""
+    if not tot:
+        return []
+    salida = []
+    for clave, rotulo in (("sae", "Colegios con proceso de matrícula (SAE)"), ("no_requiere", "Jardines VTF y escuela especial"),
+                          ("total_slep", "Total SLEP (igual al Panel de Control)")):
+        g = tot[clave]
+        salida.append(f"{rotulo} ({g['colegios_total']} establecimientos): {g['matriculados']} matriculados de {g['proyectados']} "
+                      f"proyectados ({_pct(g['pct_avance'])}); por confirmar: {g['por_confirmar']}.")
+    return salida
 def armar_informe_uatp(destinatario, resumen: dict, excel_bytes: bytes, anio, enlace: str):
     """Mensaje del informe semanal a UATP/TI (con el Excel del monitoreo adjunto)."""
     rojo = resumen.get("colegios_rojo") or []
@@ -555,8 +566,9 @@ def armar_informe_uatp(destinatario, resumen: dict, excel_bytes: bytes, anio, en
         return ", ".join(corto) + (f" y {len(lista) - tope} más" if len(lista) > tope else "") if corto else "ninguno"
 
     parrafos = [
-        f"Avance del proceso de matrícula {anio}: {resumen.get('matriculados', 0)} matriculados de "
+        f"Avance del proceso de matrícula {anio} (colegios con proceso SAE): {resumen.get('matriculados', 0)} matriculados de "
         f"{resumen.get('proyectados', 0)} proyectados ({_pct(resumen.get('pct_avance'))}).",
+        *_parrafos_totales(resumen.get("totales")),
         f"Establecimientos con proceso activo: {resumen.get('colegios_activos', 0)} de {resumen.get('colegios_total', 0)}.",
         f"Pendientes de firma: {resumen.get('pendientes_firma', 0)}. Nuevos SAE sin matricular: {resumen.get('nuevos_sae_sin_matricular', 0)}.",
         f"Establecimientos en rojo ({len(rojo)}): {nombres(rojo)}.",

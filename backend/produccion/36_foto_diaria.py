@@ -37,7 +37,10 @@ def main():
             sys.exit(1)
         filas = fds.filas_de_hoy(anio)
         t = fds.totales_fotos(filas)
-        print(f"Foto de hoy: {len(filas)} colegios | proyectados {t['proyectados']} | matriculados {t['matriculados']} | "
+        for rotulo, g in (("Colegios con proceso SAE", "sae"), ("Jardines VTF y escuela especial", "no_requiere")):
+            tg = fds.totales_fotos_por_grupo(filas)[g]
+            print(f"  {rotulo}: proyectados {tg['proyectados']} | matriculados {tg['matriculados']} | por confirmar {tg['por_confirmar']}")
+        print(f"Foto de hoy (total SLEP): {len(filas)} colegios | proyectados {t['proyectados']} | matriculados {t['matriculados']} | "
               f"por confirmar {t['por_confirmar']} | firmadas CU {t['firmadas_cu']} | firmadas papel {t['firmadas_papel']} | "
               f"nuevos SAE sin matricular {t['nuevos_sae_sin_matricular']}")
         if a.apply:

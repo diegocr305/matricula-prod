@@ -26,6 +26,6 @@ def resumen(anio: int) -> dict:
     datos = proyeccion_service.monitoreo_slep(anio)
     filas = datos["colegios"]
     curva = foto_diaria_service.serie(anio)
-    return {"anio": anio, "indicadores": rve.indicadores(filas), "configuracion": rve.clasificar_configuracion(filas),
+    return {"anio": anio, "indicadores": rve.indicadores(filas), "totales": rve.totales_por_grupo(filas), "configuracion": rve.clasificar_configuracion(filas),
             "ranking": rve.ranking(filas), "colegios": [_colegio(f) for f in rve.ordenar_semaforo_avance(filas)],
             "curva": curva, "curva_disponible": len(curva) > 0}
