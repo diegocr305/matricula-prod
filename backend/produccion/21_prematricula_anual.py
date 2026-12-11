@@ -5,7 +5,9 @@ Para cada colegio elegido crea, a partir de las matriculas 'Activa' del anio de 
   con el curso promovido segun reglas_promocion (misma letra; el colegio ajusta despues).
 - 4 medio (310/410/510/610/810) egresa: la fila origen queda estado_renovacion 'Egresado'.
 - Si el colegio no imparte el tipo de destino (p. ej. 8 basico sin media): 'Egresado' + observacion
-  '[Egresa del establecimiento]'.
+  '[Egresa del establecimiento]'. Equivalencia de media (steering 28): si el colegio no tiene 310 en el grado destino pero si
+  media tecnico-profesional (410-810), el destino 310 pasa al TP con mas matricula (empate: el primero de la estructura), con
+  la misma letra si existe o la primera letra de ese curso; solo egresa del establecimiento si no imparte ninguna media.
 - Adultos y especial se excluyen y se informan por tipo. Un par (tipo, grado) sin regla no se crea y se informa.
 - Con lista SAE vigente del colegio y anio destino, los alumnos 'se va' NO reciben pre-matricula (se informan).
   Sin lista se crea todo y el resumen lo avisa.
@@ -52,6 +54,27 @@ def _tipos_impartidos(cur, id_est, anio_origen, anio_destino):
     return tipos
 
 
+def _media_por_grado(cur, id_est, anio_origen, anio_destino):
+    """Equivalencia de media (steering 28): ({grado: {tipo: matricula}}, {(tipo, grado): [letras]}) de los tipos de media (310 y TP)
+    que el colegio tiene en el anio destino (tablas curso y oferta_educativa, en ese orden) y en la matricula Activa del anio de
+    origen. El valor es la matricula de origen de ese (tipo, grado); el orden de insercion es el de la estructura."""
+    por_grado, letras = {}, {}
+    for tabla in ("curso", "oferta_educativa"):
+        if not existe_tabla(cur, tabla):
+            continue
+        cur.execute(f"SELECT cod_tipo_ensenanza, cod_grado, letra FROM {tabla} WHERE anio = %s AND id_establecimiento = %s "
+                    "ORDER BY cod_tipo_ensenanza, cod_grado, letra", (anio_destino, id_est))
+        for tipo, grado, letra in cur.fetchall():
+            if tipo in rp.TIPOS_MEDIA and grado is not None:
+                por_grado.setdefault(grado, {}).setdefault(tipo, 0)
+                if (letra or "").strip():
+                    letras.setdefault((tipo, grado), []).append(letra.strip().upper())
+    cur.execute("SELECT cod_tipo_ensenanza, cod_grado, COUNT(*) FROM matricula WHERE anio_escolar = %s AND id_establecimiento = %s "
+                "AND estado = 'Activa' AND cod_tipo_ensenanza IS NOT NULL GROUP BY 1, 2", (anio_origen, id_est))
+    for tipo, grado, n in cur.fetchall():
+        if tipo in rp.TIPOS_MEDIA and grado is not None:
+            por_grado.setdefault(grado, {})[tipo] = por_grado.get(grado, {}).get(tipo, 0) + n
+    return por_grado, letras
 def _etiquetas_curso(cur, id_est, anio_destino):
     """{(tipo, grado, LETRA): curso_etiqueta} de la estructura (tabla curso) del anio destino. Si el colegio ya tiene el
     curso, la pre-matricula usa su etiqueta y no la generica («Kinder A» vs «2° nivel de Transicion (Kinder) A»)."""
@@ -86,14 +109,15 @@ def procesar_colegio(cur, id_est, anio_origen, anio_destino, aplicar, id_usuario
     impartidos = _tipos_impartidos(cur, id_est, anio_origen, anio_destino)
     hay_lista, se_va = _runs_se_va(cur, anio_destino, id_est)
     etiquetas_curso = _etiquetas_curso(cur, id_est, anio_destino)
+    media_por_grado, letras_media = _media_por_grado(cur, id_est, anio_origen, anio_destino)
 
     r = {"activos_origen": len(alumnos), "a_crear": 0, "egresan": 0, "egresan_establecimiento": 0,
          "omitidos_existentes": 0, "omitidos_se_va": 0, "excluidos": Counter(), "sin_regla": Counter(),
-         "hay_lista_sae": hay_lista, "diagnostico": {}, "por_curso": Counter()}
+         "hay_lista_sae": hay_lista, "diagnostico": {}, "por_curso": Counter(), "redirigidos_tp": 0}
     a_crear, a_egresar, a_egresar_est, creados = [], [], [], set()
 
     for id_mat, id_est_alumno, grado, tipo, letra, curso_origen, est_renov, run_ipe in alumnos:
-        decision = rp.destino_promocion(tipo, grado, impartidos)
+        decision = rp.destino_promocion(tipo, grado, impartidos, media_por_grado)
         accion = decision["accion"]
         clave = (tipo, grado)
         diag = r["diagnostico"].setdefault(clave, {"accion": accion, "cantidad": 0})
@@ -119,6 +143,10 @@ def procesar_colegio(cur, id_est, anio_origen, anio_destino, aplicar, id_usuario
             continue
         creados.add(id_est_alumno)
         letra_limpia = (letra or "").strip()
+        if decision.get("redirigido_tp"):
+            # 310 -> TP: misma letra si existe en ese TP; si no, la primera letra de su estructura.
+            letra_limpia = rp.letra_destino(letra_limpia, letras_media.get((decision["cod_tipo_ensenanza"], decision["cod_grado"])))
+            r["redirigidos_tp"] += 1
         curso = etiquetas_curso.get((decision["cod_tipo_ensenanza"], decision["cod_grado"], letra_limpia.upper())) \
             or rp.construir_curso(decision["label"], letra_limpia)
         r["por_curso"][curso] += 1
@@ -154,6 +182,8 @@ def imprimir_resumen(rbd, r, anio_origen, anio_destino):
     print(f"\nColegio RBD {rbd} | Activos {anio_origen}: {r['activos_origen']}")
     print(f"  A crear en {anio_destino} (Por renovar): {r['a_crear']}")
     print(f"  Egresan (4 medio): {r['egresan']}")
+    if r["redirigidos_tp"]:
+        print(f"  Promovidos a media tecnico-profesional (el colegio no tiene 310 en ese grado): {r['redirigidos_tp']}")
     print(f"  Egresan del establecimiento (no imparte el nivel siguiente): {r['egresan_establecimiento']}")
     print(f"  Omitidos por tener ya matricula {anio_destino}: {r['omitidos_existentes']}")
     if r["hay_lista_sae"]:

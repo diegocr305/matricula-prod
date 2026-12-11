@@ -48,6 +48,24 @@ def _nuevos_sae_por_grado(cur, id_est: int, anio: int) -> dict:
         "AND regexp_replace(upper(e.run_ipe), '[^0-9K]', '', 'g') = regexp_replace(upper(r.run), '[^0-9K]', '', 'g')) "
         "GROUP BY r.cod_tipo_ensenanza, r.cod_grado", (anio, id_est))
     return {(f[0], f[1]): f[2] for f in cur.fetchall()}
+def _pares_estructura(cur, id_est: int, anio: int, estructura: list) -> list:
+    """(tipo, grado) de los cursos del anio para la equivalencia de media: la estructura confirmada o en borrador
+    (oferta_educativa); si no hay estructura, la tabla curso del anio."""
+    if estructura:
+        return [(o["cod_tipo_ensenanza"], o["cod_grado"]) for o in estructura]
+    try:
+        if not existe_tabla(cur, "curso"):
+            return []
+        cur.execute("SAVEPOINT pares_curso")
+        try:
+            cur.execute("SELECT DISTINCT cod_tipo_ensenanza, cod_grado FROM matriculas.curso WHERE id_establecimiento = %s AND anio = %s",
+                        (id_est, anio))
+            return [(f[0], f[1]) for f in cur.fetchall()]
+        except Exception:
+            cur.execute("ROLLBACK TO SAVEPOINT pares_curso")
+            return []
+    except Exception:
+        return []
 def _conteos_por_curso(cur, id_est: int, anio: int) -> dict:
     cur.execute(
         f"SELECT o.cod_tipo_ensenanza, o.cod_grado, o.letra, COUNT(m.id_matricula) FILTER (WHERE {reglas_oferta.SQL_ES_MATRICULADO}), "
@@ -77,19 +95,27 @@ def proyeccion_cur(cur, id_est: int, anio: int, calc=None) -> dict:
     nuevos = _nuevos_sae_por_grado(cur, id_est, anio) if calc["lista_sae"] else {}
     por_curso = _conteos_por_curso(cur, id_est, anio) if estructura else {}
     # Educacion especial: alimenta oferta y cupos pero queda fuera de la proyeccion (steering 28, decision 5).
-    claves = {c for c in set(por_grado) | set(nuevos) | {(o["cod_tipo_ensenanza"], o["cod_grado"]) for o in estructura}
+    # Equivalencia de media: la demanda 310 de un grado sin cursos 310 pero con cursos TP se cuenta en el grupo TP; los tipos TP
+    # de un mismo grado forman un solo grupo (reglas_proyeccion.construir_grupos_media).
+    grupos = rpy.construir_grupos_media(_pares_estructura(cur, id_est, anio, estructura))
+    demanda_cruda = [{"cod_tipo_ensenanza": t, "cod_grado": g, "continuidad": por_grado.get((t, g), {}).get("continuidad", 0),
+                      "nuevos_sae": nuevos.get((t, g), 0)} for t, g in sorted(set(por_grado) | set(nuevos))
+                     if not rp.es_especial(t) and (por_grado.get((t, g), {}).get("continuidad", 0) or nuevos.get((t, g), 0))]
+    por_grado = rpy.agrupar_conteos(por_grado, grupos)
+    nuevos = rpy.agrupar_conteos(nuevos, grupos)
+    claves = {c for c in set(por_grado) | set(nuevos) | {rpy.grupo_de(grupos, o["cod_tipo_ensenanza"], o["cod_grado"]) for o in estructura}
               if not rp.es_especial(c[0])}
     grados = []
     for tipo, grado in sorted(claves):
-        cursos = [o for o in estructura if (o["cod_tipo_ensenanza"], o["cod_grado"]) == (tipo, grado)]
+        cursos = [o for o in estructura if rpy.grupo_de(grupos, o["cod_tipo_ensenanza"], o["cod_grado"]) == (tipo, grado)]
         c = por_grado.get((tipo, grado), {})
         p = rpy.proyectar_grado(c.get("continuidad", 0), nuevos.get((tipo, grado), 0), [reglas_oferta.limite_cupos(o["capacidad_autorizada"], o["cupos_ofrecidos"]) or 0 for o in cursos])
         p.update({
             "cod_tipo_ensenanza": tipo, "cod_grado": grado, "etiqueta": _etiqueta_grado(tipo, grado),
             "avance": rpy.avance(c.get("matriculados", 0), c.get("confirmados", 0), c.get("firmados", 0), p["demanda"]),
             "cursos": [{"letra": o["letra"], "etiqueta": o["curso_etiqueta"], "capacidad": o["capacidad_autorizada"],
-                        "cupos": reglas_oferta.limite_cupos(o["capacidad_autorizada"], o["cupos_ofrecidos"]), "matriculados": por_curso.get((tipo, grado, o["letra"]), (0, 0))[0],
-                        "en_proceso": por_curso.get((tipo, grado, o["letra"]), (0, 0))[1]} for o in cursos],
+                        "cupos": reglas_oferta.limite_cupos(o["capacidad_autorizada"], o["cupos_ofrecidos"]), "matriculados": por_curso.get((o["cod_tipo_ensenanza"], o["cod_grado"], o["letra"]), (0, 0))[0],
+                        "en_proceso": por_curso.get((o["cod_tipo_ensenanza"], o["cod_grado"], o["letra"]), (0, 0))[1]} for o in cursos],
         })
         grados.append(p)
     fila = calc["fila"] or {}
@@ -111,7 +137,7 @@ def proyeccion_cur(cur, id_est: int, anio: int, calc=None) -> dict:
                     sum(g["avance"]["firmados"] for g in grados), total["demanda"])
     return {"anio": anio, "id_establecimiento": id_est, "estado": fila.get("estado") or rpa.NO_INICIADO,
             "sae": {"aplicable": calc["sae_aplicable"], "lista_cargada": calc["lista_sae"], "no_aplica": calc["no_aplica"]},
-            "grados": grados, "totales": {"demanda": total["demanda"], "oferta": total["oferta"], "diferencia": total["diferencia"],
+            "grados": grados, "demanda_cruda": demanda_cruda, "totales": {"demanda": total["demanda"], "oferta": total["oferta"], "diferencia": total["diferencia"],
                                           "continuidad": total["continuidad"], "nuevos_sae": total["nuevos_sae"], "avance": av},
             "alertas": alertas, "alertas_por_nivel": rpy.contar_por_nivel(alertas)}
 def alertas_cur(cur, id_est: int, anio: int, calc=None) -> list:
@@ -218,7 +244,7 @@ def fila_monitoreo(cur, id_est: int, rbd, nombre, anio: int, resumen: dict = Non
     total_proceso = r["por_confirmar"] + pendientes + firmadas
     avance = rpp.avance_pct(firmadas, total_proceso)
     tipos = pas._tipos_impartidos(cur, id_est, anio)
-    requiere = any(rpa.tipo_en_proceso(t) for t in tipos)
+    requiere = rpa.requiere_proceso(tipos)
     estado = p["estado"]
     confirmada = bool(fila_proceso.get("estructura_confirmada_en"))
     return {"id_establecimiento": id_est, "rbd": rbd, "nombre": nombre, "estado": estado, "sae": sae,

@@ -99,6 +99,8 @@ export interface Proyeccion {
   estado: EstadoProceso;
   sae: { aplicable: boolean; lista_cargada: boolean; no_aplica: boolean };
   grados: GradoProyeccion[];
+  /** Demanda por (tipo, grado) tal como se registra (SAE 310 sin reubicar): sirve para recalcular los grupos de media en vivo. */
+  demanda_cruda?: Array<{ cod_tipo_ensenanza: number; cod_grado: number; continuidad: number; nuevos_sae: number }>;
   totales: { demanda: number; oferta: number; diferencia: number; continuidad: number; nuevos_sae: number; avance: Avance };
   alertas: Alerta[];
   alertas_por_nivel: Record<NivelAlerta, number>;

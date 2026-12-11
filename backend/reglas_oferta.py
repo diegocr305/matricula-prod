@@ -185,9 +185,14 @@ def anexar_vacantes(filas: list, nuevos_sae_por_grado: dict) -> list:
     con varios, `vacantes_proyectadas` es la del grado completo (suma de capacidades) y se repite en cada curso
     (`cursos_en_grado` > 1 le indica a la pantalla que es del grado). Cada fila necesita cod_tipo_ensenanza,
     cod_grado, capacidad_autorizada (y cupos_ofrecidos opcional), matriculados y en_proceso. Muta y devuelve `filas`."""
+    # Equivalencia de media (steering 28): los nuevos SAE 310 de un grado sin cursos 310 pero con cursos TP se cuentan en el grupo TP,
+    # y los tipos TP de un mismo grado forman un solo grupo.
+    import reglas_proyeccion
+    grupos = reglas_proyeccion.construir_grupos_media([(f["cod_tipo_ensenanza"], f["cod_grado"]) for f in filas])
+    nuevos_sae_por_grado = reglas_proyeccion.agrupar_conteos(nuevos_sae_por_grado, grupos)
     por_grado = {}
     for f in filas:
-        por_grado.setdefault((f["cod_tipo_ensenanza"], f["cod_grado"]), []).append(f)
+        por_grado.setdefault(reglas_proyeccion.grupo_de(grupos, f["cod_tipo_ensenanza"], f["cod_grado"]), []).append(f)
     for (tipo, grado), cursos in por_grado.items():
         nuevos = int((nuevos_sae_por_grado or {}).get((tipo, grado), 0) or 0)
         limites = [limite_cupos(c.get("capacidad_autorizada"), c.get("cupos_ofrecidos")) for c in cursos]

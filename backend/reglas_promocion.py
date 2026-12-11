@@ -105,11 +105,36 @@ def _construir_mapa():
 MAPA_PROMOCION = _construir_mapa()
 
 
-def destino_promocion(cod_tipo, cod_grado, tipos_impartidos=None):
+def _tp_de_grado(grado, tipos_impartidos, media_por_grado):
+    """Tipo TP al que se promueve a un alumno de media HC (310) cuando el colegio no tiene 310 en el grado destino.
+    Con `media_por_grado` ({grado: {tipo: peso}}, en orden de estructura) se elige el TP del grado con mas matricula
+    (peso); en empate, el primero de la estructura. Si el grado no tiene TP pero el colegio imparte TP en otro grado, el menor
+    de los TP impartidos. None si el colegio no imparte ningun TP."""
+    en_grado = {t: p for t, p in ((media_por_grado or {}).get(grado) or {}).items() if t in TIPOS_MEDIA_TP}
+    if en_grado:
+        mejor, peso = None, None
+        for t, p in en_grado.items():
+            if peso is None or (p or 0) > peso:
+                mejor, peso = t, (p or 0)
+        return mejor
+    tp = sorted(t for t in (tipos_impartidos or ()) if t in TIPOS_MEDIA_TP)
+    return tp[0] if tp else None
+def letra_destino(letra, letras_estructura):
+    """Letra del curso destino cuando el tipo cambio (310 -> TP): la misma si existe en la estructura de ese tipo y grado;
+    si no, la primera letra de esa estructura; sin estructura, la misma."""
+    letra = (letra or "").strip().upper()
+    letras = sorted({(x or "").strip().upper() for x in (letras_estructura or ()) if (x or "").strip()})
+    if not letras or letra in letras:
+        return letra
+    return letras[0]
+def destino_promocion(cod_tipo, cod_grado, tipos_impartidos=None, media_por_grado=None):
     """Decide que pasa con un alumno del curso (cod_tipo, cod_grado).
-
     tipos_impartidos: conjunto de tipos que el colegio imparte (None = no verificar).
-    Si el tipo de destino no se imparte, el alumno egresa del establecimiento."""
+    media_por_grado: {grado: {tipo: matricula}} de media segun la estructura del anio destino y la matricula de origen (opcional).
+    Si el tipo de destino no se imparte, el alumno egresa del establecimiento. Excepcion (steering 28, equivalencia de media):
+    un destino 310 (de 8 basico o de media HC) en un grado donde el colegio NO tiene 310 pero si TP (410-810) se promueve a ese
+    TP (el de mas matricula; en empate el primero de la estructura) y la respuesta lleva `redirigido_tp`. Solo egresa del
+    establecimiento si no imparte ningun tipo de media."""
     try:
         tipo, grado = int(cod_tipo), int(cod_grado)
     except (TypeError, ValueError):
@@ -121,6 +146,16 @@ def destino_promocion(cod_tipo, cod_grado, tipos_impartidos=None):
     destino = MAPA_PROMOCION[(tipo, grado)]
     if destino is None:
         return {"accion": ACCION_EGRESA}
+    if destino["cod_tipo_ensenanza"] == 310 and (tipos_impartidos is not None or media_por_grado):
+        g = destino["cod_grado"]
+        if media_por_grado and g in media_por_grado:
+            hay_310 = 310 in media_por_grado[g]
+        else:
+            hay_310 = tipos_impartidos is None or 310 in tipos_impartidos
+        if not hay_310:
+            tp = _tp_de_grado(g, tipos_impartidos, media_por_grado)
+            if tp is not None:
+                return {"accion": ACCION_PROMUEVE, **_destino(tp, g, destino["label"]), "redirigido_tp": True}
     if tipos_impartidos is not None and destino["cod_tipo_ensenanza"] not in tipos_impartidos:
         return {"accion": ACCION_EGRESA_ESTABLECIMIENTO}
     return {"accion": ACCION_PROMUEVE, **destino}

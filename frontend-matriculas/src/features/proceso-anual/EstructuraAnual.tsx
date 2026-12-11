@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { AlertTriangle, Plus, Trash2 } from 'lucide-react';
 import AyudaTermino from '../../components/AyudaTermino';
 import { nombreCurso } from '../../utils/gradoCurso';
+import { construirGruposMedia, esMediaTp, etiquetaMedia, grupoDe, TIPO_MEDIA_HC } from '../../config/equivalenciaMedia';
 import { calcularVacantes, TEXTO_SOLO_CAPACIDAD } from '../../utils/vacantesCurso';
 import {
   ANIO_PROCESO, useAccionesProceso,
@@ -47,15 +48,35 @@ function avisosEnVivo(filas: FilaPropuesta[], propuesta: Propuesta, proyeccion: 
     avisos.push({ clave: 'agregados', nivel: 'advertencia', texto: `Agregó ${agregados.length} curso(s) respecto de la propuesta: ${agregados.map((a) => a.curso_etiqueta).join(', ')}.` });
   }
   if (!proyeccion) return avisos;
-  for (const g of proyeccion.grados) {
-    const delGrado = filas.filter((f) => claveGrado(f) === `${g.cod_tipo_ensenanza}-${g.cod_grado}`);
+  // Equivalencia de media: la demanda 310 de un grado sin cursos 310 (en la estructura que se edita) pero con cursos TP cuenta en el
+  // grupo TP del grado; los tipos TP de un grado forman un solo grupo (mismo criterio que el servidor).
+  const grupos = construirGruposMedia(filas.map((f) => [f.cod_tipo_ensenanza, f.cod_grado] as [number, number]));
+  const cruda = proyeccion.demanda_cruda
+    ?? proyeccion.grados.map((g) => ({ cod_tipo_ensenanza: g.cod_tipo_ensenanza, cod_grado: g.cod_grado, continuidad: g.continuidad, nuevos_sae: g.nuevos_sae }));
+  const demandas = new Map<string, number>();
+  for (const d of cruda) {
+    const [t, g] = grupoDe(grupos, d.cod_tipo_ensenanza, d.cod_grado);
+    demandas.set(`${t}-${g}`, (demandas.get(`${t}-${g}`) ?? 0) + d.continuidad + d.nuevos_sae);
+  }
+  const claves = new Set<string>(demandas.keys());
+  for (const f of filas) { const [t, g] = grupoDe(grupos, f.cod_tipo_ensenanza, f.cod_grado); claves.add(`${t}-${g}`); }
+  const etiquetaGrupo = (tipo: number, grado: number) => {
+    if (tipo === TIPO_MEDIA_HC || esMediaTp(tipo)) return etiquetaMedia(tipo, grado);
+    return proyeccion.grados.find((x) => x.cod_tipo_ensenanza === tipo && x.cod_grado === grado)?.etiqueta ?? etiquetaCurso(tipo, grado, '').trim();
+  };
+  for (const clave of Array.from(claves).sort()) {
+    const [tipo, grado] = clave.split('-').map(Number);
+    if (tipo >= 212 && tipo <= 218) continue; // educación especial: fuera de la proyección
+    const demanda = demandas.get(clave) ?? 0;
+    const etiqueta = etiquetaGrupo(tipo, grado);
+    const delGrado = filas.filter((f) => { const [t, g] = grupoDe(grupos, f.cod_tipo_ensenanza, f.cod_grado); return t === tipo && g === grado; });
     const oferta = delGrado.reduce((s, f) => s + (f.capacidad_autorizada ?? 0), 0);
-    if (g.demanda > 0 && delGrado.length === 0) {
-      avisos.push({ clave: `sin-${g.etiqueta}`, nivel: 'critica', texto: `${g.etiqueta}: hay ${g.demanda} alumno(s) proyectados y ningún curso.` });
-    } else if (oferta < g.demanda) {
-      avisos.push({ clave: `menos-${g.etiqueta}`, nivel: 'critica', texto: `${g.etiqueta}: faltan ${g.demanda - oferta} cupo(s) (demanda ${g.demanda}, cupos ${oferta}). Agregó de menos.` });
-    } else if (oferta - g.demanda >= Math.max(HOLGURA_MIN_CUPOS, HOLGURA_PCT * oferta)) {
-      avisos.push({ clave: `mas-${g.etiqueta}`, nivel: 'advertencia', texto: `${g.etiqueta}: sobran ${oferta - g.demanda} cupo(s) (demanda ${g.demanda}, cupos ${oferta}). Agregó de más.` });
+    if (demanda > 0 && delGrado.length === 0) {
+      avisos.push({ clave: `sin-${clave}`, nivel: 'critica', texto: `${etiqueta}: hay ${demanda} alumno(s) proyectados y ningún curso.` });
+    } else if (oferta < demanda) {
+      avisos.push({ clave: `menos-${clave}`, nivel: 'critica', texto: `${etiqueta}: faltan ${demanda - oferta} cupo(s) (demanda ${demanda}, cupos ${oferta}). Agregó de menos.` });
+    } else if (oferta - demanda >= Math.max(HOLGURA_MIN_CUPOS, HOLGURA_PCT * oferta)) {
+      avisos.push({ clave: `mas-${clave}`, nivel: 'advertencia', texto: `${etiqueta}: sobran ${oferta - demanda} cupo(s) (demanda ${demanda}, cupos ${oferta}). Agregó de más.` });
     }
   }
   return avisos;

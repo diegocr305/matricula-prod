@@ -90,6 +90,12 @@ def tipo_en_proceso(cod_tipo) -> bool:
         return int(cod_tipo) not in TIPOS_EXCLUIDOS
     except (TypeError, ValueError):
         return False
+def requiere_proceso(tipos) -> bool:
+    """El proceso anual es obligatorio solo para colegios con basica o media (los tipos con SAE). Los jardines VTF (parvularia
+    sin basica ni media), los colegios solo de educacion especial y los solo de adultos no lo requieren: quedan 'No requiere'
+    y sin rojo en el monitoreo aunque tengan pre-matriculas."""
+    from reglas_promocion import TIPOS_CON_SAE
+    return bool({int(t) for t in (tipos or []) if t is not None} & set(TIPOS_CON_SAE))
 def validar_estructura(filas: list, confirmar: bool = False) -> tuple:
     """Valida la estructura de cursos del anio. Devuelve (filas_validas, errores). No lanza.
     Siempre: tipo y grado del catalogo, letra de 1 a 3 letras, sin curso duplicado, cupos <= capacidad si ambos existen.

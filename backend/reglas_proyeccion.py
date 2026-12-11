@@ -42,6 +42,51 @@ def proyectar_grado(continuidad: int, nuevos_sae: int, cupos) -> dict:
     curso_de_mas = len(por_curso) > 1 and (oferta - min(por_curso)) >= demanda
     return {"continuidad": int(continuidad or 0), "nuevos_sae": int(nuevos_sae or 0), "demanda": demanda,
             "oferta": oferta, "diferencia": diferencia, "estado": estado, "curso_de_mas": curso_de_mas}
+# ------------------------------------------------------------------ equivalencia de media (310 <-> tecnico-profesional)
+TIPO_MEDIA_HC = 310
+TIPOS_MEDIA_TP = (410, 510, 610, 710, 810)
+def es_media_tp(tipo) -> bool:
+    return tipo in TIPOS_MEDIA_TP
+def construir_grupos_media(pares_estructura) -> dict:
+    """Equivalencia de media para la demanda (steering 28): la lista SAE registra media como 310 (humanista-cientifico), pero
+    muchos liceos la imparten como tecnico-profesional (410 a 810) y no tienen cursos 310 en ese grado.
+    pares_estructura: iterable de (cod_tipo, cod_grado) de los cursos del anio (estructura, u oferta/curso si no hay estructura).
+    Devuelve {(tipo, grado): (tipo_grupo, grado)} SOLO para los pares que cambian de grupo:
+      - En un grado con cursos TP, todos los tipos TP del grado forman un solo grupo, representado por el tipo TP menor.
+      - Si ademas el grado NO tiene cursos 310, la demanda 310 del grado se cuenta en ese grupo TP.
+      - Un grado con 310 y TP: 310 queda aparte (no cambia nada para 310) y los TP se agrupan entre si.
+    Un grado sin cursos TP no cambia."""
+    por_grado = {}
+    for tipo, grado in pares_estructura or []:
+        if tipo is None or grado is None:
+            continue
+        por_grado.setdefault(int(grado), set()).add(int(tipo))
+    mapa = {}
+    for grado, tipos in por_grado.items():
+        tp = sorted(t for t in tipos if es_media_tp(t))
+        if not tp:
+            continue
+        rep = tp[0]
+        for t in TIPOS_MEDIA_TP:
+            if t != rep:
+                mapa[(t, grado)] = (rep, grado)
+        if TIPO_MEDIA_HC not in tipos:
+            mapa[(TIPO_MEDIA_HC, grado)] = (rep, grado)
+    return mapa
+def grupo_de(mapa: dict, tipo, grado) -> tuple:
+    return mapa.get((tipo, grado), (tipo, grado))
+def agrupar_conteos(conteos: dict, mapa: dict, sumar_claves=None) -> dict:
+    """Suma los valores de {(tipo, grado): n | dict de enteros} segun el mapa de grupos. Los dict se suman clave a clave."""
+    res = {}
+    for clave, v in (conteos or {}).items():
+        destino = grupo_de(mapa, clave[0], clave[1])
+        if isinstance(v, dict):
+            acc = res.setdefault(destino, {})
+            for k, n in v.items():
+                acc[k] = acc.get(k, 0) + int(n or 0)
+        else:
+            res[destino] = res.get(destino, 0) + int(v or 0)
+    return res
 def avance(matriculados: int, confirmados: int, firmados: int, proyectado: int) -> dict:
     """Avance sobre lo proyectado (porcentaje con un decimal; None si no hay proyectado)."""
     def pct(n):

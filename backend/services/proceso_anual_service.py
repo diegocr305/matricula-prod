@@ -289,9 +289,20 @@ def propuesta_estructura(usuario: dict, anio: int, id_est: int) -> dict:
     grados_disponibles = rpa.grados_disponibles(tipos, historicos, [(g["cod_tipo_ensenanza"], g["cod_grado"]) for g in guardada])
     solo_especial = rpa.solo_especial(tipos)
     propuestas, no_siguen = {}, []
+    # Equivalencia de media (steering 28): estructura guardada del anio y matricula de origen por (tipo, grado) de media.
+    media_por_grado, letras_media = {}, {}
+    for g in guardada:
+        if g["cod_tipo_ensenanza"] in rp.TIPOS_MEDIA:
+            media_por_grado.setdefault(g["cod_grado"], {}).setdefault(g["cod_tipo_ensenanza"], 0)
+            letras_media.setdefault((g["cod_tipo_ensenanza"], g["cod_grado"]), []).append(g["letra"])
+    for tipo, grado, _letra, n in origen:
+        if tipo in rp.TIPOS_MEDIA and grado is not None:
+            media_por_grado.setdefault(grado, {})[tipo] = media_por_grado.get(grado, {}).get(tipo, 0) + n
     for tipo, grado, letra, n in origen:
         letra = str(letra or "").strip().upper()
-        d = rp.destino_promocion(tipo, grado, tipos)
+        d = rp.destino_promocion(tipo, grado, tipos, media_por_grado)
+        if d.get("redirigido_tp"):
+            letra = rp.letra_destino(letra, letras_media.get((d["cod_tipo_ensenanza"], d["cod_grado"])))
         if rp.es_especial(tipo) and rp.etiqueta_grado_curso(tipo, grado):
             # Educacion especial: sin regla de promocion; los cursos del anio anterior se repiten (alimentan oferta y cupos).
             k = (tipo, grado, letra)
