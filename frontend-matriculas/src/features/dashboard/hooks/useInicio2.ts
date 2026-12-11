@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useOutletContext } from 'react-router-dom';
 import { API_BASE_URL } from '../../../config/api';
+import { obtenerAnioAdmision } from '../../../config/anioAdmision';
 
 export const useInicio2 = () => {
   const [estadisticas, setEstadisticas] = useState({
@@ -42,10 +43,26 @@ export const useInicio2 = () => {
   const [cargando, setCargando] = useState(true);
   const [error, setError] = useState('');
   const [anioSeleccionado, setAnioSeleccionado] = useState('');
+  // El Panel abre en el anio de admision vigente; hasta saberlo no se carga nada (evita una carga con '' y otra despues).
+  // El Panel abre en el anio de admision vigente; hasta saberlo no se carga nada (evita una carga con '' y otra despues).
+  const [anioAdmision, setAnioAdmision] = useState<number | null>(null);
+  const [anioListo, setAnioListo] = useState(false);
   const [nivelesSeleccionados, setNivelesSeleccionados] = useState<string[]>(['parvularia', 'basica', 'media', 'adultos', 'especial']);
   const { colegioSeleccionado } = useOutletContext<{ colegioSeleccionado: string }>();
 
   useEffect(() => {
+    let vigente = true;
+    obtenerAnioAdmision().then((a) => {
+      if (!vigente) return;
+      setAnioAdmision(a);
+      setAnioSeleccionado(String(a));
+      setAnioListo(true);
+    });
+    return () => { vigente = false; };
+  }, []);
+
+  useEffect(() => {
+    if (!anioListo) return;
     const token = localStorage.getItem('token');
     setCargando(true); 
 
@@ -79,7 +96,7 @@ export const useInicio2 = () => {
         setError(err.message);
         setCargando(false);
       });
-  }, [colegioSeleccionado, anioSeleccionado, nivelesSeleccionados]); 
+  }, [anioListo, colegioSeleccionado, anioSeleccionado, nivelesSeleccionados]);
 
   return {
     estadisticas,
@@ -87,6 +104,7 @@ export const useInicio2 = () => {
     error,
     anioSeleccionado,
     setAnioSeleccionado,
+    anioAdmision,
     nivelesSeleccionados,
     setNivelesSeleccionados
   };

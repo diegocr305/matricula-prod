@@ -30,6 +30,7 @@ import OfertaColegio from '../features/oferta/OfertaColegio';
 import MonitoreoOferta from '../features/oferta/MonitoreoOferta';
 import ProcesoAnual from '../features/proceso-anual/ProcesoAnual';
 import MonitoreoProcesoAnual from '../features/proceso-anual/MonitoreoProcesoAnual';
+import VistaEjecutiva from '../features/ejecutiva/VistaEjecutiva';
 import ResumenSae from '../features/sae/ResumenSae';
 import Presentacion from '../features/presentacion/Presentacion';
 import Ayuda from '../features/ayuda/Ayuda';
@@ -40,16 +41,16 @@ import EncuestaCambioCurso from '../features/matriculas/CuestionarioCambio';
 import PortalFirmaApoderado from '../features/matriculas/PortalFirmaAPoderado';
 import { ToastProvider } from '../components/Toast';
 import { esTokenExpirado, obtenerTiempoRestanteMs, cerrarSesionPorExpiracion, descodificarToken } from '../utils/auth';
-import { puedeVerPestana, puedeVerPanelDeControl, rolActual, type Pestana } from '../config/roles';
+import { puedeVerPestana, puedeVerPanelDeControl, puedeVerVistaEjecutiva, rolActual, type Pestana } from '../config/roles';
 
 // ============================================================================
 // GUARDIÁN POR ROL: bloquea el acceso por URL directa a una pestaña que el
 // rol no tiene habilitada (p. ej. un Matriculador escribiendo /inicio a mano).
 // La protección real de datos la hace el backend; esto evita la pantalla vacía.
 // ============================================================================
-const RutaPorRol = ({ pestana, children }: { pestana: Pestana; children: React.ReactNode }) => {
+const RutaPorRol = ({ pestana, requiere, children }: { pestana: Pestana; requiere?: (rol?: string | null) => boolean; children: React.ReactNode }) => {
   const permitido = pestana === 'panel' ? puedeVerPanelDeControl(rolActual()) : puedeVerPestana(rolActual(), pestana);
-  if (!permitido) {
+  if (!permitido || (requiere && !requiere(rolActual()))) {
     return <Navigate to="/" replace />;
   }
   return <>{children}</>;
@@ -136,6 +137,7 @@ export default function App() {
           <Route path="oferta/monitoreo" element={<RutaPorRol pestana="oferta"><MonitoreoOferta /></RutaPorRol>} />
           <Route path="proceso-anual" element={<RutaPorRol pestana="matriculas"><ProcesoAnual /></RutaPorRol>} />
           <Route path="proceso-anual/monitoreo" element={<RutaPorRol pestana="oferta"><MonitoreoProcesoAnual /></RutaPorRol>} />
+          <Route path="vista-ejecutiva" element={<RutaPorRol pestana="oferta" requiere={puedeVerVistaEjecutiva}><VistaEjecutiva /></RutaPorRol>} />
           <Route path="usuarios" element={<RutaPorRol pestana="usuarios"><Usuarios /></RutaPorRol>} />
           <Route path="academico/asistencia" element={<RutaPorRol pestana="academico"><AsistenciaDia /></RutaPorRol>} />
           <Route path="academico/mi-firma" element={<RutaPorRol pestana="academico"><MiFirma /></RutaPorRol>} />

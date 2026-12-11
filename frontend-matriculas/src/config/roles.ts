@@ -179,6 +179,10 @@ export const puedeRegistrarOferta = (rol?: string | null): boolean =>
 export const puedeVerOfertaGlobal = (rol?: string | null): boolean =>
   esSlep(rol) && puedeVerPestana(rol, 'oferta');
 
+/** Vista ejecutiva del proceso de matricula (solo conteos): nivel central. Espejo de roles.puede_ver_vista_ejecutiva. */
+export const puedeVerVistaEjecutiva = (rol?: string | null): boolean =>
+  esSlep(rol) && puedeVerOfertaGlobal(rol);
+
 /** Confirma la estructura de cursos y cupos y activa el proceso anual de su colegio: Director/a y TI. Espejo de roles.puede_confirmar_proceso_anual. */
 export const puedeConfirmarProcesoAnual = (rol?: string | null): boolean =>
   ['Colegio', 'admin_slep'].includes(canonicoDe(rol) ?? '');

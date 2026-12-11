@@ -1,6 +1,6 @@
-import { Home, FolderOpen, Users, PieChart, CalendarCheck, Activity, UploadCloud, UserCog, BookOpen, CalendarDays, ClipboardCheck, Table2, CalendarX, School, Gauge, ShieldCheck, PenLine, FileText, FilePlus2, Mail, ListChecks, BadgeCheck, LifeBuoy, ClipboardList, UserPlus } from 'lucide-react';
+import { Home, FolderOpen, Users, PieChart, CalendarCheck, Activity, UploadCloud, UserCog, BookOpen, CalendarDays, ClipboardCheck, Table2, CalendarX, School, Gauge, ShieldCheck, PenLine, FileText, FilePlus2, Mail, ListChecks, BadgeCheck, LifeBuoy, ClipboardList, UserPlus, LayoutDashboard } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
-import { puedeVerPestana, puedeVerPanelDeControl, esSlep, puedeRegistrarOferta, puedeTomarAsistencia, puedeCrearDocumento, puedeVerResumenSae, puedeVerProcesoAnualColegio, puedeVerOfertaGlobal, puedeSolicitarAccesoEquipo } from './roles';
+import { puedeVerPestana, puedeVerPanelDeControl, esSlep, puedeRegistrarOferta, puedeTomarAsistencia, puedeCrearDocumento, puedeVerResumenSae, puedeVerProcesoAnualColegio, puedeVerOfertaGlobal, puedeVerVistaEjecutiva, puedeSolicitarAccesoEquipo } from './roles';
 import type { Pestana } from './roles';
 
 export interface ItemNavegacion {
@@ -23,6 +23,8 @@ export interface ItemNavegacion {
   soloResumenSae?: boolean;
   /** Solo el Director/a (espejo de roles.puede_solicitar_acceso_equipo). */
   soloDirector?: boolean;
+  /** Vista ejecutiva (espejo de roles.puede_ver_vista_ejecutiva). */
+  vistaEjecutiva?: boolean;
 }
 
 export interface GrupoNavegacion {
@@ -54,6 +56,7 @@ export const GRUPOS_NAVEGACION: GrupoNavegacion[] = [
     { ruta: '/oferta', texto: 'Oferta educativa', icono: School, pestana: 'oferta', vistaOferta: 'colegio' },
       { ruta: '/oferta/monitoreo', texto: 'Monitoreo de oferta educativa', icono: Gauge, pestana: 'oferta', vistaOferta: 'central' },
       { ruta: '/proceso-anual/monitoreo', texto: 'Monitoreo del proceso de matrícula', icono: Gauge, pestana: 'oferta', vistaProceso: 'central' },
+      { ruta: '/vista-ejecutiva', texto: 'Vista ejecutiva', icono: LayoutDashboard, pestana: 'oferta', vistaEjecutiva: true },
     ],
   },
   {
@@ -103,6 +106,7 @@ export function gruposVisibles(rol: string | null | undefined, puedeVerCargaSige
         if (i.soloFirmantes && !puedeTomarAsistencia(rol)) return false;
         if (i.soloResumenSae && !puedeVerResumenSae(rol)) return false;
         if (i.soloDirector && !puedeSolicitarAccesoEquipo(rol)) return false;
+        if (i.vistaEjecutiva) return puedeVerVistaEjecutiva(rol);
         if (i.ruta === '/inicio') return puedeVerPanelDeControl(rol);
         if (i.vistaProceso === 'colegio') return puedeVerProcesoAnualColegio(rol);
         if (i.vistaProceso === 'central') return puedeVerOfertaGlobal(rol);

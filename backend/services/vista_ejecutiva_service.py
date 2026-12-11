@@ -11,7 +11,7 @@ def _colegio(f: dict) -> dict:
             "etiqueta_codigo": codigo, "etiqueta": texto,
             "proyectados": f.get("proyectados") or 0, "matriculados": f.get("matriculados_proyeccion") or 0,
             "pct_avance": f.get("pct_avance_proyectado"), "firmadas_cu": f.get("firmadas_clave_unica") or 0,
-            "firmadas_papel": f.get("firmadas_papel") or 0, "nuevos_sae_sin_matricular": f.get("nuevos_sae_pendientes") or 0,
+            "firmadas_papel": f.get("firmadas_papel") or 0, "nuevos_sae_sin_matricular": f.get("nuevos_sae_pendientes") or 0,"pendientes_firma": f.get("pendientes_firma") or 0,
             "cursos_sin_capacidad": f.get("cursos_sin_capacidad") or 0, "semaforo": f.get("semaforo"),
             "accion_sugerida": f.get("accion_sugerida")}
 

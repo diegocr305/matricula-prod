@@ -9,6 +9,8 @@ import NivelFiltro from './components/NivelFiltro';
 import BloqueFirmas from './components/BloqueFirmas';
 import CuadroProyeccion from './components/CuadroProyeccion';
 import { ANIO_PROCESO } from '../proceso-anual/hooks/useProcesoAnual';
+import SemaforoAvanceProceso from './components/SemaforoAvanceProceso';
+import { puedeVerVistaEjecutiva, rolActual } from '../../config/roles';
 
 export default function Inicio() {
   const { colegioSeleccionado } = useOutletContext<{ colegioSeleccionado: string }>();
@@ -18,10 +20,13 @@ export default function Inicio() {
     error,
     anioSeleccionado,
     setAnioSeleccionado,
+    anioAdmision,
     nivelesSeleccionados,
     setNivelesSeleccionados
   } = useInicio2();
 
+  const verSemaforoAvance = !colegioSeleccionado && puedeVerVistaEjecutiva(rolActual());
+  const anioAvance = Number(anioSeleccionado) || anioAdmision || ANIO_PROCESO;
   const [tipoExpandido, setTipoExpandido] = useState<string | null>(null);
   const [nivelExpandido, setNivelExpandido] = useState<string | null>(null);
   // Estado para controlar qué datos estamos viendo (activos o retiros)
@@ -239,6 +244,9 @@ export default function Inicio() {
             className="border-none bg-transparent font-extrabold text-blue-900 focus:ring-0 cursor-pointer outline-none text-sm"
           >
             <option value="">Histórico (Todos)</option>
+            {anioSeleccionado && !estadisticas?.anios_disponibles?.includes(Number(anioSeleccionado)) && (
+              <option value={anioSeleccionado}>{anioSeleccionado}</option>
+            )}
             {estadisticas?.anios_disponibles?.map((anio: number) => (
               <option key={anio} value={anio}>{anio}</option>
             ))}
@@ -500,6 +508,7 @@ export default function Inicio() {
           </div>
 
           {/* Semáforo de calidad del dato + Mapa de georreferenciación */}
+          {verSemaforoAvance && <SemaforoAvanceProceso anio={anioAvance} />}
           <SemaforoCalidad anio={anioSeleccionado} />
           <MapaEjemplo anio={anioSeleccionado} establecimientoId={colegioSeleccionado} />
         </>
