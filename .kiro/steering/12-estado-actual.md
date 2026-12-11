@@ -145,3 +145,4 @@ refleje, falta que el dueño corra `git pull origin main` + restart backend
 
 ## Proceso anual 2027 (dic 2026)
 - `.kiro/steering/28-activacion-proceso-anual.md`: pre-matrícula generalizada, activación del proceso por colegio con confirmación del Director/a, proyección demanda contra cupos, alertas, gate con bandera y monitoreo SLEP. Rama `proceso-anual-2027`; migración y DRY-RUN contra la BD NO aplicados.
+- `.kiro/steering/30-reportes-y-vista-ejecutiva.md`: vista ejecutiva del proceso de matrícula (Director Ejecutivo, UATP), foto diaria, semáforo de avance en el Panel e informes semanales por correo. Rama `vista-ejecutiva`; migración NO aplicada.

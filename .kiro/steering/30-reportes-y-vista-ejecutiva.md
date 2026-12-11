@@ -1,0 +1,62 @@
+# Reportes y vista ejecutiva del proceso de matrícula
+
+Estado: IMPLEMENTADO en la rama `vista-ejecutiva` (FEAT-001 a FEAT-003). La migración `apply_foto_diaria_migration.py` **NO está aplicada** (solo DRY-RUN). Los informes por correo vienen **apagados**. Todo vive en el schema `matriculas`. Convive con `30-ficha-imprimible.md`.
+
+## Origen del pedido (dueño, dic 2026)
+El jefe de UATP pidió «un reporte de cómo va el registro». El dueño pidió una vista para el Director Ejecutivo con foto diaria, informes por correo al Director/a y a UATP, saber quiénes no han confirmado la estructura de sus cursos y que el Panel de Control abra por defecto en el año del proceso (2027) y no en el histórico.
+
+## Vista ejecutiva (`/vista-ejecutiva`)
+- Pantalla `features/ejecutiva/` (grupo «Análisis» del menú, `puedeVerVistaEjecutiva`). Solo nivel central: TI, UATP, Visualizador_SLEP, Planificacion_SLEP y Admision_SLEP (`roles.puede_ver_vista_ejecutiva`). Los perfiles de colegio reciben 403 (nunca 401).
+- API (`routers/vista_ejecutiva.py`, guardia `requiere_pestana(TAB_OFERTA)`): `GET /vista-ejecutiva?anio=`, `GET /vista-ejecutiva/semaforo-avance`, `GET /vista-ejecutiva/exportar-pdf` (registra la exportación `vista_ejecutiva`). El Excel es el existente `/proceso-anual/monitoreo/exportar`.
+- Indicadores: proyectados, matriculados, % de avance, firmadas (Clave Única y papel), nuevos SAE sin matricular, colegios activos de los que deben cumplir el proceso. Además: quiénes no han iniciado, están configurando, confirmaron la estructura pero no activaron, tienen cursos sin capacidad o están activos sin firmas; ranking de más avance y más atrasados; tabla por establecimiento con etiqueta (liceo técnico, humanista, etc.) y acción sugerida; curva diaria.
+- **Regla única de cifras**: en toda superficie ejecutiva (vista, PDF, foto diaria, informes) `matriculados = fila['matriculados_proyeccion']` del monitoreo (la misma base del % de avance del cuadro «Proyección» del Panel). Las firmas son `firmadas_clave_unica` y `firmadas_papel`. No se mezcla con `fila['matriculados']`.
+- «No requiere»: los colegios que no deben cumplir el proceso (adultos, especial, sin SAE aplicable) salen como «No requiere» y no cuentan en los totales ni en el ranking.
+- **Semáforo de avance en el Panel de Control** (`SemaforoAvanceProceso.tsx`, rojo/amarillo/verde por colegio, reutiliza el semáforo de `reglas_panel_proceso`).
+- **Año por defecto**: la vista y el Panel parten en el año del proceso (`config/anioAdmision.ts` → `GET /matriculas/anios-permitidos`; con el período siguiente abierto, el mayor año permitido, hoy 2027) y no en «Histórico». Sin `anio` el servidor usa `reglas_vista_ejecutiva.anio_admision_vigente`; el frontend pasa el año explícito.
+- Sin datos personales: solo conteos y nombres de establecimientos (PDF, Excel y correos incluidos).
+
+## Foto diaria (`proceso_foto_diaria`)
+- Una fila por (fecha, año, establecimiento) con los conteos del monitoreo. `services/foto_diaria_service.py`; barrido horario `_bucle_foto_diaria` en `main.py` (`FOTO_DIARIA_BARRIDO_SEGUNDOS`, 3600, mínimo 600; espera inicial de 60 s). UPSERT idempotente.
+- **Reconstrucción aproximada** del pasado: `produccion/36_foto_diaria.py --reconstruir` (DRY-RUN por defecto, `--apply`). Acumula por día y colegio las matrículas (`fecha_matricula`, no anuladas, fuera de «por renovar») y las firmas (`firma_matricula.fecha_firma` para Clave Única; `matricula.firma_manual_en` para papel). **No considera retiros, anulaciones ni cambios de estado posteriores**, así que puede diferir de lo que habría mostrado una foto real. Solo escribe matriculados y firmas, con `ON CONFLICT DO NOTHING`: nunca pisa una foto real.
+- Sin la tabla, `curva_disponible=false` y la vista muestra el aviso en lugar de la curva; nada falla.
+
+## Informes semanales por correo (FEAT-003)
+- **Apagados por defecto.** `INFORME_UATP_ACTIVO` e `INFORME_DIRECTOR_ACTIVO` (false), `INFORME_DIA_SEMANA` (0 = lunes, 0 a 6) e `INFORME_HORA` (8, 0 a 23, hora America/Santiago). Requieren `apply_foto_diaria_migration.py` aplicada y SMTP configurado.
+- Barrido `main._bucle_informes` (cada 3600 s, `asyncio.to_thread`, nunca termina por error, log `[INFORMES]`); la tarea solo se crea si alguna bandera está activa. `reglas_informe.toca_enviar` es verdadera el día configurado, desde la hora configurada y si la semana no se envió: un reinicio o un retraso el mismo día igual envía, una sola vez.
+- **Anti-repetición**: tabla `informe_envio` con `UNIQUE (tipo, id_establecimiento, semana)` (semana ISO `YYYY-Www`; UATP usa `id_establecimiento = 0`). El claim es `INSERT ... ON CONFLICT DO NOTHING RETURNING id`: si no devuelve fila, ya se envió o se está enviando esa semana y se omite. Si el envío falla por completo, se borra el claim y se reintenta en la hora siguiente. Sin la tabla no se envía nada y se avisa una vez en el log.
+- **UATP y TI**: un correo por destinatario (usuarios activos con rol UATP o admin_slep) con avance total, colegios en rojo, sin estructura confirmada, sin iniciar, y el Excel `Proceso_anual_<año>.xlsx` adjunto; botón a `/vista-ejecutiva`.
+- **Director/a**: un correo por colegio que debe cumplir el proceso, a los accesos activos con rol `Colegio`: avance, pendientes de firma (y los de más de 2 días, `DIAS_PENDIENTE_FIRMA`), nuevos SAE sin matricular, cursos sin capacidad o con 5 vacantes o menos (`POCAS_VACANTES`), si falta confirmar la estructura o activar el proceso, y enlace a `/proceso-anual?paso=revision`. La única consulta nueva es un COUNT de `Pendiente Firma` antiguas (sin personas).
+- Todo correo se arma con `email_html.construir_correo` y sale por `correo_limitador.enviar` (pausa de 3 a 8 s entre envíos, tope por hora y día). `construir_correo` acepta un tercer elemento opcional en cada adjunto (subtipo MIME) para el Excel. Prohibido incluir RUN o nombres de alumnos o apoderados; los constructores (`reglas_informe`) devuelven solo claves permitidas y hay tests que lo comprueban.
+- **Botones de TI** en la vista ejecutiva (solo `roles.es_ti` / `esTi`; los demás reciben 403):
+  - `POST /vista-ejecutiva/informe-uatp/enviar`: envía ahora aunque `INFORME_UATP_ACTIVO` sea false; no consume el claim semanal; auditado como `informe_uatp_manual`. Sin SMTP o sin destinatarios responde 503.
+  - `GET /vista-ejecutiva/informe-director/vista-previa?establecimiento_id&anio`: devuelve `{asunto, html, texto, destinatarios_cantidad}` sin enviar nada; auditado como `informe_director_vista_previa`. La pantalla lo muestra en un `iframe` con `sandbox` y `srcDoc` (sin scripts).
+  - `GET /vista-ejecutiva` agrega `informes` (estado de los envíos automáticos) solo para TI.
+
+## Permisos resumidos
+| Capacidad | TI | UATP | Visualizador_SLEP / Planificacion_SLEP / Admision_SLEP | Colegio y demás |
+|---|---|---|---|---|
+| Ver vista ejecutiva, PDF y Excel | Sí | Sí | Sí | 403 |
+| Enviar informe UATP ahora, vista previa del correo al Director/a | Sí | No | No | 403 |
+| Recibe el informe semanal UATP | Sí | Sí | No | No |
+| Recibe el informe semanal del colegio | No | No | No | Director/a (`Colegio`) |
+
+## ORDEN DE DESPLIEGUE (migración ANTES del restart; NO aplicada)
+```
+cd /opt/bitnami/nginx/apps/matriculas
+git pull origin main
+cd backend
+./venv/bin/python apply_foto_diaria_migration.py             # DRY-RUN, revisar
+./venv/bin/python apply_foto_diaria_migration.py --apply
+./venv/bin/python produccion/36_foto_diaria.py --reconstruir           # DRY-RUN
+./venv/bin/python produccion/36_foto_diaria.py --reconstruir --apply   # curva aproximada del pasado
+sudo systemctl restart matriculas-backend
+sudo journalctl -u matriculas-backend -n 30
+cd ../frontend-matriculas && npm ci && npm run build
+```
+Después, y solo si se desea, en `backend/.env`: `INFORME_UATP_ACTIVO=true` y/o `INFORME_DIRECTOR_ACTIVO=true` (más `INFORME_DIA_SEMANA` e `INFORME_HORA`), y reiniciar el backend. Probar antes con la vista previa y «Enviar informe UATP ahora». Un solo worker de uvicorn. `FRONTEND_URL` debe ser el dominio de producción (los botones de los correos lo usan).
+
+## Pendientes
+- Aplicar la migración y revisar con datos reales la curva reconstruida.
+- Confirmar con el Director Ejecutivo qué otros indicadores quiere (la vista solo muestra conteos).
+- Selector de colegio por nombre en el resto de pantallas centrales (hoy ID numérico); en esta vista ya es por nombre.
+- Manual UATP: PDF no regenerado (solo el generador); regenerar con `docs/manual_uatp/generar_manual_uatp.py` antes del build.

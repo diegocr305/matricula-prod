@@ -115,6 +115,7 @@ def contenido():
           P("Su función principal es <b>administrar los accesos de los colegios</b>: dar de alta a directivos, "
             "encargados de matrícula y profesores jefes, asignarles cursos, cambiar su perfil y desactivarlos "
             "cuando dejan el cargo."),
+          P("Además dispone de la <b>Vista ejecutiva del proceso de matrícula</b> (grupo Análisis del menú): avance por establecimiento, quiénes no han confirmado la estructura de cursos y la curva diaria, con PDF y Excel. Cada semana recibe por correo el <b>informe semanal del proceso</b> (se activa en el servidor; sin datos personales)."),
           tabla([
               ["Puede", "No puede"],
               ["Ver todos los colegios (solo lectura)", "Matricular, editar fichas ni emitir documentos"],
