@@ -434,15 +434,11 @@ def cambiar_estado_acceso(actor: dict, id_acceso: int, activo: bool) -> dict:
 
 
 def listar_cursos(id_establecimiento: int, anio: int) -> list:
+    """Cursos que se pueden conceder: exactamente los que valida crear_acceso (misma fuente: _cursos_existentes),
+    con el texto real de matricula primero y sin duplicados por clave."""
     def _op(cur):
-        cur.execute(
-            "SELECT DISTINCT curso, cod_tipo_ensenanza FROM matricula "
-            "WHERE id_establecimiento = %s AND anio_escolar = %s AND curso IS NOT NULL AND estado <> 'Anulada'",
-            (id_establecimiento, anio),
-        )
-        filas = list(cur.fetchall()) + [(c[1], c[2]) for c in _cursos_oferta(cur, id_establecimiento, [anio])]
+        filas = [(c, cod) for _, c, cod in _cursos_existentes(cur, id_establecimiento, [anio])]
         return deduplicar_cursos(filas)
-
     return _con_conexion(_op)
 
 

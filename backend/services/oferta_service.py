@@ -27,7 +27,7 @@ SELECT c.id_establecimiento, c.cod_tipo_ensenanza, c.cod_grado, c.letra, c.curso
        COUNT(m.id_matricula) FILTER (WHERE {reglas.SQL_ES_EN_PROCESO}) AS en_proceso
 FROM matriculas.curso c
 LEFT JOIN matriculas.matricula m
-       ON m.id_establecimiento = c.id_establecimiento AND m.anio_escolar = c.anio AND (m.curso = ANY(c.curso_textos) OR {sql_clave('m.curso')} = c.curso_clave)
+       ON m.id_establecimiento = c.id_establecimiento AND m.anio_escolar = c.anio AND (m.curso = ANY(c.curso_textos) OR {sql_clave('m.curso')} = {sql_clave('c.curso_clave')})
 WHERE c.anio = %s AND (%s::int IS NULL OR c.id_establecimiento = %s)
 GROUP BY c.id_curso, c.id_establecimiento, c.cod_tipo_ensenanza, c.cod_grado, c.letra, c.curso_etiqueta"""
 
@@ -308,8 +308,8 @@ def _estado_curso_destino_cur(cur, id_establecimiento: int, anio: int, curso_tex
                       if (x["cod_tipo_ensenanza"], x["cod_grado"], str(x.get("letra") or "").upper()) == pedida), None)
     if llave is None:
         cur.execute(
-            """SELECT cod_tipo_ensenanza, cod_grado, letra FROM matriculas.curso
-               WHERE id_establecimiento = %s AND anio = %s AND (curso_clave = %s OR %s = ANY(curso_textos))
+            f"""SELECT cod_tipo_ensenanza, cod_grado, letra FROM matriculas.curso
+               WHERE id_establecimiento = %s AND anio = %s AND ({sql_clave('curso_clave')} = %s OR %s = ANY(curso_textos))
                LIMIT 1""",
             (id_establecimiento, anio, clave, curso_texto),
         )

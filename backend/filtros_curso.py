@@ -7,7 +7,7 @@ que elegir '3° Medio A' trae todas sus variantes. La clave es `alcance_cursos.c
 """
 from typing import Iterable, Optional
 
-from alcance_cursos import clave_curso, etiqueta_curso
+from alcance_cursos import ALIAS_PARVULARIA, clave_curso, etiqueta_curso
 
 _CON_TILDE = "\u00e1\u00e9\u00ed\u00f3\u00fa\u00c1\u00c9\u00cd\u00d3\u00da\u00fc\u00dc\u00f1\u00d1"
 _SIN_TILDE = "aeiouaeiouuunn"
@@ -15,10 +15,14 @@ _SIN_TILDE = "aeiouaeiouuunn"
 
 def sql_clave(columna: str) -> str:
     """Expresion SQL equivalente a clave_curso(columna). `columna` es un identificador fijo del codigo, nunca texto del usuario."""
-    return (
+    expr = (
         "lower(btrim(regexp_replace(translate(replace(replace(" + columna + ", '\u00b0', ' '), '\u00ba', ' '), "
         "'" + _CON_TILDE + "', '" + _SIN_TILDE + "'), '\\s+', ' ', 'g')))"
     )
+    # Alias de parvularia: mismos patrones que alcance_cursos.ALIAS_PARVULARIA (\y es el limite de palabra de Postgres).
+    for patron, reemplazo in ALIAS_PARVULARIA:
+        expr = "regexp_replace(" + expr + ", '" + patron.replace("\\b", "\\y") + "', '" + reemplazo + "', 'g')"
+    return "btrim(regexp_replace(" + expr + ", '\\s+', ' ', 'g'))"
 
 
 def condicion_curso(columna: str, texto: Optional[str]) -> tuple:

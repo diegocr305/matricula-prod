@@ -7,7 +7,7 @@ ni matriculas anuladas, ni las que no tienen un curso equivalente en la estructu
 """
 from typing import Optional
 
-from alcance_cursos import clave_curso
+from alcance_cursos import clave_texto_curso as clave_curso  # sin alias: aqui interesa el NOMBRE exacto
 
 
 def alinear_texto_curso(cur, anio: int, id_establecimiento: Optional[int] = None, rbd: Optional[str] = None,

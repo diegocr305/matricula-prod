@@ -26,7 +26,29 @@ Alcance = Optional[frozenset]  # None = todo el colegio
 
 
 # ---------------------------------------------------------------- normalización
-def clave_curso(texto) -> str:
+# Alias de parvularia: «Kínder A», «2° nivel de Transición (Kinder) A» y «NT2 A» son el mismo curso.
+# Pares (patrón sobre la clave ya sin tildes ni signos de grado, reemplazo) aplicados en orden. La misma lista se
+# traduce a SQL en filtros_curso.sql_clave (Postgres ARE: \y en vez de \b), así Python y la base comparan igual.
+ALIAS_PARVULARIA = (
+    (r"\s*\((?:pre[- ]?)?kinder(?:garten)?\)", ""),
+    (r"\b(?:1(?:er|ro|o)?|primer) nivel de transicion\b", "nt1"),
+    (r"\b(?:2(?:do|o)?|segundo) nivel de transicion\b", "nt2"),
+    (r"\bpre[- ]?kinder(?:garten)?\b", "nt1"),
+    (r"\bkinder(?:garten)?\b", "nt2"),
+    (r"\bnt ?1\b", "nt1"),
+    (r"\bnt ?2\b", "nt2"),
+)
+_ALIAS_RE = tuple((re.compile(p), r) for p, r in ALIAS_PARVULARIA)
+
+
+def alias_parvularia(clave: str) -> str:
+    """Unifica los nombres de parvularia en una clave ya normalizada (idempotente; no toca básica ni media)."""
+    for rx, reemplazo in _ALIAS_RE:
+        clave = rx.sub(reemplazo, clave)
+    return re.sub(r"\s+", " ", clave).strip()
+
+
+def clave_texto_curso(texto) -> str:
     """Clave estable para comparar cursos: sin tildes, minúsculas, sin °/º y con espacios colapsados.
     '8° básico a', ' 8º BASICO  A ' y '8° Básico A' dan todos '8 basico a'."""
     canon = normalizar_texto_curso(texto) or ""
@@ -36,6 +58,12 @@ def clave_curso(texto) -> str:
         c for c in unicodedata.normalize("NFKD", sin_grado) if not unicodedata.combining(c)
     )
     return re.sub(r"\s+", " ", sin_tildes).strip().lower()
+
+
+def clave_curso(texto) -> str:
+    """Clave para comparar cursos: clave_texto_curso + alias de parvularia ('Kínder A' == '2° nivel de Transición (Kinder) A').
+    Es la que usan el alcance por curso, la validación de accesos y filtros_curso.sql_clave."""
+    return alias_parvularia(clave_texto_curso(texto))
 
 
 def etiqueta_curso(texto) -> str:
@@ -54,7 +82,8 @@ def alcance_efectivo(rol, filas: Iterable) -> Alcance:
     """
     if not roles.acepta_alcance_curso(rol):
         return None
-    pares = frozenset((int(a), str(c)) for a, c in (filas or []))
+    # La clave guardada puede ser anterior a los alias ("kinder a"): se canoniza al leer.
+    pares = frozenset((int(a), alias_parvularia(str(c))) for a, c in (filas or []))
     if pares:
         return pares
     return frozenset() if roles.canonico(rol) == roles.DOCENTE_JEFE else None
