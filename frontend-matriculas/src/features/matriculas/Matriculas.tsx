@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { etiquetaPlan } from '../../config/ensenanza';
 import { etiquetaColegio } from '../../utils/colegio';
 import { Link } from 'react-router-dom';
@@ -37,7 +37,8 @@ import ModalNoRenueva from './ModalNoRenueva';
 import { useSaeGrilla, claveRunSae } from '../sae/hooks/useSae';
 import ModalNoRenuevaSae from '../sae/ModalNoRenuevaSae';
 import ModalSolicitudesSae from '../sae/ModalSolicitudesSae';
-import { useMatriculas } from './hooks/useMatriculas'; 
+import { useMatriculas } from './hooks/useMatriculas';
+import { obtenerAnioAdmision } from '../../config/anioAdmision'; 
 import { API_BASE_URL } from '../../config/api';
 
 const ESTADOS_ANULABLES = ['Activa', 'Pendiente Firma', 'Pendiente Retiro'];
@@ -196,6 +197,9 @@ export default function Matriculas() {
     ...(filtroEstado ? [{ clave: 'estado', texto: `Estado: ${ETIQUETA_ESTADO[filtroEstado] || filtroEstado}`, quitar: () => setFiltroEstado('') }] : []),
   ];
 
+  // Anios en que se puede mover de curso: el calendario y, si el periodo de admision esta abierto, el de admision (nunca anios pasados).
+  const [anioAdmision, setAnioAdmision] = useState<number>(anioActual);
+  useEffect(() => { obtenerAnioAdmision().then(setAnioAdmision).catch(() => undefined); }, []);
   const claseControl = 'h-9 border border-gray-300 rounded-md px-2 text-sm bg-white text-gray-800 focus:outline-none focus:ring-2 focus:ring-[#006BB9] disabled:bg-gray-100 disabled:text-gray-400';
 
   // Una acción principal visible según el estado + menú "⋯" con el resto (mismas condiciones que la grilla anterior)
@@ -203,6 +207,9 @@ export default function Matriculas() {
     const pendienteTraslado = !!mat.motivo_cambio_curso?.startsWith('PENDIENTE_TRASLADO');
     // «Pendiente Firma» con firma digital ya recibida (Firmada) está lista para emitir mientras el barrido la pasa a Activa.
     const esActiva = mat.estado === 'Activa';
+    // Mover de curso: Activa o Pendiente Firma (la firma pertenece a la matricula, no al curso); las pre-matriculas "Por renovar" usan Confirmar renovacion.
+    const puedeMoverCurso = (esActiva || mat.estado === 'Pendiente Firma') && puedeEditar && !pendienteTraslado
+      && (mat.anio_escolar === anioActual || mat.anio_escolar === anioAdmision) && mat.estado_renovacion !== 'Por renovar';
     const listaEmitir = listaParaEmitir(mat);
     const esRetirada = mat.estado === 'Inactiva' || mat.estado === 'Retirado' || mat.estado === 'Retirada';
     const enRenovacion = mat.estado_renovacion === 'Por renovar' || mat.estado_renovacion === 'Pendiente firma';
@@ -280,7 +287,7 @@ export default function Matriculas() {
         clave: 'mover',
         texto: 'Mover de curso',
         onClick: () => iniciarCambioCurso(mat.id_matricula, mat.curso, mat.cod_tipo_ensenanza),
-        oculto: !(esActiva && puedeEditar && mat.anio_escolar === anioActual && !pendienteTraslado),
+        oculto: !puedeMoverCurso,
       },
       {
         clave: 'resolucion',

@@ -36,6 +36,7 @@ from services.email_service import (
     enviar_correo_confirmacion_cambio_curso
 )
 from services.utils import determinar_nivel_backend, normalizar_texto_curso
+from services.utils import normalizar_texto_curso as normalizar_texto_curso_canonico
 from services import storage_service
 from services.establecimientos_service import obtener_capacidad_curso
 import unicodedata
@@ -1396,6 +1397,24 @@ def guardar_respuesta_cuestionario_curso_db(id_matricula: int, payload):
 
     return {"mensaje": "Justificación recibida exitosamente. El cambio de curso ha sido aplicado y la constancia oficial fue emitida."}
 
+def _grado_letra_destino(cur, id_establecimiento, anio, cod_tipo, curso_texto):
+    """(cod_grado, letra) del curso destino de un cambio de curso: primero la tabla `curso` (por clave del texto, en la etiqueta o en
+    curso_textos); si no esta, el texto (parseo_cursos). Mantiene cod_grado y letra_curso coherentes con el curso."""
+    clave = clave_curso(curso_texto)
+    try:
+        cur.execute("SAVEPOINT cambio_curso_dest")
+        cur.execute("SELECT cod_grado, letra, curso_etiqueta, curso_textos FROM matriculas.curso "
+                    "WHERE anio = %s AND id_establecimiento = %s AND cod_tipo_ensenanza = %s", (anio, id_establecimiento, cod_tipo))
+        filas = cur.fetchall()
+        cur.execute("RELEASE SAVEPOINT cambio_curso_dest")
+        for g, letra, etiqueta, textos in filas:
+            if clave in {clave_curso(x) for x in [etiqueta, *(textos or [])] if x}:
+                return g, (letra or "").strip().upper()[:5]
+    except Exception:
+        cur.execute("ROLLBACK TO SAVEPOINT cambio_curso_dest")
+    from parseo_cursos import parsear_curso
+    p = parsear_curso(curso_texto)
+    return (p["grado"], p["letra"]) if p else (None, None)
 def registrar_cambio_curso_db(id_matricula: int, req, usuario_actual: dict = None, background_tasks = None):
     conn = get_db_connection()
     cur = conn.cursor()
@@ -1414,8 +1433,8 @@ def registrar_cambio_curso_db(id_matricula: int, req, usuario_actual: dict = Non
         datos = cur.fetchone()
         
         if not datos: raise HTTPException(status_code=404, detail="Matrícula no encontrada")
-        if datos[0] != datetime.now().year: raise HTTPException(status_code=400, detail="Solo se puede cambiar curso en año vigente.")
-        if datos[1] != 'Activa': raise HTTPException(status_code=400, detail="El alumno debe estar activo.")
+        if datos[0] not in anios_matricula_permitidos(): raise HTTPException(status_code=400, detail="Solo se puede cambiar curso en el año vigente o en el año de admisión abierto.")
+        if datos[1] not in ('Activa', 'Pendiente Firma'): raise HTTPException(status_code=400, detail="El alumno debe estar activo o con la firma pendiente.")
             
         id_establecimiento = datos[21]
         curso_actual = datos[2] or ""
@@ -1450,7 +1469,7 @@ def registrar_cambio_curso_db(id_matricula: int, req, usuario_actual: dict = Non
             WHERE id_establecimiento = %s 
               AND anio_escolar = %s 
               AND TRIM(curso) = TRIM(%s) 
-              AND estado = 'Activa'
+              AND estado IN ('Activa', 'Pendiente Firma')
         """, (id_establecimiento, datos[0], req.nuevo_curso))
         matriculados_activos = cur.fetchone()[0]
 
@@ -1476,7 +1495,9 @@ def registrar_cambio_curso_db(id_matricula: int, req, usuario_actual: dict = Non
         anio_escolar = datos[0]
         folio_antiguo = datos[6]
         nuevo_cod = req.cod_tipo_ensenanza
-        nuevo_curso = normalizar_texto_curso(req.nuevo_curso)
+        # Texto canonico (services.utils), el de curso.curso_textos; NO el normalizador de comparacion local (minusculas, sin tildes).
+        nuevo_curso = normalizar_texto_curso_canonico(req.nuevo_curso)
+        grado_dest, letra_dest = _grado_letra_destino(cur, id_establecimiento, anio_escolar, nuevo_cod, req.nuevo_curso)
         motivo = (getattr(req, "motivo_cambio_curso", None) or "").strip() or None
 
         # Bloqueo atómico por curso/colegio/año para que el folio no colisione aunque
@@ -1504,9 +1525,11 @@ def registrar_cambio_curso_db(id_matricula: int, req, usuario_actual: dict = Non
         cur.execute("""
             UPDATE matricula
             SET cod_tipo_ensenanza = %s, curso = %s, numero_correlativo = %s,
-                motivo_cambio_curso = %s, observaciones = %s, estado = 'Activa', fecha_ingreso_curso = CURRENT_DATE
+                cod_grado = COALESCE(%s, cod_grado), letra_curso = COALESCE(%s, letra_curso), nivel_ensenanza = %s,
+                motivo_cambio_curso = %s, observaciones = %s, fecha_ingreso_curso = CURRENT_DATE
             WHERE id_matricula = %s
-        """, (nuevo_cod, nuevo_curso, nuevo_correlativo, motivo, nueva_observacion, id_matricula))
+        """, (nuevo_cod, nuevo_curso, nuevo_correlativo, grado_dest, letra_dest, determinar_nivel_backend(nuevo_curso, nuevo_cod),
+              motivo, nueva_observacion, id_matricula))
 
         conn.commit()
         return {
