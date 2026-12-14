@@ -186,6 +186,14 @@ export const puedeVerOfertaGlobal = (rol?: string | null): boolean =>
 export const puedeVerVistaEjecutiva = (rol?: string | null): boolean =>
   esSlep(rol) && puedeVerOfertaGlobal(rol);
 
+/** Aterriza en la Vista ejecutiva al entrar (tras el login y en la raiz '/'): Visualizador_SLEP con permiso sobre ella. El resto conserva el Home. */
+export const entraAVistaEjecutiva = (rol?: string | null): boolean =>
+  canonicoDe(rol) === 'Visualizador_SLEP' && puedeVerVistaEjecutiva(rol);
+
+/** Ruta de aterrizaje por defecto del rol (la raiz '/'). */
+export const rutaInicioPorRol = (rol?: string | null): string =>
+  entraAVistaEjecutiva(rol) ? '/vista-ejecutiva' : '/';
+
 /** Confirma la estructura de cursos y cupos y activa el proceso anual de su colegio: Director/a y TI. Espejo de roles.puede_confirmar_proceso_anual. */
 export const puedeConfirmarProcesoAnual = (rol?: string | null): boolean =>
   ['Colegio', 'admin_slep'].includes(canonicoDe(rol) ?? '');

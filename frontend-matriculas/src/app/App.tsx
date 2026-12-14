@@ -41,7 +41,7 @@ import EncuestaCambioCurso from '../features/matriculas/CuestionarioCambio';
 import PortalFirmaApoderado from '../features/matriculas/PortalFirmaAPoderado';
 import { ToastProvider } from '../components/Toast';
 import { esTokenExpirado, obtenerTiempoRestanteMs, cerrarSesionPorExpiracion, descodificarToken } from '../utils/auth';
-import { puedeVerPestana, puedeVerPanelDeControl, puedeVerVistaEjecutiva, rolActual, type Pestana } from '../config/roles';
+import { puedeVerPestana, puedeVerPanelDeControl, puedeVerVistaEjecutiva, rutaInicioPorRol, rolActual, type Pestana } from '../config/roles';
 
 // ============================================================================
 // GUARDIÁN POR ROL: bloquea el acceso por URL directa a una pestaña que el
@@ -54,6 +54,12 @@ const RutaPorRol = ({ pestana, requiere, children }: { pestana: Pestana; requier
     return <Navigate to="/" replace />;
   }
   return <>{children}</>;
+};
+
+// Raíz '/': el Visualizador_SLEP aterriza en la Vista ejecutiva; el resto ve el Home. /inicio no se redirige.
+const InicioPorRol = () => {
+  const destino = rutaInicioPorRol(rolActual());
+  return destino === '/' ? <HomeMenu /> : <Navigate to={destino} replace />;
 };
 
 // ============================================================================
@@ -123,7 +129,7 @@ export default function App() {
         >
           {/* Todas estas rutas hijas heredan la protección del Layout */}
           
-          <Route index element={<HomeMenu />} />
+          <Route index element={<InicioPorRol />} />
           <Route path="inicio" element={<RutaPorRol pestana="panel"><Estadisticas/></RutaPorRol>} />
           <Route path="matriculas" element={<Matriculas />} />
           <Route path="matriculas/nueva" element={<NuevaMatricula />} />
