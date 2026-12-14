@@ -362,6 +362,20 @@ def _fecha(v):
     return v.date() if hasattr(v, "date") and callable(v.date) else v
 _VACIO = {"matriculados": 0, "por_confirmar": 0, "pendiente_renovacion": 0, "pendiente_nuevas": 0, "firmada_clave_unica": 0,
           "firmada_papel": 0, "no_renueva": 0, "matriculas_nuevas": 0, "alumnos": 0, "egresados": 0, "ultimo_movimiento": None}
+def _pesos_tipos(cur, id_est: int, anio: int) -> dict:
+    """{cod_tipo_ensenanza: matriculas no anuladas del ano y del anterior}; los tipos solo de la oferta del ano van con 0.
+    Insumo de reglas_vista_ejecutiva.clasificar_subgrupo (solo se consulta para colegios que no requieren proceso)."""
+    cur.execute("SELECT cod_tipo_ensenanza, COUNT(*) FROM matriculas.matricula WHERE id_establecimiento = %s "
+                "AND anio_escolar IN (%s, %s) AND estado <> 'Anulada' AND cod_tipo_ensenanza IS NOT NULL GROUP BY 1",
+                (id_est, anio - 1, anio))
+    pesos = {int(t): int(n) for t, n in cur.fetchall()}
+    if existe_tabla(cur, "oferta_educativa"):
+        cur.execute("SELECT DISTINCT cod_tipo_ensenanza FROM matriculas.oferta_educativa WHERE anio = %s AND id_establecimiento = %s",
+                    (anio, id_est))
+        for (t,) in cur.fetchall():
+            if t is not None:
+                pesos.setdefault(int(t), 0)
+    return pesos
 def fila_monitoreo(cur, id_est: int, rbd, nombre, anio: int, resumen: dict = None, hoy=None) -> dict:
     calc = pas.calcular_estado(cur, id_est, anio)
     p = proyeccion_cur(cur, id_est, anio, calc)
@@ -396,6 +410,7 @@ def fila_monitoreo(cur, id_est: int, rbd, nombre, anio: int, resumen: dict = Non
             "pct_avance_proyectado": ct["pct_avance"], "pct_ocupacion": ct["pct_ocupacion"],
             "pct_avance_firmas": avance, "ultimo_movimiento": pas._iso(r["ultimo_movimiento"]),
             "requiere_proceso": requiere, "alumnos": r["alumnos"],
+            "tipos_pesos": {} if requiere else _pesos_tipos(cur, id_est, anio),
             "accion_sugerida": rpp.accion_sugerida(anio, estado, requiere, confirmada, sin_capacidad, r["alumnos"], firmadas, pendientes, r["por_confirmar"]),
             "semaforo": rpp.semaforo(estado, requiere, r["alumnos"], avance, r["ultimo_movimiento"], hoy, total_proceso)}
 def totales_monitoreo(filas: list) -> dict:
@@ -511,8 +526,8 @@ def generar_excel_monitoreo(datos: dict, meta: dict):
                t["matriculas_nuevas"], t["no_renueva"], t["egresados"], t["pct_avance_firmas"], "", ""])
     for c in ws[ws.max_row]:
         c.font = Font(bold=True)
-    for rotulo, clave in (("Colegios con proceso SAE", "sae"), ("Jardines VTF y escuela especial (no requieren proceso)", "no_requiere")):
-        g = grupos[clave]
+    filas_grupo = [("Colegios con proceso SAE", grupos["sae"])] + [(f"{g['titulo']} (sin proceso SAE, todos los niveles)", g) for g in grupos["subgrupos"]]
+    for rotulo, g in filas_grupo:
         ws.append(["", f"{rotulo} ({g['colegios_total']})", "", "", "", "", "", "", "", g["proyectados"], g["nuevos_sae_sin_matricular"],
                    _o(g["pct_avance"]), "", g["matriculados"], g["por_confirmar"], g["pendientes_firma"], g["firmadas_cu"],
                    g["firmadas_papel"], "", "", "", "", "", ""])

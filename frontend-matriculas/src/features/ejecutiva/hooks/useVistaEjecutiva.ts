@@ -12,7 +12,12 @@ export interface GrupoTotales {
   proyectados: number; matriculados: number; pct_avance: number | null; por_confirmar: number; pendientes_firma: number;
   firmadas_cu: number; firmadas_papel: number; nuevos_sae_sin_matricular: number; colegios_activos: number; colegios_total: number;
 }
-export interface TotalesPorGrupo { sae: GrupoTotales; no_requiere: GrupoTotales; total_slep: GrupoTotales }
+export interface SubgrupoTotales extends GrupoTotales { clave: 'vtf' | 'especial' | 'adultos' | 'otros'; titulo: string; rbds: string[] }
+export interface TotalesPorGrupo {
+  sae: GrupoTotales; subgrupos?: SubgrupoTotales[]; no_requiere: GrupoTotales; total_slep: GrupoTotales;
+  /** Misma suma con la base del cuadro Proyección del Panel (sin educación especial ni adultos). */
+  equivalente_panel?: { proyectados: number; matriculados: number; por_confirmar: number; pct_avance: number | null };
+}
 export interface VistaEjecutivaDatos {
   anio: number;
   indicadores: {

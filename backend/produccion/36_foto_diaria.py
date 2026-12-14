@@ -37,9 +37,14 @@ def main():
             sys.exit(1)
         filas = fds.filas_de_hoy(anio)
         t = fds.totales_fotos(filas)
-        for rotulo, g in (("Colegios con proceso SAE", "sae"), ("Jardines VTF y escuela especial", "no_requiere")):
-            tg = fds.totales_fotos_por_grupo(filas)[g]
-            print(f"  {rotulo}: proyectados {tg['proyectados']} | matriculados {tg['matriculados']} | por confirmar {tg['por_confirmar']}")
+        grupos = fds.totales_fotos_por_grupo(filas)
+        print("  Desglose (sub-grupos sin proceso SAE cuentan todos sus niveles; total SLEP = SAE + sub-grupos):")
+        etiquetas = dict(__import__("reglas_vista_ejecutiva").SUBGRUPOS)
+        lineas = [("Colegios con proceso SAE", grupos["sae"])] + [(etiquetas[c], g) for c, g in grupos["subgrupos"].items()]
+        lineas.append(("Total SLEP (SAE + sub-grupos)", grupos["total_slep"]))
+        for rotulo, tg in lineas:
+            n = f" ({tg['colegios_total']} establecimientos)" if "colegios_total" in tg else ""
+            print(f"  {rotulo}{n}: proyectados {tg['proyectados']} | matriculados {tg['matriculados']} | por confirmar {tg['por_confirmar']}")
         print(f"Foto de hoy (total SLEP): {len(filas)} colegios | proyectados {t['proyectados']} | matriculados {t['matriculados']} | "
               f"por confirmar {t['por_confirmar']} | firmadas CU {t['firmadas_cu']} | firmadas papel {t['firmadas_papel']} | "
               f"nuevos SAE sin matricular {t['nuevos_sae_sin_matricular']}")

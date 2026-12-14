@@ -7,6 +7,7 @@ Idempotente: capturar el mismo dia dos veces actualiza la misma fila (UPSERT).""
 import logging
 from datetime import date, timedelta
 
+import reglas_vista_ejecutiva as rve
 from database import get_db_connection
 from services.modulo_academico import existe_tabla
 
@@ -71,15 +72,25 @@ def fila_desde_monitoreo(fila: dict, fecha, anio: int) -> dict:
             "capacidad": fila.get("capacidad_total"),
             "estado_proceso": fila.get("estado"),
             # No se guarda (SQL_UPSERT no lo usa): solo permite totalizar por grupo sin cambiar el esquema de la tabla.
-            "requiere_proceso": bool(fila.get("requiere_proceso"))}
-
-
+            "requiere_proceso": bool(fila.get("requiere_proceso")),
+            # Tampoco se guarda: cifras de todos los niveles y subgrupo, solo para el desglose en memoria (misma regla que la vista).
+            "_todos": rve.todos_los_niveles(fila)}
 def totales_fotos_por_grupo(filas: list) -> dict:
-    """Totales de la foto en tres niveles (`sae`, `no_requiere`, `total_slep`), con la misma regla que la Vista ejecutiva.
-    Las filas guardadas son de todos los colegios, asi que la curva diaria (`serie`) ya es el total SLEP."""
-    return {"sae": totales_fotos([f for f in filas if f.get("requiere_proceso")]),
-            "no_requiere": totales_fotos([f for f in filas if not f.get("requiere_proceso")]),
-            "total_slep": totales_fotos(filas)}
+    """Totales de la foto por grupo con la misma regla que la Vista ejecutiva: `sae`, `subgrupos` (clave -> totales, solo los
+    que tienen colegios; cuentan todos los niveles), `no_requiere` (suma de los subgrupos) y `total_slep` = sae + no_requiere.
+    La curva diaria guardada (`serie`) usa matriculados_proyeccion de todos los colegios (base del Panel)."""
+    def tot(lista):
+        return totales_fotos([{**f, "proyectados": f["_todos"]["proyectados"], "matriculados": f["_todos"]["matriculados_proyeccion"]}
+                              if f.get("_todos") else f for f in lista])
+    sae = [f for f in filas if f.get("requiere_proceso")]
+    no = [f for f in filas if not f.get("requiere_proceso")]
+    subgrupos = {}
+    for clave, _ in rve.SUBGRUPOS:
+        g = [f for f in no if (f.get("_todos") or {}).get("subgrupo") == clave]
+        if g:
+            subgrupos[clave] = {**tot(g), "colegios_total": len(g)}
+    t_sae, t_no = totales_fotos(sae), tot(no)
+    return {"sae": t_sae, "subgrupos": subgrupos, "no_requiere": t_no, "total_slep": {k: t_sae[k] + t_no[k] for k in t_sae}}
 def totales_fotos(filas: list) -> dict:
     claves = ("proyectados", "matriculados", "por_confirmar", "pendientes_firma", "firmadas_cu", "firmadas_papel",
               "nuevos_sae_sin_matricular")

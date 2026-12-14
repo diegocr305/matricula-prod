@@ -8,11 +8,11 @@ from tests.test_vista_ejecutiva_reglas import fila
 
 
 def _filas():
-    return [fila(1, proyectados=100, matriculados_proyeccion=40, por_confirmar=50, pendientes_firma=5),
-            fila(2, proyectados=200, matriculados_proyeccion=90, por_confirmar=80, pendientes_firma=7),
-            fila(3, requiere_proceso=False, estado="no_iniciado", proyectados=60, matriculados_proyeccion=0, por_confirmar=60,
+    return [fila(1, proyectados=100, matriculados_proyeccion=40, matriculados=40, por_confirmar=50, pendientes_firma=5),
+            fila(2, proyectados=200, matriculados_proyeccion=90, matriculados=90, por_confirmar=80, pendientes_firma=7),
+            fila(3, requiere_proceso=False, estado="no_iniciado", proyectados=60, matriculados_proyeccion=0, matriculados=0, por_confirmar=60,
                  firmadas_clave_unica=0, firmadas_papel=0, nuevos_sae_pendientes=0),
-            fila(4, requiere_proceso=False, estado="no_iniciado", proyectados=3, matriculados_proyeccion=3, por_confirmar=0,
+            fila(4, requiere_proceso=False, estado="no_iniciado", proyectados=3, matriculados_proyeccion=3, matriculados=3, por_confirmar=0,
                  firmadas_clave_unica=0, firmadas_papel=0, nuevos_sae_pendientes=0)]
 
 
@@ -46,7 +46,7 @@ def test_total_slep_coincide_con_el_cuadro_del_panel():
         c["_filas"] = [f]
         cuadros.append(c)
         ct = c["totales"]
-        filas.append(fila(i, requiere_proceso=req, proyectados=ct["proyectados"], matriculados_proyeccion=ct["matriculados"],
+        filas.append(fila(i, requiere_proceso=req, proyectados=ct["proyectados"], matriculados_proyeccion=ct["matriculados"], matriculados=ct["matriculados"],
                           por_confirmar=ct["por_confirmar"]))
     panel = rcp.combinar_cuadros(cuadros)["totales"]
     total = rve.totales_por_grupo(filas)["total_slep"]

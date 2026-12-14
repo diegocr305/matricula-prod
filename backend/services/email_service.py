@@ -548,12 +548,12 @@ def _parrafos_totales(tot) -> list:
     """Tres lineas de totales (colegios con proceso SAE, jardines VTF y escuela especial, total SLEP) del informe UATP."""
     if not tot:
         return []
+    import reglas_vista_ejecutiva as rve
     salida = []
-    for clave, rotulo in (("sae", "Colegios con proceso de matrícula (SAE)"), ("no_requiere", "Jardines VTF y escuela especial"),
-                          ("total_slep", "Total SLEP (igual al Panel de Control)")):
-        g = tot[clave]
+    for rotulo, g in rve.bloques_totales(tot):
         salida.append(f"{rotulo} ({g['colegios_total']} establecimientos): {g['matriculados']} matriculados de {g['proyectados']} "
                       f"proyectados ({_pct(g['pct_avance'])}); por confirmar: {g['por_confirmar']}.")
+    salida.append((rve.NOTA_TOTAL + " " + rve.nota_panel(tot)).strip())
     return salida
 def armar_informe_uatp(destinatario, resumen: dict, excel_bytes: bytes, anio, enlace: str):
     """Mensaje del informe semanal a UATP/TI (con el Excel del monitoreo adjunto)."""

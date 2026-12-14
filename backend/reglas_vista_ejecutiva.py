@@ -111,13 +111,84 @@ def sumar_grupo(filas: list) -> dict:
         "colegios_activos": sum(1 for f in filas if f.get("estado") == "activo"),
         "colegios_total": len(filas),
     }
+VTF = "vtf"
+ESPECIAL = "especial"
+ADULTOS = "adultos"
+OTROS = "otros"
+SUBGRUPOS = ((VTF, "Jardines VTF"), (ESPECIAL, "Escuelas de educación especial"), (ADULTOS, "Educación de adultos"),
+             (OTROS, "Otros sin proceso SAE"))
+def clasificar_subgrupo(pesos) -> str:
+    """Subgrupo de un colegio que NO requiere proceso SAE, segun los tipos de ensenanza que imparte (sin lista de RBD).
+    `pesos` = {cod_tipo_ensenanza: matriculas no anuladas del ano y del ano anterior} (los tipos solo presentes en la oferta
+    educativa van con 0). Reglas, en este orden:
+      1. sin tipos conocidos -> otros;
+      2. todos los tipos son parvularia (10) -> vtf (jardin VTF);
+      3. mas de la mitad del peso en educacion especial (212 a 218) -> especial;
+      4. mas de la mitad del peso en adultos (165, 167, 363, 463, 563, 663) -> adultos;
+      5. cualquier otro caso -> otros.
+    Si todos los pesos son 0 (solo oferta) cada tipo pesa 1."""
+    from catalogo_ensenanza import codigos_grupo_nivel
+    from reglas_promocion import es_especial
+    tipos = {}
+    for k, v in (pesos or {}).items():
+        try:
+            tipos[int(k)] = int(v or 0)
+        except (TypeError, ValueError):
+            continue
+    if not tipos:
+        return OTROS
+    if set(tipos) <= {10}:
+        return VTF
+    if sum(tipos.values()) == 0:
+        tipos = {k: 1 for k in tipos}
+    total = sum(tipos.values())
+    adultos = set(codigos_grupo_nivel("adultos") or [])
+    if sum(v for k, v in tipos.items() if es_especial(k)) * 2 > total:
+        return ESPECIAL
+    if sum(v for k, v in tipos.items() if k in adultos) * 2 > total:
+        return ADULTOS
+    return OTROS
+def todos_los_niveles(f: dict) -> dict:
+    """Fila de un colegio sin proceso SAE contada en TODOS sus niveles (incluye educacion especial y adultos).
+    matriculados = `matriculados` del monitoreo (todos los niveles, como la tarjeta del Panel). La proyeccion solo cubre
+    parvularia, basica y media, asi que lo matriculado fuera de ella cuenta tambien como proyectado (no hay continuidad
+    proyectada para esos niveles): proyectados = proyectados + max(0, matriculados - matriculados_proyeccion). Asi el
+    avance no supera el 100 % por un nivel sin proyeccion. `por_confirmar` ya cuenta todos los niveles."""
+    base = int(f.get("matriculados_proyeccion") or 0)
+    todos = int(f["matriculados"]) if f.get("matriculados") is not None else base
+    todos = max(todos, base)
+    return {**f, "matriculados_proyeccion": todos, "proyectados": int(f.get("proyectados") or 0) + (todos - base),
+            "subgrupo": clasificar_subgrupo(f.get("tipos_pesos"))}
 def totales_por_grupo(filas: list) -> dict:
-    """Tres niveles de totales: `sae` (colegios con proceso, requiere_proceso=True), `no_requiere` (jardines VTF y escuela
-    especial: requiere_proceso=False; el grupo sale del dato, no de una lista de RBD) y `total_slep` (todos; coincide con
-    el bloque Proyeccion del Panel de Control para el mismo ano). Siempre total_slep = sae + no_requiere."""
+    """Totales por grupo. `sae`: requiere_proceso=True (matriculados = matriculados_proyeccion, base del Panel). `subgrupos`:
+    jardines VTF, escuelas especiales, adultos y otros (colegios con requiere_proceso=False, clasificados por los tipos que
+    imparten y contados en TODOS sus niveles; solo los que tienen establecimientos). `no_requiere`: suma de los subgrupos.
+    `total_slep` = sae + no_requiere. `equivalente_panel`: la misma suma con la base del cuadro Proyeccion del Panel (sin
+    especial ni adultos), para explicar la diferencia con el total."""
     sae = [f for f in filas if f.get("requiere_proceso")]
-    no = [f for f in filas if not f.get("requiere_proceso")]
-    return {"sae": sumar_grupo(sae), "no_requiere": sumar_grupo(no), "total_slep": sumar_grupo(filas)}
+    no = [todos_los_niveles(f) for f in filas if not f.get("requiere_proceso")]
+    subgrupos = []
+    for clave, titulo in SUBGRUPOS:
+        g = [f for f in no if f["subgrupo"] == clave]
+        if g:
+            subgrupos.append({"clave": clave, "titulo": titulo, "rbds": sorted(str(f.get("rbd")) for f in g), **sumar_grupo(g)})
+    p = sumar_grupo(filas)
+    return {"sae": sumar_grupo(sae), "subgrupos": subgrupos, "no_requiere": sumar_grupo(no), "total_slep": sumar_grupo(sae + no),
+            "equivalente_panel": {k: p[k] for k in ("proyectados", "matriculados", "por_confirmar", "pct_avance")}}
+NOTA_TOTAL = ("Total SLEP = colegios SAE (parvularia, básica y media) + grupos sin proceso SAE (todos sus niveles, incluida "
+              "educación especial y adultos).")
+def bloques_totales(tot: dict) -> list:
+    """[(titulo, grupo)] para PDF e informes: SAE, cada subgrupo con establecimientos y Total SLEP."""
+    return ([("Colegios con proceso de matrícula (SAE)", tot["sae"])]
+            + [(f"{g['titulo']} (sin proceso SAE)", g) for g in tot.get("subgrupos", [])]
+            + [("Total SLEP", tot["total_slep"])])
+def nota_panel(tot: dict) -> str:
+    """Texto que explica la diferencia con el cuadro Proyeccion del Panel de Control (vacio si coincide)."""
+    p, t = tot.get("equivalente_panel") or {}, tot["total_slep"]
+    if not p or (p.get("proyectados"), p.get("matriculados")) == (t["proyectados"], t["matriculados"]):
+        return ""
+    return (f"El cuadro Proyección del Panel de Control no incluye educación especial ni adultos: muestra {p['proyectados']} "
+            f"proyectados y {p['matriculados']} matriculados.")
 def indicadores(filas: list) -> dict:
     """Los indicadores ejecutivos del grupo con proceso SAE (ver REGLA UNICA en el docstring del modulo)."""
     return sumar_grupo([f for f in filas if f.get("requiere_proceso")])

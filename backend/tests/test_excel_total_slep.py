@@ -13,7 +13,7 @@ def _f(rbd, req, proy, mat, pc, mat_old):
 
 
 def test_excel_total_slep_es_sae_mas_no_requiere():
-    filas = [_f("1", True, 100, 40, 10, 55), _f("2", False, 20, 3, 17, 3)]
+    filas = [_f("1", True, 100, 40, 10, 55), {**_f("2", False, 20, 3, 17, 3), "tipos_pesos": {10: 3}}]
     buf, _ = ps.generar_excel_monitoreo({"anio": 2027, "colegios": filas}, {})
     ws = openpyxl.load_workbook(io.BytesIO(buf.read())).active
     filas_x = {str(r[1]): r for r in ws.iter_rows(values_only=True) if r[1]}
