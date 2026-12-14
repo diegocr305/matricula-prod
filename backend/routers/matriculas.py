@@ -17,6 +17,7 @@ from services.matricula_service import exportar_matriculas_excel_service
 from services.storage_service import validar_tamano_archivo
 from services import libro_matricula_service
 from services import alerta_otro_colegio_service
+from services import pendientes_matricula_service
 from services.auditoria_exportacion_service import registrar_exportacion
 from datetime import datetime
 
@@ -304,6 +305,44 @@ def ficha_en_blanco(anio: Optional[int] = Query(None), establecimiento_id: Optio
     buffer, datos = ficha_imprimible_service.generar_ficha_en_blanco(anio, establecimiento_id, usuario_actual)
     return StreamingResponse(buffer, media_type="application/pdf", headers={
         "Content-Disposition": f'attachment; filename="Ficha_en_blanco_{datos["anio"]}.pdf"', "Cache-Control": "no-store"})
+@router.get("/conteo-estados")
+def conteo_estados(
+    establecimiento_id: Optional[int] = None,
+    anio: int = Query(...),
+    curso: Optional[str] = Query(None),
+    usuario_actual: dict = Depends(obtener_usuario_actual),
+):
+    """Cantidad de matrículas por filtro (Matriculados / Faltan por renovar / Pendientes de firma) del colegio y año. Solo números."""
+    establecimiento_id = validar_acceso_colegio(establecimiento_id, usuario_actual)
+    pendientes_matricula_service.exigir_colegio(establecimiento_id)
+    return pendientes_matricula_service.conteos(establecimiento_id, anio, curso, usuario_actual.get("alcance_cursos"))
+
+
+@router.get("/pendientes-excel")
+def descargar_pendientes_excel(
+    establecimiento_id: Optional[int] = None,
+    anio: int = Query(...),
+    curso: Optional[str] = Query(None),
+    usuario_actual: dict = Depends(obtener_usuario_actual),
+):
+    """Excel con Faltan por renovar, Pendientes de firma y Matriculados (con teléfono del apoderado) del colegio y año.
+    Lista nominal con datos de contacto: no la descarga el nivel central de solo lectura. Perfiles acotados: solo sus cursos."""
+    if not roles.puede_descargar_pendientes(usuario_actual.get("rol")):
+        raise HTTPException(status_code=403, detail="Su perfil no puede descargar el listado de pendientes de matrícula.")
+    establecimiento_id = validar_acceso_colegio(establecimiento_id, usuario_actual)
+    pendientes_matricula_service.exigir_colegio(establecimiento_id)
+    grupos = pendientes_matricula_service.obtener_filas(
+        establecimiento_id, anio, curso, usuario_actual.get("alcance_cursos"))
+    buffer = pendientes_matricula_service.generar_excel(grupos)
+    registrar_exportacion(
+        usuario_actual, "pendientes_matricula", "xlsx", establecimiento_id,
+        {"anio": anio, "curso": curso}, sum(len(v) for v in grupos.values()),
+    )
+    nombre = f"Pendientes_matricula_{anio}_Est{establecimiento_id}.xlsx"
+    return StreamingResponse(
+        buffer, media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        headers={"Content-Disposition": f'attachment; filename="{nombre}"', "Cache-Control": "no-store"})
+
 @router.get("/libro")
 def exportar_libro_matricula(
     formato: str = Query("pdf", pattern="^(pdf|xlsx)$"),

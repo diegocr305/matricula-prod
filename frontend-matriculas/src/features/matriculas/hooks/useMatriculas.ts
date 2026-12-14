@@ -213,7 +213,45 @@ export const useMatriculas = () => {
   useEffect(() => {
     cargarConteoCursos();
   }, [cargarConteoCursos]);
-
+  // --- Filtros Matriculados / Faltan por renovar / Pendientes de firma (steering 30) ---
+  const [conteosEstado, setConteosEstado] = useState<{ matriculados: number; faltan_por_renovar: number; pendientes_firma: number } | null>(null);
+  useEffect(() => {
+    if (!colegioSeleccionado) { setConteosEstado(null); return; }
+    const token = localStorage.getItem('token');
+    const params = new URLSearchParams({ establecimiento_id: String(colegioSeleccionado), anio: String(anioObjetivo) });
+    if (filtroCurso) params.set('curso', filtroCurso);
+    fetch(`${API_BASE_URL}/matriculas/conteo-estados?${params.toString()}`, { headers: { 'Authorization': `Bearer ${token}` } })
+      .then(res => res.ok ? res.json() : Promise.reject())
+      .then(setConteosEstado)
+      .catch(() => setConteosEstado(null));
+  }, [colegioSeleccionado, anioObjetivo, filtroCurso, matriculas]);
+  const [descargandoPendientes, setDescargandoPendientes] = useState(false);
+  const descargarPendientes = async () => {
+    if (!colegioSeleccionado) return;
+    setDescargandoPendientes(true);
+    try {
+      const token = localStorage.getItem('token');
+      const params = new URLSearchParams({ establecimiento_id: String(colegioSeleccionado), anio: String(anioObjetivo) });
+      if (filtroCurso) params.set('curso', filtroCurso);
+      const respuesta = await fetch(`${API_BASE_URL}/matriculas/pendientes-excel?${params.toString()}`, { headers: { 'Authorization': `Bearer ${token}` } });
+      if (!respuesta.ok) {
+        const detalle = await respuesta.json().catch(() => null);
+        throw new Error(typeof detalle?.detail === 'string' ? detalle.detail : 'No se pudo generar el listado.');
+      }
+      const urlBlob = window.URL.createObjectURL(await respuesta.blob());
+      const link = document.createElement('a');
+      link.href = urlBlob;
+      link.download = `Pendientes_matricula_${anioObjetivo}.xlsx`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.URL.revokeObjectURL(urlBlob);
+    } catch (err: any) {
+      toast.error('No se pudo descargar el listado de pendientes: ' + err.message);
+    } finally {
+      setDescargandoPendientes(false);
+    }
+  };
   // --- OPCIONES DE FILTRO DESDE EL SERVIDOR (Años, Planes de Estudio, Cursos) ---
   const [opcionesFiltro, setOpcionesFiltro] = useState<{
     anios: number[];
@@ -804,6 +842,7 @@ export const useMatriculas = () => {
     filtroCodigo, setFiltroCodigo,
     filtroCurso, setFiltroCurso,
     filtroEstado, setFiltroEstado,
+    conteosEstado, descargandoPendientes, descargarPendientes,
     ordenEstado, setOrdenEstado,
     modalCursoAbierto, setModalCursoAbierto,
     procesandoCurso,

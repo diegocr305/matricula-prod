@@ -26,7 +26,7 @@ import AlertasOtroColegio from './components/AlertasOtroColegio';
 import ChecklistProceso from '../proceso-anual/ChecklistProceso';
 import ModalAnularMatricula from '../../components/ModalAnularMatricula';
 import ModalSolicitudesAnulacion from '../../components/ModalSolicitudesAnulacion';
-import { puedeVerNuevosSaePendientes, puedeAnularMatricula, puedeSolicitarAnulacion, puedeAutorizarExcepcionSae, puedeMarcarNoRenueva, puedeRegistrarFirmaManual, esSlep } from '../../config/roles';
+import { puedeDescargarPendientes, puedeVerNuevosSaePendientes, puedeAnularMatricula, puedeSolicitarAnulacion, puedeAutorizarExcepcionSae, puedeMarcarNoRenueva, puedeRegistrarFirmaManual, esSlep } from '../../config/roles';
 import OcupacionPorCurso from './OcupacionPorCurso';
 import BarraCursoFiltrado from './BarraCursoFiltrado';
 import { useOcupacionPorCurso, buscarFilaCurso } from './hooks/useOcupacionPorCurso';
@@ -52,7 +52,7 @@ export default function Matriculas() {
     filtroAnio, setFiltroAnio,
     filtroCodigo, setFiltroCodigo,
     filtroCurso, setFiltroCurso,
-    filtroEstado, setFiltroEstado,
+    filtroEstado, setFiltroEstado, conteosEstado, descargandoPendientes, descargarPendientes,
     ordenEstado, setOrdenEstado,
     cargarMatriculas, aniosUnicos, codigosUnicos, cursosUnicos, estructuraColegio, matriculasProcesadas,
     modalCursoAbierto, setModalCursoAbierto, procesandoCurso,
@@ -180,6 +180,9 @@ export default function Matriculas() {
   };
 
   const ETIQUETA_ESTADO: Record<string, string> = {
+    matriculados: 'Matriculados (firmados)',
+    faltan_por_renovar: 'Faltan por renovar',
+    pendientes_firma: 'Pendientes de firma',
     Activa: 'Solo activas',
     traslados: 'Traslados intercolegio',
     Inactiva: 'Inactivas / retirados',
@@ -424,6 +427,12 @@ export default function Matriculas() {
                 onClick: () => setModalExcelAbierto(true),
                 deshabilitado: !colegioSeleccionado && !matriculasProcesadas.length,
               },
+              ...(puedeDescargarPendientes(rolUsuario) ? [{
+                clave: 'pendientes',
+                texto: descargandoPendientes ? 'Generando...' : 'Descargar pendientes (Excel)',
+                onClick: descargarPendientes,
+                deshabilitado: !colegioSeleccionado || descargandoPendientes,
+              }] : []),
               { clave: 'libro', texto: 'Libro de Matrícula', onClick: () => setModalLibroAbierto(true) },
             ]}
           />
@@ -532,6 +541,9 @@ export default function Matriculas() {
               <label htmlFor="filtro-estado-mat" className="sr-only">Estado</label>
               <select id="filtro-estado-mat" value={filtroEstado} onChange={(e) => { setFiltroEstado(e.target.value); setPage(1); }} className={`${claseControl} cursor-pointer`}>
                 <option value="">Todos los estados</option>
+                <option value="matriculados">{`Matriculados (firmados)${conteosEstado ? ` (${conteosEstado.matriculados})` : ''}`}</option>
+                <option value="faltan_por_renovar">{`Faltan por renovar${conteosEstado ? ` (${conteosEstado.faltan_por_renovar})` : ''}`}</option>
+                <option value="pendientes_firma">{`Pendientes de firma${conteosEstado ? ` (${conteosEstado.pendientes_firma})` : ''}`}</option>
                 <option value="Activa">Solo Activas</option>
                 <option value="traslados">Traslados Intercolegio</option>
                 <option value="Inactiva">Inactivas / Retirados</option>

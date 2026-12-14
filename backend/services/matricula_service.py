@@ -51,6 +51,7 @@ from alcance_cursos import clave_curso, etiqueta_curso
 from filtros_curso import condicion_curso, cursos_por_anio_y_plan, sql_clave
 from services.modulo_academico import existe_tabla
 import adultos_sin_apoderado as adultos
+import reglas_listado_matricula as rlm
 
 
 def _es_usuario_acotado(usuario_actual) -> bool:
@@ -371,6 +372,9 @@ def obtener_todas_matriculas_db(
                 # Pre-matriculas por confirmar (steering 23): misma definicion que el contador de ocupacion por curso.
                 import reglas_oferta  # import diferido (evita ciclo)
                 base_where += f" AND {reglas_oferta.SQL_ES_EN_PROCESO}"
+            elif rlm.normalizar_clave(estado):
+                # Matriculados / Faltan por renovar / Pendientes de firma (steering 30): mismas reglas que el Panel y el Excel.
+                base_where += f" AND {rlm.SQL_POR_CLAVE[rlm.normalizar_clave(estado)]}"
             elif est_clean in ['activa', 'activo']:
                 base_where += " AND m.estado = %s AND m.fecha_retiro IS NULL"
                 parametros.append("Activa")
