@@ -14,6 +14,9 @@ interface Props {
   anio: number | string;
   idEstablecimiento?: number | string | null;
   nombreAlumno?: string;
+  /** Curso elegido (matricula nueva): permite excepcionar tambien el bloqueo por nivel de ensenanza. */
+  codTipo?: number | string | null;
+  codGrado?: number | string | null;
   rol?: string | null;
   /** Se invoca tras crear la excepcion para reevaluar. */
   onCambio: () => void;
@@ -23,7 +26,7 @@ interface Props {
  * Resultado de la evaluacion SAE: bloqueo rojo con el mensaje para el apoderado, advertencias amarillas,
  * aviso de lista no cargada y formulario de excepcion (Director/a autoriza, Matriculador solicita).
  */
-export default function BannerSae({ evaluacion, cargando, rut, anio, idEstablecimiento, nombreAlumno, rol, onCambio }: Props) {
+export default function BannerSae({ evaluacion, cargando, rut, anio, idEstablecimiento, nombreAlumno, rol, onCambio, codTipo, codGrado }: Props) {
   const [motivo, setMotivo] = useState('');
   const [enviando, setEnviando] = useState(false);
   const [error, setError] = useState('');
@@ -62,6 +65,7 @@ export default function BannerSae({ evaluacion, cargando, rut, anio, idEstableci
           run: rut.trim(), anio: Number(anio), motivo: motivo.trim(),
           ...(idEstablecimiento ? { establecimiento_id: Number(idEstablecimiento) } : {}),
           ...(nombreAlumno ? { nombre_alumno: nombreAlumno } : {}),
+          ...(codTipo && codGrado ? { cod_tipo_ensenanza: Number(codTipo), cod_grado: Number(codGrado) } : {}),
         },
       });
       setMotivo('');

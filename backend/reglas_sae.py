@@ -2,6 +2,7 @@
 Normalizacion de estado y RUN, lectura del grado, nombre sugerido y mensajes."""
 import re
 import unicodedata
+import reglas_nivel_edad as rne
 
 from services.utils import calcular_dv, es_ipe, es_ipe_libre, normalizar_rut, validar_rut
 
@@ -99,7 +100,8 @@ ACCION_BLOQUEAR = "bloquear"
 
 
 def evaluar(estado_sae, es_del_colegio, lista_cargada, grado_sae=None, grado_elegido=None, tiene_excepcion=False,
-            tiene_prematricula=None, estado_original=None) -> dict:
+            tiene_prematricula=None, estado_original=None, tipo_sae=None, grado_sae_num=None, tipo_elegido=None,
+            validar_nivel=False) -> dict:
     """Decision de las reglas SAE (plan sae-admision, decisiones 1 a 4). Pura.
     estado_sae: continua|nuevo|se_va|desconocido, o None si el alumno no figura en la lista.
     tiene_prematricula: None = no aplica; False con 'continua' agrega un aviso (no bloquea).
@@ -117,6 +119,10 @@ def evaluar(estado_sae, es_del_colegio, lista_cargada, grado_sae=None, grado_ele
         bloqueo = (MSG_SE_VA, "se_va")
     elif estado_sae not in (ESTADO_NUEVO, ESTADO_CONTINUA):
         bloqueo = (MSG_DESCONOCIDO.format(estado=estado_original or "sin dato"), "desconocido")
+    elif validar_nivel and rne.niveles_distintos(tipo_sae, tipo_elegido):
+        # Solo matricula nueva: el nivel elegido no es el que asigno el SAE (media HC y TP son el mismo nivel).
+        bloqueo = (rne.mensaje_nivel_distinto(rne.nivel_de_tipo(tipo_sae), grado_sae_num, rne.nivel_de_tipo(tipo_elegido)),
+                   "nivel_distinto")
     else:
         bloqueo = None
     if bloqueo:

@@ -449,6 +449,7 @@ export const useNuevaMatricula = () => {
     idEstablecimiento: formulario.id_establecimiento || undefined,
     codGrado: formulario.cursoSeleccionado ? formulario.cod_grado : undefined,
     codTipo: formulario.cursoSeleccionado ? formulario.cod_tipo_ensenanza : undefined,
+    validarNivel: true,
     activo: !matriculaExitosa,
   });
   const bloqueoSae = estaBloqueadoSae(evaluacionSae);

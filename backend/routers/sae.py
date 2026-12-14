@@ -52,6 +52,8 @@ class ExcepcionIn(BaseModel):
     motivo: str
     establecimiento_id: Optional[int] = None
     nombre_alumno: Optional[str] = None
+    cod_tipo_ensenanza: Optional[int] = None
+    cod_grado: Optional[int] = None
 
 
 class MotivoIn(BaseModel):
@@ -70,9 +72,10 @@ def nuevos_por_matricular(anio: int, establecimiento_id: Optional[int] = None, c
 
 @router.get("/evaluar")
 def evaluar(rut: str, anio: int, establecimiento_id: Optional[int] = None, cod_grado: Optional[int] = None,
-            cod_tipo_ensenanza: Optional[int] = None, usuario: dict = Depends(requiere_pestana(roles.TAB_MATRICULAS))):
+            cod_tipo_ensenanza: Optional[int] = None, validar_nivel: bool = False,
+            usuario: dict = Depends(requiere_pestana(roles.TAB_MATRICULAS))):
     """Decision de las reglas SAE para un RUN (sin contactos). Sin lista cargada: accion permitir + lista_cargada false."""
-    return servicio.evaluar_por_rut(usuario, rut, anio, establecimiento_id, cod_grado, cod_tipo_ensenanza)
+    return servicio.evaluar_por_rut(usuario, rut, anio, establecimiento_id, cod_grado, cod_tipo_ensenanza, validar_nivel)
 
 
 @router.get("/precarga")
@@ -82,7 +85,8 @@ def precarga(rut: str, anio: int, establecimiento_id: Optional[int] = None, usua
 
 @router.post("/excepciones")
 def crear_excepcion(datos: ExcepcionIn, usuario: dict = Depends(obtener_usuario_actual)):
-    return servicio.crear_excepcion(usuario, datos.run, datos.anio, datos.motivo, datos.establecimiento_id, datos.nombre_alumno)
+    return servicio.crear_excepcion(usuario, datos.run, datos.anio, datos.motivo, datos.establecimiento_id, datos.nombre_alumno,
+                                    datos.cod_tipo_ensenanza, datos.cod_grado)
 
 
 @router.get("/excepciones")

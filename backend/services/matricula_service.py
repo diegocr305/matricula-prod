@@ -860,7 +860,8 @@ def crear_nueva_matricula_db(matricula, usuario_actual=None):
         ev_sae = sae_service.exigir_permiso_matricula(
             cursor, usuario_actual or {}, matricula.anio_escolar, matricula.id_establecimiento, matricula.id_estudiante,
             getattr(matricula, 'cod_tipo_ensenanza', None), getattr(matricula, 'cod_grado', None),
-            previas=[(mp[6], mp[4], mp[5], mp[11] if len(mp) > 11 else None) for mp in matriculas_previas])
+            previas=[(mp[6], mp[4], mp[5], mp[11] if len(mp) > 11 else None) for mp in matriculas_previas],
+            validar_nivel=True)  # solo matricula nueva: el nivel debe coincidir con el del SAE
 
         # Sobrecupo (steering 23, decision 1 modificada): Matriculador y Docente_Jefe no matriculan en un curso sin
         # vacantes (matriculados + en proceso contra capacidad_autorizada); lo hace el Director/a. Si el alumno ya

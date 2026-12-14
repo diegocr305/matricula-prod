@@ -86,6 +86,13 @@ cd ../frontend-matriculas && npm ci && npm run build
 ```
 `19_cargar_lista_sae.py --solo-parser` no abre la BD. Alternativa a la carga por script: pantalla `/sae` (vista previa y aplicar). Requisito previo: `apply_auditoria_registro_migration.py` y, para los avisos, `aviso_usuario` (steering 26). Hasta cargar la lista, el comportamiento es el actual.
 
+## Bloqueo por nivel de enseñanza y aviso de edad (rama `sae-nivel-edad`)
+Origen: en el RBD 1521 una alumna con SAE «nuevo» 1° medio (310, grado 1) se matriculó en pre-kínder por el wizard; solo salía el aviso `grado_distinto`.
+- **Un solo bloqueo nuevo**: en la **matrícula nueva** (`crear_nueva_matricula_db`, que llama a `exigir_permiso_matricula(..., validar_nivel=True)`) y en la vista previa del wizard (`GET /sae/evaluar?validar_nivel=true`), si el alumno figura en la lista vigente del colegio y el nivel elegido difiere del nivel SAE, responde 409 con código `nivel_distinto` («El SAE asignó a este alumno a Educación Media (1° medio); no se puede matricular en Educación Parvularia. Si corresponde, el Director/a puede autorizar una excepción SAE.»). Niveles en `backend/reglas_nivel_edad.py`: parvularia (10), básica (110), media (310 y TP 410/510/610/810 = mismo nivel). Especial, adultos y otros códigos no se comparan. Nunca se comparan letras; otro grado dentro del mismo nivel sigue siendo solo `grado_distinto`.
+- **Excepción**: el flujo `sae_excepcion` existente lo permite. `POST /sae/excepciones` acepta `cod_tipo_ensenanza` y `cod_grado` opcionales (el wizard los envía) para poder excepcionar el bloqueo por nivel, que solo existe con el curso elegido.
+- **No cambia**: confirmar renovación, traslados, repitente, cambio de curso, actualizar estado, carga SIGE (no piden `validar_nivel`), alumnos fuera de la lista, colegios sin lista (`lista_no_cargada`).
+- **Aviso de edad (nunca bloquea)**: edad al 31 de marzo del año escolar fuera de ±2 años (`TOLERANCIA_EDAD_ANIOS`) de la esperada: pre-kínder 4, kínder 5, 1° básico 6 … 8° básico 13, 1° medio 14 … 4° medio 17. No aplica a especial (212-218), adultos (165/167/363/463/563/663), sin fecha de nacimiento ni grados de parvularia sin regla. `GET /sae/evaluar` lo devuelve en `aviso_edad` (lee `estudiante.fecha_nacimiento`) y el paso del curso del wizard lo muestra en amarillo. Confirmar renovación no cambia el grado (solo letra o tipo de media), por eso no lo muestra.
+
 ## Pendientes
 - Aplicar la migración y probar los flujos contra una BD con ella; ejecutar `--purgar-contactos` a más tardar el 31 de marzo.
 - Listas SAE de los otros colegios (hoy solo el RBD 1520); el nivel central ya tiene su vista.

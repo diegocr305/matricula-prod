@@ -8,6 +8,7 @@ import re
 from fastapi import HTTPException
 
 import reglas_sae as rs
+import reglas_nivel_edad as rne
 import roles
 from database import get_db_connection
 from alcance_cursos import curso_en_alcance
@@ -384,8 +385,9 @@ def _excepcion_abierta(cur, anio, id_establecimiento, claves):
 
 
 def evaluar_alumno(cur, anio, id_establecimiento, run=None, cod_tipo=None, cod_grado=None, id_estudiante=None,
-                   previas=None, id_matricula=None) -> dict:
-    """Aplica las reglas SAE a un alumno. Sin lista vigente (o sin tabla) devuelve 'permitir' con aviso lista_no_cargada.
+                   previas=None, id_matricula=None, validar_nivel=False) -> dict:
+    """validar_nivel=True solo en matricula nueva y su vista previa (bloquea si el nivel difiere del SAE).
+    Aplica las reglas SAE a un alumno. Sin lista vigente (o sin tabla) devuelve 'permitir' con aviso lista_no_cargada.
     Devuelve rs.evaluar(...) mas lista_cargada, estado_sae, resultado (sin contactos), excepcion y claves."""
     lista = obtener_lista_vigente(cur, anio, id_establecimiento)
     if not lista:
@@ -421,17 +423,20 @@ def evaluar_alumno(cur, anio, id_establecimiento, run=None, cod_tipo=None, cod_g
         g_sae = g_el = None
     ev = rs.evaluar(res["estado_sae"] if res else None, es_del_colegio(previas, anio, id_establecimiento), True,
                     g_sae, g_el, bool(exc and exc["estado"] == "autorizada"),
-                    _tiene_prematricula(previas, anio, id_establecimiento), res["estado_original"] if res else None)
+                    _tiene_prematricula(previas, anio, id_establecimiento), res["estado_original"] if res else None,
+                    tipo_sae=res["cod_tipo_ensenanza"] if res else None, grado_sae_num=res["cod_grado"] if res else None,
+                    tipo_elegido=cod_tipo, validar_nivel=bool(validar_nivel))
     ev.update(lista_cargada=True, estado_sae=res["estado_sae"] if res else None, claves=claves, excepcion=exc,
               resultado={k: res[k] for k in ("nombre", "cod_tipo_ensenanza", "cod_grado", "grado_texto", "jornada")} if res else None)
     return ev
 
 
 def exigir_permiso_matricula(cur, usuario, anio, id_establecimiento, id_estudiante=None, cod_tipo=None, cod_grado=None,
-                             previas=None, run=None, id_matricula=None) -> dict:
+                             previas=None, run=None, id_matricula=None, validar_nivel=False) -> dict:
     """Llamar dentro de la transaccion de crear matricula o confirmar renovacion. 409 si el SAE no permite matricular
     y no hay excepcion autorizada vigente. Devuelve la evaluacion (para cerrar_tras_matricula)."""
-    ev = evaluar_alumno(cur, anio, id_establecimiento, run, cod_tipo, cod_grado, id_estudiante, previas, id_matricula)
+    ev = evaluar_alumno(cur, anio, id_establecimiento, run, cod_tipo, cod_grado, id_estudiante, previas, id_matricula,
+                        validar_nivel=validar_nivel)
     if ev["accion"] == rs.ACCION_BLOQUEAR:
         extra = ""
         if ev["excepcion"] and ev["excepcion"]["estado"] == "solicitada":
@@ -495,7 +500,8 @@ def _exigir_alumno_en_alcance(cur, usuario: dict, id_estudiante, id_establecimie
         raise HTTPException(status_code=403, detail="El estudiante no pertenece a sus cursos.")
 
 
-def crear_excepcion(usuario: dict, run, anio: int, motivo, establecimiento_id=None, nombre_alumno=None) -> dict:
+def crear_excepcion(usuario: dict, run, anio: int, motivo, establecimiento_id=None, nombre_alumno=None,
+                    cod_tipo_ensenanza=None, cod_grado=None) -> dict:
     """Director/a y TI autorizan directo; Matriculador y Docente_Jefe solicitan y el Director/a resuelve (decision 5)."""
     rol = usuario.get("rol")
     autoriza = roles.puede_autorizar_excepcion_sae(rol)
@@ -515,7 +521,9 @@ def crear_excepcion(usuario: dict, run, anio: int, motivo, establecimiento_id=No
         claves = claves_run(run_norm)
         id_estudiante = _id_estudiante_por_run(cur, claves)
         _exigir_alumno_en_alcance(cur, usuario, id_estudiante, id_est)
-        ev = evaluar_alumno(cur, anio, id_est, run=run_norm, id_estudiante=id_estudiante)
+        # Con el nivel elegido en el wizard se puede excepcionar tambien el bloqueo por nivel de ensenanza.
+        ev = evaluar_alumno(cur, anio, id_est, run=run_norm, cod_tipo=cod_tipo_ensenanza, cod_grado=cod_grado,
+                            id_estudiante=id_estudiante, validar_nivel=cod_tipo_ensenanza is not None)
         if ev["excepcion"]:
             raise HTTPException(status_code=409, detail="Ya existe una excepción abierta para este estudiante.")
         if ev["accion"] != rs.ACCION_BLOQUEAR:
@@ -668,7 +676,20 @@ def marcar_no_renueva(id_matricula: int, usuario: dict) -> dict:
         conn.close()
 
 
-def evaluar_por_rut(usuario: dict, rut, anio: int, establecimiento_id=None, cod_grado=None, cod_tipo=None) -> dict:
+def _aviso_edad_alumno(cur, run, anio, cod_tipo, cod_grado):
+    """Aviso de edad (solo informativo, nunca bloquea). Cualquier fallo de lectura se ignora: no es parte de la decision."""
+    if cod_tipo is None or cod_grado is None:
+        return None
+    try:
+        cur.execute("SELECT fecha_nacimiento FROM estudiante WHERE run_ipe = ANY(%s) LIMIT 1", (claves_run(run),))
+        f = cur.fetchone()
+        return rne.aviso_edad(f[0], anio, cod_tipo, cod_grado) if f and f[0] else None
+    except Exception:
+        return None
+
+
+def evaluar_por_rut(usuario: dict, rut, anio: int, establecimiento_id=None, cod_grado=None, cod_tipo=None,
+                    validar_nivel=False) -> dict:
     """Decision del SAE para un RUN en el colegio del usuario. Sin contactos. Nunca falla por falta de migracion."""
     id_est = _colegio_efectivo(usuario, establecimiento_id)
     run = rs.normalizar_run(rut)
@@ -677,10 +698,11 @@ def evaluar_por_rut(usuario: dict, rut, anio: int, establecimiento_id=None, cod_
     conn = get_db_connection()
     cur = conn.cursor()
     try:
-        ev = evaluar_alumno(cur, anio, id_est, run=run, cod_tipo=cod_tipo, cod_grado=cod_grado)
+        ev = evaluar_alumno(cur, anio, id_est, run=run, cod_tipo=cod_tipo, cod_grado=cod_grado, validar_nivel=validar_nivel)
         res = ev["resultado"] or {}
         exc = ev["excepcion"]
         return {
+            "aviso_edad": _aviso_edad_alumno(cur, run, anio, cod_tipo, cod_grado),
             "lista_cargada": ev["lista_cargada"], "accion": ev["accion"], "codigo": ev["codigo"], "mensaje": ev["mensaje"],
             "avisos": ev["avisos"], "estado_sae": ev["estado_sae"], "nombre_sae": res.get("nombre"),
             "grado_sugerido": {"cod_tipo_ensenanza": res.get("cod_tipo_ensenanza"), "cod_grado": res.get("cod_grado"),

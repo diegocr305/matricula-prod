@@ -25,6 +25,8 @@ export interface EvaluacionSae {
   nombre_sae: string | null;
   grado_sugerido: GradoSae | null;
   excepcion: ExcepcionResumen | null;
+  /** Aviso de edad (solo informativo, nunca bloquea): edad al 31 de marzo lejos de la esperada para el curso. */
+  aviso_edad?: { edad: number; esperada: number; mensaje: string } | null;
 }
 
 /** Respuesta de GET /sae/precarga (unica salida de contactos del apoderado). */
@@ -110,6 +112,8 @@ interface ParamsEvaluacion {
   idEstablecimiento?: number | string | null;
   codGrado?: number | string | null;
   codTipo?: number | string | null;
+  /** true solo en matricula nueva: el servidor bloquea si el nivel elegido difiere del SAE. */
+  validarNivel?: boolean;
   /** false = no consulta (p. ej. aun no hay RUN). */
   activo?: boolean;
 }
@@ -119,7 +123,7 @@ interface ParamsEvaluacion {
  * y tolera cualquier fallo de red o de servidor: sin evaluacion se mantiene el comportamiento anterior,
  * porque el servidor vuelve a validar al guardar.
  */
-export const useEvaluacionSae = ({ rut, anio, idEstablecimiento, codGrado, codTipo, activo = true }: ParamsEvaluacion) => {
+export const useEvaluacionSae = ({ rut, anio, idEstablecimiento, codGrado, codTipo, validarNivel = false, activo = true }: ParamsEvaluacion) => {
   const [evaluacion, setEvaluacion] = useState<EvaluacionSae | null>(null);
   const [cargando, setCargando] = useState(false);
   const [version, setVersion] = useState(0);
@@ -139,13 +143,14 @@ export const useEvaluacionSae = ({ rut, anio, idEstablecimiento, codGrado, codTi
       llamarApi<EvaluacionSae>(`/sae/evaluar?${consulta({
         rut: rutLimpio, anio: anioNum, establecimiento_id: idEstablecimiento || undefined,
         cod_grado: codGrado || undefined, cod_tipo_ensenanza: codTipo || undefined,
+        validar_nivel: validarNivel ? 'true' : undefined,
       })}`)
         .then(d => { if (vigente) setEvaluacion(d); })
         .catch(() => { if (vigente) setEvaluacion(null); })
         .finally(() => { if (vigente) setCargando(false); });
     }, 350);
     return () => { vigente = false; clearTimeout(t); };
-  }, [activo, rutLimpio, anioNum, idEstablecimiento, codGrado, codTipo, version]);
+  }, [activo, rutLimpio, anioNum, idEstablecimiento, codGrado, codTipo, validarNivel, version]);
 
   return { evaluacion, cargando, refrescar };
 };

@@ -436,7 +436,15 @@ export default function NuevaMatricula() {
                 evaluacion={evaluacionSae} cargando={cargandoSae} rut={rutSae} anio={formulario.anio_escolar}
                 idEstablecimiento={formulario.id_establecimiento} rol={rolActual()} onCambio={refrescarSae}
                 nombreAlumno={estudiante ? `${estudiante.nombres ?? ''} ${estudiante.apellidos ?? ''}`.trim() : undefined}
+                codTipo={formulario.cursoSeleccionado ? formulario.cod_tipo_ensenanza : undefined}
+                codGrado={formulario.cursoSeleccionado ? formulario.cod_grado : undefined}
               />
+            {formulario.cursoSeleccionado && evaluacionSae?.aviso_edad && (
+              <div className="flex items-start gap-2 border border-yellow-300 bg-yellow-50 p-3 text-sm font-medium text-yellow-900" data-testid="aviso-edad">
+                <span aria-hidden="true">⚠</span>
+                <p>{evaluacionSae.aviso_edad.mensaje}</p>
+              </div>
+            )}
 
             {cursoNoConfirmado && (
               <div className="flex items-start gap-2 border border-yellow-300 bg-yellow-50 p-3 text-sm font-medium text-yellow-900" data-testid="aviso-curso-no-confirmado">
