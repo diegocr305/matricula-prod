@@ -26,10 +26,13 @@ import AlertasOtroColegio from './components/AlertasOtroColegio';
 import ChecklistProceso from '../proceso-anual/ChecklistProceso';
 import ModalAnularMatricula from '../../components/ModalAnularMatricula';
 import ModalSolicitudesAnulacion from '../../components/ModalSolicitudesAnulacion';
-import { puedeAnularMatricula, puedeSolicitarAnulacion, puedeAutorizarExcepcionSae, puedeMarcarNoRenueva, puedeRegistrarFirmaManual, esSlep } from '../../config/roles';
+import { puedeVerNuevosSaePendientes, puedeAnularMatricula, puedeSolicitarAnulacion, puedeAutorizarExcepcionSae, puedeMarcarNoRenueva, puedeRegistrarFirmaManual, esSlep } from '../../config/roles';
 import OcupacionPorCurso from './OcupacionPorCurso';
 import BarraCursoFiltrado from './BarraCursoFiltrado';
-import { useOcupacionPorCurso } from './hooks/useOcupacionPorCurso';
+import { useOcupacionPorCurso, buscarFilaCurso } from './hooks/useOcupacionPorCurso';
+import { useNuevosSaePorMatricular, type NuevoSaePendiente } from './hooks/useNuevosSaePorMatricular';
+import { ModalNuevosSae } from './NuevosSaePorMatricular';
+import { ANIO_PROCESO } from '../proceso-anual/hooks/useProcesoAnual';
 import ModalNoRenueva from './ModalNoRenueva';
 import { useSaeGrilla, claveRunSae } from '../sae/hooks/useSae';
 import ModalNoRenuevaSae from '../sae/ModalNoRenuevaSae';
@@ -99,6 +102,12 @@ export default function Matriculas() {
   const [tablaOcupacionAbierta, setTablaOcupacionAbierta] = useState(false);
   const anioOcupacion = Number(filtroAnio) || anioActual;
   const ocupacionCursos = useOcupacionPorCurso(anioOcupacion, colegioSeleccionado, Boolean(colegioSeleccionado) && (tablaOcupacionAbierta || (filtroCurso !== '' && filtroAnio !== '')));
+  // Nuevos SAE por matricular (steering 27): del colegio para el aviso del proceso y del grado del curso filtrado para la barra.
+  const filaCursoFiltrado = filtroCurso !== '' && filtroAnio !== '' ? buscarFilaCurso(ocupacionCursos.filas, filtroCurso) : null;
+  const nuevosSaeColegio = useNuevosSaePorMatricular(ANIO_PROCESO, colegioSeleccionado, Boolean(colegioSeleccionado));
+  const nuevosSaeCurso = useNuevosSaePorMatricular(anioOcupacion, colegioSeleccionado, Boolean(colegioSeleccionado && filaCursoFiltrado), filaCursoFiltrado?.cod_tipo_ensenanza, filaCursoFiltrado?.cod_grado);
+  const puedeVerListaNuevosSae = puedeVerNuevosSaePendientes(rolUsuario);
+  const [listaNuevosSae, setListaNuevosSae] = useState<{ titulo: string; anio: number; items: NuevoSaePendiente[] } | null>(null);
   const [modalSaeAbierto, setModalSaeAbierto] = useState(false);
   // Reenvío de la invitación a firmar en SIMPLE (al titular y suplente, o a otro correo).
   const reenviarInvitacion = async (id: number, otroCorreo: boolean) => {
@@ -369,7 +378,9 @@ export default function Matriculas() {
     <div className="space-y-4 relative">
 
       <AlertasOtroColegio activo={!esSlep(rolUsuario)} puedeResolver={rolUsuario ? puedeAnularMatricula(rolUsuario) : false} />
-      {rolUsuario && (!esSlep(rolUsuario) || colegioSeleccionado) && <ChecklistProceso colegio={colegioSeleccionado} rol={rolUsuario} />}
+      {rolUsuario && (!esSlep(rolUsuario) || colegioSeleccionado) && <ChecklistProceso colegio={colegioSeleccionado} rol={rolUsuario}
+        nuevosSae={nuevosSaeColegio.datos && !nuevosSaeColegio.datos.lista_no_cargada ? nuevosSaeColegio.datos.total : 0}
+        onVerNuevosSae={puedeVerListaNuevosSae ? () => setListaNuevosSae({ titulo: 'Nuevos SAE por matricular (todos los grados)', anio: ANIO_PROCESO, items: nuevosSaeColegio.datos?.items ?? [] }) : undefined} />}
       <div className="flex flex-col md:flex-row md:justify-between md:items-center gap-3">
         <h1 className="text-xl font-bold text-[#25306B] font-['gobCL',_sans-serif]">Admisión Escolar</h1>
         <div className="flex flex-wrap items-center gap-2">
@@ -583,7 +594,9 @@ export default function Matriculas() {
           TABLA PRINCIPAL DE REGISTROS DE MATRÍCULA
           ======================================================================= */}
       {!cargando && !error && colegioSeleccionado && filtroCurso !== '' && filtroAnio !== '' && (
-        <BarraCursoFiltrado curso={filtroCurso} anio={anioOcupacion} ocupacion={ocupacionCursos} />
+        <BarraCursoFiltrado curso={filtroCurso} anio={anioOcupacion} ocupacion={ocupacionCursos}
+          nuevosSae={nuevosSaeCurso.datos && !nuevosSaeCurso.datos.lista_no_cargada ? (nuevosSaeCurso.datos.total_grado ?? 0) : null}
+          onVerNuevosSae={puedeVerListaNuevosSae ? () => setListaNuevosSae({ titulo: `Nuevos SAE por matricular: ${filtroCurso}`, anio: anioOcupacion, items: nuevosSaeCurso.datos?.items ?? [] }) : undefined} />
       )}
 
       {!cargando && !error && colegioSeleccionado && (
@@ -1115,6 +1128,10 @@ export default function Matriculas() {
           onCerrar={() => setNoRenueva(null)}
           onListo={() => { cargarMatriculas(); recargarSae(); }}
         />
+      )}
+      {listaNuevosSae && (
+        <ModalNuevosSae titulo={listaNuevosSae.titulo} anio={listaNuevosSae.anio} items={listaNuevosSae.items}
+          puedeMatricular={puedeEditar} onCerrar={() => setListaNuevosSae(null)} />
       )}
       {modalSaeAbierto && colegioSeleccionado && (
         <ModalSolicitudesSae

@@ -160,6 +160,56 @@ def proyeccion_colegio(usuario: dict, anio: int, id_est: int) -> dict:
 def alertas_colegio(usuario: dict, anio: int, id_est: int) -> dict:
     p = proyeccion_colegio(usuario, anio, id_est)
     return {"anio": anio, "id_establecimiento": id_est, "alertas": p["alertas"], "por_nivel": p["alertas_por_nivel"]}
+# ------------------------------------------------------------------ nuevos SAE por matricular (Admision Escolar)
+def _nuevos_sae_filas(cur, id_est: int, anio: int) -> list:
+    """Alumnos 'nuevo' de la lista vigente sin matricula del anio no anulada en el colegio (la misma definicion de
+    _nuevos_sae_por_grado). Sin contactos: solo RUN, nombre y grado."""
+    cur.execute(
+        "SELECT r.run, r.nombre, r.cod_tipo_ensenanza, r.cod_grado, r.grado_texto FROM matriculas.sae_resultado r "
+        "WHERE r.anio = %s AND r.id_establecimiento = %s AND r.estado_sae = 'nuevo' AND NOT EXISTS ("
+        "SELECT 1 FROM matriculas.matricula m JOIN matriculas.estudiante e ON e.id_estudiante = m.id_estudiante "
+        "WHERE m.id_establecimiento = r.id_establecimiento AND m.anio_escolar = r.anio AND m.estado <> 'Anulada' "
+        "AND regexp_replace(upper(e.run_ipe), '[^0-9K]', '', 'g') = regexp_replace(upper(r.run), '[^0-9K]', '', 'g')) "
+        "ORDER BY r.cod_tipo_ensenanza, r.cod_grado, r.nombre", (anio, id_est))
+    return [{"run": f[0], "nombre": f[1], "cod_tipo_ensenanza": f[2], "cod_grado": f[3], "grado_texto": f[4]} for f in cur.fetchall()]
+def nuevos_sae_por_matricular_cur(cur, id_est: int, anio: int, tipo=None, grado=None, con_lista: bool = True) -> dict:
+    """Nuevos SAE sin matricular del colegio. Con tipo y grado (el curso filtrado) devuelve solo los de ese grado, aplicando la
+    equivalencia 310/TP de la proyeccion (steering 28). `total` y `por_grado` son del colegio completo; `items` solo si con_lista."""
+    if sae_service.obtener_lista_vigente(cur, anio, id_est) is None:
+        return {"anio": anio, "id_establecimiento": id_est, "lista_no_cargada": True, "total": 0, "total_grado": None,
+                "por_grado": [], "items": []}
+    grupos = rpy.construir_grupos_media(_pares_estructura(cur, id_est, anio, pas._estructura(cur, id_est, anio)))
+    filas = [f for f in _nuevos_sae_filas(cur, id_est, anio) if f["cod_tipo_ensenanza"] is not None and not rp.es_especial(f["cod_tipo_ensenanza"])]
+    for f in filas:
+        f["grupo_tipo"], f["grupo_grado"] = rpy.grupo_de(grupos, f["cod_tipo_ensenanza"], f["cod_grado"])
+    por_grado = {}
+    for f in filas:
+        k = (f["grupo_tipo"], f["grupo_grado"])
+        por_grado[k] = por_grado.get(k, 0) + 1
+    seleccion = filas
+    total_grado = None
+    if tipo is not None and grado is not None:
+        destino = rpy.grupo_de(grupos, int(tipo), int(grado))
+        seleccion = [f for f in filas if (f["grupo_tipo"], f["grupo_grado"]) == destino]
+        total_grado = len(seleccion)
+    return {"anio": anio, "id_establecimiento": id_est, "lista_no_cargada": False, "total": len(filas), "total_grado": total_grado,
+            "por_grado": [{"cod_tipo_ensenanza": t, "cod_grado": g, "etiqueta": _etiqueta_grado(t, g), "cantidad": n}
+                          for (t, g), n in sorted(por_grado.items())],
+            "items": seleccion if con_lista else []}
+def nuevos_sae_por_matricular(usuario: dict, anio: int, id_est: int, tipo=None, grado=None) -> dict:
+    """Perfiles con resumen SAE ven el conteo; solo quien puede ver los nuevos pendientes recibe la lista nominal.
+    Perfiles acotados por curso: 403 (misma regla que el resumen SAE)."""
+    rol = usuario.get("rol")
+    if not roles.puede_ver_resumen_sae(rol):
+        raise HTTPException(status_code=403, detail="Su perfil no puede ver la lista SAE.")
+    _exigir_colegio_sin_alcance(usuario)
+    conn = get_db_connection()
+    cur = conn.cursor()
+    try:
+        return nuevos_sae_por_matricular_cur(cur, id_est, anio, tipo, grado, roles.puede_ver_nuevos_sae_pendientes(rol))
+    finally:
+        cur.close()
+        conn.close()
 # ------------------------------------------------------------------ cuadro «Proyeccion» del Panel de Control
 def _conteos_panel_por_grado(cur, id_est: int, anio: int) -> dict:
     """Matriculados, por confirmar y pendientes de firma por (tipo, grado), con las mismas definiciones del Panel de Control

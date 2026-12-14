@@ -1,4 +1,5 @@
 import { Loader2 } from 'lucide-react';
+import { ContadorNuevosSae } from './NuevosSaePorMatricular';
 import { COLOR_OCUPACION } from './OcupacionPorCurso';
 import { buscarFilaCurso, type OcupacionPorCursoDatos } from './hooks/useOcupacionPorCurso';
 
@@ -7,6 +8,10 @@ interface Props {
   curso: string;
   anio: number;
   ocupacion: OcupacionPorCursoDatos;
+  /** Nuevos SAE por matricular del grado del curso (null = sin lista SAE o sin acceso: no se muestra). */
+  nuevosSae?: number | null;
+  /** Abre la lista nominal; solo para perfiles que pueden verla. */
+  onVerNuevosSae?: () => void;
 }
 
 const dato = (v: number | null) => (v === null || v === undefined ? '—' : v);
@@ -15,7 +20,7 @@ const dato = (v: number | null) => (v === null || v === undefined ? '—' : v);
  * Barra con la ocupación SOLO del curso filtrado (misma fuente y colores que la tabla «Ocupación por curso»):
  * capacidad, matriculados, por confirmar y vacantes. No depende de haber elegido el plan de estudio.
  */
-export default function BarraCursoFiltrado({ curso, anio, ocupacion }: Props) {
+export default function BarraCursoFiltrado({ curso, anio, ocupacion, nuevosSae = null, onVerNuevosSae }: Props) {
   const { filas, cargando, error, noDisponible } = ocupacion;
   const fila = buscarFilaCurso(filas, curso);
   if (cargando && !fila) {
@@ -40,6 +45,7 @@ export default function BarraCursoFiltrado({ curso, anio, ocupacion }: Props) {
       <span title="Capacidad menos matriculados y por confirmar: si todos los pre-matriculados confirman.">
         Vacantes si todos confirman <strong>{dato(fila.vacantes_si_confirman)}</strong>
       </span>
+      {nuevosSae !== null && <ContadorNuevosSae cantidad={nuevosSae} onVer={onVerNuevosSae} />}
       {fila.cupos === null && <span className="text-xs text-gray-600">Capacidad no registrada en Oferta educativa.</span>}
     </div>
   );

@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { AlertTriangle, CheckCircle2, ChevronRight, Circle, ClipboardList } from 'lucide-react';
+import InfoTip from '../../components/InfoTip';
+import { AYUDA_NUEVOS_SAE_POR_MATRICULAR } from '../matriculas/NuevosSaePorMatricular';
 import { esSlep, puedeConfirmarProcesoAnual, puedeVerProcesoAnualColegio } from '../../config/roles';
 import {
   ANIO_PROCESO, ETIQUETA_ESTADO, useAccionesProceso, useEstadoProceso,
@@ -17,10 +19,14 @@ interface Props {
   /** Colegio seleccionado en el Layout. Vacío para el perfil de colegio (el servidor usa el propio). */
   colegio: string;
   rol: string | undefined;
+  /** Alumnos nuevos del SAE sin matrícula del año (0 = sin lista SAE o sin acceso: no se muestra el aviso). */
+  nuevosSae?: number;
+  /** Abre la lista nominal; solo para perfiles que pueden verla. */
+  onVerNuevosSae?: () => void;
 }
 
 /** Banner y checklist de activación del proceso anual al inicio de Admisión Escolar. Quien no confirma solo ve el estado. */
-export default function ChecklistProceso({ colegio, rol }: Props) {
+export default function ChecklistProceso({ colegio, rol, nuevosSae = 0, onVerNuevosSae }: Props) {
   const puedeConfirmar = puedeConfirmarProcesoAnual(rol);
   const veDetalle = puedeVerProcesoAnualColegio(rol);
   // Matriculador (solo lectura) ve los pendientes y a quien pedirlos, sin enlaces ni la vista de proyeccion (403).
@@ -65,6 +71,22 @@ export default function ChecklistProceso({ colegio, rol }: Props) {
           </Link>
         )}
       </div>
+
+      {nuevosSae > 0 && (
+        <p role="status" className="flex flex-wrap items-center gap-2 rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 text-sm text-blue-900" data-testid="aviso-nuevos-sae">
+          <span>
+            {nuevosSae === 1
+              ? 'Tiene 1 alumno nuevo asignado por el SAE sin matricular.'
+              : `Tiene ${nuevosSae} alumnos nuevos asignados por el SAE sin matricular.`}
+          </span>
+          <InfoTip titulo="Nuevos SAE por matricular" texto={AYUDA_NUEVOS_SAE_POR_MATRICULAR} />
+          {onVerNuevosSae && (
+            <button type="button" onClick={onVerNuevosSae} className="font-semibold underline focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-900">
+              Ver lista
+            </button>
+          )}
+        </p>
+      )}
 
       {!activo && (
         <p className="text-sm text-gray-700">

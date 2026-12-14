@@ -1,5 +1,5 @@
 // hooks/useNuevaMatricula.ts
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { rutParaEditar } from '../../../utils/rutPendiente';
 import { useNavigate, useLocation, useOutletContext } from 'react-router-dom';
 import { API_BASE_URL } from '../../../config/api';
@@ -1247,6 +1247,31 @@ export const useNuevaMatricula = () => {
     setMostrarSugerencias(false);
     setPasoActual(2);
   };
+
+  // Llegada desde «Nuevos SAE por matricular» (Admisión Escolar): fija el año, busca el RUN y, si el alumno no existe en el RGM,
+  // abre directo el registro como estudiante nuevo (la precarga SAE rellena nombre y apoderado sugeridos). Una sola vez por RUN.
+  const rutNuevoSae: string | undefined = location.state?.rutNuevoSae;
+  const anioNuevoSae: string | undefined = location.state?.anioNuevoSae ? String(location.state.anioNuevoSae) : undefined;
+  const nuevoSaeBuscado = useRef<string | null>(null);
+  const nuevoSaeRegistrado = useRef<string | null>(null);
+  useEffect(() => {
+    if (!rutNuevoSae || !anioNuevoSae) return;
+    if (String(formulario.anio_escolar) !== anioNuevoSae) {
+      setFormulario(prev => ({ ...prev, anio_escolar: anioNuevoSae }));
+      return;
+    }
+    if (!formulario.id_establecimiento || nuevoSaeBuscado.current === rutNuevoSae) return;
+    nuevoSaeBuscado.current = rutNuevoSae;
+    setRutBusqueda(rutNuevoSae);
+    buscarEstudianteDirecto(rutNuevoSae, true);
+  }, [rutNuevoSae, anioNuevoSae, formulario.anio_escolar, formulario.id_establecimiento]);
+  useEffect(() => {
+    if (!rutNuevoSae || nuevoSaeBuscado.current !== rutNuevoSae || nuevoSaeRegistrado.current === rutNuevoSae) return;
+    if (sinResultados && !estudiante && !modoEstudianteNuevo && !buscandoDirecto) {
+      nuevoSaeRegistrado.current = rutNuevoSae;
+      registrarComoNuevo();
+    }
+  }, [sinResultados, estudiante, modoEstudianteNuevo, buscandoDirecto, rutNuevoSae]);
 
   // Se ejecuta cuando el formulario de estudiante nuevo guardó con éxito: se carga su ficha y se continúa al curso.
   const alCrearseEstudiante = async (res: { id_estudiante: number | null; run: string }) => {

@@ -58,6 +58,16 @@ class MotivoIn(BaseModel):
     motivo: str
 
 
+@router.get("/nuevos-por-matricular")
+def nuevos_por_matricular(anio: int, establecimiento_id: Optional[int] = None, cod_tipo_ensenanza: Optional[int] = None,
+                          cod_grado: Optional[int] = None, usuario: dict = Depends(requiere_pestana(roles.TAB_MATRICULAS))):
+    """Nuevos SAE sin matricula del anio (Admision Escolar). Conteo para quien ve el resumen SAE; lista nominal (sin contactos)
+    solo para quien ve los nuevos pendientes. Con tipo y grado filtra al grado del curso."""
+    from services import proyeccion_service
+    id_est = servicio._colegio_efectivo(usuario, establecimiento_id)
+    return proyeccion_service.nuevos_sae_por_matricular(usuario, anio, id_est, cod_tipo_ensenanza, cod_grado)
+
+
 @router.get("/evaluar")
 def evaluar(rut: str, anio: int, establecimiento_id: Optional[int] = None, cod_grado: Optional[int] = None,
             cod_tipo_ensenanza: Optional[int] = None, usuario: dict = Depends(requiere_pestana(roles.TAB_MATRICULAS))):
