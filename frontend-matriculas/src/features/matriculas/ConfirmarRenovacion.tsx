@@ -152,6 +152,9 @@ export default function ConfirmarRenovacion() {
   // Evaluacion SAE al abrir: si el alumno se va o no figura, no se puede confirmar sin excepcion autorizada.
   const { evaluacion: evaluacionSae, cargando: cargandoSae, refrescar: refrescarSae } = useEvaluacionSae({
     rut: rutEstudiante || stateNav.rut || '', anio, idEstablecimiento: stateNav.idEstablecimiento,
+    // Solo con cambio de curso: aviso de edad (nunca bloquea) segun el curso destino; sin validarNivel.
+    codTipo: selCL && codigoCurso?.grado != null ? selCL.cod_tipo_ensenanza : undefined,
+    codGrado: selCL && codigoCurso?.grado != null ? codigoCurso.grado : undefined,
   });
   const bloqueoSae = estaBloqueadoSae(evaluacionSae);
 
@@ -515,6 +518,9 @@ export default function ConfirmarRenovacion() {
         {curso && (
           <div className="mt-3 flex flex-col gap-2">
             <ContadorOcupacionCurso ocupacion={ocupacionDestino} curso={cursoDestino} />
+            {selCL && evaluacionSae?.aviso_edad && (
+              <p className="border border-yellow-300 bg-yellow-50 p-3 text-sm font-medium text-yellow-900" data-testid="aviso-edad">{evaluacionSae.aviso_edad.mensaje}</p>
+            )}
             {bloqueoCupos && (
               <p role="alert" className="border border-red-200 bg-red-50 p-3 text-sm font-medium text-red-800" data-testid="aviso-sin-vacantes">
                 Ese curso no tiene vacantes: el cambio o la repitencia hacia él debe realizarla el Director/a del establecimiento.
