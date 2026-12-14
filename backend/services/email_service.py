@@ -3,6 +3,9 @@ import io
 from typing import Union
 from services import correo_limitador
 from services.email_html import construir_correo
+from services import email_html as eh
+import config as _config
+from datetime import date
 import reglas_informe as ri
 from config import EMAIL_REMITENTE, PASSWORD_APP, SMTP_SERVER, SMTP_PORT, FRONTEND_URL
 
@@ -541,11 +544,28 @@ _XLSX = "vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 
 
 def _pct(v) -> str:
-    return "sin dato" if v is None else f"{v:g} %"
+    return eh.pct(v)
+
+
+def _fecha_corte(corte=None) -> str:
+    return (corte or date.today()).strftime("%d-%m-%Y")
+
+
+def _frase_variacion(variacion):
+    """'+N matriculados desde la semana anterior' o None si no hay historial."""
+    d = (variacion or {}).get("delta_matriculados")
+    if d is None:
+        return None
+    return f"{d:+,}".replace(",", ".") + (" matriculado" if abs(d) == 1 else " matriculados") + " desde la semana anterior."
+
+
+def _tarjetas_cifras(proyectados, matriculados, por_confirmar, pendientes_firma) -> eh.Bloque:
+    return eh.tarjetas([("Proyectados", eh.num(proyectados)), ("Matriculados", eh.num(matriculados)),
+                        ("Por confirmar", eh.num(por_confirmar)), ("Pendientes de firma", eh.num(pendientes_firma))])
 
 
 def _parrafos_totales(tot) -> list:
-    """Tres lineas de totales (colegios con proceso SAE, jardines VTF y escuela especial, total SLEP) del informe UATP."""
+    """Lineas de texto de los totales (colegios con proceso SAE, cada grupo sin proceso SAE y total SLEP) del informe UATP."""
     if not tot:
         return []
     import reglas_vista_ejecutiva as rve
@@ -555,62 +575,105 @@ def _parrafos_totales(tot) -> list:
                       f"proyectados ({_pct(g['pct_avance'])}); por confirmar: {g['por_confirmar']}.")
     salida.append((rve.NOTA_TOTAL + " " + rve.nota_panel(tot)).strip())
     return salida
-def armar_informe_uatp(destinatario, resumen: dict, excel_bytes: bytes, anio, enlace: str):
+
+
+def _tabla_totales(tot) -> list:
+    """Tabla de totales (colegios SAE, cada grupo sin proceso SAE con establecimientos y total SLEP) del informe UATP.
+    En el texto plano van las mismas cifras como lineas (`_parrafos_totales`)."""
+    if not tot:
+        return []
+    import reglas_vista_ejecutiva as rve
+    filas = [[rotulo, eh.num(g["colegios_total"]), eh.num(g["matriculados"]), eh.num(g["proyectados"]), _pct(g["pct_avance"]),
+              eh.num(g["por_confirmar"])] for rotulo, g in rve.bloques_totales(tot)]
+    nota = (rve.NOTA_TOTAL + " " + rve.nota_panel(tot)).strip()
+    t = eh.tabla(["Grupo", "Estab.", "Matric.", "Proyect.", "Avance", "Por confirmar"], filas,
+                 ["left", "right", "right", "right", "right", "right"])
+    lineas = _parrafos_totales(tot)
+    return [eh.subtitulo("Totales del SLEP"), eh.Bloque(t.html, "\n".join(lineas[:-1])),
+            eh.parrafo(nota, tamano=12, color="#4b5563")]
+
+def _tabla_colegios(filas, con_motivo: bool) -> eh.Bloque:
+    if not filas:
+        return eh.parrafo("Sin establecimientos en esta lista.")
+    cabecera = ["Semáforo", "RBD", "Establecimiento", "Motivo" if con_motivo else "Avance"]
+    cuerpo = [[eh.semaforo(f.get("semaforo")), f.get("rbd") or "", f.get("nombre") or "",
+               f.get("motivo") if con_motivo else f"{_pct(f.get('pct_avance'))} ({eh.num(f.get('matriculados'))} de {eh.num(f.get('proyectados'))})"]
+              for f in filas]
+    return eh.tabla(cabecera, cuerpo, ["left", "left", "left", "left"])
+
+
+def armar_informe_uatp(destinatario, resumen: dict, excel_bytes: bytes, anio, enlace: str, corte=None):
     """Mensaje del informe semanal a UATP/TI (con el Excel del monitoreo adjunto)."""
-    rojo = resumen.get("colegios_rojo") or []
-    sin_est = resumen.get("sin_estructura_confirmada") or []
-    sin_ini = resumen.get("sin_iniciar") or []
-
-    def nombres(lista, tope=15):
-        corto = [str(c.get("nombre") or c.get("rbd")) for c in lista[:tope]]
-        return ", ".join(corto) + (f" y {len(lista) - tope} más" if len(lista) > tope else "") if corto else "ninguno"
-
-    parrafos = [
-        f"Avance del proceso de matrícula {anio} (colegios con proceso SAE): {resumen.get('matriculados', 0)} matriculados de "
-        f"{resumen.get('proyectados', 0)} proyectados ({_pct(resumen.get('pct_avance'))}).",
-        *_parrafos_totales(resumen.get("totales")),
-        f"Establecimientos con proceso activo: {resumen.get('colegios_activos', 0)} de {resumen.get('colegios_total', 0)}.",
-        f"Pendientes de firma: {resumen.get('pendientes_firma', 0)}. Nuevos SAE sin matricular: {resumen.get('nuevos_sae_sin_matricular', 0)}.",
-        f"Establecimientos en rojo ({len(rojo)}): {nombres(rojo)}.",
-        f"Sin estructura de cursos confirmada ({len(sin_est)}): {nombres(sin_est)}.",
-        f"Sin iniciar el proceso ({len(sin_ini)}): {nombres(sin_ini)}.",
-        "Se adjunta el detalle por establecimiento en Excel.",
-    ]
+    var = resumen.get("variacion")
+    bloques = [eh.cifra_principal(f"Avance del proceso de matrícula {anio} (colegios con proceso SAE)",
+                                  _pct(resumen.get("pct_avance")), (var or {}).get("delta_pp"),
+                                  f"Fecha de corte: {_fecha_corte(corte)}")]
+    frase = _frase_variacion(var)
+    if frase:
+        bloques.append(eh.parrafo(frase, negrita=True))
+    bloques.append(_tarjetas_cifras(resumen.get("proyectados", 0), resumen.get("matriculados", 0), resumen.get("por_confirmar", 0),
+                                    resumen.get("pendientes_firma", 0)))
+    bloques += _tabla_totales(resumen.get("totales"))
+    bloques += [eh.subtitulo("Los 5 establecimientos con más avance"), _tabla_colegios(resumen.get("top_avance") or [], False),
+                eh.subtitulo("Los 5 establecimientos que requieren atención"), _tabla_colegios(resumen.get("top_atencion") or [], True)]
+    rojo, sin_est, sin_ini = (resumen.get(k) or [] for k in ("colegios_rojo", "sin_estructura_confirmada", "sin_iniciar"))
+    bloques.append(eh.parrafo(
+        f"Establecimientos con proceso activo: {resumen.get('colegios_activos', 0)} de {resumen.get('colegios_total', 0)}. "
+        f"En rojo: {len(rojo)}. Sin estructura de cursos confirmada: {len(sin_est)}. Sin iniciar el proceso: {len(sin_ini)}. "
+        f"Nuevos SAE sin matricular: {eh.num(resumen.get('nuevos_sae_sin_matricular', 0))}.", tamano=14))
+    if excel_bytes:
+        bloques.append(eh.parrafo(
+            f"Se adjunta Proceso_anual_{anio}.xlsx: una fila por establecimiento con proyectados, matriculados, por confirmar, "
+            "pendientes de firma, estado del proceso y semáforo, más los totales por grupo. No contiene datos de estudiantes.",
+            tamano=13, color="#4b5563"))
     return construir_correo(
         asunto=f"Informe semanal del proceso de matrícula {anio}",
         destinatarios=destinatario,
         titulo=f"Informe semanal del proceso de matrícula {anio}",
-        parrafos=parrafos,
+        parrafos=[],
+        bloques=bloques,
         boton=("Abrir la vista ejecutiva", enlace),
         adjuntos=[(excel_bytes, f"Proceso_anual_{anio}.xlsx", _XLSX)] if excel_bytes else None,
     )
 
 
-def armar_informe_director(destinatario, datos: dict, anio, enlace: str):
+def _enlaces_por_defecto() -> dict:
+    return {"cursos": f"{FRONTEND_URL}/proceso-anual?paso=cursos", "revision": f"{FRONTEND_URL}/proceso-anual?paso=revision",
+            "matriculas": f"{FRONTEND_URL}/matriculas", "oferta": f"{FRONTEND_URL}/oferta"}
+
+
+def armar_informe_director(destinatario, datos: dict, anio, enlace: str, enlaces: dict = None, corte=None):
     """Mensaje del informe semanal al Director/a de un colegio (solo conteos del propio colegio)."""
-    parrafos = [
-        f"{datos.get('nombre')}: avance del proceso de matrícula {anio}.",
-        f"Avance: {datos.get('matriculados', 0)} matriculados de {datos.get('proyectados', 0)} proyectados ({_pct(datos.get('pct_avance'))}).",
-        f"Pendientes de firma: {datos.get('pendientes_firma', 0)}, de ellos con más de {ri.DIAS_PENDIENTE_FIRMA} días: "
-        f"{datos.get('pendientes_firma_antiguos', 0)}.",
-        f"Nuevos del SAE sin matricular: {datos.get('nuevos_sae_sin_matricular', 0)}.",
-    ]
-    if not datos.get("estructura_confirmada"):
-        parrafos.append("La estructura de cursos y cupos del año aún no está confirmada.")
-    elif datos.get("estado") != "activo":
-        parrafos.append("El proceso de matrícula aún no está activado en su establecimiento.")
-    if datos.get("cursos_sin_capacidad"):
-        parrafos.append(f"Cursos sin capacidad registrada: {datos['cursos_sin_capacidad']}.")
-    pocas = datos.get("cursos_pocas_vacantes") or []
-    if pocas:
-        parrafos.append("Cursos con pocas vacantes: " + ", ".join(f"{c['curso']} ({c['vacantes']})" for c in pocas) + ".")
+    enlaces = {**_enlaces_por_defecto(), **(enlaces or {})}
+    var = datos.get("variacion")
+    proyectados, matriculados = int(datos.get("proyectados") or 0), int(datos.get("matriculados") or 0)
+    por_confirmar, pendientes = int(datos.get("por_confirmar") or 0), int(datos.get("pendientes_firma") or 0)
+    bloques = [eh.cifra_principal(f"Avance de matrícula {anio}", _pct(datos.get("pct_avance")), (var or {}).get("delta_pp"),
+                                 f"{datos.get('nombre')} · RBD {datos.get('rbd')} · Fecha de corte: {_fecha_corte(corte)}")]
+    bloques.append(eh.parrafo(
+        f"Lleva {eh.num(matriculados)} de {eh.num(proyectados)} matriculados proyectados ({_pct(datos.get('pct_avance'))})."
+        if proyectados else "Aún no hay una proyección de matrícula para su establecimiento.", negrita=True))
+    frase = _frase_variacion(var)
+    if frase:
+        bloques.append(eh.parrafo(frase))
+    bloques.append(_tarjetas_cifras(proyectados, matriculados, por_confirmar, pendientes))
+    bloques += [eh.subtitulo("Qué revisar esta semana"), eh.lista_verificacion(ri.checklist_director(datos, enlaces))]
+    if por_confirmar or pendientes:
+        bloques.append(eh.parrafo(
+            "En Admisión Escolar, el filtro «Faltan por renovar» muestra a quienes aún no confirman y «Pendientes de firma» a quienes "
+            "falta firmar. El menú Exportar > «Descargar pendientes (Excel)» entrega la lista con el teléfono de contacto para avisarles.",
+            tamano=14))
     if datos.get("accion_sugerida"):
-        parrafos.append(f"Siguiente paso sugerido: {datos['accion_sugerida']}")
+        bloques.append(eh.parrafo(f"Siguiente paso sugerido: {datos['accion_sugerida']}", tamano=14))
+    limite = (_config.INFORME_FECHA_LIMITE_RENOVACION or "").strip()
+    cierre = (f"Plazo de renovación: hasta el {limite}. " if limite else "") + f"Si necesita ayuda, escriba a {eh.CONTACTO}."
+    bloques.append(eh.parrafo(cierre, tamano=14, negrita=bool(limite)))
     return construir_correo(
         asunto=f"Avance semanal de matrícula {anio} - {datos.get('nombre')}",
         destinatarios=destinatario,
         titulo=f"Avance semanal de matrícula {anio}",
-        parrafos=parrafos,
+        parrafos=[],
+        bloques=bloques,
         boton=("Ver el proceso de matrícula", enlace),
     )
 
@@ -634,8 +697,8 @@ def enviar_informe_uatp(destinatarios: list, resumen: dict, excel_bytes: bytes, 
     return _enviar_uno_a_uno(destinatarios, lambda d: armar_informe_uatp(d, resumen, excel_bytes, anio, enlace))
 
 
-def enviar_informe_director(destinatarios: list, datos: dict, anio, enlace: str) -> int:
+def enviar_informe_director(destinatarios: list, datos: dict, anio, enlace: str, enlaces: dict = None) -> int:
     if not EMAIL_REMITENTE or not PASSWORD_APP:
         print("[EMAIL] Credenciales de correo no configuradas. Informe al Director/a omitido.")
         return 0
-    return _enviar_uno_a_uno(destinatarios, lambda d: armar_informe_director(d, datos, anio, enlace))
+    return _enviar_uno_a_uno(destinatarios, lambda d: armar_informe_director(d, datos, anio, enlace, enlaces))

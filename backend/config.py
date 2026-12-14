@@ -162,3 +162,5 @@ INFORME_UATP_ACTIVO = _bool_env("INFORME_UATP_ACTIVO")
 INFORME_DIRECTOR_ACTIVO = _bool_env("INFORME_DIRECTOR_ACTIVO")
 INFORME_DIA_SEMANA = _entero_env("INFORME_DIA_SEMANA", 0, 0, 6)
 INFORME_HORA = _entero_env("INFORME_HORA", 8, 0, 23)
+# Plazo de renovación que se menciona al cierre del informe al Director/a (texto libre, p. ej. "22 de marzo"). Vacío = se omite la línea.
+INFORME_FECHA_LIMITE_RENOVACION = os.getenv("INFORME_FECHA_LIMITE_RENOVACION", "").strip()[:60]

@@ -60,7 +60,7 @@ def test_resumen_director_solo_claves_permitidas():
     r = ri.construir_resumen_director(fila(), {"pendientes_firma_antiguos": 3, "cursos_pocas_vacantes": []})
     assert set(r) == {"nombre", "rbd", "estado", "estructura_confirmada", "proyectados", "matriculados", "pct_avance",
                       "pendientes_firma", "pendientes_firma_antiguos", "nuevos_sae_sin_matricular", "cursos_sin_capacidad",
-                      "cursos_pocas_vacantes", "accion_sugerida"}
+                      "cursos_pocas_vacantes", "accion_sugerida", "por_confirmar", "variacion"}
     assert RUN not in str(r) and NOMBRE_ALUMNO not in str(r)
 
 
@@ -281,3 +281,149 @@ def test_resumen_incluye_informes_solo_para_ti(cliente, monkeypatch):
     monkeypatch.setattr(vista_ejecutiva_service, "resumen", lambda anio: {"anio": anio, "colegios": []})
     assert "informes" in cliente.como("admin_slep").get("/vista-ejecutiva?anio=2027").json()
     assert "informes" not in cliente.como("UATP").get("/vista-ejecutiva?anio=2027").json()
+
+
+# ------------------------------------------------------------------ rediseño de los correos (cifras, semaforo, CTA, texto plano)
+import datetime as _dt
+
+CORTE = _dt.date(2027, 3, 8)
+PREVIAS = {1: {"proyectados": 100, "matriculados": 30}, 2: {"proyectados": 100, "matriculados": 36}}
+
+
+def _filas_uatp():
+    return [fila(1, estado="no_iniciado", matriculados_proyeccion=40, por_confirmar=50),
+            fila(2, estado="activo", estructura_confirmada=True, cursos_sin_capacidad=0, firmadas=0, semaforo="amarillo",
+                 matriculados_proyeccion=44, por_confirmar=30),
+            fila(3, estado="activo", estructura_confirmada=True, cursos_sin_capacidad=3, semaforo="rojo", matriculados_proyeccion=10),
+            fila(4, estado="activo", estructura_confirmada=True, cursos_sin_capacidad=0, firmadas=5, semaforo="verde",
+                 matriculados_proyeccion=90, pct_avance_proyectado=90.0)]
+
+
+def _correo_uatp(previas=None, excel=b"PK"):
+    resumen = ri.construir_resumen_uatp({"anio": 2027, "colegios": _filas_uatp()}, previas)
+    msg = email_service.armar_informe_uatp("u@slepvalparaiso.cl", resumen, excel, 2027, "https://x/vista-ejecutiva", corte=CORTE)
+    return resumen, msg, *_texto_y_html(msg)
+
+
+def _datos_director(**extra):
+    return ri.construir_resumen_director(fila(estructura_confirmada=False, por_confirmar=21),
+                                         {"pendientes_firma_antiguos": 3, "variacion": extra.get("variacion"),
+                                          "cursos_pocas_vacantes": [{"curso": "1° Medio A", "capacidad": 40, "matriculados": 37, "vacantes": 3}]})
+
+
+def test_variacion_usa_el_mismo_conjunto_y_omite_sin_historial():
+    filas = _filas_uatp()
+    assert ri.variacion(filas, None) is None and ri.variacion(filas, {}) is None
+    v = ri.variacion(filas, PREVIAS)   # colegios 1 y 2: ahora 40+44 de 200 (42,0 %), antes 30+36 (33,0 %)
+    assert v["delta_matriculados"] == 18 and v["delta_pp"] == 9.0 and v["pct_previo"] == 33.0
+
+
+def test_top5_atencion_y_avance_solo_rbd_y_nombre():
+    filas = _filas_uatp()
+    atencion = ri.top_atencion(filas)
+    assert [a["motivo"] for a in atencion][:3] == ["No ha iniciado el proceso", "Proceso activo sin firmas", "3 curso(s) sin capacidad"]
+    assert all(set(a) == {"rbd", "nombre", "semaforo", "motivo", "pct_avance", "proyectados", "matriculados"} for a in atencion)
+    avance = ri.top_avance(filas)
+    assert avance[0]["rbd"] == "1004" and len(avance) <= 5
+
+
+def test_uatp_html_tarjetas_semaforo_cta_y_totales():
+    _, msg, texto, html = _correo_uatp(PREVIAS)
+    for etiqueta in ("Proyectados", "Matriculados", "Por confirmar", "Pendientes de firma"):
+        assert etiqueta in html and etiqueta in texto
+    for palabra in ("Rojo", "Amarillo", "Verde"):                 # semaforo siempre con texto, no solo color
+        assert f"&#9679; {palabra}" in html and f"[{palabra}]" in texto
+    assert html.count("Abrir la vista ejecutiva") == 1 and "background:#006BB9" in html   # un solo CTA azul institucional
+    assert "Fecha de corte: 08-03-2027" in html and "Fecha de corte: 08-03-2027" in texto
+    assert "Colegios con proceso de matrícula (SAE)" in html and "Total SLEP" in html
+    assert "Los 5 establecimientos con más avance" in html and "Los 5 establecimientos que requieren atención" in html
+    assert "1001" in html and "Liceo 1" in html                       # RBD y nombre
+    assert "max-width:600px" in html and 'role="presentation"' in html and "<script" not in html and "<link" not in html
+    assert "Proceso_anual_2027.xlsx" in html and "No contiene datos de estudiantes" in html
+
+
+def test_uatp_flecha_y_frase_semanal_con_historial_y_omitidas_sin_el():
+    _, _, texto, html = _correo_uatp(PREVIAS)
+    assert "&#9650;" in html and "▲ +9,0 pp respecto de la semana anterior" in texto
+    assert "+18 matriculados desde la semana anterior." in texto and "+18 matriculados" in html
+    _, _, texto, html = _correo_uatp(None)
+    assert "&#9650;" not in html and "&#9660;" not in html and "semana anterior" not in html + texto
+    assert "Fecha de corte" in html                                   # el encabezado sigue sin la flecha
+
+
+def test_uatp_flecha_baja_y_texto_alternativo():
+    previas = {1: {"proyectados": 100, "matriculados": 60}, 2: {"proyectados": 100, "matriculados": 60}}
+    _, msg, texto, html = _correo_uatp(previas)
+    assert "&#9660;" in html and "▼ -18,0 pp respecto de la semana anterior" in texto
+    assert msg.get_body(("plain",)) is not None and "<table" not in texto and "Abrir la vista ejecutiva: https://x/vista-ejecutiva" in texto
+
+
+def test_uatp_sin_datos_personales_en_html_ni_texto():
+    resumen, msg, texto, html = _correo_uatp(PREVIAS)
+    for prohibido in (RUN, NOMBRE_ALUMNO, "Juanita"):
+        assert prohibido not in texto + html + msg["Subject"] and prohibido not in str(resumen)
+
+
+def test_director_html_cifras_checklist_enlaces_y_cta():
+    msg = email_service.armar_informe_director(
+        "d@slepvalparaiso.cl", _datos_director(variacion={"delta_pp": 2.5, "delta_matriculados": 7, "pct_previo": 37.5}), 2027,
+        "https://x/proceso-anual?paso=revision&anio=2027",
+        {"cursos": "https://x/proceso-anual?paso=cursos&anio=2027", "matriculas": "https://x/matriculas", "oferta": "https://x/oferta"}, corte=CORTE)
+    texto, html = _texto_y_html(msg)
+    assert "Lleva 40 de 100 matriculados proyectados (40,0 %)" in texto and "Lleva 40 de 100" in html
+    for etiqueta in ("Proyectados", "Matriculados", "Por confirmar", "Pendientes de firma"):
+        assert etiqueta in html and etiqueta in texto
+    assert "✘" in html and "⚠" in html and "Pendiente:" in html and "Revisar:" in html
+    assert "https://x/proceso-anual?paso=cursos&amp;anio=2027" in html and "https://x/matriculas" in html and "https://x/oferta" in html
+    assert "Descargar pendientes (Excel)" in texto and "«Faltan por renovar»" in texto
+    assert "▲ +2,5 pp respecto de la semana anterior" in texto and "+7 matriculados desde la semana anterior." in texto
+    assert html.count("Ver el proceso de matrícula") == 1 and "tecnologia@slepvalparaiso.cl" in texto
+    assert "Fecha de corte: 08-03-2027" in html and "Liceo 1 · RBD 1001" in html
+    for prohibido in (RUN, NOMBRE_ALUMNO, "Juanita"):
+        assert prohibido not in texto + html
+
+
+def test_director_checklist_ok_muestra_listo():
+    datos = ri.construir_resumen_director(fila(estado="activo", estructura_confirmada=True, cursos_sin_capacidad=0, pendientes_firma=0,
+                                               nuevos_sae_pendientes=0), {"pendientes_firma_antiguos": 0})
+    texto, html = _texto_y_html(email_service.armar_informe_director("d@slepvalparaiso.cl", datos, 2027, "https://x/p"))
+    assert "✔" in html and "Listo:" in html and "✔ Listo:" in texto
+
+
+def test_director_sin_historial_omite_flecha():
+    msg = email_service.armar_informe_director("d@slepvalparaiso.cl", _datos_director(), 2027, "https://x/p", corte=CORTE)
+    texto, html = _texto_y_html(msg)
+    assert "&#9650;" not in html and "&#9660;" not in html and "semana anterior" not in html + texto
+
+
+def test_director_plazo_solo_si_la_variable_esta_definida(monkeypatch):
+    monkeypatch.setattr(config, "INFORME_FECHA_LIMITE_RENOVACION", "")
+    texto, html = _texto_y_html(email_service.armar_informe_director("d@slepvalparaiso.cl", _datos_director(), 2027, "https://x/p"))
+    assert "Plazo de renovación" not in texto + html and "tecnologia@slepvalparaiso.cl" in texto
+    monkeypatch.setattr(config, "INFORME_FECHA_LIMITE_RENOVACION", "22 de marzo")
+    texto, html = _texto_y_html(email_service.armar_informe_director("d@slepvalparaiso.cl", _datos_director(), 2027, "https://x/p"))
+    assert "Plazo de renovación: hasta el 22 de marzo." in texto and "Plazo de renovación: hasta el 22 de marzo." in html
+
+
+def test_checklist_director_estados():
+    d = ri.construir_resumen_director(fila(estado="activo", estructura_confirmada=True, cursos_sin_capacidad=0, pendientes_firma=0,
+                                           nuevos_sae_pendientes=0), {"pendientes_firma_antiguos": 0})
+    assert {i[0] for i in ri.checklist_director(d, {})} == {"ok"}
+    d = ri.construir_resumen_director(fila(), {"pendientes_firma_antiguos": 2})
+    estados = [i[0] for i in ri.checklist_director(d, {})]
+    assert "mal" in estados and "aviso" in estados
+
+
+def test_fotos_previas_sin_tabla_o_con_error_devuelve_vacio():
+    from services import foto_diaria_service
+
+    class Roto:
+        def execute(self, *a, **k):
+            raise RuntimeError("sin tabla")
+    assert foto_diaria_service.fotos_previas(Roto(), 2027) == {}
+
+
+def test_texto_html_escapa_valores():
+    from services import email_html as eh
+    b = eh.tabla(["A"], [["<script>x</script>"]])
+    assert "<script>" not in b.html and "&lt;script&gt;" in b.html

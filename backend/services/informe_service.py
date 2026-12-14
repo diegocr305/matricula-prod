@@ -12,7 +12,7 @@ import roles
 import reglas_informe as ri
 from database import get_db_connection
 from reglas_vista_ejecutiva import anio_admision_vigente
-from services import aviso_service, email_service, proyeccion_service
+from services import aviso_service, email_service, foto_diaria_service, proyeccion_service
 from services.modulo_academico import existe_tabla
 
 log = logging.getLogger("uvicorn.error")
@@ -36,6 +36,14 @@ def ahora_local() -> datetime:
 # ------------------------------------------------------------------ enlaces
 def enlace_vista(anio: int) -> str:
     return f"{config.FRONTEND_URL}/vista-ejecutiva?anio={anio}"
+
+
+def enlaces_director(anio: int) -> dict:
+    """Pantallas que resuelven cada pendiente del Director/a. Admision Escolar (/matriculas) no lee parametros de URL: se enlaza
+    la pantalla y el correo indica el filtro a usar."""
+    base = config.FRONTEND_URL
+    return {"cursos": f"{base}/proceso-anual?paso=cursos&anio={anio}", "revision": enlace_director(anio),
+            "matriculas": f"{base}/matriculas", "oferta": f"{base}/oferta"}
 
 
 def enlace_director(anio: int) -> str:
@@ -90,6 +98,7 @@ def datos_director(cur, id_est: int, anio: int, fila: Optional[dict] = None) -> 
         if fila is None:
             return None
     extra = {"pendientes_firma_antiguos": _pendientes_antiguos(cur, id_est, anio),
+             "variacion": ri.variacion([fila], foto_diaria_service.fotos_previas(cur, anio), solo_proceso=False),
              "cursos_pocas_vacantes": _pocas_vacantes(cur, id_est, anio)}
     return ri.construir_resumen_director(fila, extra)
 
@@ -135,7 +144,7 @@ def _enviar_a_uatp(cur, anio: int) -> int:
     if not destinos:
         raise InformeNoDisponible("No hay usuarios UATP ni TI activos con correo.")
     datos = proyeccion_service.monitoreo_slep(anio)
-    resumen = ri.construir_resumen_uatp(datos)
+    resumen = ri.construir_resumen_uatp(datos, foto_diaria_service.fotos_previas(cur, anio))
     excel = _excel_uatp(datos)
     return email_service.enviar_informe_uatp(destinos, resumen, excel, anio, enlace_vista(anio))
 
@@ -167,7 +176,8 @@ def vista_previa_director(id_est: int, anio: Optional[int] = None) -> Optional[d
         n = len(destinatarios_director(cur, id_est))
     finally:
         conn.close()
-    msg = email_service.armar_informe_director(["vista-previa@slepvalparaiso.cl"], datos, anio, enlace_director(anio))
+    msg = email_service.armar_informe_director(["vista-previa@slepvalparaiso.cl"], datos, anio, enlace_director(anio),
+                                              enlaces=enlaces_director(anio))
     cuerpo = msg.get_body(("html",))
     plano = msg.get_body(("plain",))
     return {"asunto": msg["Subject"], "html": cuerpo.get_content() if cuerpo else "",
@@ -243,7 +253,7 @@ def _semanal_directores(conn, cur, semana: str, anio: int) -> tuple:
                 continue
             try:
                 datos = datos_director(cur, id_est, anio, fila)
-                n = email_service.enviar_informe_director(destinos, datos, anio, enlace_director(anio))
+                n = email_service.enviar_informe_director(destinos, datos, anio, enlace_director(anio), enlaces_director(anio))
             except Exception as e:
                 log.warning("[INFORMES] colegio %s: %s", id_est, e)
                 n = 0

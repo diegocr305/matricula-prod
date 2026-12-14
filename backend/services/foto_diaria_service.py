@@ -218,3 +218,28 @@ def barrer() -> None:
     r = capturar(anio)
     if r.get("disponible"):
         log.info("[FOTO_DIARIA] %s colegios, ano %s", r["filas"], anio)
+
+
+SQL_PREVIAS = """
+SELECT DISTINCT ON (id_establecimiento) id_establecimiento, proyectados, matriculados
+FROM matriculas.proceso_foto_diaria WHERE anio = %s AND fecha BETWEEN %s AND %s
+ORDER BY id_establecimiento, fecha DESC"""
+
+
+def fotos_previas(cur, anio: int, hoy=None, dias: int = 7, tolerancia: int = 3) -> dict:
+    """Foto de hace `dias` dias por colegio ({id_establecimiento: {proyectados, matriculados}}) para la variacion semanal de los
+    informes. Toma la mas reciente entre hoy-(dias+tolerancia) y hoy-dias. Solo lectura; {} si no hay tabla, no hay historial o
+    la consulta falla (el informe omite la flecha y nunca se detiene)."""
+    hoy = hoy or date.today()
+    try:
+        if not tabla_existe(cur):
+            return {}
+        cur.execute("SAVEPOINT fotos_previas")
+        try:
+            cur.execute(SQL_PREVIAS, (int(anio), hoy - timedelta(days=dias + tolerancia), hoy - timedelta(days=dias)))
+            return {int(r[0]): {"proyectados": int(r[1] or 0), "matriculados": int(r[2] or 0)} for r in cur.fetchall()}
+        except Exception:
+            cur.execute("ROLLBACK TO SAVEPOINT fotos_previas")
+            return {}
+    except Exception:
+        return {}
