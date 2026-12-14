@@ -4,6 +4,7 @@ import { ListChecks, Loader2, Target } from 'lucide-react';
 import { llamarApi } from '../../usuarios/api';
 import { puedeVerNuevosSaePendientes, rolActual } from '../../../config/roles';
 import InfoTip from '../../../components/InfoTip';
+import CuadroEstablecimiento, { type CuadroEstablecimientoDatos } from './CuadroEstablecimiento';
 
 export interface FilaProyeccion {
   nivel: string;
@@ -70,7 +71,7 @@ interface Props {
 
 /** Cuadro «Proyección {año}» arriba del Panel de Control: lo esperado (continuidad + nuevos SAE) contra lo matriculado y la capacidad. */
 export default function CuadroProyeccion({ colegio, anio, niveles }: Props) {
-  const [d, setD] = useState<CuadroProyeccionDatos | null>(null);
+  const [d, setD] = useState<CuadroProyeccionDatos | CuadroEstablecimientoDatos | null>(null);
   const [cargando, setCargando] = useState(true);
   const [error, setError] = useState('');
   const rol = rolActual();
@@ -82,7 +83,7 @@ export default function CuadroProyeccion({ colegio, anio, niveles }: Props) {
     const q = new URLSearchParams({ anio: String(anio) });
     if (colegio) q.append('establecimiento_id', colegio);
     if (niveles.length < 5) q.append('nivel', niveles.join(','));
-    llamarApi<CuadroProyeccionDatos>(`/dashboard/proyeccion?${q.toString()}`)
+    llamarApi<CuadroProyeccionDatos | CuadroEstablecimientoDatos>(`/dashboard/proyeccion?${q.toString()}`)
       .then((r) => { if (vigente) setD(r); })
       .catch((e: Error) => { if (vigente) { setD(null); setError(e.message); } })
       .finally(() => { if (vigente) setCargando(false); });
@@ -118,6 +119,7 @@ export default function CuadroProyeccion({ colegio, anio, niveles }: Props) {
     );
   }
 
+  if ('modo' in d) return <CuadroEstablecimiento d={d} />;
   const t = d.totales;
   const sd = d.sin_datos;
   const unColegio = d.id_establecimiento !== null && d.id_establecimiento !== undefined;

@@ -9,6 +9,7 @@ import reglas_promocion as rp
 
 NIVELES_ORDEN = {rp.NIVEL_PARVULARIA: 0, rp.NIVEL_BASICA: 1, rp.NIVEL_MEDIA: 2}
 SAE_CARGADA, SAE_NO_APLICA, SAE_PENDIENTE = "cargada", "no_aplica", "pendiente"
+MODO_ESTABLECIMIENTO = "establecimiento"
 _SUMAS = ("capacidad", "proyectados", "matriculados", "por_confirmar", "pendientes_firma", "nuevos_pendientes", "mat_en_capacidad")
 
 
@@ -83,3 +84,21 @@ def combinar_cuadros(cuadros: list) -> dict:
     cuadro["sin_datos"]["lista_sae"] = bool(con_datos) and sin_sae == len(con_datos)
     cuadro["sae_estado"] = SAE_PENDIENTE if cuadro["sin_datos"]["lista_sae"] else SAE_CARGADA
     return cuadro
+
+def armar_cuadro_establecimiento(cursos: list, totales: dict, sin_estructura: bool) -> dict:
+    """Cuadro «Matricula del establecimiento» para colegios que NO participan del SAE (especiales, adultos, jardines VTF):
+    cuenta todos sus niveles y no calcula proyectados ni avance. cursos = [{curso, capacidad, matriculados, por_confirmar}];
+    totales = {matriculados, por_confirmar, pendientes_firma} del colegio (alumnos distintos, definiciones del Panel).
+    Vacantes y ocupacion usan solo los cursos con capacidad registrada; sin capacidad son None (sin datos), nunca 0."""
+    filas = []
+    for c in cursos:
+        cap = int(c.get("capacidad") or 0)
+        mat = int(c.get("matriculados") or 0)
+        filas.append({"curso": c["curso"], "capacidad": cap, "matriculados": mat, "por_confirmar": int(c.get("por_confirmar") or 0),
+                      "vacantes": cap - mat if cap > 0 else None})
+    capacidad = sum(f["capacidad"] for f in filas)
+    mat_cap = sum(f["matriculados"] for f in filas if f["capacidad"] > 0)
+    tot = {"matriculados": int(totales.get("matriculados") or 0), "por_confirmar": int(totales.get("por_confirmar") or 0),
+           "pendientes_firma": int(totales.get("pendientes_firma") or 0), "capacidad": capacidad,
+           "vacantes": capacidad - mat_cap if capacidad > 0 else None, "pct_ocupacion": pct(mat_cap, capacidad)}
+    return {"modo": MODO_ESTABLECIMIENTO, "totales": tot, "cursos": filas, "sin_datos": {"estructura": bool(sin_estructura), "capacidad": not capacidad > 0}}

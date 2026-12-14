@@ -245,6 +245,42 @@ def cuadro_cur(cur, id_est: int, anio: int, calc=None, p=None, codigos=None) -> 
     cuadro = rcp.armar_cuadro(filas, sae_estado=sae, sae_aplicable=calc["sae_aplicable"], tiene_estructura=bool(estructura))
     cuadro.update({"anio": anio, "id_establecimiento": id_est, "estado": p["estado"], "_filas": filas})
     return cuadro
+def _totales_panel_colegio(cur, id_est: int, anio: int) -> dict:
+    """Matriculados, por confirmar y pendientes de firma del colegio en TODOS sus niveles (incluye especial y adultos), alumnos
+    distintos y con las mismas definiciones del monitoreo (`_resumen_proceso_por_colegio`), por eso coinciden con la Vista ejecutiva."""
+    cur.execute(
+        f"SELECT COUNT(DISTINCT m.id_estudiante) FILTER (WHERE {rpp.SQL_MATRICULADO}), "
+        f"COUNT(DISTINCT m.id_estudiante) FILTER (WHERE {rpp.SQL_POR_CONFIRMAR}), "
+        f"COUNT(DISTINCT m.id_estudiante) FILTER (WHERE {rpp.SQL_PENDIENTE}) FROM matriculas.matricula m "
+        "WHERE m.id_establecimiento = %s AND m.anio_escolar = %s", (id_est, anio))
+    f = cur.fetchone() or (0, 0, 0)
+    return {"matriculados": int(f[0] or 0), "por_confirmar": int(f[1] or 0), "pendientes_firma": int(f[2] or 0)}
+def _conteos_panel_por_curso_oferta(cur, id_est: int, anio: int) -> list:
+    """Una fila por curso de oferta_educativa del anio (cualquier tipo de ensenanza) con su capacidad y sus conteos del Panel."""
+    cur.execute(
+        "SELECT o.cod_tipo_ensenanza, o.cod_grado, o.letra, o.curso_etiqueta, o.capacidad_autorizada, "
+        f"COUNT(DISTINCT m.id_estudiante) FILTER (WHERE {rpp.SQL_MATRICULADO}), "
+        f"COUNT(DISTINCT m.id_estudiante) FILTER (WHERE {rpp.SQL_POR_CONFIRMAR}) FROM matriculas.oferta_educativa o "
+        "LEFT JOIN matriculas.matricula m ON m.id_establecimiento = o.id_establecimiento AND m.anio_escolar = o.anio "
+        f"AND {sql_clave('m.curso')} = {sql_clave('o.curso_etiqueta')} WHERE o.id_establecimiento = %s AND o.anio = %s "
+        "GROUP BY o.cod_tipo_ensenanza, o.cod_grado, o.letra, o.curso_etiqueta, o.capacidad_autorizada "
+        "ORDER BY o.cod_tipo_ensenanza, o.cod_grado, o.letra", (id_est, anio))
+    return [{"curso": f[3] or f"{f[1]}° {f[2] or ''}".strip(), "capacidad": f[4], "matriculados": f[5], "por_confirmar": f[6]}
+            for f in cur.fetchall()]
+def cuadro_establecimiento_cur(cur, id_est: int, anio: int) -> dict:
+    """Cuadro «Matricula {anio} del establecimiento» para un colegio que no participa del SAE: todos sus niveles."""
+    cursos = _conteos_panel_por_curso_oferta(cur, id_est, anio)
+    hay_oferta = bool(cursos)
+    totales = _totales_panel_colegio(cur, id_est, anio)
+    fuera = totales["matriculados"] - sum(c["matriculados"] for c in cursos)
+    fuera_pc = totales["por_confirmar"] - sum(c["por_confirmar"] for c in cursos)
+    if fuera > 0 or fuera_pc > 0:
+        cursos.append({"curso": "Sin curso en la estructura", "capacidad": 0, "matriculados": max(fuera, 0), "por_confirmar": max(fuera_pc, 0)})
+    cuadro = rcp.armar_cuadro_establecimiento(cursos, totales, sin_estructura=not hay_oferta)
+    cuadro.update({"anio": anio, "id_establecimiento": id_est})
+    return cuadro
+def _no_requiere_proceso(cur, id_est: int, anio: int) -> bool:
+    return not rpa.requiere_proceso(pas._tipos_impartidos(cur, id_est, anio))
 def cuadro_colegio(usuario: dict, anio: int, id_est: int, codigos=None) -> dict:
     _exigir_colegio_sin_alcance(usuario)
     conn = get_db_connection()
@@ -252,6 +288,8 @@ def cuadro_colegio(usuario: dict, anio: int, id_est: int, codigos=None) -> dict:
     try:
         if not existe_tabla(cur, "oferta_educativa"):
             raise HTTPException(status_code=503, detail="Proyeccion no disponible: falta aplicar la migracion apply_oferta_educativa_migration.py.")
+        if _no_requiere_proceso(cur, id_est, anio):
+            return cuadro_establecimiento_cur(cur, id_est, anio)
         c = cuadro_cur(cur, id_est, anio, codigos=codigos)
         c.pop("_filas")
         return c

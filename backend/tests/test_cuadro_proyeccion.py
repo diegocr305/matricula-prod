@@ -270,3 +270,55 @@ def test_panel_reducido_no_tiene_el_cuadro(cliente, rol):
 def test_endpoint_nunca_responde_401_por_alcance(cliente):
     r = cliente.como("Colegio", alcance=["1 medio a"]).get("/dashboard/proyeccion?anio=2027")
     assert r.status_code == 403
+
+
+# ---- Colegios que NO participan del SAE: cuadro «Matricula del establecimiento» (todos los niveles)
+_CURSOS_1510 = [{"curso": f"Medio Mayor {l}", "capacidad": 15, "matriculados": m, "por_confirmar": 0} for l, m in (("A", 10), ("B", 9), ("C", 8))]
+
+
+def _cuadro_est(monkeypatch, cursos, totales):
+    monkeypatch.setattr(ps, "_conteos_panel_por_curso_oferta", lambda cur, i, a: [dict(c) for c in cursos])
+    monkeypatch.setattr(ps, "_totales_panel_colegio", lambda cur, i, a: dict(totales))
+    return ps.cuadro_establecimiento_cur(_Cur(), 1510, 2027)
+
+
+def test_colegio_sin_sae_cuenta_todos_los_niveles_y_la_capacidad_de_especial(monkeypatch):
+    # 61 matriculas: 57 de educacion especial + 4 de parvularia; la capacidad viene de oferta (cursos de lenguaje, tipos 212-218).
+    cursos = _CURSOS_1510 + [{"curso": "NT1 A", "capacidad": 15, "matriculados": 20, "por_confirmar": 2},
+                             {"curso": "NT2 A", "capacidad": 15, "matriculados": 14, "por_confirmar": 1}]
+    cuadro = _cuadro_est(monkeypatch, cursos, {"matriculados": 61, "por_confirmar": 3, "pendientes_firma": 2})
+    t = cuadro["totales"]
+    assert cuadro["modo"] == "establecimiento" and "proyectados" not in t and "pct_avance" not in t and "nuevos_pendientes" not in t
+    assert t["matriculados"] == 61 and t["por_confirmar"] == 3 and t["pendientes_firma"] == 2
+    assert t["capacidad"] == 75 and t["vacantes"] == 75 - 61 and t["pct_ocupacion"] == round(100 * 61 / 75, 1)
+    assert len(cuadro["cursos"]) == 5 and cuadro["cursos"][0]["vacantes"] == 5
+    assert cuadro["sin_datos"] == {"estructura": False, "capacidad": False}
+
+
+def test_colegio_sin_sae_muestra_sin_datos_solo_si_no_hay_oferta(monkeypatch):
+    sin = _cuadro_est(monkeypatch, [], {"matriculados": 5, "por_confirmar": 0, "pendientes_firma": 0})
+    assert sin["sin_datos"]["estructura"] is True and sin["totales"]["vacantes"] is None and sin["totales"]["pct_ocupacion"] is None
+    assert sin["cursos"][0]["curso"] == "Sin curso en la estructura" and sin["totales"]["matriculados"] == 5
+    con = _cuadro_est(monkeypatch, _CURSOS_1510, {"matriculados": 27, "por_confirmar": 0, "pendientes_firma": 0})
+    assert con["sin_datos"]["estructura"] is False and len(con["cursos"]) == 3
+
+
+def test_matricula_fuera_de_la_estructura_va_en_su_propia_fila(monkeypatch):
+    cuadro = _cuadro_est(monkeypatch, _CURSOS_1510, {"matriculados": 30, "por_confirmar": 0, "pendientes_firma": 0})
+    assert cuadro["cursos"][-1] == {"curso": "Sin curso en la estructura", "capacidad": 0, "matriculados": 3, "por_confirmar": 0, "vacantes": None}
+    assert cuadro["totales"]["vacantes"] == 45 - 27 and cuadro["totales"]["matriculados"] == 30
+
+
+def test_cuadro_colegio_elige_la_caja_segun_requiere_proceso(monkeypatch):
+    class Conn:
+        def cursor(self): return type('C', (_Cur,), {'close': lambda s: None})()
+        def close(self): pass
+    monkeypatch.setattr(ps, "get_db_connection", lambda: Conn())
+    monkeypatch.setattr(ps, "existe_tabla", lambda *a: True)
+    monkeypatch.setattr(ps, "cuadro_establecimiento_cur", lambda cur, i, a: {"modo": "establecimiento"})
+    monkeypatch.setattr(ps, "cuadro_cur", lambda cur, i, a, codigos=None: {"anio": a, "_filas": [], "totales": {}})
+    usuario = {"rol": "admin_slep", "alcance_cursos": None}
+    monkeypatch.setattr(ps.pas, "_tipos_impartidos", lambda cur, i, a: {212, 10})
+    assert ps.cuadro_colegio(usuario, 2027, 1510) == {"modo": "establecimiento"}
+    monkeypatch.setattr(ps.pas, "_tipos_impartidos", lambda cur, i, a: {110, 310})
+    assert "modo" not in ps.cuadro_colegio(usuario, 2027, 17)
