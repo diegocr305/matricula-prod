@@ -74,6 +74,21 @@ def _persona_ede(p) -> Optional[dict]:
             "domicilio": _limpio(p.get("domicilio"))}
 
 
+def _padre_madre(ede: dict, titular, suplente) -> dict:
+    """Padre y madre para imprimir. Dato legado: si ambos apuntan a la misma persona no se duplica la seccion:
+    se omite la que contradice su parentesco registrado (por defecto, el padre)."""
+    padre, madre = _persona_ede(ede.get("padre")), _persona_ede(ede.get("madre"))
+    if ede.get("padre_igual_madre"):
+        rut = (padre or madre or {}).get("rut")
+        parentesco = next((str(a.get("parentesco") or "").strip().lower() for a in (titular, suplente)
+                           if a and rut and a.get("rut") == rut), "")
+        if parentesco == "padre":
+            madre = None
+        else:
+            padre = None
+    return {"padre": padre, "madre": madre}
+
+
 def _autorizar(usuario: dict, matriculas: list) -> None:
     """404 uniforme si el alumno no tiene matricula (no anulada) en el colegio del usuario o esta fuera de su alcance por curso.
     TI y Admision SLEP imprimen cualquier ficha."""
@@ -126,6 +141,7 @@ def _cargar(cur, rut: str, anio: int, usuario: dict) -> dict:
     except Exception:
         cur.execute("ROLLBACK TO SAVEPOINT ficha_ede")
         ede = {}
+    titular, suplente = _persona_apoderado(cur, e[13]), _persona_apoderado(cur, e[14])
     nacionalidad = _limpio(ede.get("nacionalidad")) or _limpio(e[12])
     return {
         "anio": anio, "colegio": _limpio(colegio), "rbd": _limpio(rbd), "id_establecimiento": id_colegio,
@@ -136,8 +152,8 @@ def _cargar(cur, rut: str, anio: int, usuario: dict) -> dict:
             "calle": _limpio(e[8]), "numero": _limpio(e[9]), "sector": _limpio(e[10]), "comuna": _limpio(e[11]),
             "domicilio": _limpio(e[7]), "correo_personal": _limpio(e[15]), "correo_institucional": _limpio(e[16]),
         },
-        "titular": _persona_apoderado(cur, e[13]), "suplente": _persona_apoderado(cur, e[14]),
-        "padre": _persona_ede(ede.get("padre")), "madre": _persona_ede(ede.get("madre")),
+        "titular": titular, "suplente": suplente,
+        **_padre_madre(ede, titular, suplente),
         "matricula": ({
             "curso": _limpio(m[1]), "estado": _limpio(m[2]), "fecha_matricula": _fecha(m[3]),
             "correlativo": "" if m[4] is None else str(m[4]), "estado_firma": _limpio(m[5]), "metodo_firma": _limpio(m[6]),

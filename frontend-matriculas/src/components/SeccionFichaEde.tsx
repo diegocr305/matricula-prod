@@ -4,6 +4,7 @@ import { API_BASE_URL } from '../config/api';
 import {
   type FichaEde, IDENTIDADES_GENERO, NIVELES_EDUCACIONALES, PAISES, type PersonaFamiliar, PUEBLOS_ORIGINARIOS,
   REGIONES_CHILE, SIN_PUEBLO, VIVE_CON, sugerirVinculos, type ApoderadoRef, type VinculoFamiliar, vinculoActual,
+  parentescoContradiceRol,
 } from '../config/catalogosEde';
 
 interface Props {
@@ -147,9 +148,17 @@ function Familiar({ rol, valor, onChange, editable, titular, suplente }: { rol: 
   };
 
   const nombreRef = (a?: ApoderadoRef | null) => a?.nombre?.trim() || '';
-  const opciones: { v: VinculoFamiliar; texto: string; sub?: string; ok: boolean }[] = [
-    { v: 'titular', texto: 'Es el apoderado titular', sub: nombreRef(titular), ok: !!nombreRef(titular) },
-    { v: 'suplente', texto: 'Es el apoderado suplente', sub: nombreRef(suplente), ok: !!nombreRef(suplente) },
+  // El padre y la madre son personas distintas: un apoderado ya elegido para el otro rol, o cuyo
+  // parentesco lo contradice (una Madre como padre), no se ofrece.
+  const otro = rol === 'padre' ? 'madre' : 'padre';
+  const usadoPorOtro = (v: 'titular' | 'suplente') => vinculoActual(valor, otro) === v;
+  const motivo = (v: 'titular' | 'suplente', a?: ApoderadoRef | null) =>
+    !nombreRef(a) ? 'no registrado'
+      : usadoPorOtro(v) ? `ya es ${otro === 'madre' ? 'la madre' : 'el padre'}`
+      : parentescoContradiceRol(rol, a) ? `figura como ${a?.relacion}` : '';
+  const opciones: { v: VinculoFamiliar; texto: string; sub?: string; ok: boolean; motivo?: string }[] = [
+    { v: 'titular', texto: 'Es el apoderado titular', sub: nombreRef(titular), ok: !motivo('titular', titular), motivo: motivo('titular', titular) },
+    { v: 'suplente', texto: 'Es el apoderado suplente', sub: nombreRef(suplente), ok: !motivo('suplente', suplente), motivo: motivo('suplente', suplente) },
     { v: 'otra', texto: 'Otra persona', ok: true },
     { v: 'sin_datos', texto: 'No se cuenta con datos', ok: true },
   ];
@@ -187,7 +196,7 @@ function Familiar({ rol, valor, onChange, editable, titular, suplente }: { rol: 
               disabled:opacity-40 disabled:cursor-not-allowed`}>
             <span className="flex items-center gap-1 font-bold">{vinculo === o.v && <CheckCircle2 size={13} />}{o.texto}</span>
             {o.sub && <span className="block truncate text-gray-500 mt-0.5">{o.sub}</span>}
-            {!o.ok && <span className="block text-gray-400 mt-0.5">no registrado</span>}
+            {!o.ok && <span className="block text-gray-400 mt-0.5">{o.motivo || 'no registrado'}</span>}
           </button>
         ))}
       </div>

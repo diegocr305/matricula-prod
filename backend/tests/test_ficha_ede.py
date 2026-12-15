@@ -33,3 +33,77 @@ def test_solo_se_valida_la_seccion_enviada():
 
 def test_vinculo_con_apoderado_no_exige_datos():
     assert validar({"padre_es": "titular", "sin_datos_madre": True, "sin_datos_padre": False}) == []
+
+
+# --- Padre y madre son personas distintas (bug: el titular "Madre" quedaba también como padre) ---
+import pytest
+from fastapi import HTTPException
+from services import ficha_ede_service as ede
+
+
+class CurGuardar:
+    """Estudiante con titular 33882 y suplente 33883; relacion_estudiante por id."""
+    def __init__(self, relaciones, padre=None, madre=None):
+        self.relaciones, self.padre, self.madre, self.updates, self._r = relaciones, padre, madre, [], None
+    def execute(self, sql, params=None):
+        s = " ".join(sql.split())
+        if s.startswith("SELECT id_padre, id_madre"):
+            self._r = (self.padre, self.madre, 33882, 33883)
+        elif "SELECT relacion_estudiante" in s:
+            self._r = (self.relaciones.get(params[0]),)
+        elif s.startswith("UPDATE matriculas.estudiante"):
+            self.updates.append((s, params))
+    def fetchone(self):
+        return self._r
+
+
+def test_titular_madre_no_puede_ser_el_padre():
+    cur = CurGuardar({33882: "Madre"})
+    with pytest.raises(HTTPException) as e:
+        ede.guardar(cur, 99929, "27954382-3", {"padre_es": "titular", "madre_es": "titular"})
+    assert e.value.status_code == 422 and "Madre" in e.value.detail
+    assert cur.updates == []
+
+
+def test_titular_padre_no_puede_ser_la_madre():
+    with pytest.raises(HTTPException) as e:
+        ede.guardar(CurGuardar({33882: "Padre"}), 1, "1-9", {"madre_es": "titular", "sin_datos_padre": True})
+    assert e.value.status_code == 422
+
+
+def test_mismo_apoderado_como_padre_y_madre_da_422():
+    cur = CurGuardar({33882: "Otro"})
+    with pytest.raises(HTTPException) as e:
+        ede.guardar(cur, 1, "1-9", {"padre_es": "titular", "madre_es": "titular"})
+    assert e.value.status_code == 422 and "misma persona" in e.value.detail
+    assert cur.updates == []
+
+
+def test_cambiar_solo_la_madre_al_padre_vigente_da_422():
+    with pytest.raises(HTTPException):
+        ede.guardar(CurGuardar({33883: "Otro"}, padre=33883), 1, "1-9", {"madre_es": "suplente"})
+
+
+def test_titular_madre_como_madre_y_suplente_padre_como_padre_se_guarda():
+    cur = CurGuardar({33882: "Madre", 33883: "Padre"})
+    ede.guardar(cur, 1, "1-9", {"madre_es": "titular", "padre_es": "suplente"})
+    (sql, params), = cur.updates
+    assert "id_padre" in sql and 33883 in params and 33882 in params
+
+
+def test_parentesco_incompatible():
+    assert ede.parentesco_incompatible("padre", " MADRE ")
+    assert ede.parentesco_incompatible("madre", "Padre")
+    assert not ede.parentesco_incompatible("madre", "Madre")
+    assert not ede.parentesco_incompatible("padre", "Apoderado titular")
+
+
+def test_script_40_decide_segun_parentesco():
+    import importlib.util, pathlib
+    ruta = pathlib.Path(__file__).resolve().parent.parent / "produccion" / "40_corregir_padre_igual_madre.py"
+    spec = importlib.util.spec_from_file_location("s40", ruta)
+    m = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(m)
+    assert m.decidir(" Madre ") == "quitar_padre"
+    assert m.decidir("PADRE") == "quitar_madre"
+    assert m.decidir("Apoderado Titular") is None and m.decidir(None) is None

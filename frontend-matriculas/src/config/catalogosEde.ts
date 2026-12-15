@@ -52,20 +52,36 @@ export const vinculoActual = (f: FichaEde, rol: 'padre' | 'madre'): VinculoFamil
 // Propone 'es el apoderado titular/suplente' cuando su parentesco es Madre/Padre y aún no se eligió nada.
 export function sugerirVinculos(f: FichaEde, titular?: ApoderadoRef | null, suplente?: ApoderadoRef | null): FichaEde {
   let r = f;
+  const ref = (v: unknown) => (v === 'titular' ? titular : v === 'suplente' ? suplente : null);
+  // Una sugerencia anterior que ya no calza (se cambió el parentesco del apoderado a Madre/Padre) se retira:
+  // si no, el mismo apoderado quedaba como padre y como madre a la vez.
+  for (const rol of ['madre', 'padre'] as const) {
+    const v = r[`${rol}_es`];
+    if ((v === 'titular' || v === 'suplente') && parentescoContradiceRol(rol, ref(v))) r = { ...r, [`${rol}_es`]: null };
+  }
   for (const rol of ['madre', 'padre'] as const) {
     if (vinculoActual(r, rol)) continue;
+    const otro = rol === 'madre' ? 'padre' : 'madre';
     const parentesco = rol === 'madre' ? 'madre' : 'padre';
-    const es = (a?: ApoderadoRef | null) => !!a?.nombre && (a.relacion || '').trim().toLowerCase() === parentesco;
-    if (es(titular)) r = { ...r, [`${rol}_es`]: 'titular' };
-    else if (es(suplente)) r = { ...r, [`${rol}_es`]: 'suplente' };
+    const es = (a: ApoderadoRef | null | undefined, v: 'titular' | 'suplente') => !!a?.nombre
+      && (a.relacion || '').trim().toLowerCase() === parentesco && r[`${otro}_es`] !== v;
+    if (es(titular, 'titular')) r = { ...r, [`${rol}_es`]: 'titular' };
+    else if (es(suplente, 'suplente')) r = { ...r, [`${rol}_es`]: 'suplente' };
   }
   return r;
 }
 
+// Una persona con parentesco Madre no puede registrarse como padre (y viceversa).
+export const parentescoContradiceRol = (rol: 'padre' | 'madre', a?: ApoderadoRef | null): boolean => {
+  const p = (a?.relacion || '').trim().toLowerCase();
+  return (rol === 'padre' && p === 'madre') || (rol === 'madre' && p === 'padre');
+};
 const vacio = (v?: string | null) => !v || !String(v).trim();
 
 // Misma regla que backend/services/ficha_ede_service.py::validar
 export function validarFichaEde(f: FichaEde): string | null {
+  if (f.padre_es && f.padre_es !== 'otra' && f.padre_es === f.madre_es && !f.sin_datos_padre && !f.sin_datos_madre)
+    return 'El padre y la madre no pueden ser la misma persona. Elija "Otra persona" o "No se cuenta con datos" para uno de los dos.';
   for (const [rol, etiqueta] of [['padre', 'del padre'], ['madre', 'de la madre']] as const) {
     const v = vinculoActual(f, rol);
     if (!v) return `Indique quién es ${rol === 'padre' ? 'el padre' : 'la madre'}: el apoderado, otra persona o "No se cuenta con datos".`;

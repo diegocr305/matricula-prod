@@ -219,3 +219,21 @@ def test_los_endpoints_envian_no_store_y_pdf(entorno, monkeypatch):
         assert c.get("/matriculas/ficha-en-blanco").status_code == 403
     finally:
         main.app.dependency_overrides.clear()
+
+
+# --- Dato legado: padre y madre apuntan a la misma persona ---
+def test_padre_igual_madre_no_duplica_la_seccion_padre():
+    m = {"rut": "11111111-1", "nombres": "Daniela", "apellido_paterno": "Zelada"}
+    r = svc._padre_madre({"padre": m, "madre": m, "padre_igual_madre": True}, {"rut": "11111111-1", "parentesco": "Madre"}, None)
+    assert r["padre"] is None and r["madre"]["nombre"].startswith("Daniela")
+
+
+def test_padre_igual_madre_con_titular_padre_conserva_el_padre():
+    p = {"rut": "22222222-2", "nombres": "Juan", "apellido_paterno": "Soto"}
+    r = svc._padre_madre({"padre": p, "madre": p, "padre_igual_madre": True}, {"rut": "22222222-2", "parentesco": "Padre"}, None)
+    assert r["madre"] is None and r["padre"]
+
+
+def test_padre_y_madre_distintos_se_imprimen_ambos():
+    r = svc._padre_madre({"padre": {"nombres": "Juan"}, "madre": {"nombres": "Ana"}}, None, None)
+    assert r["padre"] and r["madre"]

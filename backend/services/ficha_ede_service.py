@@ -89,6 +89,7 @@ def leer(cur, id_estudiante) -> dict:
         return "titular" if id_p and id_p == id_ap else "suplente" if id_p and id_p == id_as else None
     return {**datos, **niveles, "sin_datos_padre": sin_p, "sin_datos_madre": sin_m,
             "padre_es": es(id_padre), "madre_es": es(id_madre),
+            "padre_igual_madre": bool(id_padre and id_padre == id_madre),
             "padre": _persona(cur, id_padre), "madre": _persona(cur, id_madre)}
 
 
@@ -144,6 +145,27 @@ def _guardar_persona(cur, id_actual, p: dict, run_alumno: str, sufijo: str, id_e
     return cur.fetchone()[0]
 
 
+def exigir_padre_distinto_madre(id_padre, id_madre):
+    """El padre y la madre son personas distintas: 422 si ambos apuntan a la misma fila."""
+    if id_padre and id_madre and id_padre == id_madre:
+        raise HTTPException(status_code=422, detail="El padre y la madre no pueden ser la misma persona. "
+                            "Revise quién es el padre y quién es la madre, o marque \"No se cuenta con datos\".")
+
+
+def parentesco_incompatible(rol: str, parentesco) -> bool:
+    """True si el parentesco declarado de la persona contradice el rol (una Madre no es el padre y viceversa)."""
+    p = (str(parentesco or "")).strip().lower()
+    return (rol == "padre" and p == "madre") or (rol == "madre" and p == "padre")
+
+
+def _exigir_parentesco_compatible(cur, rol: str, vinculo: str, id_vinc):
+    cur.execute("SELECT relacion_estudiante FROM matriculas.apoderado WHERE id_apoderado = %s", (id_vinc,))
+    fila = cur.fetchone()
+    if fila and parentesco_incompatible(rol, fila[0]):
+        raise HTTPException(status_code=422, detail=f"El apoderado {vinculo} figura como {str(fila[0]).strip()}: "
+                            f"no puede registrarse como {rol}. Elija \"Otra persona\" o \"No se cuenta con datos\".")
+
+
 def guardar(cur, id_estudiante, run_alumno, f: dict):
     """Valida y guarda la ficha EDE dentro de la transacción del llamador (no hace commit)."""
     errores = validar(f)
@@ -161,13 +183,19 @@ def guardar(cur, id_estudiante, run_alumno, f: dict):
             id_vinc = id_ap if vinculo == "titular" else id_as
             if not id_vinc:
                 raise HTTPException(status_code=422, detail=f"No hay apoderado {vinculo} registrado para vincular como {rol}.")
+            _exigir_parentesco_compatible(cur, rol, vinculo, id_vinc)
             nuevos[f"id_{rol}"] = id_vinc
         elif f.get(rol):
             # "Otra persona": nunca se escribe sobre la fila del titular o del suplente.
             base = None if id_actual in (id_ap, id_as) else id_actual
             nuevos[f"id_{rol}"] = _guardar_persona(cur, base, f[rol], run_alumno, sufijo, id_estudiante)
+            if nuevos[f"id_{rol}"] in (id_ap, id_as):   # el RUT tipeado es el del titular o suplente
+                _exigir_parentesco_compatible(cur, rol, "titular" if nuevos[f"id_{rol}"] == id_ap else "suplente",
+                                              nuevos[f"id_{rol}"])
         if f"sin_datos_{rol}" in f:
             nuevos[f"sin_datos_{rol}"] = bool(f[f"sin_datos_{rol}"])
+    if "id_padre" in nuevos or "id_madre" in nuevos:
+        exigir_padre_distinto_madre(nuevos.get("id_padre", id_padre), nuevos.get("id_madre", id_madre))
     for c in CAMPOS_ESTUDIANTE:   # solo los campos que vienen en la petición
         if c in f:
             nuevos[c] = _txt(f.get(c), 150)
