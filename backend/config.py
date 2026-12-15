@@ -1,3 +1,4 @@
+import logging
 import os
 from pathlib import Path
 from dotenv import load_dotenv
@@ -160,7 +161,21 @@ def _bool_env(nombre):
 # Informes semanales por correo (apagados por defecto). Hora local America/Santiago; requieren apply_foto_diaria_migration.py aplicada.
 INFORME_UATP_ACTIVO = _bool_env("INFORME_UATP_ACTIVO")
 INFORME_DIRECTOR_ACTIVO = _bool_env("INFORME_DIRECTOR_ACTIVO")
-INFORME_DIA_SEMANA = _entero_env("INFORME_DIA_SEMANA", 0, 0, 6)
+def parsear_dias_semana(texto, defecto=(0,)):
+    """INFORME_DIA_SEMANA: lista separada por comas de dias (0 = lunes ... 6 = domingo), p. ej. "0,4" = lunes y viernes.
+    Valores invalidos se ignoran con una advertencia; sin ninguno valido se usa `defecto` (lunes). Sin repetidos, ordenados."""
+    dias = set()
+    for parte in str(texto or "").split(","):
+        parte = parte.strip()
+        if not parte:
+            continue
+        if parte.isdigit() and 0 <= int(parte) <= 6:
+            dias.add(int(parte))
+        else:
+            logging.getLogger(__name__).warning("INFORME_DIA_SEMANA: valor invalido %r ignorado (use 0 a 6 separados por coma).", parte)
+    return tuple(sorted(dias)) or tuple(defecto)
+INFORME_DIAS_SEMANA = parsear_dias_semana(os.getenv("INFORME_DIA_SEMANA", "0"))
+INFORME_DIA_SEMANA = INFORME_DIAS_SEMANA[0]  # compatibilidad: primer dia configurado
 INFORME_HORA = _entero_env("INFORME_HORA", 8, 0, 23)
 # Plazo de renovación que se menciona al cierre del informe al Director/a (texto libre, p. ej. "22 de marzo"). Vacío = se omite la línea.
 INFORME_FECHA_LIMITE_RENOVACION = os.getenv("INFORME_FECHA_LIMITE_RENOVACION", "").strip()[:60]

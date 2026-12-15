@@ -191,14 +191,14 @@ def _info_anios():
 
 def enviar_semanal(ahora: Optional[datetime] = None) -> dict:
     """Barrido horario. Envia el informe de la semana (UATP y/o Directores) si las banderas estan activas y toca por dia/hora.
-    Nunca repite en la misma semana ISO. Devuelve conteos."""
+    Nunca repite el mismo dia de envio. Devuelve conteos."""
     resultado = {"uatp": 0, "directores": 0, "colegios": 0}
     if not (config.INFORME_UATP_ACTIVO or config.INFORME_DIRECTOR_ACTIVO):
         return resultado
     ahora = ahora or ahora_local()
-    if not ri.toca_enviar(ahora, config.INFORME_DIA_SEMANA, config.INFORME_HORA, False):
+    if not ri.toca_enviar(ahora, config.INFORME_DIAS_SEMANA, config.INFORME_HORA, False):
         return resultado
-    semana = ri.semana_clave(ahora)
+    semana = ri.dia_clave(ahora)  # un envio por dia configurado (clave YYYYMMDD en la columna `semana`)
     anio = anio_admision_vigente(_info_anios())
     conn = get_db_connection()
     try:

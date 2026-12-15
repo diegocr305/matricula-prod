@@ -34,7 +34,7 @@ def resumen(anio: Optional[int] = None, usuario: dict = Depends(_guardia)):
     datos = vista_ejecutiva_service.resumen(_anio(anio))
     if roles.es_ti(usuario.get("rol")):
         datos = {**datos, "informes": {"uatp_activo": config.INFORME_UATP_ACTIVO, "director_activo": config.INFORME_DIRECTOR_ACTIVO,
-                                       "dia": config.INFORME_DIA_SEMANA, "hora": config.INFORME_HORA}}
+                                       "dia": config.INFORME_DIA_SEMANA, "dias": list(config.INFORME_DIAS_SEMANA), "hora": config.INFORME_HORA}}
     return datos
 
 

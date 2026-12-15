@@ -1,7 +1,7 @@
 {
   "name": "frontend-matriculas",
   "private": true,
-  "version": "1.2.0-beta.12",
+  "version": "1.2.0-beta.13",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -11,6 +11,7 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "@floating-ui/react": "^0.27.20",
     "@react-oauth/google": "^0.13.5",
     "@tiptap/extension-placeholder": "^3.35.1",
     "@tiptap/extension-table": "^3.35.1",

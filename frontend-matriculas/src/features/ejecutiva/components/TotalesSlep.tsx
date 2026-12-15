@@ -117,7 +117,7 @@ export default function TotalesSlep({ t, curva }: { t: TotalesPorGrupo; curva: P
       <Hero g={t.total_slep} curva={curva} />
       <section className="bg-white rounded-xl border border-gray-200 shadow-sm p-4">
         <h2 className="font-bold text-blue-900 mb-2">Avance por grupo</h2>
-        <div className="overflow-x-auto md:overflow-visible">
+        <div className="overflow-x-auto">
           <table className="w-full text-sm">
             <thead className="text-gray-500 border-b border-gray-300">
               <tr>

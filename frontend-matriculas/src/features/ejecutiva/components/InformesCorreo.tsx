@@ -50,7 +50,8 @@ export default function InformesCorreo({ anio, informes, colegios }: {
   };
 
   const estado = (activo?: boolean) => (activo ? 'activo' : 'apagado');
-  const programacion = informes ? `${DIAS[informes.dia] ?? informes.dia}, desde las ${informes.hora}:00 (hora de Chile)` : '';
+  const dias = (informes?.dias?.length ? informes.dias : [informes?.dia ?? 0]).map((d) => DIAS[d] ?? String(d));
+  const programacion = informes ? `${dias.length > 1 ? dias.slice(0, -1).join(', ') + ' y ' + dias[dias.length - 1] : dias[0]}, desde las ${informes.hora}:00 (hora de Chile)` : '';
 
   return (
     <section className="bg-white border border-gray-200 rounded-xl p-4 space-y-3">

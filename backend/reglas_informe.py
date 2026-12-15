@@ -18,12 +18,18 @@ def semana_clave(fecha) -> str:
     return f"{iso[0]}-W{iso[1]:02d}"
 
 
-def toca_enviar(ahora_local: datetime, dia_semana: int, hora: int, ya_enviado: bool) -> bool:
-    """True solo el dia configurado, desde la hora configurada y si la semana aun no se envio.
-    Con `>=` un reinicio o un retraso el mismo dia igual envia una sola vez (lo garantiza el registro semanal)."""
-    return (not ya_enviado) and ahora_local.weekday() == dia_semana and ahora_local.hour >= hora
-
-
+def dia_clave(fecha) -> str:
+    """Clave anti-repeticion por dia de envio: fecha compacta 'YYYYMMDD' (8 caracteres, cabe en informe_envio.semana varchar(8);
+    no colisiona con las filas semanales antiguas 'YYYY-Www'). `fecha` es la fecha local America/Santiago."""
+    if isinstance(fecha, datetime):
+        fecha = fecha.date()
+    return fecha.strftime("%Y%m%d")
+def toca_enviar(ahora_local: datetime, dia_semana, hora: int, ya_enviado: bool) -> bool:
+    """True en cualquiera de los dias configurados (`dia_semana`: un entero o una coleccion de enteros, 0 = lunes), desde la hora
+    configurada y si ese dia aun no se envio. Con `>=` un reinicio o un retraso el mismo dia igual envia una sola vez
+    (lo garantiza el registro por dia, `dia_clave`). Con un solo dia sale una vez por semana, como antes."""
+    dias = (dia_semana,) if isinstance(dia_semana, int) else tuple(dia_semana)
+    return (not ya_enviado) and ahora_local.weekday() in dias and ahora_local.hour >= hora
 def colegios_en_rojo(filas: list) -> list:
     """Colegios con semaforo rojo que deben cumplir el proceso, con su accion sugerida."""
     return [{"id_establecimiento": f.get("id_establecimiento"), "rbd": f.get("rbd"), "nombre": f.get("nombre"),

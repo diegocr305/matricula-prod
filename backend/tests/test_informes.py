@@ -176,7 +176,7 @@ def entorno(monkeypatch, smtp_y_limitador):
     datos = {"anio": 2027, "colegios": [fila(1), fila(2), fila(3, requiere_proceso=False)]}
     monkeypatch.setattr(proyeccion_service, "monitoreo_slep", lambda *a, **k: datos)
     monkeypatch.setattr(proyeccion_service, "generar_excel_monitoreo", lambda d, m: (__import__("io").BytesIO(b"PK"), 2))
-    monkeypatch.setattr(config, "INFORME_DIA_SEMANA", 0)
+    monkeypatch.setattr(config, "INFORME_DIAS_SEMANA", (0,))
     monkeypatch.setattr(config, "INFORME_HORA", 8)
     monkeypatch.setattr(config, "INFORME_UATP_ACTIVO", True)
     monkeypatch.setattr(config, "INFORME_DIRECTOR_ACTIVO", True)
@@ -196,7 +196,7 @@ def test_primer_barrido_envia_uatp_y_directores_solo_de_colegios_que_requieren_p
     r = informe_service.enviar_semanal(LUNES_8)
     assert r == {"uatp": 2, "directores": 2, "colegios": 2}
     assert len(enviados) == 4
-    assert set(reg) == {("uatp", 0, "2027-W09"), ("director", 1, "2027-W09"), ("director", 2, "2027-W09")}
+    assert set(reg) == {("uatp", 0, "20270301"), ("director", 1, "20270301"), ("director", 2, "20270301")}
 
 
 def test_segundo_barrido_misma_semana_no_repite(entorno):
@@ -427,3 +427,44 @@ def test_texto_html_escapa_valores():
     from services import email_html as eh
     b = eh.tabla(["A"], [["<script>x</script>"]])
     assert "<script>" not in b.html and "&lt;script&gt;" in b.html
+
+# ------------------------------------------------------------------ varios dias de envio (INFORME_DIA_SEMANA="0,4")
+VIERNES = datetime(2027, 3, 5, 9, 0)
+def test_parsear_dias_semana():
+    assert config.parsear_dias_semana("0,4") == (0, 4)
+    assert config.parsear_dias_semana(" 4 , 0 ,4") == (0, 4)
+    assert config.parsear_dias_semana("0,1,2,3,4") == (0, 1, 2, 3, 4)
+    assert config.parsear_dias_semana("0") == (0,)
+def test_parsear_dias_semana_invalidos_se_ignoran_con_aviso(caplog):
+    with caplog.at_level("WARNING"):
+        assert config.parsear_dias_semana("0,9,x,-1,4") == (0, 4)
+    assert "invalido" in caplog.text
+    assert config.parsear_dias_semana("") == (0,)
+    assert config.parsear_dias_semana("x,9") == (0,)
+    assert config.parsear_dias_semana(None) == (0,)
+def test_toca_enviar_lunes_y_viernes():
+    assert ri.toca_enviar(LUNES_8, (0, 4), 8, False)
+    assert ri.toca_enviar(VIERNES, (0, 4), 8, False)
+    assert not ri.toca_enviar(MARTES, (0, 4), 8, False)
+    assert not ri.toca_enviar(datetime(2027, 3, 5, 7), (0, 4), 8, False)   # antes de la hora
+    assert ri.toca_enviar(LUNES_8, 0, 8, False) and not ri.toca_enviar(VIERNES, 0, 8, False)   # un solo dia, como antes
+def test_clave_por_dia_cabe_en_varchar8_y_no_choca_con_la_semanal():
+    assert ri.dia_clave(LUNES_8) == "20270301" and ri.dia_clave(date(2027, 3, 5)) == "20270305"
+    assert len(ri.dia_clave(LUNES_8)) <= 8
+    assert ri.dia_clave(LUNES_8) != ri.semana_clave(LUNES_8)
+def test_lunes_y_viernes_envian_cada_uno_una_vez(entorno, monkeypatch):
+    reg, enviados = entorno
+    monkeypatch.setattr(config, "INFORME_DIAS_SEMANA", (0, 4))
+    assert informe_service.enviar_semanal(LUNES_8)["uatp"] == 2
+    antes = len(enviados)
+    assert informe_service.enviar_semanal(datetime(2027, 3, 1, 15))["uatp"] == 0       # mismo dia: no repite
+    assert informe_service.enviar_semanal(MARTES)["uatp"] == 0                         # dia no configurado
+    assert informe_service.enviar_semanal(VIERNES)["uatp"] == 2                        # el viernes sale otro
+    assert informe_service.enviar_semanal(datetime(2027, 3, 5, 18))["uatp"] == 0
+    assert len(enviados) == antes + 4
+    assert all(len(k[2]) <= 8 for k in reg) and {k[2] for k in reg} == {"20270301", "20270305"}
+def test_un_solo_dia_envia_una_vez_por_semana(entorno):
+    reg, enviados = entorno   # INFORME_DIAS_SEMANA = (0,)
+    informe_service.enviar_semanal(LUNES_8)
+    assert informe_service.enviar_semanal(VIERNES)["uatp"] == 0
+    assert {k[2] for k in reg} == {"20270301"}
