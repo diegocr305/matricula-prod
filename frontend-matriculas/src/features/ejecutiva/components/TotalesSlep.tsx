@@ -5,11 +5,18 @@ const num = (n: number) => n.toLocaleString('es-CL');
 const sinDatos = (g: GrupoTotales) => g.proyectados === 0 && g.matriculados === 0 && g.por_confirmar === 0;
 const fechaLarga = (iso: string) => iso.slice(0, 10).split('-').reverse().join('-');
 
+/** Semaforo del avance: verde desde 70%, amarillo desde 40%, rojo bajo 40%. */
+const COLOR_AVANCE = (pct: number | null) =>
+  pct === null ? { barra: 'bg-gray-300', texto: 'text-gray-500' }
+    : pct >= 70 ? { barra: 'bg-green-600', texto: 'text-green-700' }
+      : pct >= 40 ? { barra: 'bg-yellow-400', texto: 'text-yellow-700' }
+        : { barra: 'bg-red-600', texto: 'text-red-700' };
+
 function Barra({ pct, alto = 'h-2' }: { pct: number | null; alto?: string }) {
   const ancho = pct === null ? 0 : Math.max(0, Math.min(100, pct));
   return (
     <div className={`w-full ${alto} rounded-full bg-gray-200 overflow-hidden`} aria-hidden="true">
-      <div className="h-full bg-blue-900" style={{ width: `${ancho}%` }} />
+      <div className={`h-full ${COLOR_AVANCE(pct).barra}`} style={{ width: `${ancho}%` }} />
     </div>
   );
 }
@@ -36,7 +43,7 @@ function Hero({ g, curva }: { g: GrupoTotales; curva: PuntoCurva[] }) {
       </p>
       <div className="mt-3 flex items-center gap-3">
         <div className="flex-1"><Barra pct={g.pct_avance} alto="h-3" /></div>
-        <p className="text-xl font-bold text-blue-900 tabular-nums">{g.pct_avance === null ? 'sin datos' : `${g.pct_avance}%`}</p>
+        <p className={`text-xl font-bold tabular-nums ${COLOR_AVANCE(g.pct_avance).texto}`}>{g.pct_avance === null ? 'sin datos' : `${g.pct_avance}%`}</p>
       </div>
       <p className="mt-2 flex flex-wrap gap-x-4 text-xs text-gray-600">
         {corte && <span>Fecha de corte: <b>{corte}</b></span>}
@@ -86,7 +93,7 @@ function Fila({ titulo, ayuda, g, total }: { titulo: string; ayuda: string; g: G
         ) : (
           <div className="flex items-center gap-2">
             <div className="flex-1"><Barra pct={g.pct_avance} /></div>
-            <span className="w-12 text-right tabular-nums">{g.pct_avance}%</span>
+            <span className={`w-12 text-right tabular-nums ${COLOR_AVANCE(g.pct_avance).texto}`}>{g.pct_avance}%</span>
           </div>
         )}
       </td>
@@ -110,7 +117,7 @@ export default function TotalesSlep({ t, curva }: { t: TotalesPorGrupo; curva: P
       <Hero g={t.total_slep} curva={curva} />
       <section className="bg-white rounded-xl border border-gray-200 shadow-sm p-4">
         <h2 className="font-bold text-blue-900 mb-2">Avance por grupo</h2>
-        <div className="overflow-x-auto">
+        <div className="overflow-x-auto md:overflow-visible">
           <table className="w-full text-sm">
             <thead className="text-gray-500 border-b border-gray-300">
               <tr>

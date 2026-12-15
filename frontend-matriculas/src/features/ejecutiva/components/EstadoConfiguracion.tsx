@@ -35,7 +35,7 @@ export default function EstadoConfiguracion({ c, activos }: { c: VistaEjecutivaD
   const etapas: { clave: Clave | null; texto: string; n: number; color: string }[] = [
     { clave: 'no_iniciado', texto: 'No han iniciado', n: c.no_iniciado.length, color: 'bg-gray-400' },
     { clave: 'en_configuracion', texto: 'En configuración', n: c.en_configuracion.length, color: 'bg-yellow-400' },
-    { clave: 'sin_activar', texto: 'Estructura confirmada sin activar', n: c.estructura_confirmada_sin_activar.length, color: 'bg-blue-500' },
+    { clave: 'sin_activar', texto: 'Estructura confirmada sin activar', n: c.estructura_confirmada_sin_activar.length, color: 'bg-lime-400' },
     { clave: null, texto: 'Activos', n: activos, color: 'bg-green-600' },
   ];
   const total = etapas.reduce((s, e) => s + e.n, 0);
