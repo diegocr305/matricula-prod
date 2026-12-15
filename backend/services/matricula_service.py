@@ -1892,6 +1892,48 @@ def obtener_colegio_procedencia_db(rut_estudiante: str):
         cursor.close()
         conn.close()
         
+def filas_estructura_oferta(cur, id_establecimiento, alcance=None):
+    """Cursos de la estructura confirmada (oferta_educativa) como filas (anio, cod_tipo_ensenanza, curso_etiqueta).
+    Incluye cursos aun sin matriculas (p. ej. un 1° Medio E recien agregado), para poder elegirlos como destino y filtrar.
+    Sin tabla o con error devuelve [] (nunca rompe las opciones de filtro). `alcance` acota por curso."""
+    if not id_establecimiento:
+        return []
+    try:
+        from services.modulo_academico import existe_tabla
+        cur.execute("SAVEPOINT oferta_opciones")
+        if not existe_tabla(cur, "oferta_educativa"):
+            cur.execute("RELEASE SAVEPOINT oferta_opciones")
+            return []
+        cur.execute("SELECT anio, cod_tipo_ensenanza, curso_etiqueta FROM matriculas.oferta_educativa "
+                    "WHERE id_establecimiento = %s AND curso_etiqueta IS NOT NULL AND btrim(curso_etiqueta) <> ''",
+                    (id_establecimiento,))
+        filas = cur.fetchall()
+        cur.execute("RELEASE SAVEPOINT oferta_opciones")
+    except Exception:
+        try:
+            cur.execute("ROLLBACK TO SAVEPOINT oferta_opciones")
+        except Exception:
+            pass
+        return []
+    return [(a, c, e) for a, c, e in filas if filtrar_cursos_permitidos(alcance, a, [e])]
+def agregar_estructura_oferta(cur, id_establecimiento, alcance, anios, planes, filas_curso):
+    """Suma a anios (set), planes (dict cod->descripcion) y filas_curso los cursos de la oferta, tengan o no matriculas."""
+    extra = filas_estructura_oferta(cur, id_establecimiento, alcance)
+    if not extra:
+        return
+    cods = {c for _, c, _ in extra if c is not None and c not in planes}
+    if cods:
+        try:
+            cur.execute("SELECT codigo, descripcion FROM catalogo_tipo_ensenanza WHERE codigo = ANY(%s)", (list(cods),))
+            desc = {r[0]: r[1] for r in cur.fetchall()}
+        except Exception:
+            desc = {}
+        for c in cods:
+            planes[c] = desc.get(c) or "Sin descripción"
+    for anio, cod, etiqueta in extra:
+        if anio:
+            anios.add(anio)
+        filas_curso.append((anio, cod, etiqueta))
 def _opciones_filtro_con_alcance(cur, id_establecimiento, alcance) -> dict:
     """Variante de obtener_opciones_filtro_excel para usuarios con alcance por curso: solo
     años/cursos/planes/niveles de los cursos asignados."""
@@ -1914,6 +1956,7 @@ def _opciones_filtro_con_alcance(cur, id_establecimiento, alcance) -> dict:
             niveles.add(nivel)
         if cod is not None:
             planes[cod] = desc
+    agregar_estructura_oferta(cur, id_establecimiento, alcance, anios, planes, filas_curso)
     return {
         "anios": sorted(anios, reverse=True),
         "planes": [{"codigo": k, "descripcion": v} for k, v in sorted(planes.items())],
@@ -1964,7 +2007,12 @@ def obtener_opciones_filtro_excel(id_establecimiento: int = None, alcance=None):
             FROM matricula
             {filtro_est}
         """, params)
-        listas_cursos = cursos_por_anio_y_plan(cur.fetchall())
+        filas_curso = list(cur.fetchall())
+        anios_set, planes_map = set(anios), {p['codigo']: p['descripcion'] for p in planes}
+        agregar_estructura_oferta(cur, id_establecimiento, None, anios_set, planes_map, filas_curso)
+        anios = sorted(anios_set, reverse=True)
+        planes = [{'codigo': k, 'descripcion': v} for k, v in sorted(planes_map.items())]
+        listas_cursos = cursos_por_anio_y_plan(filas_curso)
 
         # Niveles de enseñanza (para el Libro de Matrícula). Campo aditivo: los
         # consumidores antiguos lo ignoran.

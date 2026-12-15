@@ -5,7 +5,7 @@ import { validarListaArchivos } from '../../../utils/fileValidation';
 import { useToast } from '../../../components/Toast';
 import { obtenerRangoCurso } from '../../../utils/gradeHierarchy';
 import { puedeEscribir, esSlep, puedeGestionarUsuariosSlep } from '../../../config/roles';
-import { cursosParaFiltro, sinDuplicados } from '../../../utils/cursosFiltro';
+import { cursosParaFiltro, sinDuplicados, claveCurso } from '../../../utils/cursosFiltro';
 import { ocupacionDesdeApi, resolverOcupacion, type OcupacionOferta } from '../../../utils/ocupacionCurso';
 
 export interface Matricula {
@@ -344,13 +344,24 @@ export const useMatriculas = () => {
     return sinDuplicados(base.map(m => m.curso).filter(Boolean) as string[]);
   }, [opcionesFiltro, filtroAnio, filtroCodigo, matriculas]);
 
+  const [cursoActual, setCursoActual] = useState('');
   // --- ESTRUCTURA COLEGIO (para modal cambio de curso) ---
   const estructuraColegio = useMemo(() => {
     const estructura: Record<string, { nombrePlan: string, cursos: Set<string> }> = {};
     if (opcionesFiltro.planes && opcionesFiltro.planes.length > 0) {
+      // Destinos: cursos de la estructura confirmada (incluye los vacios) y los que ya tienen matriculas,
+      // del MISMO grado que el curso actual del alumno (otras letras; en media, cualquier plan HC/TP del grado).
+      // Sin curso actual (modal cerrado) o con grado no comparable (rango 0) no se acota por grado.
+      const rangoActual = cursoActual ? obtenerRangoCurso(cursoActual) : 0;
+      const claveActual = claveCurso(cursoActual);
       opcionesFiltro.planes.forEach(p => {
         const codStr = String(p.codigo);
-        const cursosList = cursosParaFiltro(opcionesFiltro, anioObjetivo, codStr);
+        let cursosList = cursosParaFiltro(opcionesFiltro, anioObjetivo, codStr);
+        if (cursoActual) {
+          cursosList = cursosList.filter(c => claveCurso(c) !== claveActual
+            && (rangoActual === 0 || obtenerRangoCurso(c) === rangoActual));
+          if (cursosList.length === 0) return;
+        }
         estructura[codStr] = {
           nombrePlan: p.descripcion,
           cursos: new Set(cursosList)
@@ -370,7 +381,7 @@ export const useMatriculas = () => {
       }
     });
     return estructura;
-  }, [opcionesFiltro, matriculas, anioObjetivo]);
+  }, [opcionesFiltro, matriculas, anioObjetivo, cursoActual]);
 
   // --- MATRICULADOS EN CURSO DESTINO Y MODALES ---
   const [modalCursoAbierto, setModalCursoAbierto] = useState(false);
@@ -382,10 +393,16 @@ export const useMatriculas = () => {
   const [estudiantesCursoDestino, setEstudiantesCursoDestino] = useState<Array<{ id_matricula: number; numero_correlativo: number; nombre_completo: string; run: string }>>([]);
   const [cargandoEstudiantesDestino, setCargandoEstudiantesDestino] = useState<boolean>(false);
 
+  // Matriculados por curso, unidos por clave (las variantes de texto de un mismo curso suman; un curso vacio da 0).
+  const conteoCurso = useCallback((curso: string): number => {
+    const k = claveCurso(curso);
+    return Object.entries(cuposPorCurso).reduce((s, [c, n]) => (claveCurso(c) === k ? s + Number(n || 0) : s), 0);
+  }, [cuposPorCurso]);
+
   const matriculadosCursoDestino = useMemo(() => {
     if (!cursoDestino) return 0;
-    return cuposPorCurso[cursoDestino] ?? 0;
-  }, [cuposPorCurso, cursoDestino]);
+    return conteoCurso(cursoDestino);
+  }, [conteoCurso, cursoDestino]);
 
   // --- ESTADO DE MODALES Y ACCIONES ---
   const [modalAbierto, setModalAbierto] = useState(false);
@@ -410,7 +427,6 @@ export const useMatriculas = () => {
   const [descargarLocalCurso, setDescargarLocalCurso] = useState(false);
   const [descargandoExcel, setDescargandoExcel] = useState(false);
 
-  const [cursoActual, setCursoActual] = useState('');
   const [advertenciaNivel, setAdvertenciaNivel] = useState<string | null>(null);
   const [codigoActual, setCodigoActual] = useState<number | null>(null);
 
@@ -865,7 +881,7 @@ export const useMatriculas = () => {
     cargarMatriculas, aniosUnicos, codigosUnicos, cursosUnicos, estructuraColegio, matriculasProcesadas,
     manejarSubidaCSV, abrirModalEmision, iniciarRetiro, confirmarRetiro, iniciarCambioCurso, confirmarCambioCurso,
     mostrarCupos, cuposOcupados, descargandoExcel, exportarAExcel, capacidadSala, ocupacionSala,
-    capacidadCursoDestino, cargandoCapacidadDestino, matriculadosCursoDestino, cursoDestinoLleno, cuposPorCurso,
+    capacidadCursoDestino, cargandoCapacidadDestino, matriculadosCursoDestino, cursoDestinoLleno, cuposPorCurso, conteoCurso,
     cursoActual, estudiantesCursoDestino, cargandoEstudiantesDestino, esMismoCurso, rbdEstablecimiento,
     modalExcelAbierto, setModalExcelAbierto,
     // Paginación

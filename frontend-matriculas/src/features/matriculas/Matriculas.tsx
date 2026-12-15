@@ -68,7 +68,7 @@ export default function Matriculas() {
     iniciarCambioCurso, confirmarCambioCurso,
     motivoCambio, setMotivoCambio,
     mostrarCupos, cuposOcupados, capacidadSala, ocupacionSala, descargandoExcel, exportarAExcel,
-    capacidadCursoDestino, cargandoCapacidadDestino, matriculadosCursoDestino, cursoDestinoLleno, cuposPorCurso,
+    capacidadCursoDestino, cargandoCapacidadDestino, matriculadosCursoDestino, cursoDestinoLleno, cuposPorCurso, conteoCurso,
     cursoActual, estudiantesCursoDestino, cargandoEstudiantesDestino, esMismoCurso,
     modalExcelAbierto, setModalExcelAbierto,
     page, setPage, totalPages, total,
@@ -862,7 +862,7 @@ export default function Matriculas() {
                 >
                   <option value="">Seleccione la sala...</option>
                   {planDestino && Array.from(estructuraColegio[planDestino].cursos).sort().map(curso => {
-                    const cant = cuposPorCurso[curso] || 0;
+                    const cant = conteoCurso(curso);
                     const esActual = Boolean(cursoActual && curso.trim().toLowerCase() === cursoActual.trim().toLowerCase());
                     return (
                       <option key={curso} value={curso} disabled={esActual}>
