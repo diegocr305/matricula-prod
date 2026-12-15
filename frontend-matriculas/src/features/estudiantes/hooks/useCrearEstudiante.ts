@@ -22,8 +22,6 @@ export interface NuevoEstudianteForm {
   numero: string;
   sector: string;
   comuna: string;
-  latitud: string;
-  longitud: string;
   pais_origen_estudiante?: string;
   doc_extranjero_estudiante?: string;
 
@@ -79,7 +77,7 @@ const FICHA_EDE_INICIAL: FichaEde = { sin_datos_padre: false, padre: {}, sin_dat
 
 const ESTUDIANTE_INICIAL: NuevoEstudianteForm = {
   run: '', nombres: '', apellido_paterno: '', apellido_materno: '', fecha_nacimiento: '', sexo: 'Masculino',
-  domicilio: '', calle: '', numero: '', sector: '', comuna: '', latitud: '', longitud: '',
+  domicilio: '', calle: '', numero: '', sector: '', comuna: '',
   pais_origen_estudiante: '', doc_extranjero_estudiante: '',
   
   run_apoderado: '', nombres_apoderado: '', apellido_paterno_apoderado: '', apellido_materno_apoderado: '',
@@ -111,8 +109,6 @@ export const useCrearEstudiante = ({ sinApoderado = false, idEstablecimiento = n
   const [archivoTutor, setArchivoTutor] = useState<File | null>(null);
   const [nuevoEstudiante, setNuevoEstudiante] = useState<NuevoEstudianteForm>(ESTUDIANTE_INICIAL);
   const [fichaEde, setFichaEde] = useState<FichaEde>(FICHA_EDE_INICIAL);
-  const [buscandoMapa, setBuscandoMapa] = useState(false);
-  const [sugerenciasMapa, setSugerenciasMapa] = useState<any[]>([]);
   // Si el estudiante ya se creó y falla algo posterior, un reintento no lo vuelve a crear.
   const creadoRef = useRef<{ id_estudiante: number | null; run: string } | null>(null);
 
@@ -125,7 +121,7 @@ export const useCrearEstudiante = ({ sinApoderado = false, idEstablecimiento = n
     sector: nuevoEstudiante.sector_apoderado, comuna: nuevoEstudiante.comuna_apoderado,
   };
   const setDomEstudiante = (d: Domicilio) => setNuevoEstudiante(prev => ({
-    ...prev, ...d, domicilio: componerDomicilio(d), latitud: '', longitud: '',
+    ...prev, ...d, domicilio: componerDomicilio(d),
   }));
   const setDomApoderado = (d: Domicilio) => setNuevoEstudiante(prev => ({
     ...prev,
@@ -142,36 +138,6 @@ export const useCrearEstudiante = ({ sinApoderado = false, idEstablecimiento = n
   const suplenteRef: ApoderadoRef | null = nuevoEstudiante.tiene_suplente
     ? { nombre: nombreCompleto(nuevoEstudiante.nombres_suplente, nuevoEstudiante.apellido_paterno_suplente), relacion: nuevoEstudiante.relacion_suplente }
     : null;
-
-  const buscarSugerencias = async () => {
-    const texto = nuevoEstudiante.domicilio;
-    if (!texto) {
-      toast.warning("Primero complete la calle y la comuna para buscar en el mapa.");
-      return;
-    }
-    setBuscandoMapa(true);
-    setSugerenciasMapa([]); 
-    try {
-      const query = encodeURIComponent(texto);
-      const respuesta = await fetch(`https://nominatim.openstreetmap.org/search?format=json&q=${query}&countrycodes=cl&limit=5`);
-      const datos = await respuesta.json();
-      if (datos && datos.length > 0) {
-        setSugerenciasMapa(datos);
-      } else {
-        toast.info("No se encontraron resultados en Chile. Revise la calle, el número y la comuna.");
-      }
-    } catch (error) {
-      toast.error("Hubo un error al conectar con el servicio de mapas.");
-    } finally {
-      setBuscandoMapa(false);
-    }
-  };
-
-  // Solo se toman las coordenadas: el domicilio sigue siendo el que el funcionario desglosó.
-  const seleccionarDireccion = (lugar: any) => {
-    setNuevoEstudiante(prev => ({ ...prev, latitud: lugar.lat, longitud: lugar.lon }));
-    setSugerenciasMapa([]);
-  };
 
   const irSiguientePasoCrear = () => {
     if (pasoCrear === 1) {
@@ -334,7 +300,6 @@ export const useCrearEstudiante = ({ sinApoderado = false, idEstablecimiento = n
   return {
     pasoCrear, setPasoCrear, irSiguientePasoCrear, irPasoAnteriorCrear,
     nuevoEstudiante, setNuevoEstudiante, handleCrearEstudiante, creando,
-    buscarSugerencias, buscandoMapa, sugerenciasMapa, seleccionarDireccion,
     archivoTutor, setArchivoTutor,
     domEstudiante, setDomEstudiante, domApoderado, setDomApoderado, copiarDomicilioAlumno,
     fichaEde, setFichaEde, titularRef, suplenteRef,

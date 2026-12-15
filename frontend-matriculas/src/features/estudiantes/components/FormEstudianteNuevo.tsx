@@ -34,7 +34,6 @@ export default function FormEstudianteNuevo({ rutInicial, onCreado, onCancelar, 
   const {
     pasoCrear, irSiguientePasoCrear, irPasoAnteriorCrear,
     nuevoEstudiante, setNuevoEstudiante, handleCrearEstudiante, creando,
-    buscarSugerencias, buscandoMapa, sugerenciasMapa, seleccionarDireccion,
     archivoTutor, setArchivoTutor,
     domEstudiante, setDomEstudiante, domApoderado, setDomApoderado, copiarDomicilioAlumno,
     fichaEde, setFichaEde, titularRef, suplenteRef,
@@ -162,23 +161,6 @@ export default function FormEstudianteNuevo({ rutInicial, onCreado, onCancelar, 
                 {/* Geolocalización */}
                 <div className="relative pt-2 border-t">
                   <CampoDomicilio idBase="dom-estudiante" titulo="Domicilio actual del estudiante" value={domEstudiante} onChange={setDomEstudiante} />
-                  <div className="flex justify-end mt-2">
-                    <button 
-                      type="button" onClick={buscarSugerencias} disabled={buscandoMapa} 
-                      className={`px-4 py-2 text-xs font-bold rounded-lg border transition-colors ${nuevoEstudiante.latitud ? 'bg-green-100 text-green-700 border-green-300' : 'bg-blue-600 text-white hover:bg-blue-700'}`}
-                    >
-                      {buscandoMapa ? 'Buscando...' : (nuevoEstudiante.latitud ? '✓ Validado' : '🔍 Validar en el mapa (opcional)')}
-                    </button>
-                  </div>
-                  {sugerenciasMapa.length > 0 && (
-                    <ul className="absolute z-20 w-full mt-1 bg-white border border-gray-200 rounded-lg shadow-xl max-h-48 overflow-y-auto">
-                      {sugerenciasMapa.map((lugar: any, idx: number) => (
-                        <li key={idx} onClick={() => seleccionarDireccion(lugar)} className="p-3 border-b hover:bg-blue-50 cursor-pointer text-sm">
-                          {lugar.display_name}
-                        </li>
-                      ))}
-                    </ul>
-                  )}
                 </div>
 
                 <div className="flex justify-end pt-4 border-t">
