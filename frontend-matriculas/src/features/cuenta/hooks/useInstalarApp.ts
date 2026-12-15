@@ -1,9 +1,8 @@
 import { useEffect, useState } from 'react';
+import {
+  limpiarEventoInstalacion, obtenerEventoInstalacion, obtenerInstaladaGlobal, suscribirInstalacion,
+} from '../../../config/instalacionApp';
 
-interface EventoInstalacion extends Event {
-  prompt: () => Promise<void>;
-  userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }>;
-}
 
 export type EstadoInstalacion = 'instalada' | 'disponible' | 'ios' | 'no_soportado';
 
@@ -27,25 +26,20 @@ function esIos(): boolean {
  * (Chrome/Edge/Android); en iOS solo hay instrucciones; en otros navegadores, un aviso.
  */
 export function useInstalarApp() {
-  const [evento, setEvento] = useState<EventoInstalacion | null>(null);
-  const [instalada, setInstalada] = useState<boolean>(corriendoInstalada);
-
+  const [evento, setEvento] = useState(obtenerEventoInstalacion);
+  const [instalada, setInstalada] = useState<boolean>(() => corriendoInstalada() || obtenerInstaladaGlobal());
   useEffect(() => {
-    const alPrompt = (e: Event) => { e.preventDefault(); setEvento(e as EventoInstalacion); };
-    const alInstalar = () => { setEvento(null); setInstalada(true); };
-    window.addEventListener('beforeinstallprompt', alPrompt);
-    window.addEventListener('appinstalled', alInstalar);
-    return () => {
-      window.removeEventListener('beforeinstallprompt', alPrompt);
-      window.removeEventListener('appinstalled', alInstalar);
+    const sync = () => {
+      setEvento(obtenerEventoInstalacion());
+      if (obtenerInstaladaGlobal()) setInstalada(true);
     };
+    sync();
+    return suscribirInstalacion(sync);
   }, []);
-
   const estado: EstadoInstalacion = instalada ? 'instalada'
     : evento ? 'disponible'
     : esIos() ? 'ios'
     : 'no_soportado';
-
   const instalar = async () => {
     if (!evento) return;
     try {
@@ -53,8 +47,7 @@ export function useInstalarApp() {
       const r = await evento.userChoice;
       if (r.outcome === 'accepted') setInstalada(true);
     } catch { /* el navegador rechazó el aviso: se puede reintentar con el menú del navegador */ }
-    setEvento(null);
+    limpiarEventoInstalacion();
   };
-
   return { estado, instalar };
 }
