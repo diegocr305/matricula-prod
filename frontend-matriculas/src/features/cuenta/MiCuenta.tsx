@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { KeyRound, ShieldCheck, PenLine, UserCircle2, Users } from 'lucide-react';
+import { KeyRound, ShieldCheck, PenLine, UserCircle2, Users, Download } from 'lucide-react';
 import CodigoOtp from '../../components/CodigoOtp';
 import { llamarApi } from '../usuarios/api';
+import { useInstalarApp } from './hooks/useInstalarApp';
 import { puedeSolicitarAccesoEquipo, puedeTomarAsistencia, rolActual } from '../../config/roles';
 
 interface CursoAlcance { anio: number; curso: string }
@@ -32,6 +33,7 @@ const NOMBRE_PESTANA: Record<string, string> = {
 export default function MiCuenta() {
   const puedeFirmar = puedeTomarAsistencia(rolActual());
   const puedePedirEquipo = puedeSolicitarAccesoEquipo(rolActual());
+  const { estado: instalacion, instalar } = useInstalarApp();
   const [perfil, setPerfil] = useState<MiPerfil | null>(null);
   const [errorPerfil, setErrorPerfil] = useState('');
   const [actual, setActual] = useState('');
@@ -138,6 +140,36 @@ export default function MiCuenta() {
         </section>
       )}
 
+      <section className="bg-white rounded-xl border border-gray-200 shadow-sm p-5 space-y-2">
+        <div className="flex items-center gap-2">
+          <Download className="w-5 h-5 text-blue-900" />
+          <h2 className="font-bold text-gray-800">Instalar aplicación</h2>
+        </div>
+        {instalacion === 'instalada' && (
+          <p className="text-sm text-gray-600">La aplicación ya está instalada en este equipo.</p>
+        )}
+        {instalacion === 'disponible' && (
+          <>
+            <p className="text-sm text-gray-500">Instale el RGM como aplicación para abrirlo desde el escritorio o la pantalla de inicio.</p>
+            <button
+              className="bg-blue-900 text-white px-4 py-2 rounded-lg text-sm font-semibold hover:bg-blue-800"
+              onClick={instalar}
+            >
+              Instalar aplicación
+            </button>
+          </>
+        )}
+        {instalacion === 'ios' && (
+          <p className="text-sm text-gray-500">
+            En Safari toque el botón Compartir y luego «Agregar a inicio» (Compartir → Agregar a inicio).
+          </p>
+        )}
+        {instalacion === 'no_soportado' && (
+          <p className="text-sm text-gray-500">
+            Para instalar la aplicación abra el sistema en Google Chrome o Microsoft Edge y use la opción «Instalar» del navegador.
+          </p>
+        )}
+      </section>
       {puedePedirEquipo && (
         <section className="bg-white rounded-xl border border-gray-200 shadow-sm p-5 space-y-2">
           <div className="flex items-center gap-2">
