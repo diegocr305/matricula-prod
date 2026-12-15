@@ -447,9 +447,10 @@ export const useNuevaMatricula = () => {
     rut: rutSae,
     anio: formulario.anio_escolar,
     idEstablecimiento: formulario.id_establecimiento || undefined,
-    codGrado: formulario.cursoSeleccionado ? formulario.cod_grado : undefined,
-    codTipo: formulario.cursoSeleccionado ? formulario.cod_tipo_ensenanza : undefined,
-    validarNivel: true,
+    // Hotfix: el nivel solo se valida desde el paso del curso (3). Antes el wizard autoselecciona el primer plan/curso y bloqueaba en el paso 1.
+    codGrado: pasoActual >= 3 && formulario.cursoSeleccionado ? formulario.cod_grado : undefined,
+    codTipo: pasoActual >= 3 && formulario.cursoSeleccionado ? formulario.cod_tipo_ensenanza : undefined,
+    validarNivel: pasoActual >= 3 && !!formulario.cursoSeleccionado,
     activo: !matriculaExitosa,
   });
   const bloqueoSae = estaBloqueadoSae(evaluacionSae);
@@ -697,27 +698,60 @@ export const useNuevaMatricula = () => {
     { tipo: formulario.cod_tipo_ensenanza, grado: formulario.cod_grado, letra: formulario.letra_curso },
   );
 
+  // Nivel/grado que el SAE asignó al alumno (si figura en la lista): preselecciona plan y curso del paso 3.
+  // SAE 310 equivale a los planes TP 410/510/610/810 si el colegio no imparte 310.
+  const planSae = useMemo(() => {
+    const tipoSae = Number(evaluacionSae?.grado_sugerido?.cod_tipo_ensenanza);
+    if (!tipoSae) return null;
+    const ofrecidos = codigosDisponibles.map(c => Number(c.codigo));
+    if (ofrecidos.includes(tipoSae)) return tipoSae;
+    if (tipoSae === 310) return [410, 510, 610, 810].find(c => ofrecidos.includes(c)) ?? null;
+    return null;
+  }, [evaluacionSae, codigosDisponibles]);
+  const planSaeAplicadoRef = useRef('');
+  const cursoSaeAplicadoRef = useRef('');
+
   useEffect(() => {
     if (codigosDisponibles.length > 0) {
       const existe = codigosDisponibles.find(c => String(c.codigo) === formulario.cod_tipo_ensenanza);
       if (!existe) {
-        setFormulario(prev => ({ ...prev, cod_tipo_ensenanza: String(codigosDisponibles[0].codigo), cursoSeleccionado: '' }));
+        const inicial = planSae ?? codigosDisponibles[0].codigo;
+        setFormulario(prev => ({ ...prev, cod_tipo_ensenanza: String(inicial), cursoSeleccionado: '' }));
       }
     }
   }, [formulario.id_establecimiento, codigosDisponibles]);
 
+  // El plan se autoselecciona al cargar; cuando llega el SAE y el usuario aún no llegó al paso del curso, se corrige una sola vez por alumno.
+  useEffect(() => {
+    if (!planSae || pasoActual >= 3) return;
+    const clave = `${rutSae}|${planSae}`;
+    if (planSaeAplicadoRef.current === clave) return;
+    planSaeAplicadoRef.current = clave;
+    if (String(planSae) !== formulario.cod_tipo_ensenanza) {
+      setFormulario(prev => ({ ...prev, cod_tipo_ensenanza: String(planSae), cursoSeleccionado: '' }));
+    }
+  }, [planSae, pasoActual, rutSae, formulario.cod_tipo_ensenanza]);
+
   useEffect(() => {
     if (cursosDisponibles.length > 0) {
+      const gradoSae = Number(evaluacionSae?.grado_sugerido?.cod_grado);
+      const tipoActual = Number(formulario.cod_tipo_ensenanza);
+      const preferido = gradoSae && planSae && planSae === tipoActual
+        ? cursosDisponibles.find(c => resolverGradoLetra(c, tipoActual).cod_grado === gradoSae)
+        : undefined;
       if (!cursosDisponibles.includes(formulario.cursoSeleccionado)) {
-        seleccionarCurso(cursosDisponibles[0]);
+        seleccionarCurso(preferido ?? cursosDisponibles[0]);
+      } else if (preferido && pasoActual < 3 && cursoSaeAplicadoRef.current !== `${rutSae}|${tipoActual}|${gradoSae}`
+        && resolverGradoLetra(formulario.cursoSeleccionado, tipoActual).cod_grado !== gradoSae) {
+        cursoSaeAplicadoRef.current = `${rutSae}|${tipoActual}|${gradoSae}`;
+        seleccionarCurso(preferido);
       } else {
         seleccionarCurso(formulario.cursoSeleccionado);
       }
     }
   // formulario.cursoSeleccionado en las dependencias: un texto que no está en la lista (precarga, cambio de año)
   // se reemplaza por un curso real, así lo que se ve en el selector es lo que se guarda.
-  }, [formulario.cod_tipo_ensenanza, cursosDisponibles, formulario.cursoSeleccionado]);
-
+  }, [formulario.cod_tipo_ensenanza, cursosDisponibles, formulario.cursoSeleccionado, planSae, evaluacionSae, pasoActual]);
   const seleccionarCurso = (cursoStr: string) => {
     const codigoActual = Number(formulario.cod_tipo_ensenanza) || 110;
     // Grado y letra del curso real (tipo + etiqueta), no el primer número del texto: «Nivel de Transición 1 A» (214) es el grado 24.
