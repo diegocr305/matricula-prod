@@ -64,13 +64,20 @@ export default function VistaEjecutiva() {
         <p className="text-sm text-gray-500">Cargando… el cálculo de los establecimientos puede tardar unos segundos.</p>
       ) : h.datos && (
         <>
-          {esTi(rolActual()) && <InformesCorreo anio={h.datos.anio} informes={h.datos.informes} colegios={h.datos.colegios} />}
-          <TotalesSlep t={h.datos.totales} />
+          <TotalesSlep t={h.datos.totales} curva={h.datos.curva_disponible ? h.datos.curva : []} />
           <Indicadores i={h.datos.indicadores} />
-          <EstadoConfiguracion c={h.datos.configuracion} />
+          <EstadoConfiguracion c={h.datos.configuracion} activos={h.datos.indicadores.colegios_activos} />
           <CurvaAvance curva={h.datos.curva} disponible={h.datos.curva_disponible} />
           <RankingAvance masAvance={h.datos.ranking.mas_avance} masAtrasados={h.datos.ranking.mas_atrasados} />
           <TablaEstablecimientos colegios={h.datos.colegios} alVer={verEstablecimiento} />
+          {esTi(rolActual()) && (
+            <details className="group">
+              <summary className="cursor-pointer select-none text-sm font-semibold text-blue-900 bg-white border border-gray-200 rounded-xl px-4 py-3">
+                Informes por correo (solo TI)
+              </summary>
+              <div className="mt-2"><InformesCorreo anio={h.datos.anio} informes={h.datos.informes} colegios={h.datos.colegios} /></div>
+            </details>
+          )}
         </>
       )}
     </div>
