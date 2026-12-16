@@ -351,8 +351,9 @@ export default function EstructuraAnual({ colegio, estado, propuesta, proyeccion
           <div className="bg-white rounded-xl shadow-xl max-w-lg w-full p-6 space-y-4">
             <h3 id="titulo-quitar" className="text-lg font-bold text-blue-900">Quitar {quitando.curso_etiqueta}</h3>
             <p className="text-sm text-gray-700">
-              Este curso tiene <strong>{quitando.vigentes}</strong> alumno(s) con matrícula o pre-matrícula vigente en {ANIO_PROCESO}.
-              No pueden quedar en un curso que ya no existe.
+              Este curso tiene <strong>{quitando.vigentes}</strong> alumno(s) con matrícula o pre-matrícula vigente en {ANIO_PROCESO}
+              ({quitando.en_proceso ?? 0} pre-matrícula(s) por confirmar). Para quitarlo, primero deben reasignarse a otro curso:
+              no pueden quedar en un curso que ya no existe.
             </p>
             {otrosDelGrado.length > 0 ? (
               <label className="text-sm text-gray-700 flex flex-col gap-1">

@@ -276,6 +276,11 @@ def propuesta_estructura(usuario: dict, anio: int, id_est: int) -> dict:
         origen = cur.fetchall()
         guardada = _estructura(cur, id_est, anio)
         fila = _leer_fila(cur, id_est, anio) if _tablas_proceso(cur) else None
+        hay_guardado_previo = False
+        if fila is not None:
+            cur.execute("SELECT 1 FROM matriculas.proceso_anual_evento WHERE id_establecimiento = %s AND anio = %s "
+                        "AND tipo IN ('estructura_guardada', 'estructura_confirmada', 'estructura_modificada') LIMIT 1", (id_est, anio))
+            hay_guardado_previo = cur.fetchone() is not None
         cur.execute("SELECT DISTINCT m.cod_tipo_ensenanza, m.cod_grado FROM matriculas.matricula m "
                     "WHERE m.id_establecimiento = %s AND m.cod_tipo_ensenanza IS NOT NULL AND m.cod_grado IS NOT NULL", (id_est,))
         historicos = [(r[0], r[1]) for r in cur.fetchall()]
@@ -325,6 +330,11 @@ def propuesta_estructura(usuario: dict, anio: int, id_est: int) -> dict:
             propuestas.setdefault(k, {
                 "cod_tipo_ensenanza": tipo, "cod_grado": grado, "letra": letra,
                 "curso_etiqueta": rp.construir_curso(rp.ETIQUETA_PARVULARIA[grado], letra), "alumnos_origen": 0})
+    # Una vez que el Director/a guardo o confirmo la estructura (o el proceso esta activo), solo cuenta lo guardado en
+    # oferta_educativa: los cursos del anio anterior que no se guardaron fueron descartados y no se vuelven a proponer.
+    solo_guardada = rpa.estructura_es_autoritativa(fila, hay_guardado_previo)
+    if solo_guardada:
+        propuestas = {}
     filas = {}
     for k, p in propuestas.items():
         filas[k] = {**p, "reconocimiento_oficial": None, "rex_reconocimiento_numero": None, "rex_reconocimiento_fecha": None,
@@ -342,7 +352,7 @@ def propuesta_estructura(usuario: dict, anio: int, id_est: int) -> dict:
     reglas_oferta.anexar_vacantes(list(filas.values()), nuevos_sae)
     ordenadas = sorted(filas.values(), key=lambda f: (f["cod_tipo_ensenanza"], f["cod_grado"], f["letra"]))
     return {"anio": anio, "id_establecimiento": id_est, "estado": (fila or {}).get("estado") or rpa.NO_INICIADO,
-            "confirmada": bool((fila or {}).get("estructura_confirmada_en")), "filas": ordenadas,
+            "confirmada": bool((fila or {}).get("estructura_confirmada_en")), "solo_guardada": solo_guardada, "filas": ordenadas,
             "grados_disponibles": grados_disponibles, "solo_especial": solo_especial,
             "no_siguen": sorted(no_siguen, key=lambda f: (f["cod_tipo_ensenanza"], f["cod_grado"], f["letra"]))}
 # ------------------------------------------------------------------ escrituras
@@ -490,7 +500,7 @@ def _reasignar_al_quitar(cur, id_est: int, anio: int, quitados: list, nuevas: di
         regla = reglas.get(k)
         if not regla:
             hay_otro = any(c[0] == k[0] and c[1] == k[1] for c in nuevas)
-            ayuda = "Elija el curso destino de ese grado." if hay_otro else "Puede dejarlos sin curso asignado."
+            ayuda = ("Primero reasigne esos alumnos. Elija el curso destino de ese grado." if hay_otro else "Primero reasigne esos alumnos o dejelos sin curso asignado.")
             raise HTTPException(status_code=409, detail=f"No se puede quitar {o['curso_etiqueta']}: tiene {n} alumnos "
                                                         f"(matriculas y pre-matriculas vigentes). {ayuda}")
         cur.execute(

@@ -77,7 +77,7 @@ export interface FilaPropuesta {
 export interface NoSigue { cod_tipo_ensenanza: number; cod_grado: number; letra: string; alumnos: number; accion: string }
 export interface GradoDisponible { cod_tipo_ensenanza: number; cod_grado: number; etiqueta: string }
 export interface Propuesta {
-  estado: EstadoProceso; confirmada: boolean; filas: FilaPropuesta[]; no_siguen: NoSigue[];
+  estado: EstadoProceso; confirmada: boolean; solo_guardada?: boolean; filas: FilaPropuesta[]; no_siguen: NoSigue[];
   /** Grados que el selector ofrece (parvularia y educación especial), según lo que el colegio imparte o impartió. */
   grados_disponibles?: GradoDisponible[];
   /** El colegio solo imparte educación especial: el proceso anual es opcional. */

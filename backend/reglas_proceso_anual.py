@@ -133,6 +133,13 @@ def validar_estructura(filas: list, confirmar: bool = False) -> tuple:
     if confirmar and not filas:
         errores.append("Para confirmar la estructura agregue al menos un curso.")
     return validas, errores
+def estructura_es_autoritativa(fila: Optional[dict], hay_guardado_previo: bool = False) -> bool:
+    """True si el Director/a ya definio la estructura del anio (la guardo, la confirmo o el proceso esta activo o cerrado):
+    la propuesta no vuelve a agregar cursos del anio anterior que no estan guardados en oferta_educativa."""
+    f = fila or {}
+    return bool(f.get("estructura_confirmada_en")) or f.get("estado") in (ACTIVO, CERRADO) or bool(hay_guardado_previo)
+
+
 def calcular_checklist(estado_fila: Optional[dict], estructura: list, lista_sae: bool, no_aplica: bool,
                        regimen: Optional[dict], reconocimiento: Optional[dict] = None, sae_aplicable: bool = True) -> list:
     """Items {codigo, ok, obligatorio, detalle}. Se calcula, no se guarda.
