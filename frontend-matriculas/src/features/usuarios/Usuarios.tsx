@@ -17,6 +17,7 @@ import SolicitudesAcceso from './SolicitudesAcceso';
 import { formatearFecha } from './api';
 import type { Acceso, UsuarioSlep } from './api';
 import { aceptaAlcanceCurso, etiquetaRol } from '../../config/roles';
+import { anioAdmisionVigente } from '../../config/anioAdmision';
 
 type Confirmacion =
   | { tipo: 'acceso'; acceso: Acceso; activo: boolean }
@@ -32,11 +33,15 @@ export default function Usuarios() {
   const [modalCarga, setModalCarga] = useState(false);
 
   const anioActual = h.catalogo?.anios.anio_actual ?? new Date().getFullYear();
+  const anioAdmision = anioAdmisionVigente(h.catalogo?.anios);
+  /** Años con alcance vigente: el calendario y el de admisión (el alcance se guarda por año de la matrícula). */
+  const aniosVigentes = [...new Set([anioActual, anioAdmision])];
+  const textoAniosVigentes = aniosVigentes.join(' ni ');
 
   /** Aviso cuando el alcance por curso deja a la persona sin nada para el año en curso. */
   const sinCursosVigentes = (a: Acceso): boolean => {
     if (!aceptaAlcanceCurso(a.rol)) return false;
-    const vigentes = a.cursos.filter(c => c.anio === anioActual).length;
+    const vigentes = a.cursos.filter(c => aniosVigentes.includes(c.anio)).length;
     return vigentes === 0 && (a.cursos.length > 0 || a.rol === 'Docente_Jefe');
   };
 
@@ -159,14 +164,14 @@ export default function Usuarios() {
                           {a.cursos.length === 0 && a.rol !== 'Docente_Jefe' && <span className="text-xs text-gray-500">Todo el establecimiento</span>}
                           {a.cursos.length > 0 && (
                             <span className="text-xs">
-                              {a.cursos.filter(c => c.anio === anioActual).map(c => c.curso).join(', ') || '—'}
-                              {a.cursos.some(c => c.anio !== anioActual) && (
-                                <span className="text-gray-500"> · otros años: {a.cursos.filter(c => c.anio !== anioActual).map(c => `${c.curso} (${c.anio})`).join(', ')}</span>
+                              {a.cursos.filter(c => aniosVigentes.includes(c.anio)).map(c => (aniosVigentes.length > 1 ? `${c.curso} (${c.anio})` : c.curso)).join(', ') || '—'}
+                              {a.cursos.some(c => !aniosVigentes.includes(c.anio)) && (
+                                <span className="text-gray-500"> · otros años: {a.cursos.filter(c => !aniosVigentes.includes(c.anio)).map(c => `${c.curso} (${c.anio})`).join(', ')}</span>
                               )}
                             </span>
                           )}
                           {sinCursosVigentes(a) && (
-                            <Badge tono="aviso" titulo={`No verá estudiantes en ${anioActual} hasta que se le asigne un curso`}>
+                            <Badge tono="aviso" titulo={`No tiene cursos asignados para ${textoAniosVigentes}: no verá estudiantes hasta que se le asigne un curso`}>
                               <AlertTriangle size={11} aria-hidden="true" /> Sin cursos vigentes
                             </Badge>
                           )}

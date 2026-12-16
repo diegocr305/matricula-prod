@@ -3,6 +3,7 @@ import { AlertTriangle } from 'lucide-react';
 import ModalBase, { CLASE_INPUT, CLASE_PRIMARIO, CLASE_SECUNDARIO } from './ModalBase';
 import { aceptaAlcanceCurso, etiquetaRol } from '../../../config/roles';
 import { claveCurso } from '../../../utils/alcanceCursos';
+import { anioAdmisionVigente } from '../../../config/anioAdmision';
 import type { Acceso, Catalogo, CursoAnio, CursoDisponible } from '../api';
 import type { DatosAcceso } from '../hooks/useUsuarios';
 
@@ -26,7 +27,13 @@ export default function ModalAcceso({ catalogo, acceso, cursosDisponibles, onCre
   const [colegio, setColegio] = useState<string>(acceso ? String(acceso.id_establecimiento) : '');
   const [rol, setRol] = useState(acceso?.rol ?? '');
   const [principal, setPrincipal] = useState(acceso?.es_principal ?? false);
-  const [anioSel, setAnioSel] = useState<number>(catalogo.anios.anio_actual);
+  // Pestaña inicial: el año actual, salvo que la persona solo tenga cursos en otro año (p. ej. el de admisión).
+  const [anioSel, setAnioSel] = useState<number>(() => {
+    const conCursosAnios = [...new Set((acceso?.cursos ?? []).map(c => c.anio))];
+    return conCursosAnios.includes(catalogo.anios.anio_actual) || conCursosAnios.length === 0
+      ? catalogo.anios.anio_actual
+      : conCursosAnios.sort((x, y) => y - x)[0];
+  });
   // Cursos elegidos por año (etiquetas canónicas)
   const [elegidos, setElegidos] = useState<Record<number, string[]>>(() => {
     const base: Record<number, string[]> = {};
@@ -72,7 +79,9 @@ export default function ModalAcceso({ catalogo, acceso, cursosDisponibles, onCre
     });
   };
 
-  const cantidadAnioActual = (elegidos[catalogo.anios.anio_actual] ?? []).length;
+  const anioAdmision = anioAdmisionVigente(catalogo.anios);
+  const aniosVigentes = [...new Set([catalogo.anios.anio_actual, anioAdmision])];
+  const cantidadAnioActual = aniosVigentes.reduce((s, a) => s + (elegidos[a] ?? []).length, 0);
   const totalElegidos = Object.values(elegidos).reduce((s, l) => s + l.length, 0);
   const sinCursosVigentes = conCursos && (exigeCursos || totalElegidos > 0) && cantidadAnioActual === 0;
   const correoValido = editando || correo.trim().toLowerCase().endsWith(dominio.toLowerCase());
@@ -180,7 +189,7 @@ export default function ModalAcceso({ catalogo, acceso, cursosDisponibles, onCre
           {sinCursosVigentes && (
             <p role="alert" className="flex items-start gap-2 text-xs text-amber-800 bg-amber-50 border border-amber-300 rounded-md px-3 py-2">
               <AlertTriangle size={14} className="shrink-0 mt-0.5" aria-hidden="true" />
-              Sin cursos vigentes para {catalogo.anios.anio_actual}: no verá estudiantes este año hasta que se le asigne un curso.
+              Sin cursos para {aniosVigentes.join(' ni ')}: no verá estudiantes hasta que se le asigne un curso.
             </p>
           )}
           {!colegio ? (
