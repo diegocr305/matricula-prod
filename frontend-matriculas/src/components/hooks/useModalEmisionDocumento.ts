@@ -28,8 +28,10 @@ export const useModalEmisionDocumento = (
   const [mensajeExito, setMensajeExito] = useState('');
   const [mostrarVisor, setMostrarVisor] = useState(false);
   const [estadoCert, setEstadoCert] = useState<EstadoCertificadoMatricula | null>(null);
+  const [correoListo, setCorreoListo] = useState(false);
+  const [correoDelSistema, setCorreoDelSistema] = useState(false);
 
-  // Correo registrado del titular: por defecto se envía a él
+  // Correo del titular: el del servidor (vigente en la ficha) manda sobre el de la fila de la grilla.
   useEffect(() => {
     if (emailApoderado && CORREO_VALIDO.test(emailApoderado)) {
       setCorreoApoderado(emailApoderado);
@@ -37,18 +39,35 @@ export const useModalEmisionDocumento = (
     }
   }, [emailApoderado]);
 
-  // Regla del certificado de alumno regular (solo aplica al certificado de matrícula)
+  // Estado de la regla (solo certificado de matricula) y correo del titular (todos los tipos)
   useEffect(() => {
-    if (tipoDocumento !== 'MATRICULA') return;
     let activo = true;
     const token = localStorage.getItem('token');
-    fetch(`${API_BASE_URL}/certificado-regular/estado-matricula/${idMatricula}`, { headers: { Authorization: `Bearer ${token}` } })
+    const headers = { Authorization: `Bearer ${token}` };
+    const ruta = tipoDocumento === 'MATRICULA' ? 'estado-matricula' : 'correo-titular';
+    setCorreoListo(false);
+    fetch(`${API_BASE_URL}/certificado-regular/${ruta}/${idMatricula}`, { headers })
       .then((r) => (r.ok ? r.json() : null))
-      .then((d) => { if (activo && d) setEstadoCert(d); })
-      .catch(() => { /* sin estado: el servidor igual aplica la regla al emitir */ });
+      .then((d) => {
+        if (!activo || !d) return;
+        if (tipoDocumento === 'MATRICULA') setEstadoCert(d);
+        const correo = typeof d.correo_titular === 'string' ? d.correo_titular.trim() : '';
+        if (correo && CORREO_VALIDO.test(correo)) {
+          setCorreoApoderado(correo);
+          setEnviarApoderado(true);
+          setCorreoDelSistema(true);
+        }
+      })
+      .catch(() => { /* sin dato: el servidor igual aplica la regla al emitir */ })
+      .finally(() => { if (activo) setCorreoListo(true); });
     return () => { activo = false; };
   }, [idMatricula, tipoDocumento]);
 
+  // Sin correo del titular: se abre «Enviar a otro correo» para escribirlo
+  const sinCorreoTitular = correoListo && !correoApoderado;
+  useEffect(() => {
+    if (sinCorreoTitular) setEnviarOtro(true);
+  }, [sinCorreoTitular]);
   const getTitulo = () => {
     switch (tipoDocumento) {
       case 'MATRICULA': return 'Emitir Certificado de Matrícula';
@@ -68,6 +87,7 @@ export const useModalEmisionDocumento = (
   };
 
   const puedeEnviar = !bloqueado && (destinatarios().length > 0 || automatico);
+  const unicoDestino = destinatarios().length === 1 ? destinatarios()[0] : null;
 
   const handleEnviarCorreos = async () => {
     const lista = destinatarios();
@@ -124,6 +144,7 @@ export const useModalEmisionDocumento = (
     mensajeExito,
     mostrarVisor, setMostrarVisor,
     estadoCert, bloqueado, automatico, puedeEnviar,
+    sinCorreoTitular, correoDelSistema, unicoDestino,
     getTitulo,
     handleEnviarCorreos,
     handleDescargarLocal

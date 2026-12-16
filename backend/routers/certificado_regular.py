@@ -53,5 +53,22 @@ def estado_matricula(id_matricula: int, usuario: dict = Depends(_guardia)):
     if not datos:
         raise HTTPException(status_code=404, detail="Matrícula no encontrada")
     out = servicio.estado(datos["id_establecimiento"], int(datos["anio"]))
-    out["correo_titular"] = datos["correo_apoderado"] if "@" in str(datos.get("correo_apoderado") or "") else None
+    out["correo_titular"] = _correo_o_none(datos)
     return out
+
+
+def _correo_o_none(datos: dict) -> Optional[str]:
+    correo = str(datos.get("correo_apoderado") or "").strip()
+    return correo if "@" in correo else None
+
+
+@router.get("/correo-titular/{id_matricula}")
+def correo_titular(id_matricula: int, usuario: dict = Depends(_guardia)):
+    """Correo vigente del apoderado titular (modal de emision de cualquier tipo de documento).
+    Mismo alcance por colegio y curso que estado-matricula."""
+    matricula_service.verificar_acceso_matricula_db(id_matricula, usuario)
+    from services.documento_service import obtener_datos_bd
+    datos = obtener_datos_bd(id_matricula)
+    if not datos:
+        raise HTTPException(status_code=404, detail="Matricula no encontrada")
+    return {"correo_titular": _correo_o_none(datos)}

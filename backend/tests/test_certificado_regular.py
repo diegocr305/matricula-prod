@@ -257,3 +257,14 @@ def test_huella_cambia_con_la_variante_y_no_cambia_sin_ella():
     base = inst.huella_datos(DATOS, "MATRICULA", "RGM-1")
     assert base == inst.huella_datos(dict(DATOS), "MATRICULA", "RGM-1")
     assert base != inst.huella_datos(dict(DATOS, certificado_variante=r.VARIANTE_ANTICIPADA), "MATRICULA", "RGM-1")
+
+
+# ------------------------------------------------------------------ correo del titular para el modal
+def test_correo_titular_endpoint(monkeypatch):
+    from routers import certificado_regular as rt
+    from services import matricula_service
+    monkeypatch.setattr(matricula_service, "verificar_acceso_matricula_db", lambda i, u: None)
+    monkeypatch.setattr(documento_service, "obtener_datos_bd", lambda i: {"correo_apoderado": " dfalconquiroz@yahoo.es "})
+    assert rt.correo_titular(1, {"rol": "Colegio"}) == {"correo_titular": "dfalconquiroz@yahoo.es"}
+    monkeypatch.setattr(documento_service, "obtener_datos_bd", lambda i: {"correo_apoderado": "Sin registro"})
+    assert rt.correo_titular(1, {"rol": "Colegio"}) == {"correo_titular": None}

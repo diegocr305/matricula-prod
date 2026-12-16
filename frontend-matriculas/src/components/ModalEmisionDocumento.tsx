@@ -28,6 +28,7 @@ export default function ModalEmisionDocumento({
     mensajeExito,
     mostrarVisor, setMostrarVisor,
     estadoCert, bloqueado, automatico, puedeEnviar,
+    sinCorreoTitular, correoDelSistema, unicoDestino,
     getTitulo,
     handleEnviarCorreos,
     handleDescargarLocal
@@ -94,7 +95,16 @@ export default function ModalEmisionDocumento({
                     <input type="checkbox" checked={enviarApoderado} disabled={!correoApoderado} onChange={(e) => setEnviarApoderado(e.target.checked)} className="w-5 h-5 text-blue-600 rounded" />
                     <div>
                       <p className="text-sm font-bold text-gray-800">Enviar al apoderado titular</p>
-                      <p className="text-xs text-gray-500">{correoApoderado ? correoApoderado : 'El titular no tiene un correo registrado.'}</p>
+                      {correoApoderado ? (
+                        <>
+                          <p className="text-xs text-gray-700">{correoApoderado}</p>
+                          {correoDelSistema && <p className="text-[11px] text-gray-500">Correo registrado en el sistema</p>}
+                        </>
+                      ) : sinCorreoTitular ? (
+                        <p className="text-xs text-amber-700">El titular no tiene correo registrado. Puede escribir uno en «Enviar a otro correo» o descargar el PDF.</p>
+                      ) : (
+                        <p className="text-xs text-gray-500">Buscando el correo del titular…</p>
+                      )}
                     </div>
                   </label>
                 </div>
@@ -110,6 +120,7 @@ export default function ModalEmisionDocumento({
                       placeholder="Ingrese el correo de destino..."
                       value={correoOtro}
                       onChange={(e) => setCorreoOtro(e.target.value)}
+                      autoFocus={sinCorreoTitular}
                       className="w-full border border-gray-300 p-2.5 rounded-lg text-sm outline-none focus:ring-2 focus:ring-blue-500"
                     />
                   )}
@@ -128,7 +139,7 @@ export default function ModalEmisionDocumento({
                   disabled={cargando || !puedeEnviar}
                   className="flex-1 bg-blue-600 hover:bg-blue-700 text-white font-bold py-2 rounded-lg flex justify-center items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed transition-colors text-sm"
                 >
-                  {cargando ? 'Enviando...' : <><Send size={16} /> Enviar Correos</>}
+                  {cargando ? 'Enviando...' : <><Send size={16} /> {unicoDestino ? `Enviar a ${unicoDestino}` : 'Enviar Correos'}</>}
                 </button>
               </div>
             </>
