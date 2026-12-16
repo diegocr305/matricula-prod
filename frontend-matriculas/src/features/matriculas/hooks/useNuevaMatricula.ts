@@ -18,6 +18,7 @@ import { puedeMatricularSobreCapacidad } from '../../../config/roles';
 import { useEstructuraCursos } from '../../proceso-anual/hooks/useEstructuraCursos';
 import { useAdultosSinApoderado } from '../../../config/adultosSinApoderado';
 import { resolverGradoLetra } from '../../../utils/gradoCurso';
+import { elegirPlanOfrecido, planDeCurso } from '../../../utils/planCurso';
 import {
   evaluarTransicion, textoReingreso, motivoSaltoValido, observacionesMatricula, MOTIVO_SALTO_MIN, MOTIVO_SALTO_MAX,
   type TipoTransicion,
@@ -658,8 +659,11 @@ export const useNuevaMatricula = () => {
 
   const cursosBase = useMemo(() => {
     const codStr = String(formulario.cod_tipo_ensenanza || '');
-    if (codStr && opcionesColegio.cursos_por_plan && opcionesColegio.cursos_por_plan[codStr] && opcionesColegio.cursos_por_plan[codStr].length > 0) {
-      return opcionesColegio.cursos_por_plan[codStr];
+    const porPlan = opcionesColegio.cursos_por_plan || {};
+    // Con el mapa por plan cargado, solo se ofrecen los cursos del plan elegido (nunca la lista completa del colegio):
+    // un plan y un curso de planes distintos producían avisos y bloqueos falsos.
+    if (codStr && Object.keys(porPlan).length > 0) {
+      return porPlan[codStr] || [];
     }
     if (opcionesColegio.cursos && opcionesColegio.cursos.length > 0) {
       return opcionesColegio.cursos;
@@ -711,23 +715,38 @@ export const useNuevaMatricula = () => {
   const planSaeAplicadoRef = useRef('');
   const cursoSaeAplicadoRef = useRef('');
 
+  // Plan elegido a mano por el usuario: ningún ajuste automático lo pisa. Se reinicia al cambiar de alumno.
+  const planManualRef = useRef(false);
+  // El plan actual es un respaldo automático (el que traía no lo ofrece el colegio): el SAE puede corregirlo aunque llegue tarde.
+  const planAutomaticoRef = useRef(false);
+  useEffect(() => { planManualRef.current = false; planAutomaticoRef.current = false; }, [rutSae]);
+
   useEffect(() => {
     if (codigosDisponibles.length > 0) {
       const existe = codigosDisponibles.find(c => String(c.codigo) === formulario.cod_tipo_ensenanza);
       if (!existe) {
-        const inicial = planSae ?? codigosDisponibles[0].codigo;
+        // El plan de la última matrícula (p. ej. 212 de educación especial) puede no existir en el colegio destino:
+        // se elige SAE, luego el plan del curso ya elegido, luego el primero. Nunca queda un plan distinto al del curso.
+        const inicial = elegirPlanOfrecido({
+          ofrecidos: codigosDisponibles.map(c => c.codigo), planSae,
+          cursoSeleccionado: formulario.cursoSeleccionado, cursosPorPlan: opcionesColegio.cursos_por_plan || {},
+        }) ?? String(codigosDisponibles[0].codigo);
+        planAutomaticoRef.current = true;
         setFormulario(prev => ({ ...prev, cod_tipo_ensenanza: String(inicial), cursoSeleccionado: '' }));
       }
     }
-  }, [formulario.id_establecimiento, codigosDisponibles]);
+  }, [formulario.id_establecimiento, codigosDisponibles, planSae, formulario.cod_tipo_ensenanza]);
 
   // El plan se autoselecciona al cargar; cuando llega el SAE y el usuario aún no llegó al paso del curso, se corrige una sola vez por alumno.
   useEffect(() => {
-    if (!planSae || pasoActual >= 3) return;
+    if (!planSae) return;
+    // Antes del paso 3 siempre; desde el paso 3 solo si el plan fue un respaldo automático y el usuario no lo eligió a mano.
+    if (pasoActual >= 3 && (planManualRef.current || !planAutomaticoRef.current)) return;
     const clave = `${rutSae}|${planSae}`;
     if (planSaeAplicadoRef.current === clave) return;
     planSaeAplicadoRef.current = clave;
     if (String(planSae) !== formulario.cod_tipo_ensenanza) {
+      planAutomaticoRef.current = false;
       setFormulario(prev => ({ ...prev, cod_tipo_ensenanza: String(planSae), cursoSeleccionado: '' }));
     }
   }, [planSae, pasoActual, rutSae, formulario.cod_tipo_ensenanza]);
@@ -753,13 +772,17 @@ export const useNuevaMatricula = () => {
   // se reemplaza por un curso real, así lo que se ve en el selector es lo que se guarda.
   }, [formulario.cod_tipo_ensenanza, cursosDisponibles, formulario.cursoSeleccionado, planSae, evaluacionSae, pasoActual]);
   const seleccionarCurso = (cursoStr: string) => {
-    const codigoActual = Number(formulario.cod_tipo_ensenanza) || 110;
+    // Si el curso no pertenece al plan actual pero sí a otro plan del colegio, el plan pasa a ser el del curso.
+    const planCurso = planDeCurso(cursoStr, opcionesColegio.cursos_por_plan || {}, String(formulario.cod_tipo_ensenanza || ''));
+    const planActualOk = planCurso !== null && planCurso === String(formulario.cod_tipo_ensenanza || '');
+    const codigoActual = (planCurso && !planActualOk ? Number(planCurso) : Number(formulario.cod_tipo_ensenanza)) || 110;
     // Grado y letra del curso real (tipo + etiqueta), no el primer número del texto: «Nivel de Transición 1 A» (214) es el grado 24.
     const { cod_grado: gradoNum, letra: letraFinal } = resolverGradoLetra(cursoStr, codigoActual);
     const nivelCalculado = determinarNivelInteligente(cursoStr, codigoActual);
 
     setFormulario(prev => ({
       ...prev,
+      ...(planCurso && !planActualOk ? { cod_tipo_ensenanza: planCurso } : {}),
       cursoSeleccionado: cursoStr,
       nivel_ensenanza: nivelCalculado,
       cod_grado: gradoNum,
@@ -1206,6 +1229,7 @@ export const useNuevaMatricula = () => {
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
     const { name, value, type } = e.target;
+    if (name === 'cod_tipo_ensenanza') planManualRef.current = true;
     const val = type === 'checkbox' ? (e.target as HTMLInputElement).checked : value;
 
     setFormulario((prev) => ({

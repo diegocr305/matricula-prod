@@ -12,6 +12,7 @@ from database import get_db_connection
 from catalogo_ensenanza import nombre_tipo_ensenanza, PLACEHOLDER_SIGE
 from reglas_estudiante import FECHA_NACIMIENTO_PENDIENTE
 from reglas_sobrecupo import resolucion_pendiente
+import reglas_plan_curso
 from services.correlativo_service import (
     usa_correlativo_ede, siguiente_correlativo_ede, correlativo_tras_cambio_curso,
 )
@@ -802,6 +803,56 @@ def agregar_anios_permitidos(opciones: dict, hoy=None, siguiente_abierto=None) -
     return opciones
 
 
+def _candidatos_plan_curso(cursor, id_establecimiento, anio, curso_texto):
+    """(cod_tipo, cod_grado, letra) de los cursos del colegio/año (tabla curso y estructura de oferta_educativa)
+    cuya clave coincide con el texto del curso. Sin tablas o ante cualquier fallo: lista vacia (no cambia nada)."""
+    from filtros_curso import sql_clave
+    from alcance_cursos import clave_curso
+    clave = clave_curso(curso_texto or "")
+    if not clave:
+        return []
+    cursor.execute("SAVEPOINT plan_curso")
+    try:
+        filas = []
+        cursor.execute(
+            f"""SELECT cod_tipo_ensenanza, cod_grado, letra FROM matriculas.curso
+                WHERE id_establecimiento = %s AND anio = %s AND ({sql_clave('curso_clave')} = %s OR %s = ANY(curso_textos))""",
+            (id_establecimiento, anio, clave, curso_texto))
+        filas += list(cursor.fetchall())
+        cursor.execute(
+            f"""SELECT cod_tipo_ensenanza, cod_grado, letra FROM matriculas.oferta_educativa
+                WHERE id_establecimiento = %s AND anio = %s AND {sql_clave('curso_etiqueta')} = %s""",
+            (id_establecimiento, anio, clave))
+        filas += list(cursor.fetchall())
+        cursor.execute("RELEASE SAVEPOINT plan_curso")
+        return filas
+    except Exception as e:
+        print(f"[MATRICULA] No se pudo validar plan/curso: {e}")
+        cursor.execute("ROLLBACK TO SAVEPOINT plan_curso")
+        return []
+
+
+def _alinear_plan_con_curso(cursor, matricula):
+    """Plan y grado coherentes con el curso elegido (422 si es ambiguo). Antes de la regla de regresion."""
+    cands = _candidatos_plan_curso(cursor, matricula.id_establecimiento, matricula.anio_escolar, matricula.curso)
+    try:
+        r = reglas_plan_curso.reconciliar(
+            getattr(matricula, 'cod_tipo_ensenanza', None), getattr(matricula, 'cod_grado', None),
+            getattr(matricula, 'letra_curso', None), cands)
+    except ValueError as e:
+        raise HTTPException(status_code=422, detail=str(e))
+    if r["cambio"]:
+        print(f"[MATRICULA] Plan/grado corregidos segun el curso '{matricula.curso}': "
+              f"{getattr(matricula, 'cod_tipo_ensenanza', None)}/{getattr(matricula, 'cod_grado', None)} -> "
+              f"{r['cod_tipo_ensenanza']}/{r['cod_grado']}")
+        matricula.cod_tipo_ensenanza = r["cod_tipo_ensenanza"]
+        matricula.cod_grado = r["cod_grado"]
+        matricula.letra_curso = r["letra_curso"]
+        nivel = reglas_plan_curso.nivel_por_plan(r["cod_tipo_ensenanza"])
+        if nivel:
+            matricula.nivel_ensenanza = nivel
+
+
 def crear_nueva_matricula_db(matricula, usuario_actual=None):
     # Reglas que no necesitan la BD: se validan antes de abrir conexión.
     validar_anio_matricula(matricula.anio_escolar)
@@ -831,6 +882,9 @@ def crear_nueva_matricula_db(matricula, usuario_actual=None):
         est_dest_row = cursor.fetchone()
         nombre_est_dest = est_dest_row[1] if est_dest_row else f"Establecimiento #{matricula.id_establecimiento}"
         rbd_est_dest = est_dest_row[2] if est_dest_row else ""
+
+        # Plan y grado deben corresponder al curso elegido (hotfix plan/curso): corrige un payload incoherente.
+        _alinear_plan_con_curso(cursor, matricula)
 
         # 1. Validar antecedentes del estudiante: no permitir matricular en un curso inferior al ya cursado
         cursor.execute("""
@@ -893,7 +947,7 @@ def crear_nueva_matricula_db(matricula, usuario_actual=None):
         for mp in matriculas_previas:
             rank_prev = obtener_rango_curso(mp[1], mp[2], mp[3])
             # Si el curso solicitado es de un grado/nivel estrictamente inferior al ya cursado
-            if rank_solicitado > 0 and rank_prev > 0 and rank_solicitado < rank_prev:
+            if reglas_plan_curso.es_regresion(rank_solicitado, rank_prev):
                 raise HTTPException(
                     status_code=400,
                     detail=f"No está permitido matricular al estudiante en un curso inferior al ya cursado. "
