@@ -25,7 +25,7 @@ export default function DeclaracionAdmision({ textos, nombre, run, opcion, setOp
         <ShieldCheck size={18} aria-hidden="true" /> Declaración de admisión del establecimiento
       </legend>
       <p className="text-xs text-gray-600">
-        Este establecimiento no tiene lista del Sistema de Admisión Escolar cargada. Antes de matricular a un estudiante nuevo, el establecimiento debe declarar cómo ingresó.
+        El estudiante no figura en la lista del Sistema de Admisión Escolar de este colegio. Antes de matricularlo, el establecimiento debe declarar cómo ingresó.
       </p>
       <label className={`flex cursor-pointer items-start gap-3 border p-3 ${opcion === 'anotate_lista' ? 'border-[#006BB9] bg-blue-50/50' : 'border-gray-200'}`}>
         <input type="radio" name="declaracion_opcion" className="mt-1 h-4 w-4" checked={opcion === 'anotate_lista'} onChange={() => setOpcion('anotate_lista')} />

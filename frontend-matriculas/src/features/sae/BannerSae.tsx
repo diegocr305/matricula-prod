@@ -77,6 +77,15 @@ export default function BannerSae({ evaluacion, cargando, rut, anio, idEstableci
     }
   };
 
+  if (evaluacion.accion === 'declarar') {
+    // Etapa «Anótate en la lista»: no es un bloqueo. Se matricula con la declaración del colegio (último paso).
+    return (
+      <div role="status" className="flex items-start gap-2 border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900" data-testid="sae-declarar">
+        <Info size={16} className="mt-0.5 shrink-0" aria-hidden="true" />
+        <p>{evaluacion.mensaje || 'El estudiante no figura en la lista del SAE de este colegio. Si ingresó por «Anótate en la lista», podrá matricularlo declarando que lo verificó en la lista final del proceso.'}</p>
+      </div>
+    );
+  }
   if (evaluacion.accion === 'bloquear') {
     return (
       <div role="alert" className="space-y-3 border-2 border-red-300 bg-red-50 p-4 text-red-900" data-testid="sae-bloqueo">

@@ -3,6 +3,7 @@ Normalizacion de estado y RUN, lectura del grado, nombre sugerido y mensajes."""
 import re
 import unicodedata
 import reglas_nivel_edad as rne
+import reglas_declaracion_admision as rda
 
 from services.utils import calcular_dv, es_ipe, es_ipe_libre, normalizar_rut, validar_rut
 
@@ -97,11 +98,13 @@ MSG_EXCEPCION = "Excepción SAE autorizada por la Dirección. Bloqueo original: 
 ACCION_PERMITIR = "permitir"
 ACCION_ADVERTIR = "advertir"
 ACCION_BLOQUEAR = "bloquear"
+# Permite matricular solo con la declaracion de admision del colegio (etapa «Anotate en la lista», steering 27).
+ACCION_DECLARAR = "declarar"
 
 
 def evaluar(estado_sae, es_del_colegio, lista_cargada, grado_sae=None, grado_elegido=None, tiene_excepcion=False,
             tiene_prematricula=None, estado_original=None, tipo_sae=None, grado_sae_num=None, tipo_elegido=None,
-            validar_nivel=False) -> dict:
+            validar_nivel=False, anotate_activo=False) -> dict:
     """Decision de las reglas SAE (plan sae-admision, decisiones 1 a 4). Pura.
     estado_sae: continua|nuevo|se_va|desconocido, o None si el alumno no figura en la lista.
     tiene_prematricula: None = no aplica; False con 'continua' agrega un aviso (no bloquea).
@@ -114,6 +117,11 @@ def evaluar(estado_sae, es_del_colegio, lista_cargada, grado_sae=None, grado_ele
     if estado_sae is None:
         if es_del_colegio:
             return res(ACCION_ADVERTIR, "no_figura_del_colegio", MSG_NO_FIGURA_DEL_COLEGIO, [MSG_NO_FIGURA_DEL_COLEGIO])
+        if anotate_activo and rda.tipo_regular(tipo_elegido):
+            # Etapa «Anotate en la lista»: no figurar en el SAE no bloquea; el colegio declara que lo verifico en su
+            # propia lista (testigo de fe). Reemplaza al bloqueo y a la excepcion del Director/a para este caso.
+            return res(ACCION_DECLARAR, "no_postulo", rda.MSG_AVISO_NO_FIGURA, [rda.MSG_AVISO_NO_FIGURA],
+                       bloqueo_original="no_postulo")
         bloqueo = (MSG_NO_POSTULO, "no_postulo")
     elif estado_sae == ESTADO_SE_VA:
         bloqueo = (MSG_SE_VA, "se_va")

@@ -860,8 +860,12 @@ def _linea_declaracion_admision(ev_sae, matriculas_previas, matricula, usuario) 
     from services import sae_service  # import diferido (evita ciclo)
     previas = [(mp[6], mp[4], mp[5], mp[11] if len(mp) > 11 else None) for mp in matriculas_previas]
     del_colegio = sae_service.es_del_colegio(previas, matricula.anio_escolar, matricula.id_establecimiento)
-    if not rda.requiere_declaracion(bool((ev_sae or {}).get("lista_cargada")), del_colegio,
-                                    getattr(matricula, 'cod_tipo_ensenanza', None)):
+    ev_sae = ev_sae or {}
+    # accion 'declarar' (no figura en el SAE con la etapa activa) siempre exige la declaracion: nunca pasa sin ella.
+    if not (rda.requiere_declaracion(bool(ev_sae.get("lista_cargada")), del_colegio,
+                                     getattr(matricula, 'cod_tipo_ensenanza', None), ev_sae.get("estado_sae"),
+                                     _config.ANOTATE_LISTA_ACTIVO)
+            or ev_sae.get("accion") == "declarar"):
         return None
     try:
         opcion, motivo = rda.validar_declaracion(getattr(matricula, 'declaracion_admision', None))
@@ -936,7 +940,8 @@ def crear_nueva_matricula_db(matricula, usuario_actual=None):
             cursor, usuario_actual or {}, matricula.anio_escolar, matricula.id_establecimiento, matricula.id_estudiante,
             getattr(matricula, 'cod_tipo_ensenanza', None), getattr(matricula, 'cod_grado', None),
             previas=[(mp[6], mp[4], mp[5], mp[11] if len(mp) > 11 else None) for mp in matriculas_previas],
-            validar_nivel=True)  # solo matricula nueva: el nivel debe coincidir con el del SAE
+            validar_nivel=True,  # solo matricula nueva: el nivel debe coincidir con el del SAE
+            admite_declaracion=True)  # etapa Anotate en la lista: 'no figura' se matricula con declaracion
 
         # Declaracion de admision (steering 27): colegio sin lista SAE y alumno nuevo en el colegio. 422 si falta.
         linea_declaracion = _linea_declaracion_admision(ev_sae, matriculas_previas, matricula, usuario_actual or {})

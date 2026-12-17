@@ -3,7 +3,8 @@ import { llamarApi } from '../../usuarios/api';
 import { validarRun } from '../../../utils/rut';
 
 export type EstadoSae = 'continua' | 'nuevo' | 'se_va' | 'desconocido';
-export type AccionSae = 'permitir' | 'advertir' | 'bloquear';
+/** 'declarar': no figura en la lista SAE pero la etapa «Anótate en la lista» permite matricular con la declaración del colegio. */
+export type AccionSae = 'permitir' | 'advertir' | 'bloquear' | 'declarar';
 
 export interface GradoSae {
   cod_tipo_ensenanza: number | null;
@@ -27,7 +28,7 @@ export interface EvaluacionSae {
   excepcion: ExcepcionResumen | null;
   /** Aviso de edad (solo informativo, nunca bloquea): edad al 31 de marzo lejos de la esperada para el curso. */
   aviso_edad?: { edad: number; esperada: number; mensaje: string } | null;
-  /** Colegio sin lista SAE y alumno nuevo en el colegio: debe aceptar la declaracion de admision (steering 27). */
+  /** Colegio con lista SAE y alumno nuevo que no figura en ella (etapa «Anótate en la lista» activa): debe aceptar la declaracion de admision (steering 27). */
   requiere_declaracion_admision?: boolean;
   declaracion_admision?: TextosDeclaracionAdmision | null;
 }

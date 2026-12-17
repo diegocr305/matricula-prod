@@ -10,6 +10,7 @@ from fastapi import HTTPException
 import reglas_sae as rs
 import reglas_nivel_edad as rne
 import roles
+import config
 from database import get_db_connection
 from alcance_cursos import curso_en_alcance
 from reglas_anulacion import validar_motivo
@@ -425,18 +426,22 @@ def evaluar_alumno(cur, anio, id_establecimiento, run=None, cod_tipo=None, cod_g
                     g_sae, g_el, bool(exc and exc["estado"] == "autorizada"),
                     _tiene_prematricula(previas, anio, id_establecimiento), res["estado_original"] if res else None,
                     tipo_sae=res["cod_tipo_ensenanza"] if res else None, grado_sae_num=res["cod_grado"] if res else None,
-                    tipo_elegido=cod_tipo, validar_nivel=bool(validar_nivel))
+                    tipo_elegido=cod_tipo, validar_nivel=bool(validar_nivel),
+                    anotate_activo=bool(config.ANOTATE_LISTA_ACTIVO))
     ev.update(lista_cargada=True, estado_sae=res["estado_sae"] if res else None, claves=claves, excepcion=exc,
               resultado={k: res[k] for k in ("nombre", "cod_tipo_ensenanza", "cod_grado", "grado_texto", "jornada")} if res else None)
     return ev
 
 
 def exigir_permiso_matricula(cur, usuario, anio, id_establecimiento, id_estudiante=None, cod_tipo=None, cod_grado=None,
-                             previas=None, run=None, id_matricula=None, validar_nivel=False) -> dict:
+                             previas=None, run=None, id_matricula=None, validar_nivel=False, admite_declaracion=False) -> dict:
     """Llamar dentro de la transaccion de crear matricula o confirmar renovacion. 409 si el SAE no permite matricular
     y no hay excepcion autorizada vigente. Devuelve la evaluacion (para cerrar_tras_matricula)."""
     ev = evaluar_alumno(cur, anio, id_establecimiento, run, cod_tipo, cod_grado, id_estudiante, previas, id_matricula,
                         validar_nivel=validar_nivel)
+    if ev["accion"] == rs.ACCION_DECLARAR and not admite_declaracion:
+        # Solo la matricula nueva admite la declaracion del colegio (steering 27); en otro flujo sigue bloqueado.
+        raise HTTPException(status_code=409, detail=rs.MSG_NO_POSTULO)
     if ev["accion"] == rs.ACCION_BLOQUEAR:
         extra = ""
         if ev["excepcion"] and ev["excepcion"]["estado"] == "solicitada":
@@ -526,6 +531,8 @@ def crear_excepcion(usuario: dict, run, anio: int, motivo, establecimiento_id=No
                             id_estudiante=id_estudiante, validar_nivel=cod_tipo_ensenanza is not None)
         if ev["excepcion"]:
             raise HTTPException(status_code=409, detail="Ya existe una excepción abierta para este estudiante.")
+        if ev["accion"] == rs.ACCION_DECLARAR:
+            raise HTTPException(status_code=409, detail="Este estudiante no figura en la lista del SAE, pero no necesita excepci\u00f3n: puede matricularlo con la declaraci\u00f3n de \u00abAn\u00f3tate en la lista\u00bb.")
         if ev["accion"] != rs.ACCION_BLOQUEAR:
             raise HTTPException(status_code=409, detail="Este estudiante no está bloqueado por el SAE: no necesita excepción.")
         res = ev["resultado"]
@@ -692,16 +699,19 @@ def _declaracion_admision_info(cur, ev, anio, id_est, run, cod_tipo) -> dict:
     "Bandera y texto de la declaracion de admision (steering 27) para el wizard. Un fallo de lectura no bloquea la evaluacion."
     import reglas_declaracion_admision as rda
     requiere = False
-    if not ev.get("lista_cargada"):
+    lista = bool(ev.get("lista_cargada"))
+    if lista and ev.get("estado_sae") is None:
         try:
             cur.execute("SELECT id_estudiante FROM estudiante WHERE run_ipe = ANY(%s) LIMIT 1", (claves_run(run),))
             f = cur.fetchone()
             previas = _previas_estudiante(cur, f[0]) if f else []
-            requiere = rda.requiere_declaracion(False, es_del_colegio(previas, anio, id_est), cod_tipo)
+            requiere = rda.requiere_declaracion(lista, es_del_colegio(previas, anio, id_est), cod_tipo,
+                                                ev.get("estado_sae"), config.ANOTATE_LISTA_ACTIVO)
         except Exception:
             requiere = False
     return {"requiere_declaracion_admision": requiere,
-            "declaracion_admision": rda.info_declaracion() if requiere else None}
+            "declaracion_admision": rda.info_declaracion() if requiere else None,
+            "anotate_lista_activo": bool(config.ANOTATE_LISTA_ACTIVO)}
 
 
 def evaluar_por_rut(usuario: dict, rut, anio: int, establecimiento_id=None, cod_grado=None, cod_tipo=None,
@@ -731,6 +741,10 @@ def evaluar_por_rut(usuario: dict, rut, anio: int, establecimiento_id=None, cod_
         conn.close()
 
 
+_PAT_ANOTATE = "%[Declaración admisión «Anótate en la lista»%"
+_PAT_FUERA = "%[Declaración admisión: ingreso fuera del proceso%"
+
+
 def resumen_declaraciones_admision(usuario: dict, anio: int) -> dict:
     "Conteo por colegio y por opcion de las declaraciones de admision del anio (steering 27). Solo nivel central; sin datos personales."
     import reglas_declaracion_admision as rda
@@ -739,6 +753,7 @@ def resumen_declaraciones_admision(usuario: dict, anio: int) -> dict:
     conn = get_db_connection()
     cur = conn.cursor()
     try:
+        # La opcion se cuenta por la marca (sin version: cuentan v1 y v2); excluye matriculas anuladas.
         cur.execute(
             "SELECT e.id_establecimiento, e.rbd, e.nombre, "
             "COUNT(*) FILTER (WHERE m.observaciones ILIKE %s), COUNT(*) FILTER (WHERE m.observaciones ILIKE %s) "
@@ -746,10 +761,11 @@ def resumen_declaraciones_admision(usuario: dict, anio: int) -> dict:
             "WHERE m.anio_escolar = %s AND COALESCE(m.estado, '') <> 'Anulada' "
             "AND (m.observaciones ILIKE %s OR m.observaciones ILIKE %s) "
             "GROUP BY e.id_establecimiento, e.rbd, e.nombre ORDER BY e.nombre",
-            (f"%{rda.MARCA_ANOTATE}%", f"%{rda.MARCA_FUERA}%", anio, "%[Declaración admisión%", "%[Declaración admisión%"))
+            (_PAT_ANOTATE, _PAT_FUERA, anio, _PAT_ANOTATE, _PAT_FUERA))
         colegios = [{"id_establecimiento": f[0], "rbd": f[1], "colegio": f[2], "anotate_lista": f[3],
                      "fuera_proceso": f[4], "total": f[3] + f[4]} for f in cur.fetchall()]
-        return {"anio": anio, "version": rda.VERSION, "colegios": colegios,
+        return {"anio": anio, "version": rda.VERSION, "anotate_lista_activo": bool(config.ANOTATE_LISTA_ACTIVO),
+                "colegios": colegios,
                 "total_anotate_lista": sum(c["anotate_lista"] for c in colegios),
                 "total_fuera_proceso": sum(c["fuera_proceso"] for c in colegios)}
     finally:

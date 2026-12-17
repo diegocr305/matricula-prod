@@ -1468,11 +1468,6 @@ export const useNuevaMatricula = () => {
         opcion: declaracionOpcion, version: textosDeclaracion.version,
         ...(declaracionOpcion === 'fuera_proceso' ? { motivo: motivoDeclaracionLimpio } : {}),
       } } : {}),
-      // Declaracion de admision: solo si el servidor la exige; quien acepta lo toma el servidor del token.
-      ...(requiereDeclaracion && textosDeclaracion ? { declaracion_admision: {
-        opcion: declaracionOpcion, version: textosDeclaracion.version,
-        ...(declaracionOpcion === 'fuera_proceso' ? { motivo: motivoDeclaracionLimpio } : {}),
-      } } : {}),
     };
 
     const token = localStorage.getItem('token');

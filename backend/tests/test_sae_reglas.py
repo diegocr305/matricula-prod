@@ -177,8 +177,7 @@ def _matricula():
                            opcion_religion=None, acepta_compromiso=None, autoriza_entrevista=None, autoriza_imagen=None,
                            metodo_firma="Manual", cod_tipo_ensenanza=310, cod_grado=1, letra_curso="A", estado="Activa",
                            observaciones=None,
-                           # Sin lista SAE el alumno nuevo exige la declaracion de admision (steering 27).
-                           declaracion_admision={"opcion": "anotate_lista", "version": "DADM-2026-12-v1"})
+                           declaracion_admision=None)
 
 
 @pytest.fixture
@@ -203,6 +202,42 @@ def test_crear_matricula_con_alumno_nuevo_en_lista_inserta_y_anula_contactos(cre
     r = ms.crear_nueva_matricula_db(_matricula(), usuario())
     assert r["id_matricula"] == 900 and crear.commits == 1
     assert crear.ejecutado("SET apoderado_celular = NULL")
+
+
+def test_crear_matricula_que_no_figura_sin_declaracion_da_422(crear, monkeypatch):
+    monkeypatch.setattr(ms._config, "ANOTATE_LISTA_ACTIVO", True)
+    with pytest.raises(HTTPException) as e:
+        ms.crear_nueva_matricula_db(_matricula(), usuario())
+    assert e.value.status_code == 422 and not crear.ejecutado("INSERT INTO matricula")
+
+
+def test_crear_matricula_que_no_figura_con_declaracion_inserta_y_registra_la_linea(crear, monkeypatch):
+    import reglas_declaracion_admision as rda
+    monkeypatch.setattr(ms._config, "ANOTATE_LISTA_ACTIVO", True)
+    m = _matricula()
+    m.declaracion_admision = {"opcion": "anotate_lista", "version": rda.VERSION}
+    r = ms.crear_nueva_matricula_db(m, usuario())
+    assert r["id_matricula"] == 900 and crear.commits == 1
+    assert any("no figura en SAE]" in str(p) for p in crear.params if p)
+
+
+def test_crear_matricula_que_no_figura_con_etapa_apagada_bloquea_409(crear, monkeypatch):
+    monkeypatch.setattr(ms._config, "ANOTATE_LISTA_ACTIVO", False)
+    monkeypatch.setattr(svc.config, "ANOTATE_LISTA_ACTIVO", False)
+    with pytest.raises(HTTPException) as e:
+        ms.crear_nueva_matricula_db(_matricula(), usuario())
+    assert e.value.status_code == 409 and e.value.detail.startswith(rs.MSG_NO_POSTULO)
+    assert not crear.ejecutado("INSERT INTO matricula")
+
+
+def test_crear_matricula_se_va_sigue_bloqueado_con_etapa_activa(crear, monkeypatch):
+    monkeypatch.setattr(svc.config, "ANOTATE_LISTA_ACTIVO", True)
+    crear.resultados[RUN] = fila_resultado(RUN, "se_va")
+    m = _matricula()
+    m.declaracion_admision = {"opcion": "anotate_lista", "version": "DADM-2026-12-v2"}
+    with pytest.raises(HTTPException) as e:
+        ms.crear_nueva_matricula_db(m, usuario())
+    assert e.value.status_code == 409
 
 
 def test_crear_matricula_sin_lista_no_cambia(crear):

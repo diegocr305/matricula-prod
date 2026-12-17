@@ -73,6 +73,9 @@ FRONTEND_URL = os.getenv("FRONTEND_URL", "http://localhost:5173").strip().rstrip
 # Interruptor del correo de confirmacion al apoderado al crear una matricula (apagar con false en .env).
 CORREO_CONFIRMACION_MATRICULA = os.getenv("CORREO_CONFIRMACION_MATRICULA", "false").strip().lower() in ("1", "true", "si", "yes")
 # Correo automatico al apoderado cuando la matricula queda Firmada (barrido periodico, steering 26). Apagado por defecto.
+# Etapa «Anótate en la lista» (steering 27): con true (defecto) un alumno que no figura en la lista SAE de su colegio
+# se matricula con la declaración del colegio en vez de bloquearse. Con false rige el bloqueo SAE de siempre.
+ANOTATE_LISTA_ACTIVO = os.getenv("ANOTATE_LISTA_ACTIVO", "true").strip().lower() in ("1", "true", "si", "yes")
 # --- Proceso anual de matricula (steering 28) ---
 # Con false (defecto) la activacion por colegio NO bloquea ninguna matricula (marcha blanca del RBD 1520).
 PROCESO_ANUAL_EXIGE_ACTIVACION = os.getenv("PROCESO_ANUAL_EXIGE_ACTIVACION", "false").strip().lower() in ("1", "true", "si", "yes")
