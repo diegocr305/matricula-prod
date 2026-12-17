@@ -2,6 +2,13 @@ from pydantic import BaseModel
 from typing import Literal, Optional
 from datetime import date
 
+class DeclaracionAdmision(BaseModel):
+    # Declaracion del colegio sin lista SAE (steering 27). La identidad de quien acepta sale del JWT, no de aqui.
+    opcion: str
+    motivo: Optional[str] = None
+    version: str
+
+
 class MatriculaCreate(BaseModel):
     numero_correlativo: int
     anio_escolar: int
@@ -29,6 +36,8 @@ class MatriculaCreate(BaseModel):
     # Se deja constancia en las observaciones de la matrícula; no crea fila de documento.
     documento_pendiente_tipo: Optional[str] = None
     documento_pendiente_motivo: Optional[str] = None
+    # Declaracion de admision (steering 27): solo se exige en colegios sin lista SAE y alumno nuevo.
+    declaracion_admision: Optional[DeclaracionAdmision] = None
 
 class MatriculaUpdate(BaseModel):
     estado: str

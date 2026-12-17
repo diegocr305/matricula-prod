@@ -176,7 +176,9 @@ def _matricula():
                            fecha_matricula="2027-03-01", nivel_ensenanza="Educación Media", id_usuario_ejecutor=7,
                            opcion_religion=None, acepta_compromiso=None, autoriza_entrevista=None, autoriza_imagen=None,
                            metodo_firma="Manual", cod_tipo_ensenanza=310, cod_grado=1, letra_curso="A", estado="Activa",
-                           observaciones=None)
+                           observaciones=None,
+                           # Sin lista SAE el alumno nuevo exige la declaracion de admision (steering 27).
+                           declaracion_admision={"opcion": "anotate_lista", "version": "DADM-2026-12-v1"})
 
 
 @pytest.fixture

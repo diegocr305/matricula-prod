@@ -853,6 +853,22 @@ def _alinear_plan_con_curso(cursor, matricula):
             matricula.nivel_ensenanza = nivel
 
 
+def _linea_declaracion_admision(ev_sae, matriculas_previas, matricula, usuario) -> "str | None":
+    """Declaracion de admision del colegio (steering 27). None si no aplica; 422 si aplica y falta o es invalida.
+    La identidad (correo, rol) sale solo del JWT."""
+    import reglas_declaracion_admision as rda
+    from services import sae_service  # import diferido (evita ciclo)
+    previas = [(mp[6], mp[4], mp[5], mp[11] if len(mp) > 11 else None) for mp in matriculas_previas]
+    del_colegio = sae_service.es_del_colegio(previas, matricula.anio_escolar, matricula.id_establecimiento)
+    if not rda.requiere_declaracion(bool((ev_sae or {}).get("lista_cargada")), del_colegio,
+                                    getattr(matricula, 'cod_tipo_ensenanza', None)):
+        return None
+    try:
+        opcion, motivo = rda.validar_declaracion(getattr(matricula, 'declaracion_admision', None))
+    except ValueError as e:
+        raise HTTPException(status_code=422, detail=str(e))
+    return rda.linea_observacion(opcion, motivo, usuario.get("sub"), usuario.get("rol"))
+
 def crear_nueva_matricula_db(matricula, usuario_actual=None):
     # Reglas que no necesitan la BD: se validan antes de abrir conexión.
     validar_anio_matricula(matricula.anio_escolar)
@@ -922,6 +938,8 @@ def crear_nueva_matricula_db(matricula, usuario_actual=None):
             previas=[(mp[6], mp[4], mp[5], mp[11] if len(mp) > 11 else None) for mp in matriculas_previas],
             validar_nivel=True)  # solo matricula nueva: el nivel debe coincidir con el del SAE
 
+        # Declaracion de admision (steering 27): colegio sin lista SAE y alumno nuevo en el colegio. 422 si falta.
+        linea_declaracion = _linea_declaracion_admision(ev_sae, matriculas_previas, matricula, usuario_actual or {})
         # Sobrecupo (steering 23, decision 1 modificada): Matriculador y Docente_Jefe no matriculan en un curso sin
         # vacantes (matriculados + en proceso contra capacidad_autorizada); lo hace el Director/a. Si el alumno ya
         # esta contado en ese mismo curso (reasignacion), no suma.
@@ -977,6 +995,8 @@ def crear_nueva_matricula_db(matricula, usuario_actual=None):
             obs_acumuladas_nueva.append(obs_documento_pendiente)
         if nota_reingreso:
             obs_acumuladas_nueva.append(nota_reingreso)
+        if linea_declaracion:
+            obs_acumuladas_nueva.append(linea_declaracion)
 
         # 2. Procesamiento de matrículas previas:
         # A) Mismo año escolar (Intra-anual)

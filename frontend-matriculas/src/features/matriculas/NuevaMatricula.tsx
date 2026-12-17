@@ -9,6 +9,7 @@ import { useNuevaMatricula, ETIQUETAS_RESPALDO, MOTIVO_PENDIENTE_MIN } from './h
 import type { TipoRespaldo } from './hooks/useNuevaMatricula';
 import Stepper from '../../components/Stepper';
 import BannerSae from '../sae/BannerSae';
+import DeclaracionAdmision from './components/DeclaracionAdmision';
 import AvisoRestriccionesEstudiante from '../restricciones/AvisoRestriccionesEstudiante';
 import { rolActual } from '../../config/roles';
 import { ModalFaltantes } from './components/ModalFaltantes';
@@ -62,6 +63,8 @@ export default function NuevaMatricula() {
     subidas, reintentarSubida, idMatriculaCreada, invitacionFirma,
     aniosDisponibles,
     rutSae, evaluacionSae, cargandoSae, refrescarSae, bloqueoSae, precargaSae,
+    textosDeclaracion, requiereDeclaracion, declaracionOpcion, setDeclaracionOpcion, declaracionMotivo, setDeclaracionMotivo,
+    declaracionAceptada, setDeclaracionAceptada, declaracionCompleta,
     tipoRespaldo, cambiarTipoRespaldo, archivoRespaldo, setArchivoRespaldo,
     noPresento, setNoPresento, motivoPendiente, setMotivoPendiente, respaldoCompleto,
   } = useNuevaMatricula();
@@ -670,11 +673,18 @@ export default function NuevaMatricula() {
               </ul>
             )}
 
+            {requiereDeclaracion && textosDeclaracion && !idMatriculaCreada && (
+              <DeclaracionAdmision
+                textos={textosDeclaracion} nombre={`${estudiante?.nombres ?? ''} ${estudiante?.apellidos ?? ''}`.trim()} run={estudiante?.run ?? ''}
+                opcion={declaracionOpcion} setOpcion={setDeclaracionOpcion} motivo={declaracionMotivo} setMotivo={setDeclaracionMotivo}
+                aceptada={declaracionAceptada} setAceptada={setDeclaracionAceptada} deshabilitado={cargando}
+              />
+            )}
             {error && <div role="alert" className="border border-red-200 bg-red-50 p-3 text-sm text-red-700">{error}</div>}
 
             <div className="flex justify-between border-t border-gray-100 pt-4">
               <button type="button" onClick={irPasoAnterior} disabled={cargando || !!idMatriculaCreada} className={CLASE_SECUNDARIO}><ChevronLeft size={18} aria-hidden="true" /> Volver</button>
-              <button type="submit" disabled={cargando || bloqueoSae || sobrecupoBloqueado || (formulario.es_excedente && !archivoResolucion && !idMatriculaCreada)} className={CLASE_PRIMARIO}>
+              <button type="submit" disabled={cargando || bloqueoSae || sobrecupoBloqueado || (!declaracionCompleta && !idMatriculaCreada) || (formulario.es_excedente && !archivoResolucion && !idMatriculaCreada)} className={CLASE_PRIMARIO}>
                 {cargando ? 'Procesando...' : idMatriculaCreada ? 'Reintentar subida de documentos' : (formulario.metodo_firma === 'Digital' ? 'Registrar y enviar a firma' : 'Generar documentos para firma')}
               </button>
             </div>

@@ -27,6 +27,17 @@ export interface EvaluacionSae {
   excepcion: ExcepcionResumen | null;
   /** Aviso de edad (solo informativo, nunca bloquea): edad al 31 de marzo lejos de la esperada para el curso. */
   aviso_edad?: { edad: number; esperada: number; mensaje: string } | null;
+  /** Colegio sin lista SAE y alumno nuevo en el colegio: debe aceptar la declaracion de admision (steering 27). */
+  requiere_declaracion_admision?: boolean;
+  declaracion_admision?: TextosDeclaracionAdmision | null;
+}
+/** Texto y version vigentes de la declaracion (los define el servidor; {nombre} y {run} se completan en pantalla). */
+export interface TextosDeclaracionAdmision {
+  version: string;
+  texto_anotate: string;
+  texto_fuera_proceso: string;
+  motivo_min: number;
+  motivo_max: number;
 }
 
 /** Respuesta de GET /sae/precarga (unica salida de contactos del apoderado). */

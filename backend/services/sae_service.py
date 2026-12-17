@@ -688,6 +688,22 @@ def _aviso_edad_alumno(cur, run, anio, cod_tipo, cod_grado):
         return None
 
 
+def _declaracion_admision_info(cur, ev, anio, id_est, run, cod_tipo) -> dict:
+    "Bandera y texto de la declaracion de admision (steering 27) para el wizard. Un fallo de lectura no bloquea la evaluacion."
+    import reglas_declaracion_admision as rda
+    requiere = False
+    if not ev.get("lista_cargada"):
+        try:
+            cur.execute("SELECT id_estudiante FROM estudiante WHERE run_ipe = ANY(%s) LIMIT 1", (claves_run(run),))
+            f = cur.fetchone()
+            previas = _previas_estudiante(cur, f[0]) if f else []
+            requiere = rda.requiere_declaracion(False, es_del_colegio(previas, anio, id_est), cod_tipo)
+        except Exception:
+            requiere = False
+    return {"requiere_declaracion_admision": requiere,
+            "declaracion_admision": rda.info_declaracion() if requiere else None}
+
+
 def evaluar_por_rut(usuario: dict, rut, anio: int, establecimiento_id=None, cod_grado=None, cod_tipo=None,
                     validar_nivel=False) -> dict:
     """Decision del SAE para un RUN en el colegio del usuario. Sin contactos. Nunca falla por falta de migracion."""
@@ -702,6 +718,7 @@ def evaluar_por_rut(usuario: dict, rut, anio: int, establecimiento_id=None, cod_
         res = ev["resultado"] or {}
         exc = ev["excepcion"]
         return {
+            **_declaracion_admision_info(cur, ev, anio, id_est, run, cod_tipo),
             "aviso_edad": _aviso_edad_alumno(cur, run, anio, cod_tipo, cod_grado),
             "lista_cargada": ev["lista_cargada"], "accion": ev["accion"], "codigo": ev["codigo"], "mensaje": ev["mensaje"],
             "avisos": ev["avisos"], "estado_sae": ev["estado_sae"], "nombre_sae": res.get("nombre"),
@@ -709,6 +726,32 @@ def evaluar_por_rut(usuario: dict, rut, anio: int, establecimiento_id=None, cod_
                                "texto": res.get("grado_texto"), "jornada": res.get("jornada")} if res else None,
             "excepcion": {"id": exc["id"], "estado": exc["estado"]} if exc else None,
         }
+    finally:
+        cur.close()
+        conn.close()
+
+
+def resumen_declaraciones_admision(usuario: dict, anio: int) -> dict:
+    "Conteo por colegio y por opcion de las declaraciones de admision del anio (steering 27). Solo nivel central; sin datos personales."
+    import reglas_declaracion_admision as rda
+    if not (roles.es_slep(usuario.get("rol")) and roles.puede_ver_vista_ejecutiva(usuario.get("rol"))):
+        raise HTTPException(status_code=403, detail="Su perfil no puede ver el resumen de declaraciones de admisión.")
+    conn = get_db_connection()
+    cur = conn.cursor()
+    try:
+        cur.execute(
+            "SELECT e.id_establecimiento, e.rbd, e.nombre, "
+            "COUNT(*) FILTER (WHERE m.observaciones ILIKE %s), COUNT(*) FILTER (WHERE m.observaciones ILIKE %s) "
+            "FROM matricula m JOIN establecimiento e ON e.id_establecimiento = m.id_establecimiento "
+            "WHERE m.anio_escolar = %s AND COALESCE(m.estado, '') <> 'Anulada' "
+            "AND (m.observaciones ILIKE %s OR m.observaciones ILIKE %s) "
+            "GROUP BY e.id_establecimiento, e.rbd, e.nombre ORDER BY e.nombre",
+            (f"%{rda.MARCA_ANOTATE}%", f"%{rda.MARCA_FUERA}%", anio, "%[Declaración admisión%", "%[Declaración admisión%"))
+        colegios = [{"id_establecimiento": f[0], "rbd": f[1], "colegio": f[2], "anotate_lista": f[3],
+                     "fuera_proceso": f[4], "total": f[3] + f[4]} for f in cur.fetchall()]
+        return {"anio": anio, "version": rda.VERSION, "colegios": colegios,
+                "total_anotate_lista": sum(c["anotate_lista"] for c in colegios),
+                "total_fuera_proceso": sum(c["fuera_proceso"] for c in colegios)}
     finally:
         cur.close()
         conn.close()

@@ -455,6 +455,15 @@ export const useNuevaMatricula = () => {
     activo: !matriculaExitosa,
   });
   const bloqueoSae = estaBloqueadoSae(evaluacionSae);
+  // Declaracion de admision (steering 27): el servidor indica si aplica y entrega el texto y la version.
+  const textosDeclaracion = evaluacionSae?.requiere_declaracion_admision ? evaluacionSae.declaracion_admision ?? null : null;
+  const requiereDeclaracion = !!textosDeclaracion;
+  const [declaracionOpcion, setDeclaracionOpcion] = useState<'anotate_lista' | 'fuera_proceso'>('anotate_lista');
+  const [declaracionMotivo, setDeclaracionMotivo] = useState('');
+  const [declaracionAceptada, setDeclaracionAceptada] = useState(false);
+  const motivoDeclaracionLimpio = declaracionMotivo.trim().replace(/\s+/g, ' ');
+  const declaracionCompleta = !requiereDeclaracion || (declaracionAceptada && (declaracionOpcion === 'anotate_lista'
+    || (motivoDeclaracionLimpio.length >= (textosDeclaracion?.motivo_min ?? 10) && motivoDeclaracionLimpio.length <= (textosDeclaracion?.motivo_max ?? 500))));
   // Precarga del alumno nuevo desde el SAE (datos sugeridos, siempre editables).
   const precargaSae = usePrecargaSae(rutBusqueda, formulario.anio_escolar, formulario.id_establecimiento || undefined, modoEstudianteNuevo && !idEstudianteCreado);
 
@@ -1394,6 +1403,10 @@ export const useNuevaMatricula = () => {
       setError('El curso no tiene vacantes: la matrícula debe realizarla el Director/a del establecimiento.');
       return;
     }
+    if (!declaracionCompleta) {
+      setError('Debe completar y aceptar la declaración de admisión del establecimiento para matricular.');
+      return;
+    }
 
     const rankPrev = obtenerRangoCurso(cursoPrevio);
     const rankDest = obtenerRangoCurso(formulario.cursoSeleccionado);
@@ -1450,6 +1463,16 @@ export const useNuevaMatricula = () => {
       autoriza_imagen: false,
       // «No presentó documento»: queda registrado como pendiente en la matrícula (sin archivo).
       ...(noPresento ? { documento_pendiente_tipo: tipoRespaldo, documento_pendiente_motivo: motivoPendiente.trim() } : {}),
+      // Declaracion de admision: solo si el servidor la exige; quien acepta lo toma el servidor del token.
+      ...(requiereDeclaracion && textosDeclaracion ? { declaracion_admision: {
+        opcion: declaracionOpcion, version: textosDeclaracion.version,
+        ...(declaracionOpcion === 'fuera_proceso' ? { motivo: motivoDeclaracionLimpio } : {}),
+      } } : {}),
+      // Declaracion de admision: solo si el servidor la exige; quien acepta lo toma el servidor del token.
+      ...(requiereDeclaracion && textosDeclaracion ? { declaracion_admision: {
+        opcion: declaracionOpcion, version: textosDeclaracion.version,
+        ...(declaracionOpcion === 'fuera_proceso' ? { motivo: motivoDeclaracionLimpio } : {}),
+      } } : {}),
     };
 
     const token = localStorage.getItem('token');
@@ -1607,6 +1630,8 @@ export const useNuevaMatricula = () => {
     modalAnioAbierto, setModalAnioAbierto, anioSiguiente, anioActualForm, cambiarAAnioSiguiente,
     // SAE (lista de resultados de admision)
     rutSae, evaluacionSae, cargandoSae, refrescarSae, bloqueoSae, precargaSae,
+    textosDeclaracion, requiereDeclaracion, declaracionOpcion, setDeclaracionOpcion, declaracionMotivo, setDeclaracionMotivo,
+    declaracionAceptada, setDeclaracionAceptada, declaracionCompleta,
     tipoRespaldo, cambiarTipoRespaldo, archivoRespaldo, setArchivoRespaldo,
     noPresento, setNoPresento, motivoPendiente, setMotivoPendiente, respaldoCompleto,
   };

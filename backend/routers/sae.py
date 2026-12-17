@@ -70,6 +70,12 @@ def nuevos_por_matricular(anio: int, establecimiento_id: Optional[int] = None, c
     return proyeccion_service.nuevos_sae_por_matricular(usuario, anio, id_est, cod_tipo_ensenanza, cod_grado)
 
 
+@router.get("/declaraciones-admision")
+def declaraciones_admision(anio: int, usuario: dict = Depends(obtener_usuario_actual)):
+    "Monitoreo del nivel central: declaraciones de admision por colegio y opcion (sin datos personales)."
+    return servicio.resumen_declaraciones_admision(usuario, anio)
+
+
 @router.get("/evaluar")
 def evaluar(rut: str, anio: int, establecimiento_id: Optional[int] = None, cod_grado: Optional[int] = None,
             cod_tipo_ensenanza: Optional[int] = None, validar_nivel: bool = False,
