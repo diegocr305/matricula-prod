@@ -46,7 +46,9 @@ def _nuevos_sae_por_grado(cur, id_est: int, anio: int) -> dict:
         "WHERE r.anio = %s AND r.id_establecimiento = %s AND r.estado_sae = 'nuevo' AND NOT EXISTS ("
         "SELECT 1 FROM matriculas.matricula m JOIN matriculas.estudiante e ON e.id_estudiante = m.id_estudiante "
         "WHERE m.id_establecimiento = r.id_establecimiento AND m.anio_escolar = r.anio AND m.estado <> 'Anulada' "
-        "AND regexp_replace(upper(e.run_ipe), '[^0-9K]', '', 'g') = regexp_replace(upper(r.run), '[^0-9K]', '', 'g')) "
+        "AND (regexp_replace(upper(e.run_ipe), '[^0-9K]', '', 'g') = regexp_replace(upper(r.run), '[^0-9K]', '', 'g') "
+        "OR (regexp_replace(upper(r.run), '[^0-9K]', '', 'g') ~ '^100[0-9]{6,}$' "
+        "AND left(regexp_replace(upper(e.run_ipe), '[^0-9K]', '', 'g'), -1) = regexp_replace(upper(r.run), '[^0-9K]', '', 'g')))) "
         "GROUP BY r.cod_tipo_ensenanza, r.cod_grado", (anio, id_est))
     return {(f[0], f[1]): f[2] for f in cur.fetchall()}
 def _pares_estructura(cur, id_est: int, anio: int, estructura: list) -> list:
@@ -169,7 +171,9 @@ def _nuevos_sae_filas(cur, id_est: int, anio: int) -> list:
         "WHERE r.anio = %s AND r.id_establecimiento = %s AND r.estado_sae = 'nuevo' AND NOT EXISTS ("
         "SELECT 1 FROM matriculas.matricula m JOIN matriculas.estudiante e ON e.id_estudiante = m.id_estudiante "
         "WHERE m.id_establecimiento = r.id_establecimiento AND m.anio_escolar = r.anio AND m.estado <> 'Anulada' "
-        "AND regexp_replace(upper(e.run_ipe), '[^0-9K]', '', 'g') = regexp_replace(upper(r.run), '[^0-9K]', '', 'g')) "
+        "AND (regexp_replace(upper(e.run_ipe), '[^0-9K]', '', 'g') = regexp_replace(upper(r.run), '[^0-9K]', '', 'g') "
+        "OR (regexp_replace(upper(r.run), '[^0-9K]', '', 'g') ~ '^100[0-9]{6,}$' "
+        "AND left(regexp_replace(upper(e.run_ipe), '[^0-9K]', '', 'g'), -1) = regexp_replace(upper(r.run), '[^0-9K]', '', 'g')))) "
         "ORDER BY r.cod_tipo_ensenanza, r.cod_grado, r.nombre", (anio, id_est))
     return [{"run": f[0], "nombre": f[1], "cod_tipo_ensenanza": f[2], "cod_grado": f[3], "grado_texto": f[4]} for f in cur.fetchall()]
 def nuevos_sae_por_matricular_cur(cur, id_est: int, anio: int, tipo=None, grado=None, con_lista: bool = True) -> dict:

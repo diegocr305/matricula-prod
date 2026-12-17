@@ -214,8 +214,14 @@ def _resumen_colegio_cur(cur, anio: int, id_est: int) -> dict:
         "WHERE m.id_establecimiento = %s AND m.anio_escolar = %s AND COALESCE(m.estado, '') <> 'Anulada'",
         (id_est, anio))
     mats = {}
+    entradas = []
     for run_ipe, nombres, ap, estado, renov in cur.fetchall():
-        mats[normalizar_rut(run_ipe)] = (f"{nombres or ''} {ap or ''}".strip(), _es_pre(estado, renov))
+        entrada = (f"{nombres or ''} {ap or ''}".strip(), _es_pre(estado, renov))
+        # El RGM guarda el IPE con DV ('100833203-3') y la lista SAE sin DV ('100833203'): se registra bajo todas sus claves.
+        claves = claves_run(run_ipe) or [normalizar_rut(run_ipe)]
+        entradas.append((claves, entrada))
+        for clave in claves:
+            mats.setdefault(clave, entrada)
     por_estado = {rs.ESTADO_CONTINUA: [], rs.ESTADO_NUEVO: [], rs.ESTADO_SE_VA: [], rs.ESTADO_DESCONOCIDO: []}
     ya, nuevos_pend, se_va_pre, continua_sin = [], [], [], []
     for run, r in resultados.items():
@@ -230,7 +236,7 @@ def _resumen_colegio_cur(cur, anio: int, id_est: int) -> dict:
             se_va_pre.append(it)
         if r["estado_sae"] == rs.ESTADO_CONTINUA and not m:
             continua_sin.append(it)
-    fuera = [_item(run, m[0]) for run, m in mats.items() if m[1] and run not in resultados]
+    fuera = [_item(claves[0], m[0]) for claves, m in entradas if m[1] and not any(c in resultados for c in claves)]
     return {
         "lista_no_cargada": False, "anio": anio, "id_establecimiento": id_est,
         "carga": {k: lista[k] for k in ("id_carga", "archivo", "cargada_en", "total", "invalidas")},
