@@ -20,7 +20,7 @@ import { useAdultosSinApoderado } from '../../../config/adultosSinApoderado';
 import { resolverGradoLetra } from '../../../utils/gradoCurso';
 import { elegirPlanOfrecido, planDeCurso } from '../../../utils/planCurso';
 import {
-  evaluarTransicion, textoReingreso, motivoSaltoValido, observacionesMatricula, MOTIVO_SALTO_MIN, MOTIVO_SALTO_MAX,
+  evaluarTransicion, textoReingreso, motivoSaltoValido, observacionesMatricula, MOTIVO_SALTO_MIN, MOTIVO_SALTO_MAX, esPropuestaPrematricula,
   type TipoTransicion,
 } from '../utils/reingreso';
 
@@ -1106,10 +1106,10 @@ export const useNuevaMatricula = () => {
     let ultimaMatricula: any = null;
 
     if (estudianteCompleto?.historial && estudianteCompleto.historial.length > 0) {
-      const hist = [...estudianteCompleto.historial].sort((a: any, b: any) => (Number(b.anio) || 0) - (Number(a.anio) || 0));
-      ultimaMatricula = hist[0];
+      const hist = estudianteCompleto.historial.filter((m: any) => !esPropuestaPrematricula(m)).sort((a: any, b: any) => (Number(b.anio) || 0) - (Number(a.anio) || 0));
+      ultimaMatricula = hist[0] ?? null;
     } else if (Array.isArray(todasLasMatriculas) && todasLasMatriculas.length > 0) {
-      const historicas = todasLasMatriculas.filter(m => m.estudiante_rut === rutEst);
+      const historicas = todasLasMatriculas.filter(m => m.estudiante_rut === rutEst && !esPropuestaPrematricula(m));
       if (historicas.length > 0) {
         historicas.sort((a, b) => b.anio_escolar - a.anio_escolar);
         ultimaMatricula = historicas[0];

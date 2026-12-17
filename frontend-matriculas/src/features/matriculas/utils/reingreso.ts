@@ -64,3 +64,7 @@ export function listaParaEmitir(mat: { estado?: string | null; estado_firma?: st
   const firma = (mat?.estado_firma || '').trim().toLowerCase();
   return estado === 'activa' || (estado === 'pendiente firma' && firma === 'firmada');
 }
+
+/** Una pre-matricula 'Por renovar' es una propuesta del sistema (supone promocion), no un curso ya cursado. Espejo de matricula_service.es_propuesta_prematricula. */
+export const esPropuestaPrematricula = (m: object | null | undefined): boolean =>
+  String((m as { estado_renovacion?: string | null } | null | undefined)?.estado_renovacion ?? '').replace(/\s+/g, ' ').trim().toLowerCase() === 'por renovar';

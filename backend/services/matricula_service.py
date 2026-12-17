@@ -219,13 +219,24 @@ def obtener_rango_curso(curso_str: str, nivel_str: str = None, cod_grado: int = 
 
     return 0
 
+def es_propuesta_prematricula(mp) -> bool:
+    """Una pre-matricula 'Por renovar' es una propuesta del sistema (supone promocion), no un hecho academico:
+    no cuenta como curso ya cursado para regresion ni reingreso (hotfix retroceso). Pendiente firma y Firmada si cuentan."""
+    er = mp[11] if len(mp) > 11 else None
+    return re.sub(r"\s+", " ", str(er or "")).strip().lower() == "por renovar"
+
+
+def historial_academico(matriculas_previas) -> list:
+    return [mp for mp in matriculas_previas if not es_propuesta_prematricula(mp)]
+
+
 def _evaluar_reingreso(matricula, matriculas_previas, rank_solicitado, ev_sae) -> Optional[str]:
     """Reglas de reingreso y salto (reglas_reingreso). Devuelve la nota de observaciones del reingreso (o None).
     Un salto real exige el motivo '[Salto de curso] <motivo>' (422 si falta); nunca bloquea por otra razon."""
     grado_dest = rr.grado_absoluto_desde_rango(rank_solicitado)
     anio_dest = matricula.anio_escolar
     previa = None
-    for mp in matriculas_previas:
+    for mp in historial_academico(matriculas_previas):
         if mp[4] is not None and anio_dest is not None and mp[4] < anio_dest and \
                 rr.grado_absoluto_desde_rango(obtener_rango_curso(mp[1], mp[2], mp[3])) is not None:
             previa = mp
@@ -967,7 +978,7 @@ def crear_nueva_matricula_db(matricula, usuario_actual=None):
             getattr(matricula, 'cod_grado', None)
         )
 
-        for mp in matriculas_previas:
+        for mp in historial_academico(matriculas_previas):
             rank_prev = obtener_rango_curso(mp[1], mp[2], mp[3])
             # Si el curso solicitado es de un grado/nivel estrictamente inferior al ya cursado
             if reglas_plan_curso.es_regresion(rank_solicitado, rank_prev):
