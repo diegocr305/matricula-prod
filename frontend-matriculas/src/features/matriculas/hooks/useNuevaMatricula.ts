@@ -20,7 +20,7 @@ import { useAdultosSinApoderado } from '../../../config/adultosSinApoderado';
 import { resolverGradoLetra } from '../../../utils/gradoCurso';
 import { elegirPlanOfrecido, planDeCurso } from '../../../utils/planCurso';
 import {
-  evaluarTransicion, textoReingreso, motivoSaltoValido, observacionesMatricula, MOTIVO_SALTO_MIN, MOTIVO_SALTO_MAX, esPropuestaPrematricula,
+  evaluarTransicion, gradoAbsolutoTransicion, textoReingreso, motivoSaltoValido, observacionesMatricula, MOTIVO_SALTO_MIN, MOTIVO_SALTO_MAX, esPropuestaPrematricula,
   type TipoTransicion,
 } from '../utils/reingreso';
 
@@ -1559,8 +1559,8 @@ export const useNuevaMatricula = () => {
     } else if (numPrevioMatch && numDestinoMatch) {
       const numPrevio = parseInt(numPrevioMatch[0]);
       const numDestino = parseInt(numDestinoMatch[0]);
-      const gradoPrevio = gradoAbsoluto(numPrevioMatch, cursoPrevio, codigoPrevio);
-      const gradoDestino = gradoAbsoluto(numDestinoMatch, formulario.cursoSeleccionado, formulario.cod_tipo_ensenanza);
+      const gradoPrevio = gradoAbsolutoTransicion(cursoPrevio, codigoPrevio, formulario.cursoSeleccionado);
+      const gradoDestino = gradoAbsolutoTransicion(formulario.cursoSeleccionado, formulario.cod_tipo_ensenanza, cursoPrevio);
 
       // Grado que asigna la lista SAE vigente (si hay) para este alumno y colegio.
       const gSae = evaluacionSae?.grado_sugerido;

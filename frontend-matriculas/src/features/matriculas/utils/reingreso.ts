@@ -68,3 +68,20 @@ export function listaParaEmitir(mat: { estado?: string | null; estado_firma?: st
 /** Una pre-matricula 'Por renovar' es una propuesta del sistema (supone promocion), no un curso ya cursado. Espejo de matricula_service.es_propuesta_prematricula. */
 export const esPropuestaPrematricula = (m: object | null | undefined): boolean =>
   String((m as { estado_renovacion?: string | null } | null | undefined)?.estado_renovacion ?? '').replace(/\s+/g, ' ').trim().toLowerCase() === 'por renovar';
+
+/** Educacion especial: Laboral/Taller N. Escala propia: 8° Basico (8) < Laboral 1 (9) < Laboral 2 (10). Espejo de reglas_reingreso.py. */
+export const esCursoLaboral = (curso: string | null | undefined): boolean => /laboral|taller/i.test(curso || '');
+/**
+ * Grado absoluto para evaluarTransicion. Basica 1..8 -> 1..8; media 1..4 -> 9..12; Laboral N -> 8+N (despues de 8° Basico).
+ * Laboral contra media no es comparable (escalas distintas): devuelve null para que el par quede sin regla.
+ */
+export function gradoAbsolutoTransicion(curso: string, codTipo: number | string | null | undefined, otroCurso: string): number | null {
+  const m = (curso || '').match(/\d+/);
+  if (!m) return null;
+  const n = parseInt(m[0], 10);
+  const esMedia = (c: string, cod: number | string | null | undefined) => /medio|media/i.test(c || '') || (Number.isFinite(Number(cod)) && Number(cod) >= 300);
+  const otroEsMedia = /medio|media/i.test(otroCurso || '');
+  if (esCursoLaboral(curso)) return otroEsMedia ? null : OFFSET_MEDIA + n;
+  if (esCursoLaboral(otroCurso) && esMedia(curso, codTipo)) return null;
+  return esMedia(curso, codTipo) ? OFFSET_MEDIA + n : n;
+}
