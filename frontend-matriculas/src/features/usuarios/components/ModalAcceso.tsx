@@ -27,13 +27,9 @@ export default function ModalAcceso({ catalogo, acceso, cursosDisponibles, onCre
   const [colegio, setColegio] = useState<string>(acceso ? String(acceso.id_establecimiento) : '');
   const [rol, setRol] = useState(acceso?.rol ?? '');
   const [principal, setPrincipal] = useState(acceso?.es_principal ?? false);
-  // Pestaña inicial: el año actual, salvo que la persona solo tenga cursos en otro año (p. ej. el de admisión).
-  const [anioSel, setAnioSel] = useState<number>(() => {
-    const conCursosAnios = [...new Set((acceso?.cursos ?? []).map(c => c.anio))];
-    return conCursosAnios.includes(catalogo.anios.anio_actual) || conCursosAnios.length === 0
-      ? catalogo.anios.anio_actual
-      : conCursosAnios.sort((x, y) => y - x)[0];
-  });
+  // Pestaña inicial: siempre el año de admisión (2027 con el periodo abierto), aunque la persona tenga cursos solo en otro año.
+  // La insignia de cada pestaña muestra cuántos cursos hay en los demás años.
+  const [anioSel, setAnioSel] = useState<number>(() => anioAdmisionVigente(catalogo.anios));
   // Cursos elegidos por año (etiquetas canónicas)
   const [elegidos, setElegidos] = useState<Record<number, string[]>>(() => {
     const base: Record<number, string[]> = {};
