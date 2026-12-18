@@ -3,7 +3,7 @@ import { useOutletContext } from 'react-router-dom';
 import { API_BASE_URL } from '../../../config/api';
 import { validarListaArchivos } from '../../../utils/fileValidation';
 import { useToast } from '../../../components/Toast';
-import { obtenerRangoCurso } from '../../../utils/gradeHierarchy';
+import { obtenerRangoCurso, esRegresion } from '../../../utils/gradeHierarchy';
 import { puedeEscribir, esSlep, puedeGestionarUsuariosSlep } from '../../../config/roles';
 import { cursosParaFiltro, sinDuplicados, claveCurso } from '../../../utils/cursosFiltro';
 import { ocupacionDesdeApi, resolverOcupacion, type OcupacionOferta } from '../../../utils/ocupacionCurso';
@@ -721,7 +721,7 @@ export const useMatriculas = () => {
 
     const rankActual = obtenerRangoCurso(cursoActual);
     const rankDest = obtenerRangoCurso(cursoDestino);
-    if (rankActual > 0 && rankDest > 0 && rankDest < rankActual) {
+    if (esRegresion(rankDest, rankActual)) {
       toast.error(`NO ESTÁ PERMITIDO: No se puede trasladar al estudiante a un curso inferior (${cursoDestino}) al que ya cursa actualmente (${cursoActual}).`);
       return;
     }
@@ -779,7 +779,7 @@ export const useMatriculas = () => {
       const rankActual = obtenerRangoCurso(cursoActual);
       const rankDestino = obtenerRangoCurso(cursoDestino);
 
-      if (rankActual > 0 && rankDestino > 0 && rankDestino < rankActual) {
+      if (esRegresion(rankDestino, rankActual)) {
         advertencias.push(`• BLOQUEO NORMATIVO: No está permitido trasladar al estudiante a un curso inferior (de '${cursoActual}' a '${cursoDestino}').`);
       } else {
         const numActualMatch = cursoActual.match(/\d+/);

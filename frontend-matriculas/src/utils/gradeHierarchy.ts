@@ -62,3 +62,17 @@ export const obtenerRangoCurso = (cursoStr?: string, nivelStr?: string, codGrado
 
   return 0;
 };
+
+/** Rango de educacion especial (Laboral/Taller N = 250+N). Espejo de reglas_plan_curso.RANGO_ESPECIAL_MIN/MAX. */
+export const esRangoEspecial = (rango: number): boolean => rango >= 251 && rango <= 259;
+
+/**
+ * Regresion real: destino estrictamente inferior al cursado dentro de la misma escala.
+ * Pasar de educacion especial (Laboral) a un curso regular no es regresion (escalas distintas).
+ * Espejo de reglas_plan_curso.es_regresion.
+ */
+export const esRegresion = (rankDestino: number, rankPrevio: number): boolean => {
+  if (!(rankDestino > 0 && rankPrevio > 0 && rankDestino < rankPrevio)) return false;
+  if (esRangoEspecial(rankPrevio) && !esRangoEspecial(rankDestino)) return false;
+  return true;
+};

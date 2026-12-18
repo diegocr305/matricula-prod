@@ -5,7 +5,7 @@ import { useNavigate, useLocation, useOutletContext } from 'react-router-dom';
 import { API_BASE_URL } from '../../../config/api';
 import { coincideBusqueda } from '../../../utils/search';
 import { useToast } from '../../../components/Toast';
-import { obtenerRangoCurso } from '../../../utils/gradeHierarchy';
+import { obtenerRangoCurso, esRegresion } from '../../../utils/gradeHierarchy';
 import { esCorreoValido } from '../../../config/reglasEstudiante';
 import { enviarConProgreso } from '../../../utils/subirArchivo';
 import { clasificarSituacion, type ProcedenciaMatricula } from '../utils/situacionMatricula';
@@ -115,7 +115,7 @@ export const useNuevaMatricula = () => {
       }
       const rankPrev = obtenerRangoCurso(cursoPrevio);
       const rankDest = obtenerRangoCurso(formulario.cursoSeleccionado);
-      if (rankPrev > 0 && rankDest > 0 && rankDest < rankPrev) {
+      if (esRegresion(rankDest, rankPrev)) {
         toast.error(`No está permitido matricular al estudiante en un curso inferior al ya cursado (${cursoPrevio} ➜ ${formulario.cursoSeleccionado}).`);
         return;
       }
@@ -1410,7 +1410,7 @@ export const useNuevaMatricula = () => {
 
     const rankPrev = obtenerRangoCurso(cursoPrevio);
     const rankDest = obtenerRangoCurso(formulario.cursoSeleccionado);
-    if (rankPrev > 0 && rankDest > 0 && rankDest < rankPrev) {
+    if (esRegresion(rankDest, rankPrev)) {
       toast.error(`No está permitido matricular al estudiante en un curso inferior al ya cursado (${cursoPrevio} ➜ ${formulario.cursoSeleccionado}).`);
       return;
     }
