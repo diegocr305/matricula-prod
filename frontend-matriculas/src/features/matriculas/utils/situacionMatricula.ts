@@ -54,7 +54,9 @@ export function clasificarSituacion(e: EntradaSituacion): ResultadoSituacion {
   }
 
   const historial = e.historial || [];
-  const enEsteColegio = historial.filter(h => mismo(h.id_establecimiento, e.idEstablecimientoDestino));
+  // Una matricula Anulada (error de registro) no es renovacion pendiente ni matricula vigente: conserva su estado_renovacion
+  // previo, pero no debe mandar a Confirmar renovacion (no se puede confirmar ni firmar una anulada).
+  const enEsteColegio = historial.filter(h => mismo(h.id_establecimiento, e.idEstablecimientoDestino) && String(h.estado || '').trim().toLowerCase() !== 'anulada');
 
   const renovacion = enEsteColegio.find(h => h.estado_renovacion === 'Por renovar' || h.estado_renovacion === 'Pendiente firma');
   if (renovacion) {
