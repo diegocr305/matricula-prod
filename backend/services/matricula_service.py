@@ -233,6 +233,8 @@ def historial_academico(matriculas_previas) -> list:
 def _evaluar_reingreso(matricula, matriculas_previas, rank_solicitado, ev_sae) -> Optional[str]:
     """Reglas de reingreso y salto (reglas_reingreso). Devuelve la nota de observaciones del reingreso (o None).
     Un salto real exige el motivo '[Salto de curso] <motivo>' (422 si falta); nunca bloquea por otra razon."""
+    if rr.es_curso_adultos(matricula.curso, getattr(matricula, 'cod_tipo_ensenanza', None)):
+        return None  # EPJA/adultos: niveles, no grados anuales (sin regla de salto)
     grado_dest = rr.grado_absoluto_desde_rango(rank_solicitado)
     anio_dest = matricula.anio_escolar
     previa = None

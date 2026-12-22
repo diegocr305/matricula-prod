@@ -27,6 +27,21 @@ SALTO = "salto"
 SIN_REGLA = "sin_regla"
 
 
+TIPOS_ADULTOS = (165, 167, 363, 463, 563, 663)
+
+
+def es_curso_adultos(curso: Optional[str], cod_tipo=None) -> bool:
+    """EPJA / educacion de adultos ('1er nivel (1° y 2° medio)', '2do nivel (3° medio)', 'Nivel basico 1'...). Sus niveles no
+    son grados anuales: la regla de salto no aplica (1er -> 2do nivel es promocion normal)."""
+    try:
+        if cod_tipo is not None and int(cod_tipo) in TIPOS_ADULTOS:
+            return True
+    except (TypeError, ValueError):
+        pass
+    c = (curso or "").lower()
+    return "nivel" in c and "transici" not in c
+
+
 def grado_absoluto_desde_rango(rango: Optional[int]) -> Optional[int]:
     """Rango de matricula_service.obtener_rango_curso (100+g basica, 200+g media) a grado absoluto. None si no aplica
     (parvularia, adultos, especial u otro)."""

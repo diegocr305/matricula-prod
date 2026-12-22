@@ -82,7 +82,13 @@ export const esCursoLaboral = (curso: string | null | undefined): boolean => /la
  * Grado absoluto para evaluarTransicion. Basica 1..8 -> 1..8; media 1..4 -> 9..12; Laboral N -> 8+N (despues de 8° Basico).
  * Laboral contra media no es comparable (escalas distintas): devuelve null para que el par quede sin regla.
  */
+/** EPJA / adultos: niveles, no grados anuales. Espejo de reglas_reingreso.es_curso_adultos. */
+export const TIPOS_ADULTOS = [165, 167, 363, 463, 563, 663];
+export const esCursoAdultos = (curso: string | null | undefined, codTipo?: number | string | null): boolean =>
+  TIPOS_ADULTOS.includes(Number(codTipo)) || (/nivel/i.test(curso || '') && !/transici/i.test(curso || ''));
+
 export function gradoAbsolutoTransicion(curso: string, codTipo: number | string | null | undefined, otroCurso: string): number | null {
+  if (esCursoAdultos(curso, codTipo) || esCursoAdultos(otroCurso)) return null; // sin regla de salto en EPJA
   const m = (curso || '').match(/\d+/);
   if (!m) return null;
   const n = parseInt(m[0], 10);
