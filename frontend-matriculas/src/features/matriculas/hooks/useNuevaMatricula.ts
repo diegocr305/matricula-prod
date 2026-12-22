@@ -352,7 +352,9 @@ export const useNuevaMatricula = () => {
     setArchivoTraslado(null);
     setArchivoPromocion(null);
   };
-  const respaldoCompleto = noPresento ? motivoPendiente.trim().length >= MOTIVO_PENDIENTE_MIN : !!archivoRespaldo;
+  // Ingreso a parvularia (NT1/NT2) sin curso previo: no hay ultimo curso que acreditar, el respaldo no se exige.
+  const respaldoNoAplica = String(formulario.cod_tipo_ensenanza) === '10' && !cursoPrevio && situacion.situacion !== 'traslado';
+  const respaldoCompleto = respaldoNoAplica || (noPresento ? motivoPendiente.trim().length >= MOTIVO_PENDIENTE_MIN : !!archivoRespaldo);
 
   const [limiteReferencial, setLimiteCupos] = useState<number>(45);
 
@@ -1627,7 +1629,7 @@ export const useNuevaMatricula = () => {
     rutSae, evaluacionSae, cargandoSae, refrescarSae, bloqueoSae, precargaSae,
     textosDeclaracion, requiereDeclaracion, declaracionOpcion, setDeclaracionOpcion, declaracionMotivo, setDeclaracionMotivo,
     declaracionAceptada, setDeclaracionAceptada, declaracionCompleta,
-    tipoRespaldo, cambiarTipoRespaldo, archivoRespaldo, setArchivoRespaldo,
+    tipoRespaldo, cambiarTipoRespaldo, archivoRespaldo, setArchivoRespaldo, respaldoNoAplica,
     noPresento, setNoPresento, motivoPendiente, setMotivoPendiente, respaldoCompleto,
   };
 };

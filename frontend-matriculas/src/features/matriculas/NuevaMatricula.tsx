@@ -65,7 +65,7 @@ export default function NuevaMatricula() {
     rutSae, evaluacionSae, cargandoSae, refrescarSae, bloqueoSae, precargaSae,
     textosDeclaracion, requiereDeclaracion, declaracionOpcion, setDeclaracionOpcion, declaracionMotivo, setDeclaracionMotivo,
     declaracionAceptada, setDeclaracionAceptada, declaracionCompleta,
-    tipoRespaldo, cambiarTipoRespaldo, archivoRespaldo, setArchivoRespaldo,
+    tipoRespaldo, cambiarTipoRespaldo, archivoRespaldo, setArchivoRespaldo, respaldoNoAplica,
     noPresento, setNoPresento, motivoPendiente, setMotivoPendiente, respaldoCompleto,
   } = useNuevaMatricula();
 
@@ -544,7 +544,12 @@ export default function NuevaMatricula() {
             <h3 className="font-semibold text-gray-700 border-b pb-2">Paso 4: Respaldos</h3>
             <p className="text-sm text-gray-600">Adjunte el documento de respaldo. Si el apoderado no lo presentó, márquelo e indique el motivo: la matrícula se registra igual y queda pendiente en «Respaldos».</p>
 
-            <div className="space-y-3 border border-gray-200 p-4">
+            {respaldoNoAplica && (
+              <p className="border border-blue-200 bg-blue-50 p-3 text-sm text-blue-800">
+                Ingreso a educación parvularia sin curso anterior: no se requiere certificado de promoción. Puede continuar.
+              </p>
+            )}
+            <div className={`space-y-3 border border-gray-200 p-4 ${respaldoNoAplica ? 'hidden' : ''}`}>
               <h4 className="text-sm font-bold text-gray-800">Documento de respaldo <span className="text-red-600">*</span></h4>
               <p className="text-xs text-gray-500">
                 {situacion.situacion === 'traslado'
