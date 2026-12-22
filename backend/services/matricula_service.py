@@ -1964,8 +1964,9 @@ def obtener_colegio_procedencia_db(rut_estudiante: str):
             FROM matricula m
             INNER JOIN estudiante e ON m.id_estudiante = e.id_estudiante
             INNER JOIN establecimiento est ON m.id_establecimiento = est.id_establecimiento
-            WHERE REPLACE(REPLACE(REPLACE(UPPER(e.run_ipe), '.', ''), '-', ''), ' ', '') = REPLACE(REPLACE(REPLACE(UPPER(%s), '.', ''), '-', ''), ' ', '')
-               OR e.run_ipe = %s
+            WHERE (REPLACE(REPLACE(REPLACE(UPPER(e.run_ipe), '.', ''), '-', ''), ' ', '') = REPLACE(REPLACE(REPLACE(UPPER(%s), '.', ''), '-', ''), ' ', '')
+               OR e.run_ipe = %s)
+              AND m.estado <> 'Anulada'
             ORDER BY m.anio_escolar DESC, m.fecha_matricula DESC, m.id_matricula DESC
             LIMIT 1
         """, (rut_estudiante.strip(), rut_estudiante.strip()))
