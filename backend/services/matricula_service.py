@@ -2671,3 +2671,101 @@ def obtener_detalle_motivo_matricula_db(id_matricula: int, usuario_actual: dict 
         conn.close()
 
 
+# --- «Marcar repitente» sobre una matricula ya renovada (Pendiente firma / Firmada) ---
+ESTADOS_REPITENTE = ("Activa", "Pendiente Firma")
+RENOV_NO_REPITENTE = ("no renueva", "egresado")
+
+
+def _origen_repitente_matricula(cur, id_est: int, id_alumno: int, anio: int):
+    """Matricula del anio anterior en el mismo colegio (no anulada): (tipo, grado, letra, curso, nivel)."""
+    cur.execute("SELECT cod_tipo_ensenanza, cod_grado, UPPER(COALESCE(letra_curso, '')), curso, nivel_ensenanza FROM matricula "
+                "WHERE id_estudiante = %s AND id_establecimiento = %s AND anio_escolar = %s AND estado <> 'Anulada' "
+                "ORDER BY id_matricula DESC LIMIT 1", (id_alumno, id_est, anio - 1))
+    return cur.fetchone()
+
+
+def opciones_repitente_matricula(cur, id_matricula: int) -> dict:
+    """Cursos del mismo grado que el alumno curso el anio anterior, para «Marcar repitente» en la grilla."""
+    cur.execute("SELECT id_establecimiento, id_estudiante, anio_escolar, estado, estado_renovacion, cod_grado, curso, nivel_ensenanza "
+                "FROM matricula WHERE id_matricula = %s", (id_matricula,))
+    f = cur.fetchone()
+    if not f:
+        raise HTTPException(status_code=404, detail="Matrícula no encontrada.")
+    id_est, id_alumno, anio, estado, renov, grado, curso, nivel = f
+    if estado not in ESTADOS_REPITENTE or (renov or "").strip().lower() in RENOV_NO_REPITENTE:
+        return {"disponible": False, "cursos": [], "mensaje": "Solo se puede marcar repitente una matrícula vigente (Activa o Pendiente de firma)."}
+    o = _origen_repitente_matricula(cur, id_est, id_alumno, anio)
+    if not o:
+        return {"disponible": False, "cursos": [], "mensaje": f"El estudiante no tiene matrícula {anio - 1} en este establecimiento."}
+    tipo_o, grado_o, letra_o, curso_o, nivel_o = o
+    if obtener_rango_curso(curso, nivel, grado) <= obtener_rango_curso(curso_o, nivel_o, grado_o):
+        return {"disponible": False, "cursos": [], "origen": curso_o,
+                "mensaje": f"La matrícula ya está en el mismo grado que cursó en {anio - 1} ({curso_o})."}
+    from services import proceso_anual_service  # import diferido (evita ciclo)
+    cursos = proceso_anual_service.cursos_mismo_grado(cur, id_est, anio, tipo_o, grado_o)
+    if not cursos:
+        return {"disponible": False, "cursos": [], "origen": curso_o,
+                "mensaje": f"No hay cursos de {curso_o} para {anio}. El Director/a debe agregarlo en Proceso de matrícula > Cursos y cupos."}
+    return {"disponible": True, "mensaje": None, "origen": curso_o, "letra_origen": letra_o, "curso_actual": curso,
+            "cursos": [{"letra": c["letra"], "curso_etiqueta": c["curso_etiqueta"]} for c in cursos]}
+
+
+def opciones_repitente_matricula_db(id_matricula: int, usuario_actual: dict) -> dict:
+    verificar_acceso_matricula_db(id_matricula, usuario_actual)
+    conn = get_db_connection()
+    cur = conn.cursor()
+    try:
+        return opciones_repitente_matricula(cur, id_matricula)
+    finally:
+        cur.close()
+        conn.close()
+
+
+def marcar_repitente_matricula_db(id_matricula: int, usuario_actual: dict, letra: Optional[str] = None) -> dict:
+    """Deja como repitente una matricula vigente del anio (ya renovada o firmada): pasa al MISMO tipo y grado que el alumno
+    curso el anio anterior en este colegio, con la letra elegida (por defecto la de origen). Conserva estado y firma (lo que el
+    apoderado firmo no depende del curso). Respeta alcance por curso y vacantes (Matriculador y Docente_Jefe no pasan a un
+    curso lleno). Queda nota en observaciones y en la auditoria de la tabla."""
+    verificar_acceso_matricula_db(id_matricula, usuario_actual)
+    conn = get_db_connection()
+    cur = conn.cursor()
+    try:
+        cur.execute("SELECT id_establecimiento, id_estudiante, anio_escolar, estado, estado_renovacion, cod_tipo_ensenanza, cod_grado, "
+                    "curso, nivel_ensenanza, numero_correlativo FROM matricula WHERE id_matricula = %s FOR UPDATE", (id_matricula,))
+        f = cur.fetchone()
+        if not f:
+            raise HTTPException(status_code=404, detail="Matrícula no encontrada.")
+        id_est, id_alumno, anio, estado, renov, tipo, grado, curso, nivel, correl = f
+        ops = opciones_repitente_matricula(cur, id_matricula)
+        if not ops["disponible"]:
+            raise HTTPException(status_code=409, detail=ops["mensaje"])
+        tipo_o, grado_o, letra_o, curso_o, nivel_o = _origen_repitente_matricula(cur, id_est, id_alumno, anio)
+        letra_d = (letra or letra_o or "").strip().upper()
+        destino = next((c for c in ops["cursos"] if (c["letra"] or "").strip().upper() == letra_d), None)
+        if not destino:
+            letras = ", ".join(c["letra"] for c in ops["cursos"])
+            raise HTTPException(status_code=422, detail=f"El curso elegido no existe para {anio}. Letras disponibles: {letras}.")
+        curso_d = normalizar_texto_curso(destino["curso_etiqueta"])
+        if _es_usuario_acotado(usuario_actual):
+            exigir_curso_en_alcance(usuario_actual, anio, curso_d)
+        from services import oferta_service  # import diferido (evita ciclo)
+        oferta_service.exigir_vacante_curso(cur, usuario_actual or {}, id_est, anio, curso_d, ya_cuenta=False,
+                                            codigo=(tipo_o, grado_o, letra_d))
+        nuevo_correl = correl
+        if correl is not None and usa_correlativo_ede(anio):
+            nuevo_correl = correlativo_tras_cambio_curso(cur, id_est, anio, tipo, tipo_o, correl)
+        nota = (f"[Repitente] Repite {destino['curso_etiqueta']} (estaba en {curso}); marcado por "
+                f"{(usuario_actual or {}).get('sub') or (usuario_actual or {}).get('id_usuario')}")
+        cur.execute("UPDATE matricula SET cod_tipo_ensenanza = %s, cod_grado = %s, letra_curso = %s, curso = %s, nivel_ensenanza = %s, "
+                    "numero_correlativo = %s, observaciones = CONCAT(COALESCE(observaciones, ''), "
+                    "CASE WHEN COALESCE(observaciones, '') = '' THEN '' ELSE ' | ' END, %s) WHERE id_matricula = %s",
+                    (tipo_o, grado_o, letra_d, curso_d, nivel_o or nivel, nuevo_correl, nota, id_matricula))
+        conn.commit()
+        return {"ok": True, "curso": destino["curso_etiqueta"],
+                "mensaje": f"Quedó como repitente en {destino['curso_etiqueta']}. La firma se mantiene."}
+    except Exception:
+        conn.rollback()
+        raise
+    finally:
+        cur.close()
+        conn.close()

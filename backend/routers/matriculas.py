@@ -155,6 +155,18 @@ def opciones_repitente(id_matricula: int, usuario_actual: dict = Depends(verific
     return matricula_service.opciones_repitente_db(id_matricula, usuario_actual)
 
 
+class MarcarRepitenteRequest(BaseModel):
+    letra: Optional[str] = None
+@router.get("/{id_matricula}/opciones-marcar-repitente")
+def opciones_marcar_repitente(id_matricula: int, usuario_actual: dict = Depends(verificar_escritura)):
+    """Cursos del grado que el alumno cursó el año anterior, para «Marcar repitente» sobre una matrícula ya renovada."""
+    return matricula_service.opciones_repitente_matricula_db(id_matricula, usuario_actual)
+@router.post("/{id_matricula}/marcar-repitente")
+def marcar_repitente(id_matricula: int, datos: Optional[MarcarRepitenteRequest] = None,
+                     usuario_actual: dict = Depends(verificar_escritura)):
+    """Deja como repitente una matrícula vigente (Pendiente firma o Firmada): mismo grado del año anterior, conserva la firma.
+    Lo pueden hacer los perfiles con escritura (Matriculador incluido); respeta alcance por curso y vacantes."""
+    return matricula_service.marcar_repitente_matricula_db(id_matricula, usuario_actual, (datos.letra if datos else None))
 @router.put("/{id_matricula}/confirmar-renovacion")
 def confirmar_renovacion(id_matricula: int, background_tasks: BackgroundTasks, datos: Optional[ConfirmarRenovacionRequest] = None,
                          usuario_actual: dict = Depends(verificar_escritura)):

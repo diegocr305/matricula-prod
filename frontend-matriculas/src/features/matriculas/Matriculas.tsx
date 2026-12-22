@@ -12,6 +12,7 @@ import { badgeEstadoMatricula, badgeRenovacion, badgeFirmaPendiente, firmaDigita
 import { ModalQrFirma } from './components/ModalQrFirma';
 import { listaParaEmitir } from './utils/reingreso';
 import ModalFirmaManual from './components/ModalFirmaManual';
+import ModalMarcarRepitente from './components/ModalMarcarRepitente';
 import { faltaFichaFirmadaPapel, firmaManualDisponible, firmadaEnPapel, verEscaneoFirmaManual } from './utils/firmaManual';
 import ModalEmisionDocumento from '../../components/ModalEmisionDocumento';
 import IconoRestriccion from '../restricciones/IconoRestriccion';
@@ -165,6 +166,7 @@ export default function Matriculas() {
   // "Más filtros" parte desplegado para que plan, curso y estado se vean sin un clic extra.
   const [masFiltros, setMasFiltros] = useState(true);
   const [qrFirma, setQrFirma] = useState<{ nombre: string; rut: string; anio: number | string } | null>(null);
+  const [repitenteMat, setRepitenteMat] = useState<{ id: number; nombre: string } | null>(null);
 
   const abrirAdjunto = (tipo: 'resolucion' | 'traslado', id: number) => {
     const token = localStorage.getItem('token');
@@ -290,6 +292,14 @@ export default function Matriculas() {
         clave: 'mover',
         texto: 'Mover de curso',
         onClick: () => iniciarCambioCurso(mat.id_matricula, mat.curso, mat.cod_tipo_ensenanza),
+        oculto: !puedeMoverCurso,
+      },
+      {
+        clave: 'repitente',
+        texto: 'Marcar repitente',
+        onClick: () => setRepitenteMat({ id: mat.id_matricula, nombre: `${mat.estudiante_nombre} · ${mat.curso}` }),
+        // Matricula ya renovada o firmada del anio: vuelve al grado del anio anterior conservando la firma. Las "Por renovar"
+        // usan la casilla de Confirmar renovacion.
         oculto: !puedeMoverCurso,
       },
       {
@@ -1121,6 +1131,10 @@ export default function Matriculas() {
 
       {firmaManual && (
         <ModalFirmaManual idMatricula={firmaManual.id} estudiante={firmaManual.nombre} pasoInicial={firmaManual.paso} onCerrar={() => setFirmaManual(null)} onListo={cargarMatriculas} />
+      )}
+      {repitenteMat && (
+        <ModalMarcarRepitente idMatricula={repitenteMat.id} estudiante={repitenteMat.nombre}
+          onCerrar={() => setRepitenteMat(null)} onListo={cargarMatriculas} />
       )}
       <ModalQrFirma isOpen={!!qrFirma} onClose={() => setQrFirma(null)} estudiante={qrFirma?.nombre} rutAlumno={qrFirma?.rut} anioEscolar={qrFirma?.anio} />
 
