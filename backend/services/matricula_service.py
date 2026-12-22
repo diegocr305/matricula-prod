@@ -2769,3 +2769,18 @@ def marcar_repitente_matricula_db(id_matricula: int, usuario_actual: dict, letra
     finally:
         cur.close()
         conn.close()
+
+
+def exigir_matricula_emitible_db(id_matricula: int) -> None:
+    """Certificado de matricula: 409 si la fila es una pre-matricula que no se concreto ('No renueva') o la fila de egreso."""
+    conn = get_db_connection()
+    cur = conn.cursor()
+    try:
+        cur.execute("SELECT estado_renovacion FROM matricula WHERE id_matricula = %s", (id_matricula,))
+        f = cur.fetchone()
+    finally:
+        cur.close()
+        conn.close()
+    renov = ((f or [None])[0] or "").strip().lower()
+    if renov in ("no renueva", "egresado"):
+        raise HTTPException(status_code=409, detail="Esta matrícula no está vigente (No renueva o egreso): no se puede emitir certificado de matrícula.")

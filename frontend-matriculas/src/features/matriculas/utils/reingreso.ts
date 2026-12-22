@@ -59,9 +59,12 @@ export function observacionesMatricula(base: string, salto: boolean, motivo: str
 }
 
 /** Una Firmada con Clave Única que el barrido aún no pasa a «Activa» ya está lista para emitir documentos. */
-export function listaParaEmitir(mat: { estado?: string | null; estado_firma?: string | null } | null | undefined): boolean {
+export function listaParaEmitir(mat: { estado?: string | null; estado_firma?: string | null; estado_renovacion?: string | null } | null | undefined): boolean {
   const estado = (mat?.estado || '').trim().toLowerCase();
   const firma = (mat?.estado_firma || '').trim().toLowerCase();
+  // Una pre-matricula que no se concreto ("No renueva") o la fila de egreso no son matricula vigente: no se emite certificado.
+  const renov = (mat?.estado_renovacion || '').trim().toLowerCase();
+  if (renov === 'no renueva' || renov === 'egresado') return false;
   return estado === 'activa' || (estado === 'pendiente firma' && firma === 'firmada');
 }
 

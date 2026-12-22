@@ -25,6 +25,8 @@ def emitir_documento(
 ):
     # Un usuario de colegio solo puede emitir documentos de matrículas de su establecimiento.
     matricula_service.verificar_acceso_matricula_db(req.id_matricula, usuario_actual)
+    if (req.tipo_documento or "").upper() == "MATRICULA":
+        matricula_service.exigir_matricula_emitible_db(req.id_matricula)
     return documento_service.emitir_documento_service(req.id_matricula, req.tipo_documento, req.destinatarios,
                                                       background_tasks=background_tasks, usuario=usuario_actual)
 
