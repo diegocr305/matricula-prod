@@ -34,6 +34,7 @@ export default function ModalLibroMatricula({ abierto, onCerrar, colegioSeleccio
   const [modalidad, setModalidad] = useState('');
   const [curso, setCurso] = useState('');
   const [incluirPendientes, setIncluirPendientes] = useState(false);
+  const [alfabetico, setAlfabetico] = useState(false);
   const [formato, setFormato] = useState<'pdf' | 'xlsx'>('pdf');
   const [descargando, setDescargando] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
@@ -67,6 +68,7 @@ export default function ModalLibroMatricula({ abierto, onCerrar, colegioSeleccio
       if (modalidad) params.set('modalidad', modalidad);
       if (curso) params.set('curso', curso);
       if (incluirPendientes) params.set('incluir_pendientes', 'true');
+      if (alfabetico) params.set('orden', 'alfabetico');
 
       const token = localStorage.getItem('token');
       const resp = await fetch(`${API_BASE_URL}/matriculas/libro?${params.toString()}`, {
@@ -168,6 +170,10 @@ export default function ModalLibroMatricula({ abierto, onCerrar, colegioSeleccio
               <label className="flex items-start gap-2 text-xs text-gray-600 cursor-pointer">
                 <input type="checkbox" checked={incluirPendientes} onChange={(e) => setIncluirPendientes(e.target.checked)} className="mt-0.5" />
                 Incluir pre-matrículas aún no confirmadas ("Por renovar" / "Pendiente firma").
+              </label>
+              <label className="flex items-start gap-2 text-xs text-gray-600 cursor-pointer">
+                <input type="checkbox" checked={alfabetico} onChange={(e) => setAlfabetico(e.target.checked)} className="mt-0.5" />
+                Ordenar por curso y en orden alfabético (apellidos), para imprimir listas de curso.
               </label>
 
               {!colegioSeleccionado && (

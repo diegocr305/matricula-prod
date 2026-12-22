@@ -364,6 +364,7 @@ def exportar_libro_matricula(
     nivel: Optional[str] = Query(None),
     modalidad: Optional[int] = Query(None, description="cod_tipo_ensenanza (plan/modalidad)"),
     incluir_pendientes: bool = Query(False, description="Incluir pre-matrículas 'Por renovar'/'Pendiente firma'"),
+    orden: str = Query("correlativo", pattern="^(correlativo|alfabetico)$", description="correlativo (oficial) o alfabetico por curso"),
     usuario_actual: dict = Depends(obtener_usuario_actual),
 ):
     """
@@ -377,12 +378,12 @@ def exportar_libro_matricula(
 
     filas = libro_matricula_service.obtener_filas_libro(
         id_establecimiento=establecimiento_id, anio=anio, curso=curso,
-        nivel=nivel, modalidad=modalidad, incluir_pendientes=incluir_pendientes,
+        nivel=nivel, modalidad=modalidad, incluir_pendientes=incluir_pendientes, orden=orden,
     )
     meta = {
         "establecimiento_texto": libro_matricula_service.texto_establecimiento(establecimiento_id),
         "anio": anio, "curso": curso, "nivel": nivel, "modalidad": modalidad,
-        "incluir_pendientes": incluir_pendientes,
+        "incluir_pendientes": incluir_pendientes, "orden": orden,
         "emitido": datetime.now().strftime("%d-%m-%Y %H:%M"),
         "usuario": usuario_actual.get("nombre") or usuario_actual.get("sub") or "",
     }

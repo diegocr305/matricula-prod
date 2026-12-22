@@ -105,7 +105,7 @@ def _local_escolar(nombre_est, tipo_local) -> str:
 
 
 def obtener_filas_libro(id_establecimiento=None, anio=None, curso=None, nivel=None,
-                        modalidad=None, incluir_pendientes=False) -> list:
+                        modalidad=None, incluir_pendientes=False, orden="correlativo") -> list:
     """Filas del libro con los filtros dados (ya validados por el router)."""
     query = """
         SELECT m.numero_correlativo, e.run_ipe, e.apellido_paterno, e.apellido_materno, e.nombres,
@@ -145,7 +145,12 @@ def obtener_filas_libro(id_establecimiento=None, anio=None, curso=None, nivel=No
     if not incluir_pendientes:
         # Pre-matrículas aún no confirmadas/firmadas no son matrícula definitiva.
         query += " AND (m.estado_renovacion IS NULL OR m.estado_renovacion NOT IN ('Por renovar', 'Pendiente firma'))"
-    query += " ORDER BY est.nombre, m.anio_escolar, m.curso, m.numero_correlativo NULLS LAST, e.apellido_paterno"
+    if orden == "alfabetico":
+        # Nomina por curso en orden alfabetico (apellidos y nombres), para imprimir listas de curso.
+        query += (" ORDER BY est.nombre, m.anio_escolar, m.curso, upper(e.apellido_paterno), upper(e.apellido_materno),"
+                  " upper(e.nombres)")
+    else:
+        query += " ORDER BY est.nombre, m.anio_escolar, m.curso, m.numero_correlativo NULLS LAST, e.apellido_paterno"
 
     conn = get_db_connection()
     cur = conn.cursor()
