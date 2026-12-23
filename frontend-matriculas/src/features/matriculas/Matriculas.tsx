@@ -511,10 +511,10 @@ export default function Matriculas() {
         </div>
       )}
 
-      {cargando && <p className="text-gray-500 font-medium">Cargando base de datos...</p>}
+      {cargando && !colegioSeleccionado && <p className="text-gray-500 font-medium">Cargando base de datos...</p>}
       {error && <p className="text-red-500 font-medium">Error: {error}</p>}
 
-      {!cargando && !error && colegioSeleccionado && (
+      {!error && colegioSeleccionado && (
         <OcupacionPorCurso
           anio={anioOcupacion}
           idEstablecimiento={colegioSeleccionado}
@@ -525,7 +525,7 @@ export default function Matriculas() {
           onVerPorConfirmar={(c) => { setFiltroEstado('por_confirmar'); setFiltroCurso(c); setPage(1); }}
         />
       )}
-      {!cargando && !error && matriculasProcesadas.length >= 0 && colegioSeleccionado && (
+      {!error && colegioSeleccionado && (
         <div className="bg-white px-3 py-2.5 rounded-lg shadow-sm border border-gray-200 space-y-2">
           <div className="flex flex-wrap items-center gap-2" role="search">
             <div className="relative flex-1 min-w-[220px]">
@@ -622,12 +622,14 @@ export default function Matriculas() {
       {/* =======================================================================
           TABLA PRINCIPAL DE REGISTROS DE MATRÍCULA
           ======================================================================= */}
-      {!cargando && !error && colegioSeleccionado && filtroCurso !== '' && filtroAnio !== '' && (
+      {!error && colegioSeleccionado && filtroCurso !== '' && filtroAnio !== '' && (
+
         <BarraCursoFiltrado curso={filtroCurso} anio={anioOcupacion} ocupacion={ocupacionCursos}
           nuevosSae={nuevosSaeCurso.datos && !nuevosSaeCurso.datos.lista_no_cargada ? (nuevosSaeCurso.datos.total_grado ?? 0) : null}
           onVerNuevosSae={puedeVerListaNuevosSae ? () => setListaNuevosSae({ titulo: `Nuevos SAE por matricular: ${filtroCurso}`, anio: anioOcupacion, items: nuevosSaeCurso.datos?.items ?? [] }) : undefined} />
       )}
 
+      {cargando && colegioSeleccionado && <p className="text-gray-500 font-medium" role="status">Consultando base de datos...</p>}
       {!cargando && !error && colegioSeleccionado && (
         <div className="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
           
