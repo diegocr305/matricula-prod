@@ -2709,7 +2709,8 @@ def opciones_repitente_matricula(cur, id_matricula: int) -> dict:
         return {"disponible": False, "cursos": [], "origen": curso_o,
                 "mensaje": f"No hay cursos de {curso_o} para {anio}. El Director/a debe agregarlo en Proceso de matrícula > Cursos y cupos."}
     return {"disponible": True, "mensaje": None, "origen": curso_o, "letra_origen": letra_o, "curso_actual": curso,
-            "cursos": [{"letra": c["letra"], "curso_etiqueta": c["curso_etiqueta"]} for c in cursos]}
+            "cursos": [{"letra": c["letra"], "curso_etiqueta": c["curso_etiqueta"], "cod_tipo_ensenanza": c.get("cod_tipo_ensenanza")}
+                       for c in cursos]}
 
 
 def opciones_repitente_matricula_db(id_matricula: int, usuario_actual: dict) -> dict:
@@ -2751,17 +2752,18 @@ def marcar_repitente_matricula_db(id_matricula: int, usuario_actual: dict, letra
         if _es_usuario_acotado(usuario_actual):
             exigir_curso_en_alcance(usuario_actual, anio, curso_d)
         from services import oferta_service  # import diferido (evita ciclo)
+        tipo_d = int(destino.get("cod_tipo_ensenanza") or tipo_o)
         oferta_service.exigir_vacante_curso(cur, usuario_actual or {}, id_est, anio, curso_d, ya_cuenta=False,
-                                            codigo=(tipo_o, grado_o, letra_d))
+                                            codigo=(tipo_d, grado_o, letra_d))
         nuevo_correl = correl
         if correl is not None and usa_correlativo_ede(anio):
-            nuevo_correl = correlativo_tras_cambio_curso(cur, id_est, anio, tipo, tipo_o, correl)
+            nuevo_correl = correlativo_tras_cambio_curso(cur, id_est, anio, tipo, tipo_d, correl)
         nota = (f"[Repitente] Repite {destino['curso_etiqueta']} (estaba en {curso}); marcado por "
                 f"{(usuario_actual or {}).get('sub') or (usuario_actual or {}).get('id_usuario')}")
         cur.execute("UPDATE matricula SET cod_tipo_ensenanza = %s, cod_grado = %s, letra_curso = %s, curso = %s, nivel_ensenanza = %s, "
                     "numero_correlativo = %s, observaciones = CONCAT(COALESCE(observaciones, ''), "
                     "CASE WHEN COALESCE(observaciones, '') = '' THEN '' ELSE ' | ' END, %s) WHERE id_matricula = %s",
-                    (tipo_o, grado_o, letra_d, curso_d, nivel_o or nivel, nuevo_correl, nota, id_matricula))
+                    (tipo_d, grado_o, letra_d, curso_d, nivel_o or nivel, nuevo_correl, nota, id_matricula))
         conn.commit()
         return {"ok": True, "curso": destino["curso_etiqueta"],
                 "mensaje": f"Quedó como repitente en {destino['curso_etiqueta']}. La firma se mantiene."}

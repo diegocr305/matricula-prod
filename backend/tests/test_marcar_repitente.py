@@ -129,3 +129,28 @@ def test_8_basico_a_1_medio_vuelve_a_8(entorno):
                         origen=(110, 8, "A", "8° básico A", "Educación Básica"))
     r = ms.marcar_repitente_matricula_db(10, USUARIO)
     assert r["curso"] == "8° Básico A" and cur.updates[0][:3] == (110, 8, "A")
+
+
+def test_media_tp_cambia_de_plan_entre_anios():
+    """3° medio A 610 en 2026; en 2027 el 3° medio A es 810: repite en 3° A con el tipo del curso de 2027."""
+    import services.proceso_anual_service as pas
+
+    class C:
+        def __init__(self):
+            self.q = ""
+
+        def execute(self, sql, p=None):
+            self.q = sql
+
+        def fetchall(self):
+            return [(810, 3, "A", "3° Medio A"), (510, 3, "H", "3° Medio H")]
+
+    orig = pas._estructura
+    pas._estructura = lambda cur, e, a: []
+    orig_tabla = pas.existe_tabla
+    pas.existe_tabla = lambda cur, t: True
+    try:
+        cursos = pas.cursos_mismo_grado(C(), 22, 2027, 610, 3)
+    finally:
+        pas._estructura, pas.existe_tabla = orig, orig_tabla
+    assert [(c["letra"], c["cod_tipo_ensenanza"]) for c in cursos] == [("A", 810), ("H", 510)]

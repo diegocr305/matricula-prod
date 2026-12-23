@@ -711,13 +711,17 @@ def _origen_repitencia(cur, id_est: int, id_alumno: int, anio_m: int):
 def cursos_mismo_grado(cur, id_est: int, anio: int, tipo: int, grado: int) -> list:
     """Cursos (todas las letras) de un grado y tipo de ensenanza en el anio: la estructura (oferta_educativa) del colegio; si no
     hay ninguna de ese grado, la tabla curso del anio."""
-    cursos = [o for o in _estructura(cur, id_est, anio) if (o["cod_tipo_ensenanza"], o["cod_grado"]) == (int(tipo), int(grado))]
-    if not cursos and existe_tabla(cur, "curso"):
-        cur.execute("SELECT cod_tipo_ensenanza, cod_grado, letra, curso_etiqueta FROM matriculas.curso "
-                    "WHERE anio = %s AND id_establecimiento = %s AND cod_tipo_ensenanza = %s AND cod_grado = %s",
-                    (anio, id_est, int(tipo), int(grado)))
-        cursos = [{"cod_tipo_ensenanza": f[0], "cod_grado": f[1], "letra": f[2] or "", "curso_etiqueta": f[3]} for f in cur.fetchall()]
-    return sorted(cursos, key=lambda c: c["letra"])
+    # En media (HC y TP) el plan puede cambiar de un anio a otro (p. ej. 3° medio A 610 en 2026 y 810 en 2027): se buscan
+    # los cursos del mismo grado en cualquier tipo de media; primero los del mismo tipo de origen.
+    tipos = _tipos_cambio(tipo)
+    cursos = _cursos_grado_tipos(cur, id_est, anio, tipos, grado)
+    cursos = sorted(cursos, key=lambda c: (c["letra"], c["cod_tipo_ensenanza"] != int(tipo)))
+    vistos, unicos = set(), []
+    for c in cursos:  # una entrada por letra (la del mismo tipo de origen si existe)
+        if (c["letra"] or "").upper() not in vistos:
+            vistos.add((c["letra"] or "").upper())
+            unicos.append(c)
+    return unicos
 def opciones_repitente(cur, id_est: int, id_alumno: int, anio: int) -> dict:
     """Origen del alumno (anio-1) y cursos de ese mismo grado en el anio, para el selector de Confirmar renovacion."""
     o = _origen_repitencia(cur, id_est, id_alumno, anio)
@@ -750,8 +754,8 @@ def resolver_destino_repitente(cur, id_est: int, id_alumno: int, anio_m: int, ti
                             if not desde_confirmacion else
                             "El curso elegido no existe para el anio en el mismo grado y tipo de ensenanza que el alumno cursaba. "
                             "Elija una letra de la lista o pida al Director/a que agregue el curso.")
-    return {"tipo": tipo_o, "grado": grado_o, "letra": letra_d, "curso": normalizar_texto_curso(destino["curso_etiqueta"]),
-            "curso_etiqueta": destino["curso_etiqueta"], "nivel": nivel_o}
+    return {"tipo": int(destino.get("cod_tipo_ensenanza") or tipo_o), "grado": grado_o, "letra": letra_d,
+            "curso": normalizar_texto_curso(destino["curso_etiqueta"]), "curso_etiqueta": destino["curso_etiqueta"], "nivel": nivel_o}
 TIPOS_MEDIA_CAMBIO = (310, 410, 510, 610, 710, 810)  # media HC y TP: se puede pasar de una a otra dentro del mismo grado
 def _tipos_cambio(tipo) -> tuple:
     """Tipos de ensenanza a los que puede pasar un alumno de `tipo`: toda la media entre si; basica y parvularia, solo el mismo."""
