@@ -1,4 +1,6 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+/** Tipos de aviso que son solo comunicados: se dan por leidos al verlos. */
+const TIPOS_INFORMATIVOS = ['comunicado', 'cierre_sae', 'cupos_mineduc'];
 import { useNavigate } from 'react-router-dom';
 import { Bell } from 'lucide-react';
 import { useAvisos } from './hooks/useAvisos';
@@ -7,6 +9,11 @@ import { useAvisos } from './hooks/useAvisos';
 export default function CampanaAvisos() {
   const { avisos, noLeidos, refrescar, marcarTodos, marcarUno } = useAvisos();
   const [abierta, setAbierta] = useState(false);
+  // Avisos informativos (comunicados): se marcan leidos solos al abrir la campana, sin que el usuario haga clic.
+  useEffect(() => {
+    if (!abierta) return;
+    avisos.filter((x) => !x.leido && TIPOS_INFORMATIVOS.includes(x.tipo)).forEach((x) => marcarUno(x.id));
+  }, [abierta, avisos]); // eslint-disable-line react-hooks/exhaustive-deps
   const navigate = useNavigate();
   const pendientes = avisos.filter((a) => !a.resuelto);
   const resueltos = avisos.filter((a) => a.resuelto);
