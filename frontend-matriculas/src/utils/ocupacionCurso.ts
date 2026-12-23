@@ -27,8 +27,10 @@ export const ocupacionDesdeApi = (d: any): OcupacionOferta => ({
   vacantesSiConfirman: typeof d?.vacantes_si_confirman === 'number' ? d.vacantes_si_confirman : null,
 });
 /** Sobrecupo (steering 23): se bloquea solo cuando los MATRICULADOS reales llegan a los cupos; las pre-matrículas por confirmar no bloquean. */
-export const sinVacantesHoy = (o: OcupacionOferta | null): boolean =>
-  Boolean(o?.cursoEncontrado && o.cupos !== null && o.matriculados >= o.cupos);
+/** Cupos sobre la capacidad que Matriculador y Docente_Jefe pueden usar sin el Director/a. Espejo de config.SOBRECUPO_TOLERANCIA. */
+export const TOLERANCIA_SOBRECUPO = 10;
+export const sinVacantesHoy = (o: OcupacionOferta | null, tolerancia = 0): boolean =>
+  Boolean(o?.cursoEncontrado && o.cupos !== null && o.matriculados >= o.cupos + tolerancia);
 
 /** Capacidad y conteos que se muestran: la registrada en Oferta educativa si existe; si no, el valor referencial heredado. */
 export const resolverOcupacion = (

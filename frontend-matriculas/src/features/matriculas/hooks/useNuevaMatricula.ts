@@ -12,7 +12,8 @@ import { clasificarSituacion, type ProcedenciaMatricula } from '../utils/situaci
 import { aniosPermitidos } from '../../../utils/anioMatricula';
 import { useAlcanceCursos, filtrarCursosPorAlcance } from '../../../utils/alcanceCursos';
 import { componerDomicilio, domicilioValido } from '../../../utils/domicilio';
-import { ocupacionDesdeApi, resolverOcupacion, sinVacantesHoy, type OcupacionOferta } from '../../../utils/ocupacionCurso';
+import { ocupacionDesdeApi, resolverOcupacion, sinVacantesHoy, TOLERANCIA_SOBRECUPO, type OcupacionOferta } from '../../../utils/ocupacionCurso';
+import type { OpcionDeclaracion } from '../components/DeclaracionAdmision';
 import { useEvaluacionSae, usePrecargaSae, estaBloqueadoSae } from '../../sae/hooks/useSae';
 import { puedeMatricularSobreCapacidad } from '../../../config/roles';
 import { useEstructuraCursos } from '../../proceso-anual/hooks/useEstructuraCursos';
@@ -437,7 +438,7 @@ export const useNuevaMatricula = () => {
   // Sobrecupo (steering 23): Matriculador y Docente_Jefe no matriculan cuando los MATRICULADOS reales ya llegaron a los cupos
   // (capacidad registrada); lo hace el Director/a. Las pre-matrículas por confirmar solo avisan. El servidor es la autoridad (409).
   const sobrecupoBloqueado = Boolean(
-    formulario.cursoSeleccionado && !puedeMatricularSobreCapacidad(usuario?.rol) && sinVacantesHoy(ocupacionOferta));
+    formulario.cursoSeleccionado && !puedeMatricularSobreCapacidad(usuario?.rol) && sinVacantesHoy(ocupacionOferta, TOLERANCIA_SOBRECUPO));
   const alertasOferta = useMemo(() => (sobrecupoBloqueado
     ? [{ codigo: 'sin_vacantes_rol', nivel: 'rojo' as const,
          texto: 'El curso no tiene vacantes: la matrícula sobre la capacidad autorizada debe realizarla el Director/a del establecimiento. Su perfil no puede avanzar con esta matrícula.' },
@@ -460,7 +461,7 @@ export const useNuevaMatricula = () => {
   // Declaracion de admision (steering 27): el servidor indica si aplica y entrega el texto y la version.
   const textosDeclaracion = evaluacionSae?.requiere_declaracion_admision ? evaluacionSae.declaracion_admision ?? null : null;
   const requiereDeclaracion = !!textosDeclaracion;
-  const [declaracionOpcion, setDeclaracionOpcion] = useState<'anotate_lista' | 'fuera_proceso'>('anotate_lista');
+  const [declaracionOpcion, setDeclaracionOpcion] = useState<OpcionDeclaracion>('anotate_lista');
   const [declaracionMotivo, setDeclaracionMotivo] = useState('');
   const [declaracionAceptada, setDeclaracionAceptada] = useState(false);
   const motivoDeclaracionLimpio = declaracionMotivo.trim().replace(/\s+/g, ' ');
@@ -1468,7 +1469,7 @@ export const useNuevaMatricula = () => {
       // Declaracion de admision: solo si el servidor la exige; quien acepta lo toma el servidor del token.
       ...(requiereDeclaracion && textosDeclaracion ? { declaracion_admision: {
         opcion: declaracionOpcion, version: textosDeclaracion.version,
-        ...(declaracionOpcion === 'fuera_proceso' ? { motivo: motivoDeclaracionLimpio } : {}),
+        ...(declaracionOpcion !== 'anotate_lista' ? { motivo: motivoDeclaracionLimpio } : {}),
       } } : {}),
     };
 

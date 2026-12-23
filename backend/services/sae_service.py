@@ -433,7 +433,7 @@ def evaluar_alumno(cur, anio, id_establecimiento, run=None, cod_tipo=None, cod_g
                     _tiene_prematricula(previas, anio, id_establecimiento), res["estado_original"] if res else None,
                     tipo_sae=res["cod_tipo_ensenanza"] if res else None, grado_sae_num=res["cod_grado"] if res else None,
                     tipo_elegido=cod_tipo, validar_nivel=bool(validar_nivel),
-                    anotate_activo=bool(config.ANOTATE_LISTA_ACTIVO))
+                    anotate_activo=bool(config.ANOTATE_LISTA_ACTIVO), sae_cerrado=config.sae_cerrado())
     ev.update(lista_cargada=True, estado_sae=res["estado_sae"] if res else None, claves=claves, excepcion=exc,
               resultado={k: res[k] for k in ("nombre", "cod_tipo_ensenanza", "cod_grado", "grado_texto", "jornada")} if res else None)
     return ev
@@ -445,6 +445,12 @@ def exigir_permiso_matricula(cur, usuario, anio, id_establecimiento, id_estudian
     y no hay excepcion autorizada vigente. Devuelve la evaluacion (para cerrar_tras_matricula)."""
     ev = evaluar_alumno(cur, anio, id_establecimiento, run, cod_tipo, cod_grado, id_estudiante, previas, id_matricula,
                         validar_nivel=validar_nivel)
+    if ev["accion"] == rs.ACCION_DECLARAR and ev.get("codigo") == "sae_cerrado" and id_matricula is not None:
+        # Confirmar la renovacion de un alumno del colegio que el SAE marco 'se va' y se queda: tras el cierre continua
+        # por «Anótate en la lista»; queda nota con el usuario (no hay pantalla de declaracion en la renovacion).
+        ev = {**ev, "accion": rs.ACCION_PERMITIR,
+              "nota_cierre": f"[Cierre SAE] Figuraba 'se va' en el SAE; continúa en el establecimiento (Anótate en la lista). "
+                             f"Confirmado por {(usuario or {}).get('sub') or (usuario or {}).get('id_usuario')}"}
     if ev["accion"] == rs.ACCION_DECLARAR and not admite_declaracion:
         # Solo la matricula nueva admite la declaracion del colegio (steering 27); en otro flujo sigue bloqueado.
         raise HTTPException(status_code=409, detail=rs.MSG_NO_POSTULO)
@@ -461,6 +467,8 @@ def cerrar_tras_matricula(cur, ev: dict, anio, id_establecimiento, id_matricula)
     pone en NULL los contactos del apoderado que el SAE trajo (decision 6a)."""
     if not ev or not ev.get("lista_cargada"):
         return
+    if ev.get("nota_cierre"):
+        _agregar_observacion(cur, id_matricula, ev["nota_cierre"])
     exc = ev.get("excepcion")
     if exc and ev.get("codigo") == "excepcion_autorizada":
         cur.execute("UPDATE sae_excepcion SET estado = 'usada', id_matricula = %s, usada_en = now() "
@@ -715,9 +723,10 @@ def _declaracion_admision_info(cur, ev, anio, id_est, run, cod_tipo) -> dict:
                                                 ev.get("estado_sae"), config.ANOTATE_LISTA_ACTIVO)
         except Exception:
             requiere = False
+    requiere = requiere or ev.get("accion") == rs.ACCION_DECLARAR
     return {"requiere_declaracion_admision": requiere,
             "declaracion_admision": rda.info_declaracion() if requiere else None,
-            "anotate_lista_activo": bool(config.ANOTATE_LISTA_ACTIVO)}
+            "anotate_lista_activo": bool(config.ANOTATE_LISTA_ACTIVO), "sae_cerrado": config.sae_cerrado()}
 
 
 def evaluar_por_rut(usuario: dict, rut, anio: int, establecimiento_id=None, cod_grado=None, cod_tipo=None,
@@ -749,6 +758,7 @@ def evaluar_por_rut(usuario: dict, rut, anio: int, establecimiento_id=None, cod_
 
 _PAT_ANOTATE = "%[Declaración admisión «Anótate en la lista»%"
 _PAT_FUERA = "%[Declaración admisión: ingreso fuera del proceso%"
+_PAT_PAPEL = "%[Declaración admisión: matrícula registrada en papel%"
 
 
 def resumen_declaraciones_admision(usuario: dict, anio: int) -> dict:
@@ -762,18 +772,20 @@ def resumen_declaraciones_admision(usuario: dict, anio: int) -> dict:
         # La opcion se cuenta por la marca (sin version: cuentan v1 y v2); excluye matriculas anuladas.
         cur.execute(
             "SELECT e.id_establecimiento, e.rbd, e.nombre, "
-            "COUNT(*) FILTER (WHERE m.observaciones ILIKE %s), COUNT(*) FILTER (WHERE m.observaciones ILIKE %s) "
+            "COUNT(*) FILTER (WHERE m.observaciones ILIKE %s), COUNT(*) FILTER (WHERE m.observaciones ILIKE %s), "
+            "COUNT(*) FILTER (WHERE m.observaciones ILIKE %s) "
             "FROM matricula m JOIN establecimiento e ON e.id_establecimiento = m.id_establecimiento "
             "WHERE m.anio_escolar = %s AND COALESCE(m.estado, '') <> 'Anulada' "
-            "AND (m.observaciones ILIKE %s OR m.observaciones ILIKE %s) "
+            "AND (m.observaciones ILIKE %s OR m.observaciones ILIKE %s OR m.observaciones ILIKE %s) "
             "GROUP BY e.id_establecimiento, e.rbd, e.nombre ORDER BY e.nombre",
-            (_PAT_ANOTATE, _PAT_FUERA, anio, _PAT_ANOTATE, _PAT_FUERA))
+            (_PAT_ANOTATE, _PAT_FUERA, _PAT_PAPEL, anio, _PAT_ANOTATE, _PAT_FUERA, _PAT_PAPEL))
         colegios = [{"id_establecimiento": f[0], "rbd": f[1], "colegio": f[2], "anotate_lista": f[3],
-                     "fuera_proceso": f[4], "total": f[3] + f[4]} for f in cur.fetchall()]
+                     "fuera_proceso": f[4], "registro_papel": f[5], "total": f[3] + f[4] + f[5]} for f in cur.fetchall()]
         return {"anio": anio, "version": rda.VERSION, "anotate_lista_activo": bool(config.ANOTATE_LISTA_ACTIVO),
                 "colegios": colegios,
                 "total_anotate_lista": sum(c["anotate_lista"] for c in colegios),
-                "total_fuera_proceso": sum(c["fuera_proceso"] for c in colegios)}
+                "total_fuera_proceso": sum(c["fuera_proceso"] for c in colegios),
+                "total_registro_papel": sum(c["registro_papel"] for c in colegios), "sae_cerrado": config.sae_cerrado()}
     finally:
         cur.close()
         conn.close()

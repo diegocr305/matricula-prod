@@ -884,6 +884,8 @@ def _linea_declaracion_admision(ev_sae, matriculas_previas, matricula, usuario) 
         opcion, motivo = rda.validar_declaracion(getattr(matricula, 'declaracion_admision', None))
     except ValueError as e:
         raise HTTPException(status_code=422, detail=str(e))
+    if opcion == rda.OPCION_PAPEL and str(usuario.get("rol") or "").strip().lower() not in rda.ROLES_PAPEL:
+        raise HTTPException(status_code=403, detail=rda.MSG_PAPEL_ROL)
     return rda.linea_observacion(opcion, motivo, usuario.get("sub"), usuario.get("rol"))
 
 def crear_nueva_matricula_db(matricula, usuario_actual=None):

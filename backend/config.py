@@ -76,6 +76,31 @@ CORREO_CONFIRMACION_MATRICULA = os.getenv("CORREO_CONFIRMACION_MATRICULA", "fals
 # Etapa «Anótate en la lista» (steering 27): con true (defecto) un alumno que no figura en la lista SAE de su colegio
 # se matricula con la declaración del colegio en vez de bloquearse. Con false rige el bloqueo SAE de siempre.
 ANOTATE_LISTA_ACTIVO = os.getenv("ANOTATE_LISTA_ACTIVO", "true").strip().lower() in ("1", "true", "si", "yes")
+# Cierre del periodo principal del SAE (hora de Chile). Desde esa fecha todo ingreso NUEVO a un colegio con lista SAE es por
+# «Anótate en la lista» (declaracion del colegio); la asignacion SAE ya no habilita por si sola. Vacio = sin cierre.
+SAE_CIERRE_FECHA = os.getenv("SAE_CIERRE_FECHA", "2026-12-23").strip()
+# Tolerancia de sobrecupo: Matriculador y Docente_Jefe pueden matricular hasta N alumnos sobre los cupos del curso
+# (el Director/a recibe aviso); sobre eso solo el Director/a, TI y Admision SLEP.
+try:
+    SOBRECUPO_TOLERANCIA = max(0, int(os.getenv("SOBRECUPO_TOLERANCIA", "10")))
+except ValueError:
+    SOBRECUPO_TOLERANCIA = 10
+
+
+def sae_cerrado(ahora=None) -> bool:
+    """True si ya paso la fecha de cierre del SAE (fecha de Chile)."""
+    if not SAE_CIERRE_FECHA:
+        return False
+    from datetime import date, datetime
+    try:
+        from zoneinfo import ZoneInfo
+        hoy = (ahora or datetime.now(ZoneInfo("America/Santiago"))).date()
+    except Exception:
+        hoy = (ahora or datetime.now()).date()
+    try:
+        return hoy >= date.fromisoformat(SAE_CIERRE_FECHA)
+    except ValueError:
+        return False
 # --- Proceso anual de matricula (steering 28) ---
 # Con false (defecto) la activacion por colegio NO bloquea ninguna matricula (marcha blanca del RBD 1520).
 PROCESO_ANUAL_EXIGE_ACTIVACION = os.getenv("PROCESO_ANUAL_EXIGE_ACTIVACION", "false").strip().lower() in ("1", "true", "si", "yes")

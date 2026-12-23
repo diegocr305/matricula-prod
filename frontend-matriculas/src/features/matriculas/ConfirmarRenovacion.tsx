@@ -18,7 +18,7 @@ import { useEvaluacionSae, estaBloqueadoSae } from '../sae/hooks/useSae';
 import { rolActual, puedeMatricularSobreCapacidad } from '../../config/roles';
 import ContadorOcupacionCurso from '../../components/ContadorOcupacionCurso';
 import { useOcupacionCurso } from '../../components/hooks/useOcupacionCurso';
-import { sinVacantesHoy } from '../../utils/ocupacionCurso';
+import { sinVacantesHoy, TOLERANCIA_SOBRECUPO } from '../../utils/ocupacionCurso';
 import { type FichaEde, fichaEdeDesdeApi, fichaEdeParaEnviar, validarFichaEde } from '../../config/catalogosEde';
 import { useEstructuraCursos } from '../proceso-anual/hooks/useEstructuraCursos';
 import { useAdultosSinApoderado, TEXTO_ESTUDIANTE_ADULTO, TEXTO_FIRMA_ESTUDIANTE_ADULTO } from '../../config/adultosSinApoderado';
@@ -147,7 +147,7 @@ export default function ConfirmarRenovacion() {
     grado: usaCodigos ? codigoCurso!.grado : null,
     letra: usaCodigos ? (selCL ? selCL.letra : codigoCurso!.letra) : null,
   });
-  const bloqueoCupos = destinoDistinto && !puedeMatricularSobreCapacidad(rolActual()) && sinVacantesHoy(ocupacionDestino);
+  const bloqueoCupos = destinoDistinto && !puedeMatricularSobreCapacidad(rolActual()) && sinVacantesHoy(ocupacionDestino, TOLERANCIA_SOBRECUPO);
 
   // Evaluacion SAE al abrir: si el alumno se va o no figura, no se puede confirmar sin excepcion autorizada.
   const { evaluacion: evaluacionSae, cargando: cargandoSae, refrescar: refrescarSae } = useEvaluacionSae({

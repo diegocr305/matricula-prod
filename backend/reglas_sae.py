@@ -100,11 +100,14 @@ ACCION_ADVERTIR = "advertir"
 ACCION_BLOQUEAR = "bloquear"
 # Permite matricular solo con la declaracion de admision del colegio (etapa «Anotate en la lista», steering 27).
 ACCION_DECLARAR = "declarar"
+MSG_SAE_CERRADO = ("El período del Sistema de Admisión Escolar terminó. Desde ahora los ingresos nuevos son por "
+                   "«Anótate en la lista»: matricule solo si el/la estudiante figura en la lista final del establecimiento "
+                   "(o si su matrícula ya estaba registrada en papel antes del cierre) y declárelo.")
 
 
 def evaluar(estado_sae, es_del_colegio, lista_cargada, grado_sae=None, grado_elegido=None, tiene_excepcion=False,
             tiene_prematricula=None, estado_original=None, tipo_sae=None, grado_sae_num=None, tipo_elegido=None,
-            validar_nivel=False, anotate_activo=False) -> dict:
+            validar_nivel=False, anotate_activo=False, sae_cerrado=False) -> dict:
     """Decision de las reglas SAE (plan sae-admision, decisiones 1 a 4). Pura.
     estado_sae: continua|nuevo|se_va|desconocido, o None si el alumno no figura en la lista.
     tiene_prematricula: None = no aplica; False con 'continua' agrega un aviso (no bloquea).
@@ -114,6 +117,12 @@ def evaluar(estado_sae, es_del_colegio, lista_cargada, grado_sae=None, grado_ele
 
     if not lista_cargada:
         return res(ACCION_PERMITIR, "lista_no_cargada", "", [MSG_LISTA_NO_CARGADA])
+    if sae_cerrado and rda.tipo_regular(tipo_elegido) and not tiene_excepcion:
+        # Cierre del SAE: la continuidad del colegio sigue igual; todo ingreso nuevo (y el 'se va' que se queda) es por
+        # «Anótate en la lista» con la declaracion del colegio. La asignacion SAE ya no habilita por si sola.
+        if estado_sae == ESTADO_SE_VA or (not es_del_colegio and estado_sae != ESTADO_CONTINUA):
+            return res(ACCION_DECLARAR, "sae_cerrado", MSG_SAE_CERRADO, [MSG_SAE_CERRADO],
+                       bloqueo_original=estado_sae or "no_postulo")
     if estado_sae is None:
         if es_del_colegio:
             return res(ACCION_ADVERTIR, "no_figura_del_colegio", MSG_NO_FIGURA_DEL_COLEGIO, [MSG_NO_FIGURA_DEL_COLEGIO])

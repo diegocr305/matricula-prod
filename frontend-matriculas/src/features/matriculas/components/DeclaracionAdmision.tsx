@@ -1,12 +1,15 @@
 import { ShieldCheck } from 'lucide-react';
 import type { TextosDeclaracionAdmision } from '../../sae/hooks/useSae';
+import { rolActual } from '../../../config/roles';
+export type OpcionDeclaracion = 'anotate_lista' | 'fuera_proceso' | 'registro_papel_previo';
+const ROLES_PAPEL = ['colegio', 'matriculador', 'admin_slep', 'admision_slep'];
 
 interface Props {
   textos: TextosDeclaracionAdmision;
   nombre: string;
   run: string;
-  opcion: 'anotate_lista' | 'fuera_proceso';
-  setOpcion: (o: 'anotate_lista' | 'fuera_proceso') => void;
+  opcion: OpcionDeclaracion;
+  setOpcion: (o: OpcionDeclaracion) => void;
   motivo: string;
   setMotivo: (m: string) => void;
   aceptada: boolean;
@@ -18,14 +21,16 @@ interface Props {
 export default function DeclaracionAdmision({ textos, nombre, run, opcion, setOpcion, motivo, setMotivo, aceptada, setAceptada, deshabilitado }: Props) {
   const textoAnotate = textos.texto_anotate.replace('{nombre}', nombre || 'el/la estudiante').replace('{run}', run || 'sin RUN');
   const largo = motivo.trim().replace(/\s+/g, ' ').length;
-  const motivoInvalido = opcion === 'fuera_proceso' && (largo < textos.motivo_min || largo > textos.motivo_max);
+  const conMotivo = opcion !== 'anotate_lista';
+  const motivoInvalido = conMotivo && (largo < textos.motivo_min || largo > textos.motivo_max);
+  const puedePapel = !!textos.texto_registro_papel && ROLES_PAPEL.includes(String(rolActual() || '').toLowerCase());
   return (
     <fieldset className="space-y-3 border-2 border-[#25306B] bg-white p-4" disabled={deshabilitado}>
       <legend className="flex items-center gap-2 px-2 font-bold text-[#25306B]">
         <ShieldCheck size={18} aria-hidden="true" /> Declaración de admisión del establecimiento
       </legend>
       <p className="text-xs text-gray-600">
-        El estudiante no figura en la lista del Sistema de Admisión Escolar de este colegio. Antes de matricularlo, el establecimiento debe declarar cómo ingresó.
+        El período del Sistema de Admisión Escolar terminó o el estudiante no figura en su lista: los ingresos nuevos son por «Anótate en la lista». Antes de matricularlo, el establecimiento debe declarar cómo ingresó.
       </p>
       <label className={`flex cursor-pointer items-start gap-3 border p-3 ${opcion === 'anotate_lista' ? 'border-[#006BB9] bg-blue-50/50' : 'border-gray-200'}`}>
         <input type="radio" name="declaracion_opcion" className="mt-1 h-4 w-4" checked={opcion === 'anotate_lista'} onChange={() => setOpcion('anotate_lista')} />
@@ -35,10 +40,16 @@ export default function DeclaracionAdmision({ textos, nombre, run, opcion, setOp
         <input type="radio" name="declaracion_opcion" className="mt-1 h-4 w-4" checked={opcion === 'fuera_proceso'} onChange={() => setOpcion('fuera_proceso')} />
         <span className="text-sm font-semibold text-gray-800">{textos.texto_fuera_proceso}</span>
       </label>
-      {opcion === 'fuera_proceso' && (
+      {puedePapel && (
+        <label className={`flex cursor-pointer items-start gap-3 border p-3 ${opcion === 'registro_papel_previo' ? 'border-[#006BB9] bg-blue-50/50' : 'border-gray-200'}`}>
+          <input type="radio" name="declaracion_opcion" className="mt-1 h-4 w-4" checked={opcion === 'registro_papel_previo'} onChange={() => setOpcion('registro_papel_previo')} />
+          <span className="text-sm font-semibold text-gray-800">{textos.texto_registro_papel}</span>
+        </label>
+      )}
+      {conMotivo && (
         <div>
           <label htmlFor="declaracion-motivo" className="mb-1 block text-sm font-semibold text-gray-700">
-            Motivo del ingreso fuera del proceso <span className="text-red-600">*</span>
+            {opcion === 'registro_papel_previo' ? 'Fecha y detalle del registro en papel' : 'Motivo del ingreso fuera del proceso'} <span className="text-red-600">*</span>
           </label>
           <textarea
             id="declaracion-motivo" rows={3} maxLength={textos.motivo_max} value={motivo} onChange={e => setMotivo(e.target.value)}

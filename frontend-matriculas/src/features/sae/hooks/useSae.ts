@@ -37,6 +37,8 @@ export interface TextosDeclaracionAdmision {
   version: string;
   texto_anotate: string;
   texto_fuera_proceso: string;
+  /** Excepcion tras el cierre del SAE: matricula ya registrada en papel antes del cierre. */
+  texto_registro_papel?: string;
   motivo_min: number;
   motivo_max: number;
 }

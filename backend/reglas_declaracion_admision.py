@@ -9,7 +9,11 @@ from datetime import datetime
 VERSION = "DADM-2026-12-v2"
 OPCION_ANOTATE = "anotate_lista"
 OPCION_FUERA = "fuera_proceso"
-OPCIONES = (OPCION_ANOTATE, OPCION_FUERA)
+OPCION_PAPEL = "registro_papel_previo"
+OPCIONES = (OPCION_ANOTATE, OPCION_FUERA, OPCION_PAPEL)
+CON_MOTIVO = (OPCION_FUERA, OPCION_PAPEL)
+# Quien puede usar la excepcion «registro en papel antes del cierre» (decision del dueño: Matriculador y Director/a; TI y Admision SLEP).
+ROLES_PAPEL = ("colegio", "matriculador", "admin_slep", "admision_slep")
 MOTIVO_MIN = 10
 MOTIVO_MAX = 500
 # Oferta regular: parvularia 10, basica 110, media HC 310 y TP 410/510/610/810 (no especial ni adultos).
@@ -20,6 +24,9 @@ TEXTO_ANOTATE = ("El/la estudiante {nombre} ({run}) no figura en la lista del SA
                  "figura como confirmado/a en la lista final. Reconozco que el SLEP Valparaíso no administra ni accede "
                  "a esa lista, y que esta declaración queda registrada con mi usuario, fecha y hora.")
 TEXTO_FUERA = "Ingreso fuera del proceso de admisión (por ejemplo, traslado durante el año)"
+TEXTO_PAPEL = "Matrícula acordada antes del cierre del SAE (registrada en papel en el establecimiento)"
+MARCA_PAPEL = "[Declaración admisión: matrícula registrada en papel antes del cierre SAE v2]"
+MSG_PAPEL_ROL = "Solo el/la Director/a o un/a Matriculador/a pueden declarar una matrícula registrada en papel antes del cierre del SAE."
 MARCA_ANOTATE = "[Declaración admisión «Anótate en la lista» v2 · no figura en SAE]"
 MARCA_FUERA = "[Declaración admisión: ingreso fuera del proceso v2 · no figura en SAE]"
 MSG_FALTA = ("Debe declarar cómo ingresó el/la estudiante al establecimiento (proceso «Anótate en la lista» o ingreso "
@@ -54,7 +61,7 @@ def requiere_declaracion(lista_sae_vigente, es_del_colegio, cod_tipo, estado_sae
 def info_declaracion() -> dict:
     """Texto y version vigentes (se devuelven al wizard para que el texto legal cambie sin tocar el frontend)."""
     return {"version": VERSION, "texto_anotate": TEXTO_ANOTATE, "texto_fuera_proceso": TEXTO_FUERA,
-            "motivo_min": MOTIVO_MIN, "motivo_max": MOTIVO_MAX}
+            "texto_registro_papel": TEXTO_PAPEL, "motivo_min": MOTIVO_MIN, "motivo_max": MOTIVO_MAX}
 
 
 def validar_declaracion(decl):
@@ -67,7 +74,7 @@ def validar_declaracion(decl):
         raise ValueError(MSG_FALTA)
     if version != VERSION:
         raise ValueError(MSG_VERSION)
-    if opcion == OPCION_FUERA:
+    if opcion in CON_MOTIVO:
         motivo = re.sub(r"\s+", " ", str(motivo or "")).strip()
         if not (MOTIVO_MIN <= len(motivo) <= MOTIVO_MAX):
             raise ValueError(MSG_MOTIVO)
@@ -81,4 +88,6 @@ def linea_observacion(opcion, motivo, correo, rol, ahora=None) -> str:
     quien = f"{correo or 'sin correo'} ({rol or 'sin rol'})"
     if opcion == OPCION_FUERA:
         return f"{MARCA_FUERA} {motivo} — aceptada por {quien} el {cuando}"
+    if opcion == OPCION_PAPEL:
+        return f"{MARCA_PAPEL} {motivo} — aceptada por {quien} el {cuando}"
     return f"{MARCA_ANOTATE} aceptada por {quien} el {cuando}"

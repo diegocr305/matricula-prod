@@ -5,6 +5,7 @@ Tablas: oferta_educativa (migracion apply_oferta_educativa_migration.py) y curso
 import io
 from typing import Optional
 from fastapi import HTTPException
+import config
 import reglas_oferta as reglas
 import roles
 from alcance_cursos import clave_curso, curso_en_alcance
@@ -350,6 +351,7 @@ def exigir_vacante_curso(cur, usuario, id_establecimiento: int, anio: int, curso
         cur.execute("ROLLBACK TO SAVEPOINT oferta_vacante")
         return
     limite = estado.get("cupos", estado.get("capacidad"))
-    if reglas.bloquea_matricula_por_cupos(limite, estado.get("matriculados", 0), ya_cuenta):
+    tolerancia = getattr(config, "SOBRECUPO_TOLERANCIA", 0)
+    if reglas.bloquea_matricula_por_cupos(limite, estado.get("matriculados", 0), ya_cuenta, tolerancia):
         raise HTTPException(status_code=409, detail=reglas.mensaje_sin_vacantes(
-            curso_texto, estado["matriculados"], limite))
+            curso_texto, estado["matriculados"], limite, tolerancia))

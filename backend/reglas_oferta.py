@@ -243,18 +243,19 @@ def bloquea_sobrecupo(capacidad: Optional[int], matriculados: int, en_proceso: i
     if capacidad is None or ya_cuenta:
         return False
     return int(matriculados) + int(en_proceso) + 1 > int(capacidad)
-def bloquea_matricula_por_cupos(limite: Optional[int], matriculados: int, ya_cuenta: bool = False) -> bool:
+def bloquea_matricula_por_cupos(limite: Optional[int], matriculados: int, ya_cuenta: bool = False, tolerancia: int = 0) -> bool:
     """True si NO se puede matricular a un alumno mas (Matriculador, Docente_Jefe): los MATRICULADOS reales ya llegaron
     al limite de cupos. Las pre-matriculas por confirmar no bloquean. Sin limite registrado no bloquea. ya_cuenta: el
     alumno ya esta contado en ese curso (reasignacion o confirmar su propia pre-matricula): no suma."""
     if limite is None or ya_cuenta:
         return False
-    return int(matriculados) >= int(limite)
+    return int(matriculados) >= int(limite) + max(0, int(tolerancia or 0))
 def mensaje_sobrecupo(curso: str, total: int, capacidad: int) -> str:
     return (f"El curso '{curso}' no tiene vacantes ({total} de {capacidad} cupos autorizados, contando matriculas en proceso). "
             "La matricula sobre la capacidad debe realizarla el Director/a del establecimiento.")
-def mensaje_sin_vacantes(curso: str, matriculados: int, limite: int) -> str:
-    return (f"El curso '{curso}' no tiene vacantes ({matriculados} matriculados de {limite} cupos). "
+def mensaje_sin_vacantes(curso: str, matriculados: int, limite: int, tolerancia: int = 0) -> str:
+    extra = f" (ya se usaron los {tolerancia} cupos de tolerancia)" if tolerancia else ""
+    return (f"El curso '{curso}' no tiene vacantes ({matriculados} matriculados de {limite} cupos{extra}). "
             "La matricula sobre la capacidad debe realizarla el Director/a del establecimiento.")
 def resumen_por_colegio(filas: list) -> list:
     """Agrupa filas de monitoreo (con id_establecimiento, rbd, nombre) por colegio y cuenta cada semaforo."""
