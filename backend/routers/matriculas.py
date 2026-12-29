@@ -28,6 +28,8 @@ class CambioCursoRequest(BaseModel):
     nuevo_curso: str
     motivo_cambio_curso: Optional[str] = None 
     correo_destino: Optional[str] = None
+    # Correccion de error de registro: permite pasar a un curso de OTRO nivel (hacia arriba o abajo), con motivo obligatorio.
+    corregir_nivel: bool = False
 
 def _exigir_sin_alcance_por_curso(usuario_actual: dict, que: str) -> None:
     """403 para usuarios con alcance por curso: esas salidas abarcan el colegio completo."""

@@ -67,7 +67,7 @@ export default function Matriculas() {
     matriculaSeleccionada,
     manejarSubidaCSV, abrirModalEmision, iniciarRetiro, confirmarRetiro, 
     iniciarCambioCurso, confirmarCambioCurso,
-    motivoCambio, setMotivoCambio,
+    motivoCambio, setMotivoCambio, corregirNivel, setCorregirNivel,
     mostrarCupos, cuposOcupados, capacidadSala, ocupacionSala, descargandoExcel, exportarAExcel,
     capacidadCursoDestino, cargandoCapacidadDestino, matriculadosCursoDestino, cursoDestinoLleno, cuposPorCurso, conteoCurso,
     cursoActual, estudiantesCursoDestino, cargandoEstudiantesDestino, esMismoCurso,
@@ -984,7 +984,12 @@ export default function Matriculas() {
 
               <div className="border-t pt-3 space-y-2">
                 <label className="block text-xs font-bold text-gray-700 uppercase mb-1">
-                  3. Motivo del cambio <span className="text-gray-400 font-medium normal-case">(opcional)</span>
+                  3. Motivo del cambio {corregirNivel ? <span className="text-red-600 font-medium normal-case">(obligatorio)</span> : <span className="text-gray-400 font-medium normal-case">(opcional)</span>}
+                </label>
+                <label className="flex items-start gap-2 text-xs text-gray-700 cursor-pointer">
+                  <input type="checkbox" className="mt-0.5" checked={corregirNivel}
+                    onChange={(e) => { setCorregirNivel(e.target.checked); setCursoDestino(''); }} />
+                  <span><strong>Corregir error de registro (cambiar de nivel):</strong> muestra cursos de otros niveles, por ejemplo si se matriculó en 7° y corresponde 8°, o en 1° básico y corresponde Pre-kínder.</span>
                 </label>
                 <textarea
                   value={motivoCambio}
@@ -993,7 +998,7 @@ export default function Matriculas() {
                   placeholder="Ej: a petición del apoderado por cercanía de amistades / razones pedagógicas..."
                   className="w-full border border-gray-300 rounded-lg p-2 text-sm bg-white outline-none focus:ring-2 focus:ring-blue-500"
                 />
-                <p className="text-[11px] text-gray-400">Queda registrado como respaldo del cambio. No es obligatorio.</p>
+                <p className="text-[11px] text-gray-400">Queda registrado como respaldo del cambio.{corregirNivel ? ' Es obligatorio al cambiar de nivel (mínimo 10 caracteres).' : ' No es obligatorio.'}</p>
               </div>
 
               <div className="flex justify-end gap-3 mt-6 pt-4 border-t">

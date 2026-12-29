@@ -112,3 +112,43 @@ def test_otro_colegio_403(monkeypatch):
     with pytest.raises(HTTPException) as e:
         matricula_service.registrar_cambio_curso_db(1, _Req(), usuario)
     assert e.value.status_code == 403
+
+
+class _ReqNivel:
+    nuevo_curso = "8\u00b0 B\u00e1sico B"
+    cod_tipo_ensenanza = 110
+    corregir_nivel = True
+    correo_destino = None
+
+    def __init__(self, motivo):
+        self.motivo_cambio_curso = motivo
+
+
+def _fila_7mo():
+    return (2027, "Activa", "7\u00b0 basico a", "", "Ana", None, 7, "Educaci\u00f3n B\u00e1sica", None, "1-9", "X", "Y", "F", None,
+            "Liceo", "1520", None, None, None, None, "dom", 17)
+
+
+def test_corregir_nivel_exige_motivo(monkeypatch):
+    _preparar(monkeypatch, _fila_7mo())
+    with pytest.raises(HTTPException) as e:
+        matricula_service.registrar_cambio_curso_db(5, _ReqNivel("corto"), USUARIO_MATRICULADOR)
+    assert e.value.status_code == 422
+
+
+def test_corregir_nivel_permite_cambiar_de_grado_con_motivo(monkeypatch):
+    log = _preparar(monkeypatch, _fila_7mo())
+    monkeypatch.setattr(oferta_service, "exigir_vacante_curso", lambda *a, **k: None)
+    r = matricula_service.registrar_cambio_curso_db(5, _ReqNivel("Se matricul\u00f3 en 7\u00b0 por error, corresponde 8\u00b0"), USUARIO_MATRICULADOR)
+    assert r["status"] == "success"
+    assert any("Correcci\u00f3n de nivel" in str(p) for _, p in log)
+
+
+def test_sin_corregir_nivel_sigue_bloqueando_el_retroceso(monkeypatch):
+    class R(_ReqNivel):
+        nuevo_curso = "6\u00b0 B\u00e1sico A"
+        corregir_nivel = False
+    _preparar(monkeypatch, _fila_7mo())
+    with pytest.raises(HTTPException) as e:
+        matricula_service.registrar_cambio_curso_db(5, R("x" * 20), USUARIO_MATRICULADOR)
+    assert e.value.status_code == 400

@@ -78,6 +78,8 @@ export const useMatriculas = () => {
   const puedeCargarSIGE = puedeGestionarUsuariosSlep(usuario?.rol); // solo TI: Admisión SLEP no carga el histórico SIGE
 
   const [motivoCambio, setMotivoCambio] = useState('');
+  // Corregir error de registro: lista cursos de OTROS niveles y permite subir o bajar de nivel, con advertencia y motivo obligatorio.
+  const [corregirNivel, setCorregirNivel] = useState(false);
 
   // --- ESTADO DE PAGINACIÓN Y DATOS ---
   const [matriculas, setMatriculas] = useState<Matricula[]>([]);
@@ -352,7 +354,7 @@ export const useMatriculas = () => {
       // Destinos: cursos de la estructura confirmada (incluye los vacios) y los que ya tienen matriculas,
       // del MISMO grado que el curso actual del alumno (otras letras; en media, cualquier plan HC/TP del grado).
       // Sin curso actual (modal cerrado) o con grado no comparable (rango 0) no se acota por grado.
-      const rangoActual = cursoActual ? obtenerRangoCurso(cursoActual) : 0;
+      const rangoActual = cursoActual && !corregirNivel ? obtenerRangoCurso(cursoActual) : 0;
       const claveActual = claveCurso(cursoActual);
       opcionesFiltro.planes.forEach(p => {
         const codStr = String(p.codigo);
@@ -706,6 +708,7 @@ export const useMatriculas = () => {
     setCursoDestino('');
     setCapacidadCursoDestino(45);
     setMotivoCambio('');
+    setCorregirNivel(false);
     setAdvertenciaNivel(null);
     setModalCursoAbierto(true);
   };
@@ -721,7 +724,11 @@ export const useMatriculas = () => {
 
     const rankActual = obtenerRangoCurso(cursoActual);
     const rankDest = obtenerRangoCurso(cursoDestino);
-    if (esRegresion(rankDest, rankActual)) {
+    if (corregirNivel && rankDest !== rankActual && (motivoCambio || '').trim().length < 10) {
+      toast.warning('Para corregir el nivel indique el motivo (mínimo 10 caracteres).');
+      return;
+    }
+    if (!corregirNivel && esRegresion(rankDest, rankActual)) {
       toast.error(`NO ESTÁ PERMITIDO: No se puede trasladar al estudiante a un curso inferior (${cursoDestino}) al que ya cursa actualmente (${cursoActual}).`);
       return;
     }
@@ -748,7 +755,8 @@ export const useMatriculas = () => {
         body: JSON.stringify({
           cod_tipo_ensenanza: parseInt(planDestino),
           nuevo_curso: cursoDestino,
-          motivo_cambio_curso: (motivoCambio || '').trim() || null
+          motivo_cambio_curso: (motivoCambio || '').trim() || null,
+          corregir_nivel: corregirNivel
         }),
       });
 
@@ -779,7 +787,9 @@ export const useMatriculas = () => {
       const rankActual = obtenerRangoCurso(cursoActual);
       const rankDestino = obtenerRangoCurso(cursoDestino);
 
-      if (esRegresion(rankDestino, rankActual)) {
+      if (corregirNivel && rankDestino !== rankActual) {
+        advertencias.push(`• CORRECCIÓN DE NIVEL: el estudiante pasará de '${cursoActual}' a '${cursoDestino}'. Úselo solo para corregir un error de registro; el folio cambia y se conserva la firma.`);
+      } else if (esRegresion(rankDestino, rankActual)) {
         advertencias.push(`• BLOQUEO NORMATIVO: No está permitido trasladar al estudiante a un curso inferior (de '${cursoActual}' a '${cursoDestino}').`);
       } else {
         const numActualMatch = cursoActual.match(/\d+/);
@@ -809,7 +819,7 @@ export const useMatriculas = () => {
     } else {
       setAdvertenciaNivel(null);
     }
-  }, [cursoDestino, cursoActual, planDestino, codigoActual]);
+  }, [cursoDestino, cursoActual, planDestino, codigoActual, corregirNivel]);
 
   // --- EXPORTAR EXCEL ---
   const exportarAExcel = async () => {
@@ -873,7 +883,7 @@ export const useMatriculas = () => {
     enviarApoderadoCurso, setEnviarApoderadoCurso,
     correoApoderadoCurso, setCorreoApoderadoCurso,
     descargarLocalCurso, setDescargarLocalCurso,
-    motivoCambio, setMotivoCambio,
+    motivoCambio, setMotivoCambio, corregirNivel, setCorregirNivel,
     advertenciaNivel,
     modalEmisionAbierto, setModalEmisionAbierto,
     datosEmision,

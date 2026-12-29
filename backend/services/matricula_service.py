@@ -1545,7 +1545,11 @@ def registrar_cambio_curso_db(id_matricula: int, req, usuario_actual: dict = Non
 
         rank_actual = obtener_rango_curso(curso_actual, datos[7])
         rank_nuevo = obtener_rango_curso(req.nuevo_curso)
-        if rank_nuevo > 0 and rank_actual > 0 and rank_nuevo < rank_actual:
+        corregir_nivel = bool(getattr(req, "corregir_nivel", False))
+        motivo_req = (getattr(req, "motivo_cambio_curso", None) or "").strip()
+        if corregir_nivel and rank_nuevo != rank_actual and not (10 <= len(motivo_req) <= 500):
+            raise HTTPException(status_code=422, detail="Para corregir el nivel (error de registro) indique el motivo, de 10 a 500 caracteres.")
+        if not corregir_nivel and rank_nuevo > 0 and rank_actual > 0 and rank_nuevo < rank_actual:
             raise HTTPException(
                 status_code=400,
                 detail=f"No está permitido cambiar al estudiante a un curso inferior al actual. "
@@ -1614,8 +1618,8 @@ def registrar_cambio_curso_db(id_matricula: int, req, usuario_actual: dict = Non
             """, (id_establecimiento, anio_escolar, nuevo_curso))
             nuevo_correlativo = cur.fetchone()[0] + 1
 
-        traza = (f"[{datetime.now().strftime('%Y-%m-%d')}] Cambio de curso aplicado por el "
-                 f"establecimiento: de '{curso_actual}' (Folio #{folio_antiguo}) a "
+        etiqueta_traza = "Corrección de nivel (error de registro)" if (corregir_nivel and rank_nuevo != rank_actual) else "Cambio de curso aplicado por el establecimiento"
+        traza = (f"[{datetime.now().strftime('%Y-%m-%d')}] {etiqueta_traza}: de '{curso_actual}' (Folio #{folio_antiguo}) a "
                  f"'{nuevo_curso}' (Folio #{nuevo_correlativo})."
                  + (f" Motivo: {motivo}" if motivo else ""))
         nueva_observacion = f"{datos[3] or ''}\n{traza}".strip()
