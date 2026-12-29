@@ -2794,3 +2794,39 @@ def exigir_matricula_emitible_db(id_matricula: int) -> None:
     renov = ((f or [None])[0] or "").strip().lower()
     if renov in ("no renueva", "egresado"):
         raise HTTPException(status_code=409, detail="Esta matrícula no está vigente (No renueva o egreso): no se puede emitir certificado de matrícula.")
+
+
+def formalizar_retiro_sin_encuesta_db(id_matricula: int, usuario_actual: dict, motivo: str) -> dict:
+    """Formaliza un retiro 'Pendiente Retiro' cuando el apoderado no responde la encuesta confidencial (decision del dueño):
+    solo Director/a (su colegio), TI y Admision SLEP; motivo obligatorio (10 a 500 caracteres) que queda en motivo_retiro y en las
+    observaciones con el usuario y la fecha. Pasa a 'Retirado' (libera cupo y habilita el certificado de retiro). No crea encuesta."""
+    import roles
+    if not roles.puede_anular_matricula((usuario_actual or {}).get("rol")):
+        raise HTTPException(status_code=403, detail="Solo el/la Director/a puede formalizar un retiro sin la encuesta del apoderado.")
+    motivo = re.sub(r"\s+", " ", str(motivo or "")).strip()
+    if not (10 <= len(motivo) <= 500):
+        raise HTTPException(status_code=422, detail="Indique el motivo (de 10 a 500 caracteres).")
+    verificar_acceso_matricula_db(id_matricula, usuario_actual)
+    conn = get_db_connection()
+    cur = conn.cursor()
+    try:
+        cur.execute("SELECT estado, fecha_retiro, observaciones FROM matricula WHERE id_matricula = %s FOR UPDATE", (id_matricula,))
+        f = cur.fetchone()
+        if not f:
+            raise HTTPException(status_code=404, detail="Matrícula no encontrada.")
+        if f[0] != "Pendiente Retiro":
+            raise HTTPException(status_code=409, detail="Solo se puede formalizar un retiro que esté en «Pendiente de retiro».")
+        quien = (usuario_actual or {}).get("sub") or (usuario_actual or {}).get("id_usuario")
+        nota = f"[Retiro formalizado sin encuesta del apoderado] {motivo} (por {quien}, {datetime.now().strftime('%Y-%m-%d')})"
+        cur.execute("UPDATE matricula SET estado = 'Retirado', fecha_retiro = COALESCE(fecha_retiro, CURRENT_DATE), motivo_retiro = %s, "
+                    "observaciones = CONCAT(COALESCE(observaciones, ''), CASE WHEN COALESCE(observaciones, '') = '' THEN '' ELSE ' | ' END, %s), "
+                    "id_usuario_ejecutor = COALESCE(%s, id_usuario_ejecutor) WHERE id_matricula = %s",
+                    (motivo, nota, (usuario_actual or {}).get("id_usuario"), id_matricula))
+        conn.commit()
+        return {"ok": True, "mensaje": "Retiro formalizado. La matrícula quedó «Retirado»."}
+    except Exception:
+        conn.rollback()
+        raise
+    finally:
+        cur.close()
+        conn.close()

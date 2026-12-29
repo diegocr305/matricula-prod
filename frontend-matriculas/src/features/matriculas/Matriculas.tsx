@@ -26,6 +26,7 @@ import ModalRespaldos from './components/ModalRespaldos';
 import AlertasOtroColegio from './components/AlertasOtroColegio';
 import ChecklistProceso from '../proceso-anual/ChecklistProceso';
 import ModalAnularMatricula from '../../components/ModalAnularMatricula';
+import ModalFormalizarRetiro from './components/ModalFormalizarRetiro';
 import ModalSolicitudesAnulacion from '../../components/ModalSolicitudesAnulacion';
 import { puedeDescargarPendientes, puedeVerNuevosSaePendientes, puedeAnularMatricula, puedeSolicitarAnulacion, puedeAutorizarExcepcionSae, puedeMarcarNoRenueva, puedeRegistrarFirmaManual, esSlep } from '../../config/roles';
 import OcupacionPorCurso from './OcupacionPorCurso';
@@ -167,6 +168,7 @@ export default function Matriculas() {
   const [masFiltros, setMasFiltros] = useState(true);
   const [qrFirma, setQrFirma] = useState<{ nombre: string; rut: string; anio: number | string } | null>(null);
   const [repitenteMat, setRepitenteMat] = useState<{ id: number; nombre: string } | null>(null);
+  const [retiroSinEncuesta, setRetiroSinEncuesta] = useState<{ id: number; nombre: string } | null>(null);
 
   const abrirAdjunto = (tipo: 'resolucion' | 'traslado', id: number) => {
     const token = localStorage.getItem('token');
@@ -376,6 +378,14 @@ export default function Matriculas() {
         texto: 'Ver motivo de anulación',
         onClick: () => window.alert(`Motivo de anulación${mat.anulada_en ? ` (${new Date(mat.anulada_en).toLocaleDateString('es-CL')})` : ''}:\n${mat.motivo_anulacion}`),
         oculto: !(mat.estado === 'Anulada' && mat.motivo_anulacion),
+      },
+      {
+        clave: 'retiro-sin-encuesta',
+        texto: 'Formalizar retiro sin encuesta',
+        onClick: () => setRetiroSinEncuesta({ id: mat.id_matricula, nombre: `${mat.estudiante_nombre} · ${mat.curso}` }),
+        peligro: true,
+        // Retiro en espera de la encuesta del apoderado: el Director/a puede cerrarlo si el apoderado no responde.
+        oculto: !(mat.estado === 'Pendiente Retiro' && puedeAnular),
       },
       {
         clave: 'retirar',
@@ -1138,6 +1148,10 @@ export default function Matriculas() {
 
       {firmaManual && (
         <ModalFirmaManual idMatricula={firmaManual.id} estudiante={firmaManual.nombre} pasoInicial={firmaManual.paso} onCerrar={() => setFirmaManual(null)} onListo={cargarMatriculas} />
+      )}
+      {retiroSinEncuesta && (
+        <ModalFormalizarRetiro idMatricula={retiroSinEncuesta.id} estudiante={retiroSinEncuesta.nombre}
+          onCerrar={() => setRetiroSinEncuesta(null)} onListo={cargarMatriculas} />
       )}
       {repitenteMat && (
         <ModalMarcarRepitente idMatricula={repitenteMat.id} estudiante={repitenteMat.nombre}

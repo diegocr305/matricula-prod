@@ -133,6 +133,12 @@ class ConfirmarRenovacionRequest(BaseModel):
     cod_grado: Optional[int] = None
 
 
+class RetiroSinEncuestaRequest(BaseModel):
+    motivo: str
+@router.post("/{id_matricula}/formalizar-retiro")
+def formalizar_retiro(id_matricula: int, datos: RetiroSinEncuestaRequest, usuario_actual: dict = Depends(verificar_escritura)):
+    """Formaliza un retiro «Pendiente de retiro» sin la encuesta del apoderado (no respondió). Director/a, TI y Admisión SLEP; motivo obligatorio."""
+    return matricula_service.formalizar_retiro_sin_encuesta_db(id_matricula, usuario_actual, datos.motivo)
 class NoRenuevaRequest(BaseModel):
     motivo: str
 
