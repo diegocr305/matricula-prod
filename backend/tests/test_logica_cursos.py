@@ -135,3 +135,11 @@ class TestParseTraslado:
     def test_folio_desde_observaciones(self):
         curso, folio = parsear_traslado_info(None, "De '2° medio A' (Folio #99)")
         assert folio == 99
+
+
+def test_no_renueva_no_cuenta_como_curso_cursado():
+    from services.matricula_service import es_propuesta_prematricula, historial_academico
+    fila = lambda renov: (1, "3\u00b0 Medio D", "Educaci\u00f3n Media", 3, 2027, "Activa", 17, "L", "1520", None, None, renov)
+    assert es_propuesta_prematricula(fila("No renueva")) and es_propuesta_prematricula(fila("Por renovar"))
+    assert not es_propuesta_prematricula(fila("Firmada"))
+    assert historial_academico([fila("No renueva"), fila("Firmada")]) == [fila("Firmada")]

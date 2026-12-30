@@ -223,7 +223,8 @@ def es_propuesta_prematricula(mp) -> bool:
     """Una pre-matricula 'Por renovar' es una propuesta del sistema (supone promocion), no un hecho academico:
     no cuenta como curso ya cursado para regresion ni reingreso (hotfix retroceso). Pendiente firma y Firmada si cuentan."""
     er = mp[11] if len(mp) > 11 else None
-    return re.sub(r"\s+", " ", str(er or "")).strip().lower() == "por renovar"
+    # 'No renueva': la propuesta se descarto (el alumno no continua o repite): tampoco es un curso cursado.
+    return re.sub(r"\s+", " ", str(er or "")).strip().lower() in ("por renovar", "no renueva")
 
 
 def historial_academico(matriculas_previas) -> list:

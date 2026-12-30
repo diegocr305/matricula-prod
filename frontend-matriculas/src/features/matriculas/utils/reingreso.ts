@@ -74,7 +74,7 @@ export const esMatriculaAnulada = (m: object | null | undefined): boolean =>
 
 /** Una pre-matricula 'Por renovar' es una propuesta del sistema (supone promocion), no un curso ya cursado. Espejo de matricula_service.es_propuesta_prematricula. */
 export const esPropuestaPrematricula = (m: object | null | undefined): boolean =>
-  String((m as { estado_renovacion?: string | null } | null | undefined)?.estado_renovacion ?? '').replace(/\s+/g, ' ').trim().toLowerCase() === 'por renovar';
+  ['por renovar', 'no renueva'].includes(String((m as { estado_renovacion?: string | null } | null | undefined)?.estado_renovacion ?? '').replace(/\s+/g, ' ').trim().toLowerCase());
 
 /** Educacion especial: Laboral/Taller N. Escala propia: 8° Basico (8) < Laboral 1 (9) < Laboral 2 (10). Espejo de reglas_reingreso.py. */
 export const esCursoLaboral = (curso: string | null | undefined): boolean => /laboral|taller/i.test(curso || '');
