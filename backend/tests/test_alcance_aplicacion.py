@@ -335,3 +335,22 @@ def test_agregar_anios_permitidos_periodo_cerrado_no_cambia_el_defecto():
     assert r["anios"] == [2026, 2025]
     assert r["anio_defecto"] is None
     assert matricula_service.agregar_anios_permitidos({}, date(2026, 6, 1), False)["anios"] == [2026]
+
+
+def test_matriculas_de_otros_anios_no_restringen_el_acceso():
+    """Alumno con matriculas 2025/2026 en el colegio y la de 2027 anulada: un Matriculador con alcance 2027 debe poder abrirlo."""
+    from alcance_cursos import estudiante_en_alcance
+    alcance = frozenset({(2027, "1 basico a"), (2027, "2 basico a")})
+    filas = [(17, 2025, "6\u00b0 b\u00e1sico A"), (17, 2026, "7\u00b0 b\u00e1sico A")]
+    assert estudiante_en_alcance(filas, alcance, 17) is True
+
+
+def test_matricula_vigente_fuera_de_alcance_sigue_bloqueando():
+    from alcance_cursos import estudiante_en_alcance
+    alcance = frozenset({(2027, "1 basico a")})
+    assert estudiante_en_alcance([(17, 2027, "5\u00b0 b\u00e1sico A")], alcance, 17) is False
+
+
+def test_alcance_vacio_sigue_sin_ver_alumnos_del_colegio():
+    from alcance_cursos import estudiante_en_alcance
+    assert estudiante_en_alcance([(17, 2027, "5\u00b0 b\u00e1sico A")], frozenset(), 17) is False

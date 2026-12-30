@@ -176,6 +176,11 @@ def estudiante_en_alcance(matriculas: Iterable, alcance: Alcance, id_establecimi
     if alcance is None:
         return True
     propias = [m for m in (matriculas or []) if m[0] == id_establecimiento]
+    if alcance:
+        # El alcance se concede por anio: las matriculas de OTROS anios (2025, 2026) no restringen el acceso (alumno que
+        # continua, repite o vuelve y cuya matricula del anio vigente se anulo). Solo cuentan las de los anios con cursos asignados.
+        anios = {a for a, _ in alcance}
+        propias = [m for m in propias if m[1] in anios]
     if not propias:
         return True
     return any(curso_en_alcance(alcance, a, c) for _, a, c in propias)
